@@ -1,0 +1,76 @@
+package org.ganimede.launcher.core;
+
+import static org.ganimede.launcher.Expect.eq;
+
+import java.util.List;
+import java.util.Map;
+
+public class WidgetPagesTest {
+    public static void testStoredPagesAndOptionalHeightsRoundTrip() {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.parse("12:180,13|14");
+        eq("12:180,13|14", WidgetPages.serialize(pages), "pages and the chosen height");
+        eq(180, pages.get(0).get(0).height, "the chosen height");
+        eq(0, pages.get(0).get(1).height, "a widget starts at its natural height");
+        eq("13", pages.get(0).get(1).id, "the natural-height widget id");
+    }
+
+    public static void testAnOldStackIsOnePageAndIsNotMigrated() {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.parse("1,2,3,4");
+        eq(1, pages.size(), "one old page");
+        eq("1,2,3,4", WidgetPages.serialize(pages), "the old value stays byte-for-byte the same");
+    }
+
+    public static void testTargetsNameAStackPageOrAFolder() {
+        eq(0, WidgetPages.pageOf("stack"), "the first page");
+        eq(0, WidgetPages.pageOf("stack:1"), "the first numbered page");
+        eq(2, WidgetPages.pageOf("stack:3"), "the third page");
+        eq(-1, WidgetPages.pageOf("f3"), "a folder");
+        eq(-1, WidgetPages.pageOf("button"), "the button pop-up is a folder too");
+    }
+
+    public static void testHostileTargetsAndStoredPiecesDoNotThrow() {
+        eq(-1, WidgetPages.pageOf(null), "a missing target");
+        eq(-1, WidgetPages.pageOf("stack:"), "a missing page number");
+        eq(-1, WidgetPages.pageOf("stack:abc"), "a non-numeric page");
+        eq(-1, WidgetPages.pageOf("stack:-1"), "a negative page");
+        eq(-1, WidgetPages.pageOf("stack:0"), "page zero is not a target");
+        eq("1|2,3,4|5:200", WidgetPages.serialize(WidgetPages.parse("1,,|:180,2:,3:no,4:-2||5:200")),
+                "empty pieces disappear and malformed heights become natural");
+        eq("", WidgetPages.serialize(WidgetPages.parse(null)), "a missing stack is empty");
+    }
+
+    public static void testAddRemoveAndMoveDeleteEmptyPages() {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.parse("1,2|3");
+        pages = WidgetPages.add(pages, 1, "4");
+        eq("1,2|3,4", WidgetPages.serialize(pages), "added to the requested page");
+        pages = WidgetPages.remove(pages, "1");
+        eq("2|3,4", WidgetPages.serialize(pages), "removed from a non-empty page");
+        pages = WidgetPages.remove(pages, "2");
+        eq("3,4", WidgetPages.serialize(pages), "the empty page disappears");
+        pages = WidgetPages.moveToNewPage(pages, "3");
+        eq("4|3", WidgetPages.serialize(pages), "the widget moves to a new page after its old page");
+        pages = WidgetPages.moveToNewPage(WidgetPages.parse("1|2,3"), "1");
+        eq(2, pages.size(), "moving the only widget removes its old empty page");
+        eq(false, pages.stream().anyMatch(List::isEmpty), "no empty page is left behind");
+    }
+
+    public static void testSpillNeverCutsWidgetsAndAnOversizedOneStaysAlone() {
+        List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1,2,3|4");
+        Map<String, Integer> heights = Map.of("1", 80, "2", 130, "3", 70, "4", 500);
+        eq("1|2,3|4", WidgetPages.serialize(WidgetPages.spill(saved, heights, 200)),
+                "overflow moves whole widgets and does not cross a saved page boundary");
+        eq("1|4|2", WidgetPages.serialize(WidgetPages.spill(WidgetPages.parse("1,4,2"), heights, 200)),
+                "a widget taller than the page occupies a page by itself without being cut");
+    }
+
+    public static void testRotationOnlyChangesTheDisplayedCopy() {
+        String stack = "1:120,2|3,4:90";
+        List<List<WidgetPages.Widget>> saved = WidgetPages.parse(stack);
+        Map<String, Integer> heights = Map.of("1", 60, "2", 100, "3", 80, "4", 90);
+        eq("1:120|2|3|4:90", WidgetPages.serialize(WidgetPages.spill(saved, heights, 130)),
+                "a smaller screen spills widgets only for display");
+        eq(stack, WidgetPages.serialize(WidgetPages.spill(saved, heights, 300)),
+                "the original capacity restores the original pages");
+        eq(stack, WidgetPages.serialize(saved), "spill never changes the stored model");
+    }
+}
