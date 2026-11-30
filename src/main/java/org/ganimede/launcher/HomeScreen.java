@@ -153,14 +153,10 @@ final class HomeScreen {
         root.addView(list.pane, new FrameLayout.LayoutParams(-1, -1));
 
         alpha = new AlphabetView(activity);
+        alpha.setId(R.id.home_alphabet);
         alpha.listener = activity::onLetter;
         alpha.onDoubleTap = activity::quickLock;
         root.addView(alpha, new FrameLayout.LayoutParams(-1, -1)); // full width: the wave can reach the screen centre
-        View alphabetColumn = new View(activity);
-        alphabetColumn.setId(R.id.home_alphabet);
-        FrameLayout.LayoutParams alphabetColumnLp = new FrameLayout.LayoutParams(ui.dp(org.ganimede.launcher.core.Gestures.ALPHABET_ZONE_DP), -1,
-                prefs.getBoolean("left_handed", false) ? Gravity.LEFT : Gravity.RIGHT);
-        root.addView(alphabetColumn, alphabetColumnLp);
         FrameLayout.LayoutParams dbl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         dbl.setMargins(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         root.addView(drag.bar, dbl);
@@ -183,7 +179,7 @@ final class HomeScreen {
             public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
                 if (a == null) return false;
                 boolean alphabetColumn = alpha.inColumn(a.getRawX());
-                boolean notificationRow = contains(root, R.id.home_notice_row, a.getRawX(), a.getRawY());
+                boolean notificationRow = ui.touchOnSwipeRow; // that row has its own sideways swipe
                 if (Gestures.opensWidgetPanel(vx, vy, activity.listMode, alphabetColumn, notificationRow)) {
                     activity.showWidgets();
                     return true;
@@ -203,18 +199,5 @@ final class HomeScreen {
             }
         });
         return root;
-    }
-
-    private static boolean contains(View view, int id, float x, float y) {
-        if (view.getId() == id) {
-            Rect bounds = new Rect();
-            return view.getGlobalVisibleRect(bounds) && bounds.contains((int) x, (int) y);
-        }
-        if (view instanceof android.view.ViewGroup) {
-            android.view.ViewGroup group = (android.view.ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++)
-                if (contains(group.getChildAt(i), id, x, y)) return true;
-        }
-        return false;
     }
 }
