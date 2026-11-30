@@ -22,7 +22,17 @@ public class AppListTest {
         yes(!AppList.same(before, List.of(AppList.row("cal/Main", "Calendar", "/data/app/~~c/base.apk", "|pack|false"), CLOCK)), "updated: maybe a new icon");
         yes(!AppList.same(before, List.of(AppList.row("cal/Main", "Calendar", "/data/app/~~a/base.apk", "p:x|pack|false"), CLOCK)), "an icon picked");
         yes(!AppList.same(before, List.of(CLOCK, CAL)), "another order: rebuilt, never assumed equal");
-        yes(!AppList.same(List.of(), List.of()) || AppList.same(List.of(), List.of()), "empty lists are compared too");
+    }
+
+    public static void testTheFirstReadIsAlwaysNewEvenWhenEmpty() {
+        yes(!AppList.same(null, List.of()), "nothing read yet vs. an empty read: loaded, so the home is drawn and \"apps loaded\" is logged");
+        yes(AppList.same(List.of(), List.of()), "two empty reads: unchanged");
+    }
+
+    public static void testAPackReadAgainChangesTheStamp() {
+        yes(!AppList.stamp("p|true", "pack.x", true, 0).equals(AppList.stamp("p|true", "pack.x", true, 1)),
+                "an updated pack (same name, new revision) is not the stamp its icons were resolved for");
+        yes(AppList.stamp("p|true", "pack.x", true, 1).equals(AppList.stamp("p|true", "pack.x", true, 1)), "nothing changed: same stamp");
     }
 
     public static void testFieldsDoNotRunIntoEachOther() {

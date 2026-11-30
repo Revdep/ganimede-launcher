@@ -34,6 +34,12 @@ public class IconLookTest {
         eq(IconLook.CONTAINERS.length, IconLook.CONTAINER_NAMES.length, "container labels");
         eq(IconLook.FILLS.length, IconLook.FILL_NAMES.length, "fill labels");
         eq(IconLook.COLORS.length, IconLook.COLOR_NAMES.length, "colour labels");
+        eq(List.of("original=Original", "line=Line", "bold=Bold", "sharp=Sharp", "duotone=Duotone", "hollow=Hollow", "dot=Dots (minimal)"),
+                FontsTest.pairs(IconLook.GLYPHS, IconLook.GLYPH_NAMES), "each glyph with its label");
+        eq(List.of("none=No plate", "squircle=Squircle", "circle=Circle", "square=Rounded square", "teardrop=Teardrop"),
+                FontsTest.pairs(IconLook.CONTAINERS, IconLook.CONTAINER_NAMES), "each plate with its label");
+        eq(List.of("solid=Solid", "soft=Soft"), FontsTest.pairs(IconLook.FILLS, IconLook.FILL_NAMES), "each fill with its label");
+        eq(List.of("accent=Theme colour", "text=Text colour"), FontsTest.pairs(IconLook.COLORS, IconLook.COLOR_NAMES), "each colour with its label");
     }
 
     public static void testMigratesLegacyShapes() {
@@ -208,5 +214,14 @@ public class IconLookTest {
         Bricks.Spec apps = java.util.Arrays.stream(Bricks.of(false)).filter(s -> s.id().equals("apps")).findFirst().orElseThrow();
         eq(IconLook.defaultSize(false), apps.sdef(), "the Apps brick's size default is the general List icon size");
         eq(Bricks.STEP, apps.sstep(), "its knob moves in the sliders' 4 dp steps");
+    }
+
+    /** Fable c5 B3: the size the home draws is the one the slider shows. */
+    public static void testSizeLandsOnTheSliderSteps() {
+        eq(44, IconLook.size(45), "an old 1 dp step value lands on the nearest step");
+        eq(56, IconLook.size(54), "the old fixed default 54");
+        eq(56, IconLook.size(56), "a value on a step stays");
+        eq(Bricks.ICON_MIN, IconLook.size(4), "below the range");
+        eq(Bricks.ICON_MAX, IconLook.size(120), "above the range");
     }
 }

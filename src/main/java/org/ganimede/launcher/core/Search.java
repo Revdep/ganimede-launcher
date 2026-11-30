@@ -231,20 +231,29 @@ public final class Search {
      */
     public static List<Row> drawerRows(List<String> labels, Map<String, String> folderLetter, boolean grid, int cols) {
         List<Row> rows = new ArrayList<>();
+        java.util.SortedSet<String> folderLetters = new java.util.TreeSet<>(folderLetter.values()); // "#" sorts before "A"
         String cur = null;
         List<Integer> pending = new ArrayList<>();
         for (int i = 0; i < labels.size(); i++) {
             String l = letter(labels.get(i));
             if (!l.equals(cur)) {
                 if (!pending.isEmpty()) { rows.add(new Row(null, null, pending)); pending = new ArrayList<>(); }
-                rows.add(new Row(cur = l, null, List.of()));
-                for (Map.Entry<String, String> f : folderLetter.entrySet()) if (f.getValue().equals(l)) rows.add(new Row(null, f.getKey(), List.of()));
+                while (!folderLetters.isEmpty() && folderLetters.first().compareTo(l) < 0) section(rows, folderLetters.first(), folderLetter, folderLetters);
+                section(rows, cur = l, folderLetter, folderLetters);
             }
             pending.add(i);
             if (pending.size() == (grid ? cols : 1)) { rows.add(new Row(null, null, pending)); pending = new ArrayList<>(); }
         }
         if (!pending.isEmpty()) rows.add(new Row(null, null, pending));
+        while (!folderLetters.isEmpty()) section(rows, folderLetters.first(), folderLetter, folderLetters);
         return rows;
+    }
+
+    /** A section letter row followed by the list folders filed under it; the letter is then done. */
+    private static void section(List<Row> rows, String l, Map<String, String> folderLetter, java.util.Set<String> todo) {
+        todo.remove(l);
+        rows.add(new Row(l, null, List.of()));
+        for (Map.Entry<String, String> f : folderLetter.entrySet()) if (f.getValue().equals(l)) rows.add(new Row(null, f.getKey(), List.of()));
     }
 
     /** QuickSearch: "<app name> <terms>" is {name, terms}; null when there is no second word yet. */

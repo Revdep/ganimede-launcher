@@ -1,8 +1,6 @@
 # The icon model (issue 078), second part: built-in glyph treatments, the Icons card, an old-style icon, app pages.
 step "Duotone fills the closed shapes at 32%; Hollow is centred on its plate"
-seed classic
-setp int accent -2093040; setp string icon_pack "$BUILTIN"; setp boolean hide_labels true; setp int grid_icon 64
-look line none solid accent
+seed classic int accent -2093040 string icon_pack "$BUILTIN" boolean hide_labels true int grid_icon 64 $(model line none solid accent)
 capture_calendar "$OUT/icons-d-line.png"
 look duotone none solid accent
 capture_calendar "$OUT/icons-d-duo.png"
@@ -41,17 +39,21 @@ pill "Temi"; tap "Temi"
 # its row before it is seen and cropped, one screenshot each (run 46109393420: Duotone and Hollow were off to the right).
 xy=$(find_desc "${S}Originale") || ko "no Original tile"
 row=${xy#* }
-! screen | grep -qiE 'text="[^"]*(Cutout|Ritaglio)' && ok "Icon style: no Cutout tile" || ko "a Cutout tile is still offered"
+# the row is wider than the screen: no Cutout tile on any of the screens the tile loop below brings it to
+cutout() { screen | grep -qiE 'text="[^"]*(Cutout|Ritaglio)'; }
+cutout_seen=0
 sums=""
 for tile in Originale Linea Marcato Spigoloso Bicolore Contorno; do # the icon part of each tile: 10 dp padding, then the 44 dp icon
   if [ -n "$row" ] && htile "$S$tile" "$row" && read -r x1 y1 x2 y2 <<<"$(bounds "desc:$S$tile")" && [ -n "$x1" ]; then
     ok "sees the $tile tile"
+    { valid && ! cutout; } || cutout_seen=1
     A exec-out screencap -p > "$OUT/icons-screen.png"
     s=$(dp 44)
     magick "$OUT/icons-screen.png" -crop "${s}x${s}+$(( (x1 + x2 - s) / 2 ))+$((y1 + $(dp 10)))" +repage "$OUT/icons-tile-$tile.png"
     sums="$sums$(magick "$OUT/icons-tile-$tile.png" -format %# info:)"$'\n'
   else ko "no $tile tile"; fi
 done
+[ $cutout_seen = 0 ] && ok "Icon style: no Cutout tile" || ko "a Cutout tile is still offered (or a screen was not read)"
 n=$(printf %s "$sums" | sort -u | grep -c .)
 [ "$n" = 6 ] && ok "Original, Line, Bold, Sharp, Duotone, Hollow tiles all differ" || ko "$n different tiles of 6"
 tile="$OUT/icons-tile-Linea.png"
@@ -63,7 +65,7 @@ if read -r gx gy gw gh <<<"$(box "$tile" "#FFFFFF")" && [ -n "$gx" ] && read -r 
   near "$long" "$((qw * 26 / 48))" 3 && ok "glyph's longer side 26/48 of the plate ($gw x $gh on $qw)" \
     || ko "glyph $gw x $gh on a $qw plate, expected a longer side of $((qw * 26 / 48))"
 else ko "Line tile: no glyph or plate found"; fi
-nofill && ! exact "Colore" && ok "Original: no Fill, no Colour row on screen" || ko "Original shows Fill or Colour" # the rule: IconLookTest; this is the rendering
+nofill && noexact "Colore" && ok "Original: no Fill, no Colour row on screen" || ko "Original shows Fill or Colour" # the rule: IconLookTest; this is the rendering
 htile "${S}Marcato" "$row" && tapd "${S}Marcato" # the tile loop left the row scrolled to its end
 wait_until 5 stored icon_glyph bold && ok "the Bold tile saves icon_glyph = bold" || ko "Bold saved nothing"
 tapd "${P}Nessuna piastra" "${P}Cerchio"
@@ -75,8 +77,9 @@ xy=$(reach "${S}Marcato") && htile "${S}Puntini (minimal)" "${xy#* }" && read -r
   && A shell input tap "$px" "$py"
 wait_until 5 stored icon_glyph dot || ko "Dots saved nothing"
 reach "${S}Puntini (minimal)" >/dev/null
-! screen | grep -qiE 'text="[^"]*(Cutout|Ritaglio|Colorata|Monocromatica|Tinted|Monochrome)' \
-  && ok "no Cutout, Tinted or Monochrome anywhere" || ko "an old icon style is still offered"
+old_names() { screen | grep -qiE 'text="[^"]*(Cutout|Ritaglio|Colorata|Monocromatica|Tinted|Monochrome)'; }
+for _ in 1 2 3 4; do A shell input swipe 540 700 540 2000 200; done # from the top of the page down to its end: every screen of it is read
+scroll_find old_names; [ $? = 1 ] && ok "no Cutout, Tinted or Monochrome anywhere on the page" || ko "an old icon style is still offered (or the page's end was never reached)"
 
 step "An old-style (not adaptive) icon stays as it is with Original and a shape"
 icons_fixture

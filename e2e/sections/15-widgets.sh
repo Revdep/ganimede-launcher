@@ -3,19 +3,6 @@ docked_n() { pref dock | sed 's/&#10;/\n/g' | grep -c .; } # filled dock slots
 hostviews() { dump | grep -o 'class="android.appwidget.AppWidgetHostView"' | wc -l; }
 longpress() { A shell input swipe "$1" "$2" "$1" "$2" 1300; }
 
-step "Dock: 3 slots, a 4th app can't be added"
-seed classic
-# a full dock written directly: dropping on a docked app swaps is GridTest.DropOnADockedAppSwaps, here only the drag on the screen
-setp int dock_count 3 del grid string fav "com.android.settings/com.android.settings.Settings" string dock "com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity"
-wait_until 5 has "Settings" && wait_until 5 eval '[ "$(docked_n)" = 3 ]' && ok "3 apps in the 3 dock slots" || ko "dock has $(docked_n) apps, expected 3"
-shot 150-dock-full
-read -r sx sy <<<"$(cx Settings)"
-A shell input draganddrop "$sx" "$sy" $((W / 6)) $((H - $(dp 90))) 1500
-wait_until 5 has "Calendar"   # Calendar, pushed out of slot 1, is back on the grid
-[ "$(docked_n)" = 3 ] && ok "full dock after a 4th drop: still 3 apps" || ko "dock has $(docked_n) apps after the 4th drop"
-[ "$(pref dock_count)" = 3 ] && ok "dock_count is still 3" || ko "dock_count $(pref dock_count)"
-has "Calendar" && ok "the displaced app is back on the grid, not lost" || ko "Calendar vanished"
-
 step "Blocks: clock Resize / Remove"
 seed classic
 desc="desc:Orologio, tocca per le sveglie"

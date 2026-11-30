@@ -37,10 +37,10 @@ if [ -n "$(find "$HERE/../src/main" "$HERE/../build.gradle" -newer "$APK" -type 
 case "${picked[*]}" in *-wizard.sh*) ;; *) A install -r "$APK" >/dev/null || { echo "install failed" >&2; exit 1; };; esac
 
 for f in "${picked[@]}"; do
-  CUR=$(basename "$f" .sh); t=$SECONDS; before=$((PASS + FAIL + SKIPS))
+  CUR=$(basename "$f" .sh); t=$SECONDS; _checks_before=$((PASS + FAIL + SKIPS)) # a name no section uses (15-widgets has its own $before)
   if ! bash -n "$f"; then ko "$CUR: syntax error"; elif [ -n "${STEP:-}" ]; then . <(STEP=$STEP awk -f "$HERE/steps.awk" "$f"); else . "$f"; fi
   step_time
-  [ $((PASS + FAIL + SKIPS)) -gt $before ] || ko "$CUR: ran no check (nor a skip)"
+  [ $((PASS + FAIL + SKIPS)) -gt $_checks_before ] || ko "$CUR: ran no check (nor a skip)"
   system_check # before the crash check: a restart's DeadSystemException lines are no crash of Ganimede's (system_check clears them)
   if A logcat -d -b crash | grep -q "org.ganimede.launcher"; then ko "$CUR: the app crashed"; A logcat -d -b crash | grep -A5 "org.ganimede" | head -20; A logcat -b crash -c; fi
   echo "  [$CUR: $((SECONDS - t)) s]"; mkdir -p "${TIMES%/*}"
@@ -49,5 +49,6 @@ for f in "${picked[@]}"; do
   ( flock 8; echo "${CUR#*-} $((SECONDS - t))" >> "$TIMES"; tail -n 200 "$TIMES" > "$TIMES.$$.tmp" && mv "$TIMES.$$.tmp" "$TIMES" ) 8>"$TIMES.lock"; CUR=
 done
 
+FAIL=$(fails)
 echo; echo "Result: $PASS passed, $FAIL failed. Screenshots in $OUT"
 [ $FAIL -eq 0 ]

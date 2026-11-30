@@ -8,12 +8,28 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The classic home's fixed cells: index page * per + row * cols + col → entry ("component", "f:folder",
  * "s:shortcut"), with per = rows * cols cells on each page. A missing or empty value is an empty cell.
  */
 public final class Grid {
+    /** The cell index of a page, row and column (the one place this arithmetic lives). */
+    public static int index(int page, int row, int col, int cols, int rows) { return page * rows * cols + row * cols + col; }
+
+    /** The inverse of {@link #index}: {page, column, row}. */
+    public static int[] cell(int index, int cols, int rows) {
+        int onPage = index % (cols * rows);
+        return new int[]{index / (cols * rows), onPage % cols, onPage / cols};
+    }
+
+    /** Where cell `i` of `n` starts along a side `size` px long (the end of cell i - 1): the cells fill the side with no gap. */
+    public static int edge(int size, int i, int n) { return size * i / n; }
+
+    /** What a drop finds in the saved cell: the entry only while it still exists; a deleted folder's key left there is an empty spot. */
+    public static String occupant(String saved, Predicate<String> exists) { return !saved.isEmpty() && exists.test(saved) ? saved : ""; }
+
     /** First empty cell from `from` to before `to` that no block covers (reserved), or -1 when they're all taken. */
     public static int firstEmpty(Map<Integer, String> cells, Collection<Integer> reserved, int from, int to) {
         for (int i = from; i < to; i++) if (!reserved.contains(i) && empty(cells, i)) return i;

@@ -9,15 +9,15 @@ perm_settings() {
 }
 NP="Anteprima delle notifiche sotto i preferiti"
 
-step "Notification preview: asking for access explains the restricted setting first"
+# One flow, one step: the dialog opened by the first tap is what the next checks read (a rotation, then Cancel).
+step "Notification preview: asking for access explains the restricted setting first; steps, rotation, Cancel"
 perm_settings "Notifiche e benessere"
 see "$NP" && tap "$NP"
 wait_until 5 shows "Consenti impostazioni con restrizioni" && ok "the explanation mentions “Consenti impostazioni con restrizioni”" || ko "no explanation of restricted settings when turning on the preview"
 
-step "Notification preview: the explanation gives numbered steps ending in App info"
 shows "1\." "Info app" && ok "the explanation lists steps (“1.” … “Info app”)" || ko "the explanation has no numbered steps (“1.” … “Info app”)"
 
-step "Notification preview: a rotation with the explanation open keeps the switch on and the explanation (issue 063)"
+# a rotation with the explanation open keeps the switch on and the explanation (issue 063)
 A shell settings put system accelerometer_rotation 0; A shell settings put system user_rotation 1
 wait_until 8 turned || ko "the screen did not turn"
 wait_until 5 shows "Consenti impostazioni con restrizioni" && ok "the explanation is back after the rotation" || ko "the explanation vanished on rotation"
@@ -26,7 +26,7 @@ A shell settings put system user_rotation 0; A shell settings put system acceler
 upright() { screen | grep -q '<hierarchy[^>]*rotation="0"'; }; wait_until 8 upright
 wait_until 5 shows "Consenti impostazioni con restrizioni" || ko "the explanation vanished on turning back"
 
-step "Notification preview: Cancel leaves the switch off and the pref false"
+# Cancel leaves the switch off and the pref false
 tap "Annulla"; wait_until 5 noshows "Consenti impostazioni con restrizioni"
 pref_lacks notif_preview '^true$' && ok "Cancel: notif_preview is not true" || ko "Cancel left notif_preview = true (or prefs unreadable)"
 unchecked() { # the Switch on the preview row (same height as its label) is off; other switches on the page do not count
@@ -67,8 +67,7 @@ pref_lacks quick_lock '^true$' && ok "Cancel: quick_lock is not true" || ko "Can
 
 step "Permission: closing the system dialog with Back is not a refusal, so the next tap asks again (no App info)"
 A shell pm revoke $PK android.permission.READ_CONTACTS; A shell pm clear-permission-flags $PK android.permission.READ_CONTACTS user-set user-fixed
-setp del asked:android.permission.READ_CONTACTS
-nonotif; seed classic
+nonotif; seed classic del asked:android.permission.READ_CONTACTS
 pg_settings
 A shell input swipe 150 2120 150 600 300 # one long scroll: the Privacy row is near the end of the list
 tapn "Privacy e permessi" 6

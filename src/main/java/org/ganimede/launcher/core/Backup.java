@@ -17,24 +17,25 @@ public final class Backup {
     private static final Map<String, String> TYPES = new HashMap<>();
 
     static {
-        int[][] r = {{3, 8}, {2, 10}, {0, 8}, {2, 8}, {Bricks.ICON_MIN, Bricks.ICON_MAX}, {60, 150}, {1, Paging.MAX_PAGES}, {16, 160}, {16, 160}, {8, 40}, {25, 300}, {20, 300},
-                {0, 2000}, {5, 100}, {0, 95}, {0, 95}, {0, 100}, {-20, 40}, {-160, 160}, {4, 240}, {4, 240}, {4, 240}, {4, 420},
-                {4, 80}, {4, 80}, {4, 200}, {4, 200}, {0, 32}};
+        int[][] r = {{3, 8}, {2, 10}, {0, 8}, {2, 8}, {Bricks.ICON_MIN, Bricks.ICON_MAX}, {60, 150}, {1, Paging.MAX_PAGES}, {25, 300},
+                {5, 100}, {0, 95}, {0, 95}, {0, 100}, {4, 420}, {4, 80}, {4, 80}, {4, 200}, {4, 200}, {0, 32}};
         String[] k = {"grid_cols", "grid_rows", "dock_count", "drawer_cols", "drawer_icon", "drawer_label_scale",
-                "grid_pages", "grid_icon", "icon_size", "alpha_size",
-                "label_scale", "list_clock_size", "list_widget_h", "list_apps_h",
-                "dim", "dim_home", "dock_alpha", "alpha_offset", "alpha_y", "clock_offset", "line_offset", "apps_offset", "home_bottom",
+                "grid_pages", "label_scale", "list_apps_h",
+                "dim", "dim_home", "dock_alpha", "home_bottom",
                 "classic_pad_l", "classic_pad_r", "classic_pad_t", "classic_pad_b", "fav_gap"};
         for (int i = 0; i < k.length; i++) RANGES.put(k[i], r[i]);
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
         RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
-        // The parts moved in Settings (Position): as far as its arrows and the preview let them go.
-        for (String part : new String[]{"classic_grid", "classic_dock", "list_widget"})
-            RANGES.put(part + "_x", new int[]{-400, 400});
-        for (String part : new String[]{"classic_grid", "classic_dock", "list_clock", "list_line",
-                "list_widget", "list_apps"})
-            RANGES.put(part + "_y", new int[]{-600, 600});
+        // What Settings moves and sizes (Position): exactly as far as its arrows, preview and sliders let it go.
+        for (boolean classic : new boolean[]{false, true}) {
+            for (Bricks.Spec s : Bricks.of(classic)) {
+                RANGES.put(s.kx(), new int[]{Math.min(s.xmin(), 4), s.xmax()}); // an old apps_offset below the gesture strip is lifted by Bricks.effective
+                RANGES.put(s.ky(), new int[]{-s.ymax(), s.ymax()});
+                if (s.ksize() != null) RANGES.put(s.ksize(), new int[]{s.smin(), s.smax()});
+            }
+            RANGES.put(IconLook.sizeKey(classic), new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
+        }
         String[] t = {
             "fav", "s", "dock", "s", "drawer", "b", "widget_below", "b", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
             "clock_style", "s", "clock24", "b", "font", "s", "text_color", "s", "accent", "i", "icon_shape", "s", "themed_shape", "s",

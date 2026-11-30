@@ -11,7 +11,7 @@ import android.graphics.RectF;
  */
 final class Brick {
     /** Picked when no brick is: the controls for the screen as a whole. */
-    static final String SCREEN = "screen";
+    static final String SCREEN = Bricks.SCREEN;
     final Bricks.Spec spec;
     final String id, title, kx, ky, ksize, unit;
     final int xdef, smin, smax, sdef, sstep;

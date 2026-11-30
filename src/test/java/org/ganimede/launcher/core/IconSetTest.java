@@ -294,6 +294,12 @@ public class IconSetTest {
     public static void testTruncatedSetIsRefused() throws IOException {
         byte[] whole = Files.readAllBytes(Path.of("src/test/resources/icons/icons-fixture.bin"));
         for (int n = 0; n < whole.length; n++) rejectsOrReads(Arrays.copyOf(whole, n), "cut to " + n + " bytes");
+        for (int n : new int[]{0, whole.length / 2}) {
+            byte[] cut = Arrays.copyOf(whole, n);
+            boolean refused = false;
+            try { readAll(IconSet.of(cut)); } catch (IllegalArgumentException e) { refused = true; }
+            yes(refused, "a set cut to " + n + " bytes is refused, not half read");
+        }
     }
 
     public static void testFlippedByteIsRefusedOrRead() throws IOException {

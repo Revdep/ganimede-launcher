@@ -11,6 +11,7 @@ import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
 import android.graphics.drawable.Drawable;
 
+import org.ganimede.launcher.core.AppList;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.LimitedInputStream;
 import org.xmlpull.v1.XmlPullParser;
@@ -226,7 +227,7 @@ final class IconPacks {
 
     /** What {@link Apps#resolveIcon} depends on besides the picked icon: the settings, and whether the pack and the built-in set were read yet. */
     static String resolveStamp(SharedPreferences p) {
-        return loadKey(p) + "|" + loadedPack + "|" + (builtin != null);
+        return AppList.stamp(loadKey(p), loadedPack, builtin != null, packRevision.get());
     }
 
     /** What Apps.load was last run for: a change of either makes the home read its apps again. */

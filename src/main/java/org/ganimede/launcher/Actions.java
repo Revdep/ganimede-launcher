@@ -23,6 +23,7 @@ import android.os.UserManager;
 import android.provider.AlarmClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.widget.Toast;
 
@@ -189,13 +190,16 @@ final class Actions {
             main.postDelayed(() -> { if (torch.timedOut(id)) switchTorch(app, cm, id, torch.target(id)); }, 500);
             return;
         }
+        Log.i("Ganimede", "torch unavailable: no flash"); // the e2e suite reads the torch lines (11-gestures)
         Ui.toast(c, T.t(c, "This phone has no flashlight"), Toast.LENGTH_SHORT);
     }
 
     private static void switchTorch(Context c, CameraManager cm, String id, boolean on) {
         try {
             cm.setTorchMode(id, on);
+            Log.i("Ganimede", "torch on=" + on);
         } catch (android.hardware.camera2.CameraAccessException | IllegalArgumentException busy) {
+            Log.i("Ganimede", "torch unavailable: " + busy.getClass().getSimpleName());
             Ui.cantOpen(c);
         }
     }

@@ -142,8 +142,8 @@ final class Apps {
     private final LauncherApps launcherApps;
     private final Handler ui;
     private List<Item> all = List.of();
-    /** What the home was last built from, as {@link AppList#row}s. */
-    private List<String> rows = List.of();
+    /** What the home was last built from, as {@link AppList#row}s; null until the first load, which always reports done. */
+    private List<String> rows;
     /** The {@link IconPacks#loadKey} of the latest load started: kept in memory, as every new process loads in onCreate anyway. */
     private String loadedFor;
     private Map<String, Item> byKey = Map.of(), byPkg = Map.of(), byGroup = Map.of();

@@ -12,6 +12,13 @@ public class SafeTest {
         eq("", Safe.printable(null, 8), "nothing");
     }
 
+    public static void testALogLineOfARefusedActivityNamesTheCauseNotTheDataUri() {
+        Throwable e = new IllegalStateException("Unable to find a handler for Intent { act=android.intent.action.VIEW dat=content://com.android.calendar/time/1760000000000 }");
+        String line = Safe.startFailure("android.intent.action.VIEW", null, e);
+        eq("Could not start android.intent.action.VIEW null: java.lang.IllegalStateException", line, "action, component, exception class");
+        yes(!line.contains("content://") && !line.contains("calendar"), "no data URI in the log");
+    }
+
     public static void testPrintableWithNoRoomIsEmpty() {
         eq("", Safe.printable("abc", 0), "max 0");
         eq("", Safe.printable("abc", -1), "negative max");

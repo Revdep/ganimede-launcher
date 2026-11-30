@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.IconLook;
+import org.ganimede.launcher.core.Safe;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -190,7 +191,7 @@ final class Ui {
             c.startActivity(i);
         } catch (RuntimeException e) {
             // not the exception itself: its message holds the whole Intent, data URI included
-            Log.w("Ganimede", "Could not start " + i.getAction() + " " + i.getComponent() + ": " + e.getClass().getName());
+            Log.w("Ganimede", Safe.startFailure(i.getAction(), i.getComponent(), e));
             cantOpen(c);
         }
     }

@@ -21,7 +21,20 @@ check 'sed +(-[a-zA-Z]*i|--in-place)' 'use edit_prefs (lib.sh), or comment guard
 check 'sleep[^;&|]*[;&] *(hasnt|noshows|! *has)' 'wait for a positive signal, then check the negative (wait_until)'
 check "pref[^|]*\\| *grep +-q[^;]*&& *ko|bpref [a-z_]+ *&& *ko|shared_prefs.*grep.*&& *ko" 'use pref_lacks/set_lacks (lib.sh): an empty prefs file passes a negative check'
 check '(has|hasd|shows|exact) +"[^"]*"[^;]*&& *ko' 'use hasnt/nod: a negative check on a dump that failed to load passes'
+# Equivalent forms of the same trap. rule regex message bad good: the regex must catch `bad` and let `good` through, so a rule
+# that stops matching (a typo, a changed helper) fails here and not silently.
+rule() {
+  grep -qE -- "$1" <<<"$3" || { echo "e2e guard: the rule '$2' misses its own bad example: $3" >&2; bad=1; }
+  ! grep -qE -- "$1" <<<"$4" || { echo "e2e guard: the rule '$2' flags its own good example: $4" >&2; bad=1; }
+  check "$1" "$2"
+}
+rule '(^|[^a-z_])! *(has|hasd|exact|shows|screen)([^a-z_]|$)' 'a bare negation passes on a dump that failed to load: use hasnt/nod/noexact (lib.sh)' \
+  'valid && ! exact "Colore" && ok' 'hasnt "Colore" && ok'
+rule '&& *\{ *ko' 'braces around ko do not make a negative check safe: use hasnt/nod' \
+  'has "Zz" && { ko "x"; return; }' 'has "Zz" || { ko "x"; return; }'
+rule '(\[ -z "\$\(b?pref [^)]*\)" \]|\[ "\$\((b?pref|grep -c)[^)]*\)" = 0 \]) *&& *\{? *ko|! *b?pref ' 'an empty or zero read of the prefs passes a negative check: use pref_lacks/set_lacks (lib.sh)' \
+  '[ "$(pref folder:x)" = 0 ] && ko "x"' '[ "$(pref folder_bg)" = 0 ] && [ "$(pref a)" = 2 ] && ok'
 check '=\$\((bounds|cx|lx|find_desc|reach) [^;]*; *set -- \$[a-z_]+;.*\$[1-9]' 'no bounds is an empty list: under set -u the $1 after it stops the section (run 46150412800); test the value first'
 check "wait_until +[0-9]+ +([^e ]|e[^v ])[^;&|']*\"\\$\\(" 'wrap the check in a function so each try re-reads it'
-bash "$HERE/guard-lib.sh" || bad=1 # lib.sh's helpers under set -u, on made-up data
+bash "$HERE/guard-lib.sh" >/dev/null || bad=1 # lib.sh's helpers under set -u, on made-up data; their own ok/ko/WARN lines would be false FAILs in run.log, its failures go to stderr
 [ $bad = 0 ] || { echo "e2e guard: see e2e/guard.sh" >&2; exit 1; }

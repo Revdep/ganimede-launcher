@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Search;
 
@@ -269,6 +270,7 @@ final class AppList {
         LinearLayout row = new LinearLayout(ui.a);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPaddingRelative(0, ui.dp(9), 0, ui.dp(9));
+        row.setMinimumHeight(ui.dp(Bricks.TARGET));
         int size = layout.iconSize(); // a contact or an action is drawn as big as an app's icon
         TextView g = ui.text(20 * size / 44f, true);
         g.setGravity(Gravity.CENTER);

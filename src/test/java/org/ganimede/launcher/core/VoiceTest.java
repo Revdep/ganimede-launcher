@@ -64,6 +64,14 @@ public class VoiceTest {
         eq("[old, fresh]", Voice.drop(names, started, null, snap, snap + 20).toString(), "no access: still everything");
     }
 
+    public static void testAHungOpenIsGivenUpJustPastTheCutAndStrandsOnlyItsOwnApp() {
+        yes(Voice.GIVE_UP_MS > Voice.COPY_MS && Voice.GIVE_UP_MS < 2 * Voice.COPY_MS, "the queue gives up at about 11 s, not at the open's own 20 s");
+        yes(Voice.mayCopy(Set.of(), "chat"), "nothing stranded: copy");
+        yes(!Voice.mayCopy(Set.of("chat"), "chat"), "the app whose open is still hung gets no other copy");
+        yes(Voice.mayCopy(Set.of("chat"), "other"), "another app's notes are kept meanwhile");
+        yes(!Voice.mayCopy(Set.of("chat", "other"), "third"), "no more than two apps strand a thread at once");
+    }
+
     public static void testSweepDropsASlowCopyStartedBeforeItsSnapshotEvenInTheSameSecond() {
         long snap = 1_000_700; // started 200 ms before the read, the copy ends seconds later: its note was in the snapshot, and gone
         eq("[slow]", Voice.drop(new String[]{"slow"}, new long[]{1_000_500}, Set.of(), snap, snap + 5_000).toString(),

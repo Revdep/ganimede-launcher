@@ -31,8 +31,7 @@ public record FolderLook(int color, int columns, int text) {
      */
     public static int icon(Integer folder, Integer folders, int general) {
         Integer own = folder != null ? folder : folders;
-        int size = own == null ? general : Snap.grid(own, Bricks.STEP);
-        return Math.max(Bricks.ICON_MIN, Math.min(Bricks.ICON_MAX, size));
+        return IconLook.size(own != null ? own : general);
     }
 
     /** Width in dp of a grid cell for an {@code icon} dp icon. */

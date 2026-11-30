@@ -1,22 +1,3 @@
-step "List mode: the alphabet wave and the Back gesture over it"
-seed list
-ax=$((W - $(dp 29))); ay=1500   # middle of the 58 dp letter column, halfway down the letters
-A exec-out screencap -p > "$OUT/wave-rest.png"
-A shell input motionevent DOWN $ax $ay; sleep 0.3; A shell input motionevent MOVE $ax $((ay + 40)); sleep 0.4   # finger held on the letters
-A exec-out screencap -p > "$OUT/wave-held.png"
-A shell input motionevent UP $ax $((ay + 40))
-crop="$(dp 160)x900+$((W - $(dp 160)))+$((ay - 450))"
-diff=$(FUZZ=10% fdiff "$OUT/wave-rest.png" "$OUT/wave-held.png" "$crop")
-[ "${diff:-0}" -gt 2000 ] && ok "holding the letters bends them into the wave ($diff px changed)" || ko "the alphabet wave didn't move (${diff:-0} px changed)"
-wait_until 3 settled
-has "Impostazioni Ganimede" && { ko "a hold on the letters opened the home menu"; A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Impostazioni Ganimede"; } || ok "a hold on the letters stays with the letters"
-A shell input keyevent KEYCODE_HOME   # touching the letters opened the app list: back to the home
-wait_until 5 focus; wait_until 3 settled
-A shell input swipe 540 1900 540 1900 1500
-wait_until 5 has "Impostazioni Ganimede" && ok "a long-press under the favourites opens the home menu" || ko "no home menu to close"
-A shell input swipe $((W - 2)) $ay 640 $ay 250   # the system Back swipe from the alphabet's edge
-wait_until 5 hasnt "Impostazioni Ganimede" && ok "Back from the alphabet's edge closes the menu" || { ko "Back from the alphabet's edge didn't work"; A shell input keyevent KEYCODE_BACK; }
-
 alphabet_at_start() { has "Cerca app" && has Calendar && ! kbd; }
 # The G header's bounds mark the list's position: after a scroll back, uiautomator can miss the rows above it (Calendar).
 # (Its top may differ by a few px: classic's drawer settles a little after the first dump.)
@@ -38,7 +19,7 @@ open_browsing_at_start() {
   # has Calendar is true with the row half off the top: in list mode keep pulling until G stops moving, i.e. the list is at its top
   # (the 29 dp tap lands on a letter, which scrolls the list to it; G0 read mid-list was 123 px above the real top, 28 Nov z-home)
   local prev=x
-  while [ $n -lt 8 ] && { ! has Calendar || { [ "$mode" = list ] && [ "$(gy)" != "$prev" ]; }; }; do
+  while [ $n -lt 8 ] && { ! has Calendar || { [ "$mode" = list ] && [ "$(gy)" != "$prev" ]; }; }; do # guard-ok: loop control, not a check
     prev=$(gy)
     # A drag that stops before the release: a swipe's fling at the list's top closes the list (HomeScreen.onFling), and the
     # confirming pull that sees G no longer move is made at the top (28 Nov, run 46112177069: list closed, shade open).
@@ -49,8 +30,30 @@ open_browsing_at_start() {
   wait_until 10 alphabet_at_start && wait_until 10 settled # G0 is read from here: a list still moving gives a wrong start
 }
 
+
+step "List mode: the alphabet wave and the Back gesture over it"
 seed list
-setp int apps_offset 4
+ax=$((W - $(dp 29))); ay=1500   # middle of the 58 dp letter column, halfway down the letters
+A exec-out screencap -p > "$OUT/wave-rest.png"
+A shell input motionevent DOWN $ax $ay; sleep 0.3; A shell input motionevent MOVE $ax $((ay + 40)); sleep 0.4   # finger held on the letters
+A exec-out screencap -p > "$OUT/wave-held.png"
+A shell input motionevent UP $ax $((ay + 40))
+crop="$(dp 160)x900+$((W - $(dp 160)))+$((ay - 450))"
+diff=$(FUZZ=10% fdiff "$OUT/wave-rest.png" "$OUT/wave-held.png" "$crop")
+[ "${diff:-0}" -gt 2000 ] && ok "holding the letters bends them into the wave ($diff px changed)" || ko "the alphabet wave didn't move (${diff:-0} px changed)"
+wait_until 3 settled
+hasnt "Impostazioni Ganimede" && ok "a hold on the letters stays with the letters" \
+  || { ko "a hold on the letters opened the home menu (or the screen was not read)"; A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Impostazioni Ganimede"; }
+A shell input keyevent KEYCODE_HOME   # touching the letters opened the app list: back to the home
+wait_until 5 focus; wait_until 3 settled
+A shell input swipe 540 1900 540 1900 1500
+wait_until 5 has "Impostazioni Ganimede" && ok "a long-press under the favourites opens the home menu" || ko "no home menu to close"
+A shell input swipe $((W - 2)) $ay 640 $ay 250   # the system Back swipe from the alphabet's edge
+wait_until 5 hasnt "Impostazioni Ganimede" && ok "Back from the alphabet's edge closes the menu" || { ko "Back from the alphabet's edge didn't work"; A shell input keyevent KEYCODE_BACK; }
+
+
+step "Old apps_offset 4: a swipe down inside the 32 dp strip scrolls the alphabet"
+seed list int apps_offset 4
 edge=$(dp 20)
 A shell input swipe "$edge" $((H / 2)) "$edge" $((H * 8 / 10)) 500
 wait_until 10 has "Cerca app" && hasnt Calendar \
@@ -59,7 +62,8 @@ wait_until 10 has "Cerca app" && hasnt Calendar \
 
 for mode in list classic; do
   for handed in false true; do
-    seed "$mode"; setp boolean left_handed "$handed"
+    step "Alphabet edges and drag over an icon: $mode, left-handed=$handed"
+    seed "$mode" boolean left_handed "$handed"
     # left-hand use mirrors the List home only: in Classic the alphabet and the gestures stay where the right hand has them
     mirrored=false; [ "$mode" = list ] && [ "$handed" = true ] && mirrored=true
     if ! open_browsing_at_start "$mode" "$mirrored"; then
@@ -93,4 +97,3 @@ for mode in list classic; do
       || ko "$mode, left-handed=$handed: the opposite $side edge didn't scroll the alphabet"
   done
 done
-setp del left_handed

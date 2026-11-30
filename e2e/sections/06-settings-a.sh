@@ -1,15 +1,26 @@
 # Settings, first half (the second is 06-settings-b: arrows, offsets). On a configured app: only the chosen mode's controls; each brick of the home screen is picked by its name
 # under the preview, its position arrows change the preview and the setting, and holding an arrow repeats; in List
 # mode a brick is also dragged in the preview, and Undo takes that back.
+# font_scale S: the system font scale, then the signal of the settings being rebuilt (Android relaunches the activity: the event log
+# counts it) and the screen settling; a scale already set needs none. No pause, no check on the old screen.
+font_scale() {
+  local cur n; cur=$(A shell settings get system font_scale | tr -d '\r'); [ "$cur" = null ] && cur=1.0
+  [ "$cur" = "$1" ] && return 0
+  n=$(A logcat -d -b events | grep -c wm_relaunch)
+  setting system font_scale "$1" || return 1
+  relaunched() { [ "$(A logcat -d -b events | grep -c wm_relaunch)" -gt "$n" ]; }
+  wait_until 10 relaunched && wait_until 5 settled || { ko "font scale $1: the settings were not rebuilt"; return 1; }
+}
+
 step "Settings: only the chosen mode's controls"
 seed classic
 pg_settings
 stap "Personalizza"
 wait_until 5 has "Griglia delle app" && has "Dock" && ok "classic bricks offered by name" || ko "classic bricks missing"
-hasnt "Alfabeto" && ok "no list-only bricks in classic" || ko "list bricks shown in classic"
+# which pills each mode offers is core's (BricksTest.testPillsOfEachMode): here a tap on a pill opens its page
 expect "Sistema icone, widget e orologio"                  # classic bricks are arranged on the home itself
 pill "Temi"
-expect "Temi"; pill "Orologio"; expect "Orologio"; hasnt "Cassetto" && ok "drawer on: no Drawer pill" || ko "Drawer pill shown with the drawer on"
+expect "Temi"; pill "Orologio"; expect "Orologio"
 pill "Temi"; tap "Temi"; see "CARATTERE"                                  # card titles are upper case
 pill "Tutto lo schermo"
 tap "Tutto lo schermo"
@@ -24,21 +35,21 @@ if read -r ux uy <<<"$(cx "desc:Dock: Sposta su")" && [ -n "$ux" ]; then
   moved4() { [ "$(pref classic_dock_y)" = -4 ]; }; wait_until 5 moved4
   [ "$(pref classic_dock_y)" = "-4" ] && ok "the dock's own arrow moves it 4 dp" || ko "dock arrow: classic_dock_y = $(pref classic_dock_y)"
   tap "Annulla"
-  undone() { [ -z "$(pref classic_dock_y)" ]; }
+  undone() { pref_lacks classic_dock_y .; }
   wait_until 5 undone
-  [ -z "$(pref classic_dock_y)" ] && ok "Undo takes the move back" || ko "undo left classic_dock_y = $(pref classic_dock_y)"
+  undone && ok "Undo takes the move back" || ko "undo left classic_dock_y = $(pref classic_dock_y)"
 else ko "dock arrows missing"; fi
 fs=$(A shell settings get system font_scale | tr -d '\r'); [ "$fs" = null ] && fs=1.0
 for s in 1.15 "$fs"; do # Android builds the settings again: the picked brick stays picked
-  setting system font_scale "$s" || continue; sleep 2; wait_until 5 settled
+  font_scale "$s" || continue
   dockarrows() { [ -n "$(cx "desc:Dock: Sposta su")" ]; }; wait_until 5 dockarrows && ok "font scale $s: the Dock stays picked" || ko "font scale $s: the picked Dock was lost"
 done
 # The undo steps outlive the rebuild too (issue 063)
 if read -r ux uy <<<"$(cx "desc:Dock: Sposta su")" && [ -n "$ux" ]; then
   A shell input tap "$ux" "$uy"; wait_until 5 moved4
-  for s in 1.15 "$fs"; do setting system font_scale "$s" || continue; wait_until 5 settled; done
+  for s in 1.15 "$fs"; do font_scale "$s"; done
   wait_until 5 has "Annulla" && tap "Annulla"; wait_until 5 undone
-  [ -z "$(pref classic_dock_y)" ] && ok "Undo still takes the move back after Android rebuilt the settings" || ko "undo lost on a rebuild: classic_dock_y = $(pref classic_dock_y)"
+  undone && ok "Undo still takes the move back after Android rebuilt the settings" || ko "undo lost on a rebuild: classic_dock_y = $(pref classic_dock_y)"
 else ko "dock arrows missing after the rebuild"; fi
 # The Drawer pill is the app pages: the drawer off, every page after the first holds apps. Switch the drawer off here.
 pill "Tutto lo schermo"; tap "Tutto lo schermo"; see "Attiva cassetto app" && tap "Attiva cassetto app"
@@ -75,7 +86,7 @@ drawericon() { [ -n "$(pref drawer_icon)" ]; }; wait_until 5 drawericon
 see "Nomi delle app nel cassetto" && tap "Nomi delle app nel cassetto"
 wait_until 5 bpref drawer_labels false && ok "the drawer names switch is saved" || ko "the drawer names switch saved nothing"
 tap "Annulla"
-nolabels() { ! bpref drawer_labels false; }
+nolabels() { pref_lacks drawer_labels false; }
 wait_until 5 nolabels && ok "Undo takes the drawer names switch back" || ko "undo left drawer_labels false"
 # its effect on the real pages: bigger icons on the app pages, the home page as it was
 setp int drawer_icon 72
@@ -91,10 +102,4 @@ seed list
 A shell input swipe 540 1500 540 1500 1500; tap "Impostazioni Ganimede"; tap "Personalizza"
 wait_until 5 has "Orologio" && has "Data e meteo" && ok "List: clock and line have their own bricks" || ko "List clock or line brick missing"
 pill "Temi"
-expect "Temi"; hasnt "Cassetto" && ok "List: no Drawer pill" || ko "List shows a Drawer pill"
-
-step "Settings: a stored value no tile matches marks no tile"
-seed classic int dim_home 50 # 50 %: between the named dims
-pg_settings
-stap "Personalizza"; tap "Tutto lo schermo"; see "✓ Medio"     # dim behind the list: 60, its default
-hasnt "✓ Spento" && ok "dim_home 50: no tile marked" || ko "dim_home 50 marked “Spento”"
+expect "Temi"   # the pill opens its page (which pills List offers: BricksTest.testPillsOfEachMode)

@@ -70,6 +70,18 @@ public class TranslationsTest {
         return out;
     }
 
+    /** The licence asks for the credit: About names Arcticons, the licence, its URI and what was done, in English and in Italian. */
+    public static void testAboutCreditsArcticonsUnderItsLicenceInBothLanguages() throws IOException {
+        credit("SettingsPages.java", "Built-in icons: Arcticons", "converted and algorithmically restyled");
+        credit("ItSettings.java", "Icone integrate: Arcticons", "convertite e ridisegnate in modo algoritmico");
+    }
+
+    private static void credit(String file, String start, String done) throws IOException {
+        String line = read(MAIN.resolve(file)).lines().filter(l -> l.contains(start)).findFirst().orElse("");
+        for (String part : new String[]{"CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", done})
+            yes(line.contains(part), file + ": the Arcticons credit lacks \"" + part + "\"");
+    }
+
     /** Names Android shows in its own screens (Accessibility, Recents): the product name, or a translated string. */
     public static void testManifestLabelsAreTranslated() throws IOException {
         String manifest = read(Path.of("src/main/AndroidManifest.xml"));
@@ -100,5 +112,21 @@ public class TranslationsTest {
         missing.addAll(branches());
         missing.removeAll(have);
         eq(Set.of(), missing, "English texts without an Italian entry");
+    }
+
+    /** Texts the sources pass through a variable (a name table, a title field), which the literal scan cannot see. */
+    public static void testEveryTextHeldInATableHasItalian() throws IOException {
+        Set<String> have = scan(KEY, "T.java", "ItSettings.java"), held = new TreeSet<>(), missing = new TreeSet<>();
+        for (String[] names : new String[][]{Fonts.NAMES, IconLook.GLYPH_NAMES, IconLook.CONTAINER_NAMES, IconLook.FILL_NAMES,
+                IconLook.COLOR_NAMES, Wx.TXT}) held.addAll(java.util.Arrays.asList(names));
+        for (boolean classic : new boolean[]{false, true}) for (Bricks.Spec b : Bricks.of(classic)) held.add(b.title());
+        for (Object[] preset : Preferences.PRESETS) { held.add((String) preset[0]); held.add((String) preset[1]); }
+        yes(held.size() > 40, "the tables were read");
+        for (String h : held) if (!have.contains(h)) missing.add(h);
+        eq(Set.of(), missing, "table texts without an Italian entry");
+    }
+
+    public static void testTheScansFoundTheTextsTheyAreMeantToCheck() throws IOException {
+        yes(scan(USED).size() > 200, "the literal scan found the texts used by the screens");
     }
 }

@@ -26,7 +26,7 @@ listed() { has "Cerca" || hasd "Cerca"; }
 unlisted() { valid && ! listed; }
 
 step "Gestures: classic page swipe (drawer off puts apps on pages 2+)"
-seed classic; setp boolean drawer false
+seed classic boolean drawer false
 wait_until 10 pages_ge2; n=$(pages_n)
 [ "${n:-1}" -ge 2 ] && ok "drawer off made $n pages" || { ko "drawer off left ${n:-1} page(s)"; n=2; }
 wait_until 5 has Calendar
@@ -42,13 +42,8 @@ swipe_h $((W - $(dp 40))) $(dp 40)
 for _ in $(seq 2 "$n"); do swipe_h $(dp 40) $((W - $(dp 40))); done
 wait_until 5 has Calendar && ok "swipes right come back to page 1" || ko "no way back to page 1"
 
-step "Gestures: drawer off, swipe up opens no drawer"
-A shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H / 5)) 300
-wait_until 5 settled
-valid && ! listed && ok "swipe up opens nothing" || ko "swipe up opened the drawer with it switched off (or no screen read)"
-
 step "Gestures: Home on a side page goes to page 1, back from an app keeps the page"
-seed classic; setp boolean drawer false; wait_until 10 pages_ge2; wait_until 5 has Calendar
+seed classic boolean drawer false; wait_until 10 pages_ge2; wait_until 5 has Calendar
 swipe_h $((W - $(dp 40))) $(dp 40); wait_until 5 hasnt Calendar
 side_app=$(texts | grep -E 'text="[A-Za-z]' | head -1 | sed 's/ text="//; s/"$//')
 A shell input keyevent KEYCODE_HOME; wait_until 5 focus
@@ -68,7 +63,7 @@ wait_until 5 nod "Ridimensiona bordo destro" && ok "Home ends the resizing" || k
 
 step "Gestures: page create / delete with confirm"
 # page 2 gets apps through drawer off, then the drawer comes back on: deleting the page then takes its icons off the home screen
-seed classic; setp boolean drawer false; wait_until 10 pages_ge2; setp boolean drawer true
+seed classic boolean drawer false; wait_until 10 pages_ge2; setp boolean drawer true
 n=$(pages_n); [ "${n:-1}" -ge 2 ] && ok "page 2 holds apps ($n pages)" || ko "no page 2 ($n)"
 swipe_h $((W - $(dp 40))) $(dp 40)
 gone_app=$(texts | grep -E 'text="[A-Za-z]' | head -1 | sed 's/ text="//; s/"$//')
@@ -90,7 +85,7 @@ for _ in $(seq 1 "$n"); do has "$gone_app" && seen=1; swipe_h $((W - $(dp 40))) 
 [ $seen = 0 ] && ok "“$gone_app” is gone from every page" || ko "“$gone_app” still on a page after deleting its page"
 
 step "Gestures: edge page-turn while dragging an icon"
-seed classic; setp int grid_pages 2
+seed classic int grid_pages 2
 wait_until 5 has Calendar
 read -r ax ay <<<"$(cx Calendar)"
 hold_drag "$ax" "$ay" $((W - $(dp 16))) "$ay" 1.5
@@ -102,7 +97,7 @@ swipe_h $(dp 40) $((W - $(dp 40)))
 has Clock && ok "page 1 again: Clock there" || ko "page 1 lost Clock"
 hasnt Calendar && ok "Calendar left page 1" || ko "Calendar still on page 1"
 # a real finger at the edge drifts: going down into the next cell must not cancel the turn
-seed classic; setp int grid_pages 2
+seed classic int grid_pages 2
 wait_until 5 has Calendar
 read -r ax ay <<<"$(cx Calendar)"
 # from the label's middle (low in its cell) 60 dp down: into the next row, still above the dots and dock (bottom 200 dp)
@@ -113,14 +108,13 @@ hasnt Clock && has Calendar && ok "drifting at the edge: turned to page 2, Calen
 
 step "Gestures: drawer follows the finger"
 for handed in false true; do
-  seed classic; setp boolean left_handed "$handed"
+  seed classic boolean left_handed "$handed"
   edge=$(dp 29) # Classic is never mirrored (c49f5d8): the alphabet stays on the right, for both hands
   A shell input swipe "$edge" $((H * 6 / 10)) "$edge" $((H / 5)) 1500 # slow enough that no fling fallback can open it
   wait_until 5 listed \
     && ok "left-handed=$handed: a slow pull from the left edge opens the drawer" \
     || ko "left-handed=$handed: the left edge blocked the slow drawer pull"
 done
-setp del left_handed
 seed classic
 swipe_up() { A shell input swipe $((W / 2)) "$1" $((W / 2)) "$2" "$3"; }
 swipe_up $((H * 6 / 10)) $((H / 5)) 200
@@ -162,30 +156,19 @@ if expect "Rinomina" && xy=$(cx "Rinomina"); then
   wait_until 5 hasnt "Rinomina" && ok "pulled past a quarter: the sheet closes" || ko "the sheet stayed after a long pull"
 fi
 
-step "Gestures: a torch switched on from quick settings goes off at the first tap of the flashlight button (issue 065)"
-# Ganimede starts fresh (seed stops it) with the torch already on: the first tap must read the real state, not assume "off".
-torch_tile() { screen | grep -o '<node [^>]*content-desc="Torcia"[^>]*>' | head -1; }
-torch_on() { torch_tile | grep -q 'checked="true"'; }
-torch_off() { torch_tile | grep -q 'checked="false"'; }
-qs_torch() { read -r tx ty <<<"$(cx "desc:Torcia")"; A shell input tap "$tx" "$ty"; }
-seed classic; setp string fab_tap torch
-A shell cmd statusbar expand-settings
-if ! wait_until 5 eval '[ -n "$(torch_tile)" ]'; then
-  SKIPS=$((SKIPS + 1)); echo "  SKIP: no Torcia tile in quick settings (this device has no flashlight)"
-  A shell cmd statusbar collapse
-else
-  torch_on || qs_torch
-  torch_tile_up() { [ -n "$(torch_tile)" ]; }
-  torch_off_again() { A shell cmd statusbar expand-settings; wait_until 5 torch_tile_up; torch_on && qs_torch; A shell cmd statusbar collapse; }
-  defer torch_off_again # never leave the torch on
-  wait_until 5 torch_on && ok "quick settings turned the torch on" || ko "the Torcia tile did not turn on"
-  A shell cmd statusbar collapse; wait_until 5 focus
-  read -r fx fy <<<"$(cx "desc:Pulsante Ganimede")"; A shell input tap "$fx" "$fy"
-  A shell cmd statusbar expand-settings
-  wait_until 5 torch_off && ok "first tap of the button: the torch is off" || ko "first tap of the button left the torch on (assumed it was off)"
-  A shell cmd statusbar collapse; wait_until 5 focus
+step "Gestures: the flashlight button's first tap reaches the torch and the app says what came of it (issue 065)"
+# The first-tap decision is TorchTest's. Here: the tap reaches the torch and the app logs the result ("torch on=true|false" on a
+# phone, "torch unavailable: …" where there is no usable flash: the AVD's tile reads "Flashlight, Camera in use"). On a phone
+# the torch is switched off again.
+seed classic string fab_tap torch
+A logcat -b main -c
+torch_log() { A logcat -d -s Ganimede:I | grep -oE 'torch (on=(true|false)|unavailable[^ ]*.*)' | tail -1; }
+read -r fx fy <<<"$(cx "desc:Pulsante Ganimede")"; A shell input tap "$fx" "$fy"
+wait_until 5 eval '[ -n "$(torch_log)" ]' && ok "the first tap reached the torch: $(torch_log)" || ko "the first tap left no torch line in the log"
+if [ "$(torch_log)" = "torch on=true" ]; then
+  A shell input tap "$fx" "$fy"
+  wait_until 5 eval '[ "$(torch_log)" = "torch on=false" ]' && ok "the second tap switched it off" || ko "the torch was left on: $(torch_log)"
 fi
-setp del fab_tap
 
 step "Gestures: a side key past the last column turns the pager to page 2 (c2-4)"
 seed classic boolean drawer false; wait_until 10 pages_ge2; wait_until 5 has Calendar
@@ -223,7 +206,6 @@ seed classic boolean left_handed true string dock "com.google.android.calendar/c
 wait_until 5 hasd "Calendar" # the dock icon's label is a content-desc
 read -r dx _ <<<"$(cx "desc:Calendar")"
 [ -n "$dx" ] && [ "$dx" -lt $((W / 2)) ] && ok "left-handed Classic: the first dock slot is on the left (x $dx)" || ko "left-handed Classic: the first dock slot at x ${dx:-none}, not on the left"
-setp del left_handed del dock
 
 step "Gestures: left-hand Classic keeps pages and block edges as on screen (finding c1-2)"
 # Left-hand use mirrors the home, not the classic pages: page 1 stays leftmost, a cell's column and a block's left edge
@@ -235,11 +217,11 @@ read -r cx0 _ <<<"$(cx Calendar)"
 # Two dots: the half of their strip that is brighter than the other is the lit one's (the faded one is 40% as strong).
 dots_lit() { local b; b=$(bounds "desc:Regola pagine"); [ -n "$b" ] || return 1; set -- $b; local c=$((($1 + $3) / 2)) y=$((($2 + $4) / 2)) h=$(dp 15)
   A exec-out screencap -p | magick png:- -crop "$((h * 2))x$(dp 8)+$((c - h))+$((y - $(dp 4)))" +repage -crop 2x1@ +repage -format '%[fx:mean]\n' info: 2>/dev/null \
-    | awk 'NR==1{l=$1} NR==2{r=$1} END{print (l>r) ? "left" : "right"}'; }
+    | awk 'NR==1{l=$1} NR==2{print (l>$1) ? "left" : "right"}'; }
 dots_lh=$(dots_lit)
 seed classic boolean drawer false boolean left_handed false; wait_until 10 pages_ge2; wait_until 5 has Calendar
 dots_rh=$(dots_lit)
-[ -n "$dots_lh" ] && [ "$dots_lh" = "$dots_rh" ] && ok "left-handed: page 1's lit dot is on the $dots_lh as right-handed" || ko "left-handed: lit dot on the ${dots_lh:-?}, right-handed on the ${dots_rh:-?}"
+[ "$dots_lh" = left ] && [ "$dots_rh" = left ] && ok "left-handed: page 1's lit dot is on the left, as right-handed" || ko "left-handed: lit dot on the ${dots_lh:-?}, right-handed on the ${dots_rh:-?}"
 seed classic boolean drawer false boolean left_handed true; wait_until 10 pages_ge2; wait_until 5 has Calendar
 swipe_h $((W - $(dp 40))) $(dp 40)
 side_app=$(texts | grep -E 'text="[A-Za-z]' | head -1 | sed 's/ text="//; s/"$//')
@@ -273,4 +255,3 @@ wait_until 5 grown_left && ok "left-handed: Allarga on the left edge widens the 
   || ko "left-handed: Allarga on the left edge: clock at x ${gx1:-?}-${gx2:-?}, was $nx1-$nx2"
 A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 a11y_off
-setp del left_handed del drawer

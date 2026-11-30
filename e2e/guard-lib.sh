@@ -11,7 +11,7 @@ cat > "$T/bin/adb" <<'FAKE' # only what lib.sh's start and the helpers below ask
 #!/usr/bin/env bash
 [ "$1" = -s ] && shift 2
 # offline: get-state says so (and the device is back after it was asked), every other command fails as adb does
-[ -e "$FAKE_OFFLINE" ] && [ "$*" != get-state ] && { echo "adb: device offline" >&2; exit 1; }
+[ -e "$FAKE_OFFLINE" ] && [ "$*" != get-state ] && exit 1 # quiet: run.sh prints the guard into run.log
 case "$*" in
   "shell false") exit 3 ;;
   "shell getprop sys.boot_completed") echo 1 ;;
@@ -20,11 +20,12 @@ case "$*" in
   "shell settings get "*) echo null ;;
   "exec-out run-as org.ganimede.launcher cat shared_prefs/ganimede.xml") if [ -e "$FAKE_PREFS.cut" ]; then rm -f "$FAKE_PREFS.cut"; head -2 "$FAKE_PREFS"; else cat "$FAKE_PREFS"; fi ;; # .cut: the next read stops before </map>
   "shell dumpsys input_method") echo "mInputShown=true" ;;
+  "exec-out screencap -p") [ -z "${FAKE_PNG:-}" ] || cat "$FAKE_PNG" ;; # no FAKE_PNG: a screenshot that failed
   "shell pidof system_server") echo "${FAKE_SS:-}" ;;
   "shell service check "*) echo "Service $4: found" ;;
   "shell ps -o STIME -p "*) printf 'STIME\n04:30:08\n' ;;
   "get-state") if [ -e "$FAKE_OFFLINE" ]; then rm -f "$FAKE_OFFLINE"; echo offline; else echo device; fi ;;
-  "shell input text "*) printf %s "${4//%s/ }" >> "$FAKE_FIELD" ;;
+  "shell input text "*) if [ -e "$FAKE_FIELD.drop" ]; then rm -f "$FAKE_FIELD.drop"; else printf %s "${4//%s/ }" >> "$FAKE_FIELD"; fi ;; # .drop: the next text is lost
   "shell run-as org.ganimede.launcher sh -c 'mkdir -p shared_prefs && cat > "*) cat > "$FAKE_PREFS" ;; # put_prefs
   "shell cmd notification allow_listener "*) : > "$FAKE_NOTIF.allowed"; [ -e "$FAKE_NOTIF.denied" ] && [ ! -e "$FAKE_NOBIND" ] && : > "$FAKE_NOTIF.bound" ;; # binds only on a fresh grant
   "shell cmd notification disallow_listener "*) rm -f "$FAKE_NOTIF.bound" "$FAKE_NOTIF.allowed"; : > "$FAKE_NOTIF.denied" ;;
@@ -84,6 +85,13 @@ t "typ: empty field holds the text" test "$(field)" = "cal bar"
 typ "zz"
 t "typ: a field with text takes more" test "$(field)" = "cal barzz"
 
+# typ: a text lost once is typed again, and the second try says so (a WARN the CI result counts: a lost key is never silent)
+: > "$FAKE_FIELD"; : > "$FAKE_FIELD.drop"; said=$(typ "lost once")
+t "typ: a lost text is typed again" test "$(field)" = "lost once"
+t "typ: ... and the retry is a WARN" grep -q '^  WARN: typ' <<<"$said"
+: > "$FAKE_FIELD"; said=$(typ "first time")
+t "typ: no WARN when the first try lands" n grep -q WARN <<<"$said"
+
 # typ: a device offline when the text is sent (run 46121849360) is waited for, and the text is not lost
 : > "$FAKE_FIELD"; : > "$FAKE_OFFLINE"; typ "back on"
 t "typ: an offline device is waited for, then the text arrives" test "$(field)" = "back on"
@@ -116,9 +124,14 @@ eval "wait_until() $(declare -f _wait_until_real | tail -n +2)"; eval "start_hom
 
 # notif_on: a grant Android does not act on (the listener stays unbound, run 46130905709) is followed by a fresh one, which binds
 FAIL=0
-t "notif_on: unbound after the first grant, bound after the fresh one" notif_on
+eval "_wait_until_real() $(declare -f wait_until | tail -n +2)"; wait_until() { "${@:2}"; } # the fake binds at once: one try, not 10 s
+said=$(notif_on)
+t "notif_on: the fresh grant is a WARN (a bind Android skipped is never silent)" grep -q '^  WARN: notif_on' <<<"$said"
+A shell cmd notification disallow_listener x; rm -f "$FAKE_NOTIF.denied" # back to never granted
+t "notif_on: unbound after the first grant, bound after the fresh one" notif_on >/dev/null
 t "notif_on: the listener is bound" notif_bound
 t "notif_on: no ko" test "$FAIL" = 0
+eval "wait_until() $(declare -f _wait_until_real | tail -n +2)"
 # a listener that never binds: notif_on says so (one ko) and leaves the access granted, so the steps after it do not run revoked
 : > "$FAKE_NOBIND"; rm -f "$FAKE_NOTIF.bound" "$FAKE_NOTIF.denied" "$FAKE_NOTIF.allowed"; FAIL=0
 eval "_wait_until_real() $(declare -f wait_until | tail -n +2)"; wait_until() { return 1; } # no 2 x 10 s of waiting here
@@ -126,6 +139,40 @@ notif_on
 t "notif_on: a listener that never binds is one ko" test "$FAIL" = 1
 t "notif_on: ... and the access stays granted" test -e "$FAKE_NOTIF.allowed"
 eval "wait_until() $(declare -f _wait_until_real | tail -n +2)"; rm -f "$FAKE_NOBIND"; FAIL=0
+
+# ko in a subshell ($(...), a pipe) raises FAIL there only: the verdict (fails) still counts it, once per failure, a multi-line message included
+rm -f "$OUT/ko.log"; FAIL=0; said=$(ko "one
+two" 2>/dev/null); ko "in the shell" >/dev/null 2>&1
+t "fails: a ko in a subshell does not move FAIL" test "$FAIL" = 1
+t "fails: ... but the verdict counts both kos" test "$(fails)" = 2
+rm -f "$OUT/ko.log"; FAIL=0
+t "fails: no ko, no failure" test "$(fails)" = 0
+
+# near/moved: an empty operand (a node not found) is false and a ko, never an arithmetic error that skips both ok and ko
+r=bad; near "" 5 10 2>/dev/null; r=$? # $(( - 5)) is -5: within 10
+t "near: an empty operand is false" test "$r" = 1
+r=bad; near 5 "" 3 2>/dev/null; r=$?
+t "near: an empty second operand is false" test "$r" = 1
+t "near: within the tolerance" near 10 12 3
+n near 10 14 3; t "near: beyond the tolerance is false" test $? = 0
+FAIL=0; moved "clock" y "" "" 0 >/dev/null 2>&1
+t "moved: an empty position is a ko" test "$FAIL" = 1
+FAIL=0; moved "clock" y 100 108 8 >/dev/null
+t "moved: the expected move is no ko" test "$FAIL" = 0
+FAIL=0
+
+# wall / wall_is / wall_not: a screenshot that failed is no hash (md5 of nothing is d41d8cd9...) and no pass of either check
+r=bad; h=$(wall); r=$?
+t "wall: a failed screenshot is an error" test "$r" != 0
+t "wall: ... with no hash" test -z "$h"
+n wall_not "0123abcd"; t "wall_not: a failed screenshot is not a pass" test $? = 0
+n wall_is "";          t "wall_is: a failed screenshot is not a pass, even against a failed one" test $? = 0
+magick -size 1080x2424 xc:red "$T/screen.png"; export FAKE_PNG="$T/screen.png"
+h=$(wall)
+t "wall: a screenshot gives a hash" test -n "$h" -a "$h" != d41d8cd98f00b204e9800998ecf8427e
+t "wall_is: the same screen" wall_is "$h"
+n wall_not "$h";       t "wall_not: the same screen is false" test $? = 0
+unset FAKE_PNG
 
 # differ: two pictures that differ, two that don't, a missing file ("no", not "differ")
 magick -size 4x4 xc:red "$T/r.png"; magick -size 4x4 xc:blue "$T/b.png"; cp "$T/r.png" "$T/r2.png"

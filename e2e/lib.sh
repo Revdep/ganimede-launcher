@@ -8,7 +8,7 @@ case "$SERIAL" in emulator-*) ;; *) case " ${E2E_DEVICES:-} " in *" $SERIAL "*) 
 ADB=$(command -v adb || echo "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb")
 "$ADB" start-server >/dev/null 2>&1 # before fd 9 exists: a server started by our first adb call would inherit the lock and keep it after the run
 exec 9>"/tmp/ganimede-e2e-$SERIAL.lock"; flock 9
-OUT="$HERE/out/$SERIAL"; mkdir -p "$OUT"; rm -f "$OUT"/fail-* # per device: two runs from one checkout keep apart; fail-N is this run's
+OUT="$HERE/out/$SERIAL"; mkdir -p "$OUT"; rm -f "$OUT"/fail-* "$OUT/ko.log" # per device: two runs from one checkout keep apart; fail-N is this run's
 SCR="$OUT/screen.xml" # the last screen read, a file so that subshells share it
 PK=org.ganimede.launcher
 # Every adb call goes through A. One that can change the screen drops the cached screen read (see `screen`).
@@ -47,13 +47,14 @@ a11y_on() { # enables it; a11y_off (also run on exit) puts the device's own acce
   # acts on (also when it already held the service), and written a second time if no bind follows: the precondition, not
   # the gesture under test.
   wait_until 10 a11y_installed || ko "the package manager lists no ScreenReader service of the fixture"
-  local _
-  for _ in 1 2; do
+  local n
+  for n in 1 2; do
     A logcat -b main -c
     A shell settings delete secure enabled_accessibility_services >/dev/null
     A shell settings put secure enabled_accessibility_services $FIX/.ScreenReader >/dev/null
     A shell settings put secure accessibility_enabled 1 >/dev/null
     wait_until 20 a11y_connected && return 0
+    [ $n = 2 ] || echo "  WARN: a11y_on write 1 not bound (section ${CUR:-?}): the setting written again"
   done
   ko "the fixture's ScreenReader was not bound after two writes of the setting; $(a11y_state)"
 }
@@ -70,11 +71,12 @@ a11y_off() {
 }
 a11y_done() { A logcat -d -s $A11Y_TAG:I | grep -q 'done performed='; }
 a11y() { # a11y list|click|label [regex] [desc]: asks the service to act on the node whose description starts with desc (default the clock) and waits for its answer
-  local _ # the service binds some seconds after the setting (or after the install): no answer means not listening yet, ask again
-  for _ in 1 2 3 4; do
+  local n # the service binds some seconds after the setting (or after the install): no answer means not listening yet, ask again
+  for n in 1 2 3 4; do
     A logcat -b main -c
     A shell am broadcast -a org.ganimede.fixture.A11Y -p $FIX --es desc "'${3:-Orologio}'" --es mode "$1" --es label "'${2:-.}'" >/dev/null # desc and label quoted again for the device shell: a space splits, a | is a pipe
     wait_until 5 a11y_done && return 0
+    [ $n = 4 ] || echo "  WARN: a11y $1 try $n unanswered (section ${CUR:-?}): asked again"
   done
   # never answered: run 46109393420 (folders-b) showed only that no fixture process ever started; this line says why
   ko "the fixture's ScreenReader never answered ($1 ${3:-Orologio}); $(a11y_state)"
@@ -144,13 +146,16 @@ wait_until() {
   local end=$((SECONDS + $1)); shift
   while :; do "$@" && return 0; [ $SECONDS -ge $end ] && return 1; sleep 0.2; rm -f "$SCR"; done # every retry reads the screen again
 }
+# The failures of the run. A ko in a subshell ($(...), a pipe) raises FAIL there only; ko.log, a file, has them all: the verdict is the larger.
+fails() { local n; n=$(grep -c . "$OUT/ko.log" 2>/dev/null); echo $(( ${n:-0} > FAIL ? ${n:-0} : FAIL )); }
+
 # Every step's time, printed when the next one starts (run.sh closes a section's last one): the slow steps show in the log.
 STEP_T=
 step_time() { [ -z "$STEP_T" ] || echo "  (step: $((SECONDS - STEP_T)) s)"; STEP_T=; }
 step() { step_time; echo; echo "== $*"; STEP_T=$SECONDS; }
 ok() { echo "  PASS: $*"; PASS=$((PASS + 1)); }
 ko() { # the screen at the failure, and who is in front and which activity or process went (a stray Camera in front of Settings, run imp/5)
-  echo "  FAIL: $*"; FAIL=$((FAIL + 1)); A exec-out screencap -p > "$OUT/fail-$FAIL.png"
+  echo "  FAIL: $*"; echo "${*//$'\n'/ }" >> "$OUT/ko.log"; FAIL=$((FAIL + 1)); A exec-out screencap -p > "$OUT/fail-$FAIL.png"
   { A shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity|\* Task"
     A logcat -d -b events | grep -E "am_finish_activity|am_proc_died|am_kill|am_anr|wm_task_moved|am_proc_start|am_create_activity" | tail -80
     # when the home last (re)built its apps (a rebuild under a held press loses it) and touches Android dropped (run 46150412800, gestures: no menu, no cause in the log)
@@ -167,6 +172,8 @@ stap() { tapn "$1" 3; } # in a scrolling page: scrolls down up to three times to
 kbd() { A shell dumpsys input_method | grep -q 'mInputShown=true'; } # the keyboard is up
 # Back from a search with text: the first Back hides the keyboard, the second closes the search. The second waits for the keyboard to be
 # gone: sent while it is still going down, the keyboard takes it too and the search stays open (run 46112177069, shard 10, slow machine).
+# user_back key|edge: the user's Back, the key or (gesture navigation, the emulators' default) a swipe in from the left edge.
+user_back() { if [ "$1" = edge ]; then A shell input swipe 2 $((H / 2)) $((W / 2)) $((H / 2)) 150; else A shell input keyevent KEYCODE_BACK; fi; }
 close_search() { A shell input keyevent KEYCODE_BACK; wait_until 5 eval '! kbd'; A shell input keyevent KEYCODE_BACK; }
 # typ text: types once the keyboard is up, then checks the focused field holds what it held plus the text. Keys sent while the
 # keyboard is still coming up arrive out of order ("cal" typed as "cla", run 46083578007, drawer), and Gboard reorders keys
@@ -182,6 +189,7 @@ typ() { # %s is the space of "input text": a bare space cuts the text there
     got=$(field)
     [ "$got" = "$before$want" ] || [ "$got" = "$want" ] && return 0
     n=$((n + 1)); [ $n -lt 3 ] || { ko "typ: the field holds “$got”, not “$want” after 3 tries"; return 1; }
+    echo "  WARN: typ try $n lost (section ${CUR:-?}): the field held “$got”, not “$want”; typed again"
     A shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq $((${#got} + 1)))); before=
   done
 }
@@ -292,7 +300,9 @@ scroll_find() {
   done; return 2
 }
 see() { scroll_find has "$1" && { ok "sees “$1”"; return 0; }; ko "doesn't see “$1”"; return 1; }
-near() { local d=$(($1 - $2)); [ ${d#-} -le "$3" ]; } # near a b tolerance
+# a node not found leaves a position empty, and $(( - )) would skip both the ok and the ko after it: test the numbers first
+ints() { local v; for v; do [[ $v =~ ^-?[0-9]+$ ]] || return 1; done; }
+near() { ints "$1" "$2" || return 1; local d=$(($1 - $2)); [ ${d#-} -le "$3" ]; } # near a b tolerance
 # put_prefs file: the app's prefs become this file. Through `adb shell`, which waits for the device command and returns
 # its status: `adb exec-in` returns once stdin is sent, neither waiting for the device command nor reporting it, so the
 # rename after the copy ran late or never (run 46088594668: the first seed left no file and the wizard opened; later
@@ -360,6 +370,7 @@ hasd() { screen | grep -q "content-desc=\"$1\""; }  # a node with this content-d
 valid() { screen >/dev/null; [ -s "$SCR" ]; } # a screen read that worked: an absent node means nothing without one
 hasnt() { valid && ! has "$1"; }
 nod() { valid && ! hasd "$1"; }
+noexact() { valid && ! exact "$1"; } # exact's negative: the text is absent from a screen that was read
 # two screen reads in a row alike: nothing is moving. The first is the cached one when nothing has acted on the screen since
 # (start_home's drawn just read it): one uiautomator dump (~2 s) less per home restart.
 settled() { local a; a=$(screen); [ -n "$a" ] && [ "$a" = "$(dump)" ]; }
@@ -383,7 +394,9 @@ notif_on() {
   for n in 1 2; do
     A shell cmd notification allow_listener $PK/$PK.NotifService >/dev/null 2>&1
     wait_until 10 notif_bound && return 0
-    [ $n = 1 ] && A shell cmd notification disallow_listener $PK/$PK.NotifService >/dev/null 2>&1 # only before the fresh grant: a failed run leaves the access granted
+    [ $n = 1 ] || break
+    echo "  WARN: notif_on grant 1 not bound (section ${CUR:-?}): denied and granted again"
+    A shell cmd notification disallow_listener $PK/$PK.NotifService >/dev/null 2>&1 # only before the fresh grant: a failed run leaves the access granted
   done
   ko "Ganimede's notification listener was not bound after two grants (setting: $(A shell settings get secure enabled_notification_listeners | tr -d '\r'))"
 }
@@ -454,8 +467,12 @@ XML
   start_home
 }
 # Crop of the wallpaper (an empty spot of the classic home) as a hash: anything drawn over the home changes it.
-wall() { A exec-out screencap -p | magick png:- -crop "40x40+$((W - 120))+1000" +repage -depth 8 rgb:- 2>/dev/null | md5sum | cut -d' ' -f1; }
+# A failed screenshot is an error with no hash (md5 of nothing would pass every wall_not), and neither check passes on it.
+wall() { local px; px=$(A exec-out screencap -p | magick png:- -crop "40x40+$((W - 120))+1000" +repage -depth 8 rgb:- 2>/dev/null | base64 -w0); [ -n "$px" ] && md5sum <<<"$px" | cut -d' ' -f1; }
+wall_is() { local h; h=$(wall) && [ "$h" = "$1" ]; }
+wall_not() { local h; h=$(wall) && [ -n "$1" ] && [ "$h" != "$1" ]; }
 moved() { # moved "what" axis(x|y) before after expected-px
+  ints "$3" "$4" || { ko "$1: no position on $2 (before “$3”, after “$4”)"; return 1; }
   local d=$(($4 - $3))
   near "$d" "$5" "$(dp 3)" && ok "$1 moved $d px on $2 (expected $5)" || ko "$1 moved $d px on $2, expected $5"
 }

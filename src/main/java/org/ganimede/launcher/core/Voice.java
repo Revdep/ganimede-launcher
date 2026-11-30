@@ -46,6 +46,17 @@ public final class Voice {
     /** The largest note copied, all kept notes together, and the longest a copy may take before it is cut off. */
     public static final long NOTE_BYTES = 25L << 20, KEPT_BYTES = 50L << 20, COPY_MS = 10_000;
 
+    /** How long the queue waits for a copy on its thread: just past the cut at COPY_MS, so the cut's own cleanup is seen. */
+    public static final long GIVE_UP_MS = COPY_MS + 1000;
+
+    /** At most this many apps may have an open stranded at once. */
+    public static final int STRANDED_MAX = 2;
+
+    /** Whether an app's note may start a copy: not while that app has an open stranded, nor with STRANDED_MAX other apps stranded. */
+    public static boolean mayCopy(Set<String> stranded, String app) {
+        return stranded.size() < STRANDED_MAX && !stranded.contains(app);
+    }
+
     /** The most notifications waiting to be copied at once: a hostile flood must not grow the queue without end. */
     public static final int QUEUE_MAX = 32;
 

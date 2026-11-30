@@ -161,7 +161,8 @@ public class BlocksTest {
         Blocks.Result r = Blocks.load(List.of(b("7", 0, 3, 0, 2, 1)), 1, 4, 2, cells(3, "a"));
         eq(List.of(b("7", 0, 2, 0, 2, 1)), r.blocks, "narrowed and pulled back inside");
         yes(!r.cells.containsKey(2) && !r.cells.containsKey(3), "the covered cells are clear");
-        eq(1, r.cells.size(), "the icon moved, not lost");
+        eq(cells(7, "a"), r.cells, "the icon moved to the free cell just below, not lost");
+        eq(r.cells, Blocks.evict(r.blocks, r.cells, 1, 4, 2).cells, "what the home then does with the result changes nothing");
     }
 
     public static void testLoadKeepsTheBlockHiddenWhenThereIsNoRoom() {
@@ -169,7 +170,7 @@ public class BlocksTest {
         List<Blocks.Item> saved = List.of(b("a", 0, 0, 0, 2, 1), b("b", 0, 1, 0, 3, 1));
         Blocks.Result r = Blocks.load(saved, 1, 2, 1, cells());
         eq(List.of(b("a", 0, 0, 0, 2, 1)), r.blocks, "only the block that still fits is drawn");
-        eq(2, saved.size(), "the saved list is untouched");
+        eq(List.of(b("a", 0, 0, 0, 2, 1), b("b", 0, 1, 0, 3, 1)), saved, "the saved list is untouched");
     }
 
     public static void testIdsToFreeSkipsTheClockAndOtherPages() {

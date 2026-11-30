@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Blocks;
 import org.ganimede.launcher.DragDrop.Drag;
@@ -189,7 +190,7 @@ final class ClassicHome {
             };
             for (int r = 0; r < rows; r++) {
                 for (int c = 0; c < cols; c++) {
-                    int idx = pg * rows * cols + r * cols + c;
+                    int idx = Grid.index(pg, r, c, cols, rows);
                     View slot = slot("g:" + idx, g.getOrDefault(idx, ""), app ? layout.drawerLabels() : labels, app);
                     page.addView(slot, cellParams(c, r, 1, 1));
                 }
@@ -210,7 +211,7 @@ final class ClassicHome {
         String[] slots = layout.dockSlots();
         dock.setVisibility(slots.length == 0 ? View.GONE : View.VISIBLE);
         dock.setWeightSum(Math.max(1, slots.length));
-        int dockH = ui.dp(ui.prefs.getInt("grid_icon", 48)) + ui.dp(20);
+        int dockH = ui.dp(Bricks.target(layout.iconSize() + 20));
         for (int i = 0; i < slots.length; i++) dock.addView(slot("d:" + i, slots[i], false, false), new LinearLayout.LayoutParams(0, dockH, 1));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(ui.dp(28));
@@ -221,8 +222,8 @@ final class ClassicHome {
 
     private FrameLayout.LayoutParams cellParams(int col, int row, int colSpan, int rowSpan) {
         int w = Math.max(1, pager.getWidth()), h = Math.max(1, pager.getHeight());
-        int left = w * col / layout.cols(), top = h * row / layout.rows();
-        int right = w * (col + colSpan) / layout.cols(), bottom = h * (row + rowSpan) / layout.rows();
+        int left = Grid.edge(w, col, layout.cols()), top = Grid.edge(h, row, layout.rows());
+        int right = Grid.edge(w, col + colSpan, layout.cols()), bottom = Grid.edge(h, row + rowSpan, layout.rows());
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(right - left, bottom - top);
         lp.leftMargin = left;
         lp.topMargin = top;
@@ -296,8 +297,8 @@ final class ClassicHome {
                     Blocks.Item b = (Blocks.Item) child.getTag();
                     col = b.col; row = b.row; colSpan = b.colSpan; rowSpan = b.rowSpan;
                 } else if (child.getTag() instanceof String && ((String) child.getTag()).startsWith("g:")) {
-                    int cell = at((String) child.getTag()) % layout.per();
-                    col = cell % layout.cols(); row = cell / layout.cols(); colSpan = rowSpan = 1;
+                    int[] cell = Grid.cell(at((String) child.getTag()), layout.cols(), layout.rows());
+                    col = cell[1]; row = cell[2]; colSpan = rowSpan = 1;
                 } else continue;
                 child.setLayoutParams(cellParams(col, row, colSpan, rowSpan));
             }
@@ -375,6 +376,11 @@ final class ClassicHome {
     void resize(String id) {
         resizing = id;
         refresh.run();
+    }
+
+    /** A block shows its resize handles: their drags are the block's, not the drawer's. */
+    boolean resizing() {
+        return resizing != null;
     }
 
     /** Leaves resizing (Back, or a touch outside the block); false when nothing was being resized. */
@@ -768,9 +774,8 @@ final class ClassicHome {
             Blocks.Item old = null;
             for (Blocks.Item b : blocks) if (b.id.equals(id)) old = b;
             if (old == null) return;
-            int cell = at(target), per = layout.per(), onPage = cell % per;
-            Blocks.Item moved = new Blocks.Item(id, cell / per, onPage % layout.cols(), onPage / layout.cols(),
-                    old.colSpan, old.rowSpan);
+            int[] cell = Grid.cell(at(target), layout.cols(), layout.rows());
+            Blocks.Item moved = new Blocks.Item(id, cell[0], cell[1], cell[2], old.colSpan, old.rowSpan);
             Blocks.Result result = Blocks.put(moved, layout.pages(), layout.cols(), layout.rows(),
                     blocks, layout.grid());
             if (result.changed) layout.savePlacement(result.blocks, result.cells, result.pages);
@@ -781,7 +786,7 @@ final class ClassicHome {
         Map<Integer, String> g = layout.grid();
         String[] slots = layout.dockSlots();
         String savedOccupant = target.startsWith("g:") ? g.getOrDefault(at(target), "") : target.startsWith("d:") ? slots[at(target)] : "";
-        final String occupant = !savedOccupant.isEmpty() && entries.exists(savedOccupant) ? savedOccupant : "";
+        final String occupant = Grid.occupant(savedOccupant, entries::exists);
         if (target.equals("uninstall")) {
             Item it = apps.find(d.entry);
             if (it != null) launcher.uninstall(it);

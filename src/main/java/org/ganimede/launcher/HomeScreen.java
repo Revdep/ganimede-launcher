@@ -38,7 +38,6 @@ final class HomeScreen {
     GestureDetector gestures;
     Outlook outlook;
     Drawer drawer;
-    private boolean imeShown;
 
     HomeScreen(MainActivity activity, SharedPreferences prefs, Handler handler, Ui ui, Layout layout,
                Widgets widgets, Menus menus, MediaRows media, ClassicHome classic, AppList list,
@@ -65,11 +64,6 @@ final class HomeScreen {
                 // The status bar's room stays free even while it's hidden: when it slides back in, nothing is under it.
                 int top = Math.max(s.top, ins.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top);
                 v.setPadding(s.left, top, s.right, s.bottom);
-                // Back on an empty search hides the keyboard: take that as "close the search" too. With text, results stay;
-                // a menu or sheet taking the focus (and the keyboard) leaves the search as it is.
-                boolean ime = ins.isVisible(WindowInsets.Type.ime());
-                if (imeShown && !ime && activity.listMode && list.search.hasFocus() && list.empty() && root.hasWindowFocus()) handler.post(activity::closeList);
-                imeShown = ime;
             } else {
                 v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(),
                         ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());

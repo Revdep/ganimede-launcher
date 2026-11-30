@@ -1,11 +1,13 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 public class GridTest {
     private static Map<Integer, String> cells(Object... kv) {
@@ -114,6 +116,48 @@ public class GridTest {
         eq("[5, 5, 5]", java.util.Arrays.toString(Grid.defaults(915, 412)), "landscape, same grid");
         eq("[4, 4, 4]", java.util.Arrays.toString(Grid.defaults(300, 500)), "smaller");
         eq("[3, 3, 3]", java.util.Arrays.toString(Grid.defaults(200, 300)), "tiny");
+        eq("[4, 4, 4]", java.util.Arrays.toString(Grid.defaults(500, 300)), "smaller, landscape");
+        eq("[4, 4, 4]", java.util.Arrays.toString(Grid.defaults(800, 400)), "a wide short screen is not a 5x5 one");
+        eq("[3, 3, 3]", java.util.Arrays.toString(Grid.defaults(300, 200)), "tiny, landscape");
+    }
+
+    public static void testCellIndexIsPageThenRowThenColumnAndBack() {
+        eq(0, Grid.index(0, 0, 0, 4, 5), "first cell");
+        eq(19, Grid.index(0, 4, 3, 4, 5), "last cell of page 1 of a 4x5 grid");
+        eq(20, Grid.index(1, 0, 0, 4, 5), "first cell of page 2");
+        eq(39, Grid.index(1, 4, 3, 4, 5), "last cell of page 2");
+        for (int i = 0; i < 60; i++) {
+            int[] c = Grid.cell(i, 4, 5);
+            eq(i, Grid.index(c[0], c[2], c[1], 4, 5), "round trip of " + i);
+        }
+        eq("[1, 3, 4]", java.util.Arrays.toString(Grid.cell(39, 4, 5)), "page, column, row of the last cell of page 2");
+        eq("[0, 2, 1]", java.util.Arrays.toString(Grid.cell(6, 4, 5)), "page, column, row of cell 6");
+    }
+
+    public static void testCellsFillTheSideWithNoGapAndEachIsOneNthWide() {
+        for (int cols : new int[]{3, 4, 5}) {
+            int width = 1000, sum = 0;
+            for (int c = 0; c < cols; c++) {
+                int w = Grid.edge(width, c + 1, cols) - Grid.edge(width, c, cols);
+                yes(Math.abs(w - width / (double) cols) < 1, cols + " columns: cell " + c + " is a " + cols + "th wide, " + w);
+                sum += w;
+            }
+            eq(width, sum, cols + " columns: the cells end where the side ends");
+        }
+        yes(Grid.edge(1000, 1, 4) > Grid.edge(1000, 1, 5), "4 columns: the cells widen");
+    }
+
+    public static void testAFolderKeyThatNoLongerExistsIsAnEmptySpot() {
+        Predicate<String> exists = k -> !k.equals("f:777");
+        eq("", Grid.occupant("f:777", exists), "a deleted folder's key left in a cell");
+        eq("", Grid.occupant("", exists), "an empty cell");
+        eq("f:3", Grid.occupant("f:3", exists), "a folder that is kept");
+        eq("a", Grid.occupant("a", exists), "an app");
+        String saved = "f:777";
+        eq("MOVE {13=a} [, ]", show(Grid.drop(cells(0, "a", 13, saved), dock("", ""), "g:0", "g:13", "a", Grid.occupant(saved, exists))),
+                "a drop on the grid spot of a deleted folder moves, it does not join it");
+        eq("MOVE {} [a, ]", show(Grid.drop(cells(0, "a"), dock("f:777", ""), "g:0", "d:0", "a", Grid.occupant("f:777", exists))),
+                "the same on a dock slot");
     }
 
     private static String[] dock(String... s) { return s; }

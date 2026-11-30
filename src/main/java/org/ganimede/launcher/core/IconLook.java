@@ -165,5 +165,10 @@ public record IconLook(String glyph, String container, String fill, String color
     /** The general icon size setting of a mode, the one Look's "Icon size" sets: the grid's in Classic, the favourites' in List. */
     public static String sizeKey(boolean classic) { return classic ? "grid_icon" : "icon_size"; }
 
+    /** A saved icon size as the slider and the home both show it: on the slider's 4 dp steps, inside its range. */
+    public static int size(int saved) {
+        return Math.max(Bricks.ICON_MIN, Math.min(Bricks.ICON_MAX, Snap.grid(saved, Bricks.STEP)));
+    }
+
     public static int defaultSize(boolean classic) { return classic ? 48 : 56; }
 }

@@ -1,8 +1,11 @@
 name: e2e
 # The emulator suite (e2e/run.sh), one emulator per shard. Not on main: its CI stays the fast one (ci.yml).
+# A push runs the whole suite only on the branches that gather work (zones, lots, release, the tests' branch): a dev branch
+# is checked by dispatching its sections (only=...), then whole on the zone or lot it joins. A push of a one-section fix
+# started 18 shards that were cancelled by hand.
 on:
   push:
-    branches-ignore: [main]
+    branches: [ci-e2e, 'z-*', 'lot*', release, 'rel-*']
     paths-ignore: ['**.md', 'docs/**', 'LICENSE*'] # a text-only push starts no emulators
   workflow_dispatch:
     inputs:
@@ -138,15 +141,25 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          sparse-checkout: |
+            e2e/ci-times
+            e2e/summary.sh
+          sparse-checkout-cone-mode: false
+      # One artifact (a run of a single section) unpacks into the path itself, several into one directory each: e2e/summary.sh and the
+      # times below look for run.log and times wherever they are, so neither layout gives an empty summary (47 of 50 runs did)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { pattern: 'e2e-shard-*' } # not the apks artifact
+        with: { pattern: 'e2e-shard-*', path: shards } # not the apks artifact
       - name: Sum of the shards' Result lines
         env: { SHARDS: "${{ needs.shard.result }}" }
         run: |
-          {
-            echo '```'
-            for d in e2e-shard-*; do echo "== $d"; grep -hE '^  FAIL|^  SKIP|^  \[.* s\]$|^ABORTED|^Result:' "$d/run.log" || echo "no run.log lines"; done
-            echo; cat e2e-shard-*/run.log | awk '/^Result: [0-9]+ passed, [0-9]+ failed/ { p += $2; f += $4; n++ } END { print "Result: " p+0 " passed, " f+0 " failed. " n+0 " shard(s) reached their Result line" }'
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$SHARDS" = success ] # red when a shard failed or stopped before its Result line
+          rc=0; bash e2e/summary.sh shards > summary.md || rc=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < summary.md
+          # red when a shard failed or stopped before its Result line, or a FAIL line is in no Result (a ko outside the count)
+          [ "$SHARDS" = success ] && [ $rc = 0 ]
+      # e2e/ci-times from this run: the shards' measured seconds over the checked-in ones (a section not run keeps its own),
+      # so PLAN balances on today's times. Refresh after a green full run: gh run download <id> -n ci-times -D e2e, then commit.
+      - run: find shards -name times -print0 | xargs -0 -r cat | cat e2e/ci-times - | awk 'NF == 2 { t[$1] = $2 } END { for (n in t) print n, t[n] }' | sort > ci-times
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: ci-times, path: ci-times, if-no-files-found: error }

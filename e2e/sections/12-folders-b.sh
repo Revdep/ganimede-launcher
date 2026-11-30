@@ -1,5 +1,4 @@
 # Folders, second half: the pop-up's order (drag, screen reader, menu), another app's update, Choose apps. Starts from its own seeds.
-step "Folders: long-press and drag reorders the icons inside the pop-up, never out of it (082)"
 order() { pref "folder:ord" | grep -o '\(calendar\|deskclock\|contacts\)[\\/]' | tr -d '\\/' | paste -sd, -; } # the stored order, short names
 card_text() { screen | awk -v RS='class="android.widget.ScrollView"' 'END { printf "%s", $0 }'; } # what follows the card's ScrollView
 in_card() { card_text | grep -q "text=\"$1\""; }
@@ -7,7 +6,9 @@ shown() { # the pop-up's icons in view-tree order (the dump's, TalkBack's), same
   card_text | grep -o 'text="\(Calendar\|Clock\|Contacts\)"' \
     | cut -d'"' -f2 | sed 's/Clock/deskclock/' | tr 'A-Z' 'a-z' | paste -sd, -
 }
+reordered() { [ "$(order)" = "deskclock,contacts,calendar" ]; }
 calendar_up() { A shell dumpsys window | grep mCurrentFocus | grep -q calendar; }
+step "Folders: long-press and drag reorders the icons inside the pop-up, never out of it (082)"
 for variant in classic:1 list:1 classic:2; do # a 2-column pop-up: Calendar and Contacts are on different rows
   mode=${variant%:*}; cols=${variant#*:}; mode="$mode/$cols col"
   seed ${variant%:*} string folder:ord '{"name":"Ordine","where":"fav","cols":'$cols',"apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' string fav 'f:ord' del grid
@@ -15,7 +16,6 @@ for variant in classic:1 list:1 classic:2; do # a 2-column pop-up: Calendar and 
   [ "$(order)" = "calendar,deskclock,contacts" ] && ok "$mode: starting order stored" || ko "$mode: start order $(order)"
   read -r ax ay <<<"$(cx Calendar)"; read -r tx ty <<<"$(cx Contacts)"
   A shell input draganddrop "$ax" "$ay" "$tx" "$ty" 1500
-  reordered() { [ "$(order)" = "deskclock,contacts,calendar" ]; }
   wait_until 5 reordered
   [ "$(order)" = "deskclock,contacts,calendar" ] && ok "$mode: dragging Calendar onto Contacts' place saved the new order" || ko "$mode: order after drag $(order)"
   has "Contacts" && ok "$mode: the pop-up stays open after the drop" || ko "$mode: the pop-up closed"
@@ -41,8 +41,10 @@ for variant in classic:1 list:1 classic:2; do # a 2-column pop-up: Calendar and 
   [ "$(pref fav)" = 'f:ord' ] && ok "$mode: nothing dropped on the home" || ko "$mode: fav = $(pref fav)"
   # a drag cut short (the pop-up closed under the finger) saves nothing and leaves no floating icon behind
   stored=$(order); read -r ax ay <<<"$(cx Calendar)"; read -r tx ty <<<"$(cx Clock)"
-  A shell input draganddrop "$ax" "$ay" "$tx" "$ty" 5000 &
-  sleep 3; A shell input keyevent KEYCODE_BACK; wait # a gesture hold, not a wait: mid-gesture, input holds still for the long-press timeout, then moves for 5 s; there is no screen state to wait on (a dump takes ~2 s)
+  A shell input motionevent DOWN "$ax" "$ay"
+  wait_until 5 has "Rimuovi dalla cartella" || ko "$mode: the long-press did not take (no menu): the cancelled drag below proves nothing" # the press is held, as the drag starts
+  A shell "input motionevent MOVE $ax $((ay + $(dp 16))); input motionevent MOVE $tx $ty" # past the touch slop: the menu closes, the drag runs towards Clock
+  A shell input keyevent KEYCODE_BACK; A shell input motionevent UP "$tx" "$ty" # Back cancels it with the finger still down; the lift then drops nothing
   wait_until 5 hasnt "Calendar"
   [ "$(order)" = "$stored" ] && ok "$mode: a cancelled drag keeps the stored order ($stored)" || ko "$mode: order after cancel $(order), was $stored"
   tap Ordine; wait_until 5 has "Calendar"; wait_until 5 settled # the pop-up opens with an animation
@@ -84,7 +86,7 @@ tap Scorciatoie; expect "Zz Posta"; wait_until 5 settled
 read -r ax ay <<<"$(cx "Zz Posta")"; hold "$ax" "$ay"
 wait_until 5 has "Rimuovi dalla cartella" && ok "the shortcut's menu has Rimuovi dalla cartella" || ko "no Rimuovi dalla cartella in the shortcut's menu"
 tap "Rimuovi dalla cartella"
-gone() { ! pref folder:sc | grep -q "$1"; }
+gone() { pref_lacks folder:sc "$1"; }
 wait_until 5 gone zz1 && ok "the shortcut is no longer stored" || ko "folder:sc = $(pref folder:sc)"
 wait_until 5 has "Calendar"; wait_until 5 settled # the pop-up opens again with the result
 hasnt "Zz Posta" && has "Clock" && ok "the pop-up shows it gone, Clock still there" || ko "pop-up after removing the shortcut"

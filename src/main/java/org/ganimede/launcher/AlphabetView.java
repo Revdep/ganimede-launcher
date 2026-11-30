@@ -68,6 +68,11 @@ public class AlphabetView extends View {
         super.onDetachedFromWindow();
     }
 
+    /** The parent's width, which this view always fills: its own is 0 until it was first shown (in the classic home it is GONE). */
+    private int width() {
+        return ((View) getParent()).getWidth();
+    }
+
     private boolean mirrored() {
         return getLayoutDirection() == LAYOUT_DIRECTION_RTL;
     }
@@ -86,7 +91,7 @@ public class AlphabetView extends View {
 
     /** Where the 58dp touch column begins, from this view's left edge (the right side, or the left in left-hand mode). */
     float columnStart() {
-        return mirrored() ? offsetDp * d : getWidth() - (58 + offsetDp) * d;
+        return mirrored() ? offsetDp * d : width() - (58 + offsetDp) * d;
     }
 
     float height() { return step() * letters.length; }
@@ -98,7 +103,7 @@ public class AlphabetView extends View {
 
     /** Horizontal distance of a point from the edge where the letters are drawn. */
     private float fromEdge(float x) {
-        return mirrored() ? x : getWidth() - x;
+        return mirrored() ? x : width() - x;
     }
 
     /** The 58dp touch column on the side where the letters are drawn. */
@@ -107,14 +112,14 @@ public class AlphabetView extends View {
     }
 
     private float amplitude() {
-        return lastX < 0 ? 0 : Wave.amplitude(fromEdge(lastX), getWidth(), progress, d, sp);
+        return lastX < 0 ? 0 : Wave.amplitude(fromEdge(lastX), width(), progress, d, sp);
     }
 
     @Override
     protected void onDraw(Canvas c) {
         if (!showLetters && progress == 0) return;
         float step = step(), top = top(), amp = amplitude(), height = step * letters.length;
-        float x0 = mirrored() ? centre() : getWidth() - centre();
+        float x0 = mirrored() ? centre() : width() - centre();
         paint.setTextSize(textSize());
         paint.setAlpha(255);
         // Shadow radius 4, dy 2 (integer/shadow_radius, integer/shadow_dy), under light letters only.

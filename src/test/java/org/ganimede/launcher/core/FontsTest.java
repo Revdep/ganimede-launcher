@@ -14,7 +14,16 @@ public class FontsTest {
         eq(Fonts.FAMILIES.length, Set.of(Fonts.FAMILIES).size(), "no two choices save the same value");
         eq("sans-serif", Fonts.FAMILIES[0], "the first choice is the Default");
         for (String f : Fonts.FAMILIES) eq(f, Fonts.family(f), f + " keeps its family");
-        yes(List.of(Fonts.NAMES).contains("Small caps") && List.of(Fonts.NAMES).contains("Thin"), "small caps and thin are offered");
+        // Settings pairs each saved value with its label by position: swapping two names would show one and save the other.
+        eq(List.of("sans-serif=Default", "sans-serif-light=Light", "sans-serif-thin=Thin", "sans-serif-medium=Medium",
+                "sans-serif-condensed=Condensed", "serif=Serif", "monospace=Monospace", "casual=Casual", "cursive=Handwriting",
+                "sans-serif-smallcaps=Small caps"), pairs(Fonts.FAMILIES, Fonts.NAMES), "each family with its label");
+    }
+
+    static List<String> pairs(String[] values, String[] names) {
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < values.length; i++) out.add(values[i] + "=" + names[i]);
+        return out;
     }
 
     public static void testNoTwoChoicesDrawWithTheSameFace() {

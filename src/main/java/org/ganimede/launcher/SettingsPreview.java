@@ -460,7 +460,7 @@ final class SettingsPreview extends FrameLayout {
 
     private void buildList(int fg, int accent, Typeface face, IconLook look, boolean labels) {
         Context c = getContext();
-        int size = px(p.getInt("icon_size", IconLook.defaultSize(false))), gap = px(p.getInt("fav_gap", 8));
+        int size = px(layout.iconSize()), gap = px(p.getInt("fav_gap", 8));
         List<String> favourites = layout.favourites();
         List<String> shown = Favourites.shown(favourites, p.getStringSet("hidden", java.util.Set.of()), k -> layout.entryExists(k, all::containsKey));
         List<String> faint = new ArrayList<>();
@@ -534,10 +534,10 @@ final class SettingsPreview extends FrameLayout {
     private void buildClassic(int fg, int accent, Typeface face, IconLook look,
                               boolean labels, boolean dark) {
         Context c = getContext();
-        int cols = layout.cols(), rows = layout.rows(), icon = px(p.getInt("grid_icon", 48));
+        int cols = layout.cols(), rows = layout.rows(), icon = px(layout.iconSize());
         // The app pages (drawer off) may carry their own look: the cells of the page shown, not the dock.
         boolean app = layout.appPage(page);
-        int cellIcon = app ? px(layout.drawerInt("grid_icon", 48)) : icon;
+        int cellIcon = app ? px(IconLook.size(layout.drawerInt("grid_icon", 48))) : icon;
         Typeface cellFace = app ? Ui.font(c, layout.drawerString("font", "sans-serif")) : face;
         IconLook cellLook = app ? layout.drawerIconLook() : look;
         boolean cellLabels = app ? layout.drawerLabels() : labels;

@@ -8,17 +8,26 @@ wait_until 5 has "Calendar" && ok "search finds Calendar" || ko "search misses C
 wait_until 5 has "Cerca “cal” con" && hasnt "Camera" && ok "the search filters: the Web row is there, Camera is gone" || ko "no filtering: no Web row, or Camera still listed"
 shot 12-search
 
-step "Back with text: the first hides the keyboard, the results stay; the second goes home (both modes)"
+step "Back with the keyboard up: the first hides only the keyboard, the second goes home; key and edge swipe (both modes)"
+# The user's Back is the key or, with gesture navigation, a swipe in from the screen's left edge: the keyboard takes the
+# first one in both cases, the drawer stays (097: an empty search used to close with it).
 for m in classic list; do
-  seed $m; open_drawer
-  A shell input keyevent KEYCODE_BACK # empty search: one back closes keyboard and search
-  wait_until 5 hasnt "Cerca app" && ok "$m, empty: one back goes home" || ko "$m, empty: search still open after one back"
-  open_drawer; typ "cal"; wait_until 5 kbd || ko "$m: no keyboard while typing"
-  A shell input keyevent KEYCODE_BACK
-  wait_until 5 eval '! kbd' && has 'cal"' && has "Calendar" && ok "$m, text: first back hides the keyboard, results stay" \
-    || ko "$m, text: first back left the results"
-  A shell input keyevent KEYCODE_BACK
-  wait_until 5 hasnt 'cal"' && ok "$m, text: second back goes home" || ko "$m, text: search still open after the second back"
+  for how in key edge; do
+    seed $m; open_drawer
+    kbd || tap "Cerca app, contatti, scorciatoie…" # classic's drawer opens for browsing: the keyboard comes with a tap on the search
+    wait_until 5 kbd || ko "$m, $how: no keyboard on the empty search"
+    user_back $how
+    wait_until 5 eval '! kbd' && ! wait_until 3 hasnt "Cerca app" && has "Calendar" \
+      && ok "$m, $how, empty: first back hides only the keyboard, the apps stay" || ko "$m, $how, empty: first back closed the drawer"
+    user_back $how
+    wait_until 5 hasnt "Cerca app" && ok "$m, $how, empty: second back goes home" || ko "$m, $how, empty: drawer still open after the second back"
+    open_drawer; kbd || tap "Cerca app, contatti, scorciatoie…"; typ "cal"; wait_until 5 kbd || ko "$m, $how: no keyboard while typing"
+    user_back $how
+    wait_until 5 eval '! kbd' && ! wait_until 3 hasnt 'cal"' && has "Calendar" \
+      && ok "$m, $how, text: first back hides the keyboard, results stay" || ko "$m, $how, text: first back left the results"
+    user_back $how
+    wait_until 5 hasnt 'cal"' && ok "$m, $how, text: second back goes home" || ko "$m, $how, text: search still open after the second back"
+  done
 done
 
 step "An app's menu over an empty search: the menu takes the keyboard down, the search stays open behind it"
@@ -43,9 +52,10 @@ else
 fi
 A shell input tap 540 1600; wait_until 3 touch_mode || ko "touch mode not restored" # a touch on an empty cell: back in touch mode
 
-emu_only "drawer: test contacts" || return 0
-step "Search: every matching contact, any case, in order"
 CONTACTS=content://com.android.contacts
+emu_only "drawer: test contacts" || return 0
+# One flow, one step: the next checks read the contacts the first one inserted (and the count it left, Show all (8) then (9)).
+step "Search: contacts: every match in order, an email, a phone number, a chat contact that did not merge"
 # the test contacts and the permission go away at the end (also when the run stops here), and before inserting in case an earlier run stopped halfway
 prova_clean() {
   A shell "content delete --uri '$CONTACTS/raw_contacts?caller_is_syncadapter=true' --where \"account_type LIKE 'org.ganimede.e2e%'\""
@@ -63,7 +73,7 @@ for n in "${names[@]}"; do # a raw contact of the e2e account with a name and a 
   else A shell "content insert --uri $CONTACTS/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:555010$id --bind data2:i:2"; fi
 done
 A shell pm grant $PK android.permission.READ_CONTACTS
-seed classic; setp boolean contacts_search true
+seed classic boolean contacts_search true
 open_drawer
 typ "Zz Prova"
 expect "Zz Prova A"
@@ -90,16 +100,16 @@ close_search; wait_until 5 hasnt 'Zz Prova"' # keyboard, then search
 open_drawer; typ "Zz Prova"
 wait_until 5 has "Mostra tutti (8)" && ok "search reopened: five again, with Show all" || ko "search reopened: still all, no Show all"
 
-step "Search: a contact's email is read from the provider and its words count"
+# Search: a contact's email is read from the provider and its words count
 # The word rules (word start, domain left out, one word per term) are SearchTest's; this proves the email reaches them.
 close_search; wait_until 5 hasnt 'Zz Prova"'
 A shell input swipe 540 1900 540 600 150; expect "Cerca app"; typ "pro pro"
 wait_until 5 has 'pro pro"' || ko "pro pro not typed"
 # Zz Prova C has "prova" in its name and in its email: two different words, so it stays; Zz Prova A has one
 expect "Zz Prova C"
-hasnt 'Zz Prova A"' && ok "pro pro leaves out Zz Prova A (one word cannot serve two)" || ko "pro pro finds Zz Prova A (one word for two)"
+wait_until 5 hasnt 'Zz Prova A"' && ok "pro pro leaves out Zz Prova A (one word cannot serve two)" || ko "pro pro finds Zz Prova A (one word for two)"
 
-step "Search: a contact is found by its phone number, digits only"
+# Search: a contact is found by its phone number, digits only
 close_search; wait_until 5 hasnt 'pro pro"'
 A shell "content insert --uri $CONTACTS/raw_contacts --bind account_type:s:org.ganimede.e2e --bind account_name:s:e2e"
 id=$(A shell content query --uri $CONTACTS/raw_contacts --projection _id --sort "'_id DESC'" | head -1 | grep -o '_id=[0-9]*' | cut -d= -f2)
@@ -112,7 +122,7 @@ close_search; wait_until 5 hasnt '347 12"'
 open_drawer; typ "Zz Prova"
 wait_until 5 has "Mostra tutti (9)" && ok "Zz Prova Num, added after the first search, is counted: Show all (9)" || ko "a contact added since the last search is not counted"
 
-step "Search: a chat contact (WhatsApp, Telegram) that did not merge with the phone contact is not a second row"
+# Search: a chat contact (WhatsApp, Telegram) that did not merge with the phone contact is not a second row
 # the same person twice: the phone contact, and a raw contact of a messenger account with a name and no number or email
 # (aggregation disabled, as when the names differ slightly and the provider keeps them apart)
 for acct in org.ganimede.e2e org.ganimede.e2e.chat; do

@@ -68,9 +68,9 @@ public class GesturesTest {
     }
 
     public static void testADrawerDragMustBeClearlyVertical() {
-        yes(Gestures.startsDrag(20, 10 * 1.5f, 16), "twice as far as sideways");
-        yes(!Gestures.startsDrag(20, 14 * 1.5f, 16), "a diagonal is not a drawer drag");
-        yes(!Gestures.startsDrag(30, 20 * 1.5f, 16), "1.5 times exactly is not enough");
+        yes(Gestures.startsDrag(20, 15, 16), "twice as far as sideways");
+        yes(!Gestures.startsDrag(20, 21, 16), "a diagonal is not a drawer drag");
+        yes(!Gestures.startsDrag(30, 30, 16), "as far across as along is not enough");
     }
 
     public static void testAlphabetGesturesStartAtEitherPhysicalEdge() {

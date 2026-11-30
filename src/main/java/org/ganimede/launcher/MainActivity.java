@@ -79,8 +79,9 @@ public class MainActivity extends Activity implements Actions.Home {
             updateClock();
         }
     };
-    /** Settings written so far, and how many (and which dark/light mode) the screen was last built for: onResume rebuilds only if they differ. */
+    /** Settings written so far, and how many (and which dark/light mode and clock format) the screen was last built for: onResume rebuilds only if they differ. */
     private int prefChanges, builtAtChanges = -1, builtAtUiMode = -1;
+    private boolean builtAt24;
     private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (p, key) -> {
         if (Preferences.rebuildsHome(key, p.getBoolean("smart_sort", false), p.getBoolean("suggest", false))) prefChanges++;
         if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
@@ -244,7 +245,7 @@ public class MainActivity extends Activity implements Actions.Home {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); }
         if (dispatchOppositeAlphabetEdge(e)) return true;
         screen.gestures.onTouchEvent(e);
-        if (layout.classic() && screen.drawer.follow(e)) return true;
+        if (layout.classic() && !classic.resizing() && screen.drawer.follow(e)) return true;
         return super.dispatchTouchEvent(e);
     }
 
@@ -311,6 +312,7 @@ public class MainActivity extends Activity implements Actions.Home {
         if (isDestroyed()) return; // a background job finishing after the screen closed
         builtAtChanges = prefChanges;
         builtAtUiMode = getResources().getConfiguration().uiMode;
+        builtAt24 = Prefs.clock24(this, prefs);
         applyLook();
         list.clearCache(); // labels, icons or notifications may have changed
         folders.reshowIfChanged();
@@ -542,9 +544,10 @@ public class MainActivity extends Activity implements Actions.Home {
         // A stored key missed a seeded or restored prefs file and loaded twice at every such start.
         if (apps.staleFor(prefs)) loadApps();
         updateWeather();
-        // Back from an app: rebuilding everything is for a setting, the system's dark mode or the apps having changed
+        // Back from an app: rebuilding everything is for a setting, the system's dark mode or 12/24-hour format or the apps having changed
         // (Apps.load calls refreshAll itself); otherwise only what moves with time.
-        if (builtAtChanges == prefChanges && builtAtUiMode == getResources().getConfiguration().uiMode) refreshLive();
+        if (builtAtChanges == prefChanges && builtAtUiMode == getResources().getConfiguration().uiMode
+                && builtAt24 == Prefs.clock24(this, prefs)) refreshLive();
         else refreshAll();
         isResumed = true;
         enterAnim();

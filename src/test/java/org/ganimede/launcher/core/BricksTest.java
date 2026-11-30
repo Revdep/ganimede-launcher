@@ -58,7 +58,7 @@ public class BricksTest {
     public static void testResetGoesToTheDefaultPlace() {
         Bricks.Spec clock = spec("clock");
         int[] p = Bricks.arrow(clock, 100, 50, 0, 0, false);
-        eq(clock.xdef(), p[0], "reset x");
+        eq(40, p[0], "reset x: the clock's start offset");
         eq(0, p[1], "reset y");
     }
 
@@ -126,6 +126,46 @@ public class BricksTest {
     }
 
     public static void testSizeAppsNeverBelowTheirMinimum() {
-        eq(Bricks.ICON_MIN, Bricks.size(spec("apps"), 54, 100, -90), "icon size stops at the shared minimum (20 dp)");
+        eq(20, Bricks.size(spec("apps"), 54, 100, -90), "icon size stops at the shared minimum (20 dp)");
+    }
+
+    /** What a backup accepts is what Settings offers: a restored file cannot reach a value the sliders and arrows cannot. */
+    public static void testBackupLimitsAreTheLimitsSettingsOffers() {
+        for (boolean classic : new boolean[]{false, true}) {
+            for (Bricks.Spec s : Bricks.of(classic)) {
+                int xlo = Math.min(s.xmin(), 4); // an old apps_offset below the gesture strip is lifted by Bricks.effective
+                limits(s.kx(), xlo, s.xmax());
+                limits(s.ky(), -s.ymax(), s.ymax());
+                if (s.ksize() != null) limits(s.ksize(), s.smin(), s.smax());
+            }
+            limits(IconLook.sizeKey(classic), Bricks.ICON_MIN, Bricks.ICON_MAX);
+        }
+    }
+
+    private static void limits(String key, int lo, int hi) {
+        yes(Backup.fits(key, lo) && Backup.fits(key, hi), key + " accepts both ends of what Settings offers");
+        yes(!Backup.fits(key, lo - 1) && !Backup.fits(key, hi + 1), key + " refuses what Settings cannot reach");
+    }
+
+    private static java.util.List<String> pillIds(boolean classic, boolean drawerPage) {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (String[] p : Bricks.pills(classic, drawerPage)) ids.add(p[0]);
+        return ids;
+    }
+
+    /** What Customize's strip offers: the screen, the mode's bricks, the themes and folders, then what only one mode has. */
+    public static void testPillsOfEachMode() {
+        eq(java.util.List.of("screen", "clock", "line", "widget", "apps", "alpha", "look", "folders"), pillIds(false, false), "List");
+        eq(java.util.List.of("screen", "grid", "dock", "look", "folders", "clock"), pillIds(true, false), "Classic with the drawer on: no Drawer pill");
+        eq(java.util.List.of("screen", "grid", "dock", "look", "folders", "clock", "drawer"), pillIds(true, true), "Classic with the drawer off: the app pages");
+        eq(java.util.List.of("Whole screen", "App grid", "Dock"), Bricks.pills(true, false).subList(0, 3).stream().map(p -> p[1]).collect(java.util.stream.Collectors.toList()), "titles");
+        yes(!pillIds(false, true).contains("drawer"), "List never has a Drawer pill, whatever the flag");
+    }
+
+    /** Fable c5 M1: a touch target is never under 48 dp, whatever its icon. */
+    public static void testATargetIsAtLeast48Dp() {
+        eq(48, Bricks.target(40), "a dock slot of a 20 dp icon (20 + 20)");
+        eq(48, Bricks.target(44), "a list row of a 20 dp icon");
+        eq(72, Bricks.target(72), "a taller content keeps its height");
     }
 }

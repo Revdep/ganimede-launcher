@@ -7,9 +7,9 @@ import static org.ganimede.launcher.Expect.yes;
 public class MorphTest {
     public static void testStartScaleFitsTheOrigin() {
         eq(0.25f, Morph.startScale(150, 150, 600, 900), "an icon a quarter of the card's width");
-        eq(Morph.MIN_SCALE, Morph.startScale(0, 0, 600, 900), "a bare touch point: never a dot");
-        eq(Morph.MAX_SCALE, Morph.startScale(600, 900, 600, 900), "as big as the card: it still grows a little");
-        eq(Morph.MAX_SCALE, Morph.startScale(10, 10, 0, 0), "a card not laid out yet");
+        eq(0.1f, Morph.startScale(0, 0, 600, 900), "a bare touch point: never a dot");
+        eq(0.85f, Morph.startScale(600, 900, 600, 900), "as big as the card: it still grows a little");
+        eq(0.85f, Morph.startScale(10, 10, 0, 0), "a card not laid out yet");
     }
 
     public static void testPivotCentresTheFoldedCardOnTheOrigin() {

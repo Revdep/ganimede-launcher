@@ -52,8 +52,9 @@ public class PreferencesTest {
     public static void testMistyForestIsTheTallVerticalClockInCondensed() {
         for (Object[] p : Preferences.PRESETS)
             if (p[0].equals("Misty forest")) {
-                java.util.List<Object> kv = java.util.Arrays.asList(p);
-                org.ganimede.launcher.Expect.yes(kv.contains("vertical") && kv.contains("sans-serif-condensed"), "clock vertical, font condensed");
+                java.util.List<Object> kv = java.util.Arrays.asList(p).subList(2, p.length);
+                org.ganimede.launcher.Expect.eq("vertical", kv.get(kv.indexOf("clock_style") + 1), "clock vertical");
+                org.ganimede.launcher.Expect.eq("sans-serif-condensed", kv.get(kv.indexOf("font") + 1), "font condensed");
                 return;
             }
         org.ganimede.launcher.Expect.yes(false, "Misty forest exists");

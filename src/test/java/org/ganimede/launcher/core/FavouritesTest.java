@@ -24,6 +24,7 @@ public class FavouritesTest {
         eq(List.of("d", "e"), Favourites.suggested(visible, List.of("a"), Set.of(), k -> uses.get(k)), "most used first");
         eq(List.of("e", "c"), Favourites.suggested(visible, List.of("a"), Set.of("d"), k -> uses.get(k)), "refused ones skipped");
         eq(List.of(), Favourites.suggested(visible, List.of(), Set.of(), k -> 2), "used fewer than 3 times: not suggested");
+        eq(List.of("a"), Favourites.suggested(List.of("a"), List.of(), Set.of(), k -> 3), "used exactly 3 times: suggested");
     }
 
     public static void testTheHintNeedsAnEmptyColumnAndALoadedAppList() {
@@ -48,9 +49,9 @@ public class FavouritesTest {
 
     public static void testMigrationKeyIgnoresOtherPrefsAndOrder() {
         java.util.Map<String, Object> p = new java.util.LinkedHashMap<>();
-        p.put("fav", "a"); p.put("accent", 1);
+        p.put("fav", "a"); p.put("dock", "d"); p.put("accent", 1);
         java.util.Map<String, Object> q = new java.util.LinkedHashMap<>();
-        q.put("accent", 2); q.put("fav", "a");
+        q.put("accent", 2); q.put("dock", "d"); q.put("fav", "a");
         eq(Favourites.migrationKey(p), Favourites.migrationKey(q), "unrelated prefs do not redo the migration");
     }
 

@@ -29,6 +29,11 @@ public final class Safe {
         return "s:" + pkg + "|" + id + "|" + (l.isEmpty() ? printable(id, 64) : l);
     }
 
+    /** The log line of an activity that would not start: its action, component and the exception's class, never its message (that holds the whole Intent, data URI included). */
+    public static String startFailure(String action, Object component, Throwable e) {
+        return "Could not start " + action + " " + component + ": " + e.getClass().getName();
+    }
+
     /** A link from a backup file: plain web, phone, mail, map and message links only (never an app's private screen). */
     public static boolean restorableLink(String uri) {
         int colon = uri == null ? -1 : uri.indexOf(':');

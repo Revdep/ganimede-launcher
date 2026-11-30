@@ -54,6 +54,7 @@ final class HomeLook {
         int fg = ui.fg;
         screen.clock.look(prefs.getString("clock_style", "overlap"), Prefs.clock24(activity, prefs), fg, ui.accent, ui.face);
         screen.clock.locale = T.locale(activity);
+        android.util.Log.i("Ganimede", "clock built 24h=" + screen.clock.h24); // the e2e suite waits on it (19-clock-b)
         screen.clock.scale = ClockText.scale(false, prefs.getInt("list_clock_size", 100));
         screen.clock.setContentDescription(ui.tr("Clock, tap for alarms"));
         screen.clock.requestLayout();

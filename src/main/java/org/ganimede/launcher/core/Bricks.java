@@ -4,10 +4,16 @@ package org.ganimede.launcher.core;
 public final class Bricks {
     /** What x counts from: a free shift, or a distance from the screen's start or end edge (mirrored in left-hand use). */
     public static final int FREE = 0, START = 1, END = 2;
+    /** The pill (and selection) that stands for the whole screen rather than one brick. */
+    public static final String SCREEN = "screen";
     /** dp per arrow press. */
     public static final int STEP = 4;
     /** The icon size slider, in dp, everywhere an icon size is chosen or restored; both are multiples of STEP. */
     public static final int ICON_MIN = 20, ICON_MAX = 80;
+    /** dp: the smallest touch target. */
+    public static final int TARGET = 48;
+    /** The height of a row or slot whose content is {@code dp} high: never under the smallest touch target. */
+    public static int target(int dp) { return Math.max(TARGET, dp); }
     /** dp: how near a guide line pulls a dragged brick. */
     public static final int REACH = 6;
 
@@ -35,6 +41,21 @@ public final class Bricks {
                 new Spec("widget", "Widgets", "list_widget_x", FREE, "list_widget_y", 600, "list_widget_h", 0, 480, 0, 4, " dp", -1),
                 new Spec("apps", "Apps", "apps_offset", START, "list_apps_y", 600, "icon_size", ICON_MIN, ICON_MAX, IconLook.defaultSize(false), STEP, " dp", -1),
                 new Spec("alpha", "Alphabet", "alpha_offset", END, "alpha_y", 160, "alpha_size", 12, 24, 16, 1, " sp", 1)};
+    }
+
+    /**
+     * What Customize's strip offers, as {id, title}: the screen, the mode's bricks, the themes and folders, in Classic
+     * the clock, and (drawerPage) the app pages when the drawer is off.
+     */
+    public static java.util.List<String[]> pills(boolean classic, boolean drawerPage) {
+        java.util.List<String[]> pills = new java.util.ArrayList<>();
+        pills.add(new String[]{SCREEN, "Whole screen"});
+        for (Spec s : of(classic)) pills.add(new String[]{s.id(), s.title()});
+        pills.add(new String[]{"look", "Themes"});
+        pills.add(new String[]{"folders", "Folders"});
+        if (classic) pills.add(new String[]{"clock", "Clock"});
+        if (classic && drawerPage) pills.add(new String[]{"drawer", "Drawer"});
+        return pills;
     }
 
     /** How far one unit of x moves the brick to the right on screen: 1 or -1. */

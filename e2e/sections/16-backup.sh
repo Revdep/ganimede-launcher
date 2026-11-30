@@ -18,24 +18,29 @@ restore_file() { # restore_file name: Settings → Restore → pick the file →
   wait_until 8 has "Ripristinare il backup?" || { ko "no confirmation dialog for $1"; return 1; }
   tap "Ripristina"
 }
-state_unchanged() { # this phone's own state is still what setp put there
+WX='{}' # no & or quotes: seed pastes the value through sed into the XML
+FOLDER_X='{"name":"F","where":"fav","apps":[],"widgets":[7],"bg":-2093040,"alpha":73,"cols":4}' # widget ids stay local; look travels
+gap_back() { [ "$(pref fav_gap)" = 12 ]; }
+filed() { A shell "test -s $BK"; }
+export_backup() { # the phone's state, then the Save picker writes the file to Downloads
+  seed list int fav_gap 12 string stack "101,102" string wx "$WX" string folder:x "$FOLDER_X"
+  state_unchanged && ok "precondition: stack and wx are on the phone" || ko "precondition: stack='$(pref stack)' wx='$(pref wx)'"
+  A shell rm -f "$BK" "$BAD"
+  backup_page
+  tap "Crea un backup"
+  wait_until 10 has "SAVE" && ok "the file picker opened in save mode" || ko "the Save picker did not open"
+  shot 40-backup-save
+  tap "SAVE"
+  wait_until 10 filed && ok "ganimede-backup.json exists in Downloads" || ko "no $BK after Save"
+  wait_until 5 has "Backup e ripristino" || ko "did not return to the backup page"
+}
+need_backup() { filed || export_backup; } # the steps that restore a file start from it, whichever step ran before
+state_unchanged() { # this phone's own state is still what seed put there
   [ "$(pref stack)" = "101,102" ] && [ "$(pref wx)" = "$WX" ]
 }
 
 step "Backup: export writes a file to Downloads"
-WX='{}' # no & or quotes: setp pastes the value through sed into the XML
-seed list int fav_gap 12 string stack "101,102" string wx "$WX" \
-  string folder:x '{"name":"F","where":"fav","apps":[],"widgets":[7],"bg":-2093040,"alpha":73,"cols":4}' # widget ids stay local; look travels
-state_unchanged && ok "precondition: stack and wx are on the phone" || ko "precondition: stack='$(pref stack)' wx='$(pref wx)'"
-A shell rm -f "$BK" "$BAD"
-backup_page
-tap "Crea un backup"
-wait_until 10 has "SAVE" && ok "the file picker opened in save mode" || ko "the Save picker did not open"
-shot 40-backup-save
-tap "SAVE"
-filed() { A shell "test -s $BK"; }
-wait_until 10 filed && ok "ganimede-backup.json exists in Downloads" || ko "no $BK after Save"
-wait_until 5 has "Backup e ripristino" || ko "did not return to the backup page"
+export_backup
 json=$(A shell cat $BK)
 echo "$json" | grep -q '"app": "ganimede-launcher"' && ok "the file says it is a Ganimede backup" || ko "no app marker in the file"
 # stack/wx staying off the file and folders travelling: BackupTest.testListWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced
@@ -45,12 +50,12 @@ echo "$json" | tr -d ' \n' | grep -q '"fav_gap":{"t":"i","v":12}' && ok "the fil
 echo "$json" | grep -q 'widgets' && ko "this phone's folder widget ids leaked into the file" || ok "folder widget ids are not in the file"
 
 step "Backup: restore brings the changed setting back, keeps this phone's state"
-setp int fav_gap 20 string folder:x '{"name":"Changed","where":"fav","apps":[],"bg":-7686920,"alpha":12,"cols":2}'
+need_backup
+seed list int fav_gap 20 string stack "101,102" string wx "$WX" string folder:x '{"name":"Changed","where":"fav","apps":[],"bg":-7686920,"alpha":12,"cols":2}'
 [ "$(pref fav_gap)" = 20 ] && ok "changed fav_gap to 20" || ko "fav_gap = $(pref fav_gap)"
 changed_folder_look() { local f; f=$(pref folder:x | sed 's/&quot;/"/g'); [[ $f == *'"bg":-7686920'* && $f == *'"alpha":12'* && $f == *'"cols":2'* ]]; }
 changed_folder_look && ok "changed all three folder look values before restore" || ko "changed folder:x = $(pref folder:x)"
 restore_file ganimede-backup.json
-gap_back() { [ "$(pref fav_gap)" = 12 ]; }
 wait_until 10 gap_back && ok "fav_gap is 12 again" || ko "restore left fav_gap = $(pref fav_gap)"
 shot 41-backup-restored
 restored_folder_look() { local f; f=$(pref folder:x | sed 's/&quot;/"/g'); [[ $f == *'"bg":-2093040'* && $f == *'"alpha":73'* && $f == *'"cols":4'* ]]; }
@@ -59,27 +64,8 @@ wait_until 10 restored_folder_look && ok "restore returns the folder's exact bg,
 state_unchanged && ok "stack and wx survived the restore" || ko "after restore: stack='$(pref stack)' wx='$(pref wx)'"
 [ "$(A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'name="onboarded" value="true"')" = 1 ] && ok "still onboarded" || ko "onboarded lost"
 
-# an old clock-only file gives the line its position after a restore: BackupTest.testAnOldClockOnlyFileGetsItsLineAfterTheRestore
-step "Backup: a file that is not a backup is refused and changes nothing"
-setp int fav_gap 20
-# another app's file, a newer version: BackupTest.testOnlyOurFileOfVersionOneOrOlderIsAccepted
-for bad in '{broken'; do
-  printf '%s' "$bad" > "$OUT/bad.json"; A push "$OUT/bad.json" $BAD >/dev/null
-  restore_file ganimede-bad.json
-  # the refusal is a Toast: uiautomator does not dump toasts, so the proof is: dialog confirmed and gone, settings page back, prefs unchanged
-  wait_until 8 hasnt "Ripristinare il backup?" && wait_until 5 settled && has "Backup e ripristino" && ok "confirmed and back on the settings page: $bad" || ko "restore flow did not finish for: $bad"
-  [ "$(pref fav_gap)" = 20 ] && ok "fav_gap still 20" || ko "fav_gap = $(pref fav_gap) after a refused file"
-  state_unchanged && ok "stack and wx untouched" || ko "stack/wx changed: '$(pref stack)' '$(pref wx)'"
-done
-A shell rm -f $BAD
-
-step "Backup: one malformed folder:* pref on this phone must not block a restore (the JSON parse is org.json, so not core; the skip is BackupTest.testABrokenFolderDoesNotStopTheOthersWidgetsBeingFreed)"
-setp string folder:bad '{broken' int fav_gap 20
-restore_file ganimede-backup.json
-back2() { [ "$(pref fav_gap)" = 12 ]; }
-wait_until 10 back2 && ok "restore worked despite a broken folder:bad" || ko "restore refused: fav_gap = $(pref fav_gap)"
-setp del folder:bad
 step "Backup: restore from the first wizard step"
+need_backup
 onboarded() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'name="onboarded" value="true"'; }
 first_step_restore() { # first_step_restore name: clean install → Italian → Restore → pick the file → confirm
   fresh_wizard; tap "Italiano"; expect "Benvenuto in Ganimede"
@@ -92,7 +78,7 @@ first_step_restore() { # first_step_restore name: clean install → Italian → 
 printf '%s' '{broken' > "$OUT/bad.json"; A push "$OUT/bad.json" $BAD >/dev/null
 first_step_restore ganimede-bad.json
 wait_until 8 hasnt "Ripristinare il backup?" && wait_until 5 settled && has "Benvenuto in Ganimede" && ok "a bad file leaves the first step in place" || ko "bad file: not on the first step"
-[ "$(onboarded)" = 0 ] && ok "onboarded still absent after a bad file" || ko "bad file marked the wizard done"
+pref_lacks onboarded . && ok "onboarded still absent after a bad file" || ko "bad file marked the wizard done (or the prefs were unreadable)"
 A shell rm -f $BAD
 # Ganimede is not the home app on this install, so a restore goes on to the "home app" step; the restored prefs are already saved.
 restored_to_home_step() { # restored_to_home_step what

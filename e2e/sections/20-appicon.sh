@@ -104,6 +104,8 @@ blue_pixel() {
   [ "$r" -le 120 ] && [ "$g" -le 120 ] && [ "$b" -ge 140 ]
 }
 
+custom_saved() { [ "$(fab_icon)" = custom ]; }
+
 component_state() { # exact PackageManager override: default, enabled or disabled
   local alias=$1
   A shell dumpsys package "$PK" | tr -d '\r' | awk -v full="$PK.$alias" -v short=".$alias" -v bare="$alias" '
@@ -140,6 +142,13 @@ else
   PREFS_EXISTED=0; rm -f "$PREFS_BEFORE"
 fi
 ICON_DEFAULT_BEFORE=$(component_state IconDefault)
+# the files of the import steps: named here so any one step, and the cleanup, can run alone
+CUSTOM_NAME=ganimede-button-custom.png
+CUSTOM_LOCAL="$OUT/$CUSTOM_NAME"
+CUSTOM_DEVICE="/sdcard/Download/$CUSTOM_NAME"
+LARGE_NAME=ganimede-button-large.png
+LARGE_LOCAL="$OUT/$LARGE_NAME"
+LARGE_DEVICE="/sdcard/Download/$LARGE_NAME"
 
 seed classic
 A shell run-as "$PK" rm -f files/fab-icon.png
@@ -155,11 +164,11 @@ for description in \
     || ko "no visible tile named '$description'"
 done
 has "Icona del pulsante" && ok "the page offers Icona del pulsante" || ko "the page lost Icona del pulsante"
-app_chooser_gone() { ! has "Icona dell'app" && ! hasd "Icona dell'app: Predefinita" && ! hasd "Icona dell'app: Grigia" && ! hasd "Icona dell'app: Colori"; }
-button_page
-app_chooser_gone \
+app_chooser() { has "Icona dell'app" || hasd "Icona dell'app: Predefinita" || hasd "Icona dell'app: Grigia" || hasd "Icona dell'app: Colori"; }
+button_page # opens at the top: the page is read screen by screen down to its end
+scroll_find app_chooser; [ $? = 1 ] \
   && ok "the page has no Icona dell'app chooser" \
-  || ko "the Pulsante Ganimede page still offers Icona dell'app"
+  || ko "the Pulsante Ganimede page still offers Icona dell'app (or its end was never reached)"
 
 # No public build ever offered the app icon chooser (the public history starts after issue 050 removed it), so the
 # upgrade users can make is from main's build: e2e/build-legacy.sh makes it (the CI build job does), missing is a fail.
@@ -223,8 +232,7 @@ else
 fi
 
 step "Ganimede button icon: gray image replaces the star; default restores it"
-setp boolean fab true
-setp string fab_icon default
+seed classic boolean fab true string fab_icon default # each step starts from its own state, not the one the step before left
 gray_text=0; gray_colour=0
 wait_until 5 has "✳" && ok "the default button starts with ✳" || ko "the default button has no ✳"
 choose_icon "Icona del pulsante" "Grigia" && ok "the button icon chooser offers gray"
@@ -246,15 +254,12 @@ else
 fi
 
 step "Ganimede button icon: a picked image is saved and displayed"
-CUSTOM_NAME=ganimede-button-custom.png
-CUSTOM_LOCAL="$OUT/$CUSTOM_NAME"
-CUSTOM_DEVICE="/sdcard/Download/$CUSTOM_NAME"
+seed classic boolean fab true string fab_icon default # each step starts from its own state, not the one the step before left
 magick -size 64x64 "xc:#18C89A" "$CUSTOM_LOCAL"
 A push "$CUSTOM_LOCAL" "$CUSTOM_DEVICE" >/dev/null
 if choose_icon "Icona del pulsante" "Immagine personale…"; then
   pick_file "$CUSTOM_NAME" || ko "the document picker did not offer $CUSTOM_NAME"
 fi
-custom_saved() { [ "$(fab_icon)" = custom ]; }
 wait_until 10 custom_saved \
   && ok "the picked image saves fab_icon = custom" \
   || ko "fab_icon = '$(fab_icon)', expected custom after picking an image"
@@ -265,13 +270,11 @@ custom_pixel "$pixel" \
   || ko "custom button centre is #${pixel:-missing}, expected #18C89A"
 
 step "Ganimede button icon: finishing a slow import updates Home without another action"
-LARGE_NAME=ganimede-button-large.png
-LARGE_LOCAL="$OUT/$LARGE_NAME"
-LARGE_DEVICE="/sdcard/Download/$LARGE_NAME"
+seed classic boolean fab true string fab_icon default # each step starts from its own state, not the one the step before left
 magick -size 6000x4000 "xc:#18C89A" -attenuate 1 +noise Random -colorspace gray -depth 8 \
   -define png:color-type=0 "$LARGE_LOCAL"
 A push "$LARGE_LOCAL" "$LARGE_DEVICE" >/dev/null
-setp string fab_icon default
+A logcat -b main -c # an earlier step's "icon import done" must not end this wait
 if choose_icon "Icona del pulsante" "Immagine personale…"; then
   pick_file "$LARGE_NAME" || ko "the document picker did not offer $LARGE_NAME"
 fi
@@ -281,93 +284,15 @@ fi
 settings_front() { A shell dumpsys window | grep -q "mCurrentFocus.*SettingsActivity"; }
 wait_until 10 settings_front || ko "the picker did not return to Settings with $LARGE_NAME"
 A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+# Home may come before or after the import ends (its speed is the runner's): the check holds either way, and waits for the app's own end-of-import line, not a time
 import_t=$SECONDS
-wait_until 30 custom_saved \
-  && ok "the slow import finishes $((SECONDS - import_t)) s after returning Home" \
-  || ko "the slow import did not save fab_icon = custom within $((SECONDS - import_t)) s of returning Home"
+import_ended() { A logcat -d -s Ganimede | grep -q 'icon import done'; }
+wait_until 30 import_ended && custom_saved \
+  && ok "the import ended ($((SECONDS - import_t)) s after returning Home) and saved fab_icon = custom" \
+  || ko "no end of import (or fab_icon not custom) within $((SECONDS - import_t)) s of returning Home"
 wait_until 5 hasnt "✳" \
   && ok "the live Home button shows the imported image without another action" \
   || ko "the live Home button still shows ✳ after the import finished"
-
-step "Ganimede button icon: EXIF RightTop is displayed upright"
-EXIF_NAME=ganimede-button-right-top.jpg
-EXIF_LOCAL="$OUT/$EXIF_NAME"
-EXIF_DEVICE="/sdcard/Download/$EXIF_NAME"
-magick -size 120x80 "xc:#E02020" -fill "#2040E0" -draw "rectangle 72,0 119,79" \
-  -orient RightTop "$EXIF_LOCAL"
-# A new JPEG has no EXIF profile for -orient to update, so add the minimal Orientation=6 APP1 record.
-python3 -I - "$EXIF_LOCAL" <<'PY'
-import struct, sys
-
-path = sys.argv[1]
-jpeg = open(path, "rb").read()
-tiff = b"II" + struct.pack("<H", 42) + struct.pack("<I", 8)
-tiff += struct.pack("<H", 1) + struct.pack("<HHI", 0x0112, 3, 1) + struct.pack("<H", 6) + b"\0\0" + b"\0\0\0\0"
-app1 = b"Exif\0\0" + tiff
-open(path, "wb").write(jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(app1) + 2) + app1 + jpeg[2:])
-PY
-A push "$EXIF_LOCAL" "$EXIF_DEVICE" >/dev/null
-setp string fab_icon default
-if choose_icon "Icona del pulsante" "Immagine personale…"; then
-  pick_file "$EXIF_NAME" || ko "the document picker did not offer $EXIF_NAME"
-fi
-wait_until 10 custom_saved \
-  && ok "the EXIF-oriented JPEG is imported" \
-  || ko "the EXIF-oriented JPEG did not save fab_icon = custom"
-A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-read -r _ bottom_pixel <<<"$(vertical_pixels "$OUT/appicon-button-exif.png")"
-blue_pixel "$bottom_pixel" \
-  && ok "the upright image is blue near the bottom (#${bottom_pixel:0:6}); unrotated it would be red there" \
-  || ko "the upright image bottom is #${bottom_pixel:0:6}, expected blue"
-
-step "Ganimede button icon: unreasonable declared dimensions are refused without losing the previous icon"
-HUGE_NAME=ganimede-button-30000.png
-HUGE_LOCAL="$OUT/$HUGE_NAME"
-HUGE_DEVICE="/sdcard/Download/$HUGE_NAME"
-# ImageMagick supplies a real PNG signature; the replacement chunks encode a valid, tiny-on-disk 30,000² 1-bit image.
-magick -size 1x1 -depth 1 xc:black "$HUGE_LOCAL"
-python3 -I - "$HUGE_LOCAL" <<'PY'
-import struct, sys, zlib
-
-path = sys.argv[1]
-signature = open(path, "rb").read(8)
-width = height = 30_000
-row = b"\0" + bytes((width + 7) // 8)
-encoder = zlib.compressobj(9)
-data = bytearray()
-for _ in range(height):
-    data += encoder.compress(row)
-data += encoder.flush()
-
-def chunk(kind, payload):
-    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
-
-ihdr = struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0)
-open(path, "wb").write(signature + chunk(b"IHDR", ihdr) + chunk(b"IDAT", data) + chunk(b"IEND", b""))
-PY
-A push "$HUGE_LOCAL" "$HUGE_DEVICE" >/dev/null
-setp string fab_icon gray
-if choose_icon "Icona del pulsante" "Immagine personale…"; then
-  pick_file "$HUGE_NAME" || ko "the document picker did not offer $HUGE_NAME"
-fi
-# The refusal is a Toast, which uiautomator does not dump (as in 16-backup.sh): the proof is the unchanged choice below.
-[ "$(fab_icon)" = gray ] \
-  && ok "a refused image keeps the previous fab_icon" \
-  || ko "a refused image changed fab_icon to '$(fab_icon)', expected gray"
-A shell pidof "$PK" >/dev/null && has "Icona del pulsante" \
-  && ok "Ganimede stays alive on the icon chooser after the refusal" \
-  || ko "Ganimede crashed or left the icon chooser while refusing the image"
-
-step "Ganimede button icon: restored custom without its private file normalises to default"
-A shell run-as "$PK" rm -f files/fab-icon.png
-setp string fab_icon custom
-normalised_icon() { [ "$(fab_icon)" = default ]; }
-wait_until 10 normalised_icon \
-  && ok "missing custom image normalises fab_icon to default" \
-  || ko "missing custom image left fab_icon = '$(fab_icon)', expected default"
-wait_until 5 has "✳" \
-  && ok "missing custom image displays the default star" \
-  || ko "missing custom image did not display the default star"
 
 step "Ganimede button icon: the Settings preview draws the same icon as the home"
 seed classic
@@ -386,13 +311,14 @@ hasnt "✳" \
   || ko "the preview's gray button still shows the ✳ text"
 
 # Restore exact incoming prefs and component overrides, and remove every imported private image.
+# The alias first: changing a component's state kills the app and Android starts the home again, which may write its prefs.
+restore_component IconDefault "$ICON_DEFAULT_BEFORE"
 A shell am force-stop "$PK"
 if [ "$PREFS_EXISTED" -eq 1 ]; then
   put_prefs "$PREFS_BEFORE"
 else
   A shell run-as "$PK" rm -f shared_prefs/ganimede.xml
 fi
-restore_component IconDefault "$ICON_DEFAULT_BEFORE"
 A shell run-as "$PK" rm -f files/fab-icon.png
 
 same_alias() { [ "$(effective_state "$1" "$(component_state "$1")")" = "$(effective_state "$1" "$2")" ]; }
@@ -403,7 +329,7 @@ if [ "$PREFS_EXISTED" -eq 1 ]; then
   A exec-out run-as "$PK" cat shared_prefs/ganimede.xml > "$PREFS_AFTER"
   cmp -s "$PREFS_BEFORE" "$PREFS_AFTER" \
     && ok "cleanup restores the exact incoming preferences" \
-    || ko "cleanup changed the incoming preferences"
+    || { ko "cleanup changed the incoming preferences"; diff "$PREFS_BEFORE" "$PREFS_AFTER" | head -20; }
 else
   A shell run-as "$PK" test ! -e shared_prefs/ganimede.xml \
     && ok "cleanup restores the initially absent preferences file" \
@@ -413,5 +339,5 @@ A shell run-as "$PK" test ! -e files/fab-icon.png \
   && ok "cleanup deletes the private imported image" \
   || ko "cleanup left files/fab-icon.png behind"
 
-A shell rm -f "$CUSTOM_DEVICE" "$LARGE_DEVICE" "$EXIF_DEVICE" "$HUGE_DEVICE"
-rm -f "$CUSTOM_LOCAL" "$LARGE_LOCAL" "$EXIF_LOCAL" "$HUGE_LOCAL" "$PREFS_BEFORE" "$PREFS_AFTER"
+A shell rm -f "$CUSTOM_DEVICE" "$LARGE_DEVICE"
+rm -f "$CUSTOM_LOCAL" "$LARGE_LOCAL" "$PREFS_BEFORE" "$PREFS_AFTER"

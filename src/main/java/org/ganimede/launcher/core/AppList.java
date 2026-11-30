@@ -15,8 +15,13 @@ public final class AppList {
         return key + '\0' + label + '\0' + installed + '\0' + icon;
     }
 
+    /** What an icon was resolved for: the settings, which pack was read (a new read of the same pack is a new revision), the built-in set. */
+    public static String stamp(String loadKey, String pack, boolean builtinRead, int packRevision) {
+        return loadKey + "|" + pack + "|" + builtinRead + "|" + packRevision;
+    }
+
     /** The same rows in the same order: nothing on the home would change. */
     public static boolean same(List<String> before, List<String> after) {
-        return before.equals(after);
+        return before != null && before.equals(after); // null: nothing read yet, never the same
     }
 }

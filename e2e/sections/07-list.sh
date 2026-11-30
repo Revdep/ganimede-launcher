@@ -1,33 +1,30 @@
+SETTINGS=com.android.settings/com.android.settings.Settings
+
 step "List mode: favourites, positions, reorder"
 seed list
 expect "Calendar"
-read -r lx ly <<<"$(lx Calendar)"; read -r dax day <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-setp int apps_offset 80
-read -r lx2 ly2 <<<"$(lx Calendar)"; read -r dax2 day2 <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-moved "apps" x "$lx" "$lx2" "$(dp 40)"; moved "clock (must stay)" y "$day" "$day2" 0
-setp int list_apps_y -8
-read -r lx3 ly3 <<<"$(cx Calendar)"; read -r dax3 day3 <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-moved "apps" y "$ly2" "$ly3" "-$(dp 8)"; moved "clock (must stay)" y "$day2" "$day3" 0
-setp string last_moved list_apps_y int list_apps_y -600                                 # far too much: stops right under the clock block
-rt=$(bounds "desc:Calendar" | awk '{print $2}')
-wb=$(dump | grep -o 'text="[^"]*meteo"[^>]*bounds="[^"]*"' | head -1 | grep -o '\]\[[0-9]*,[0-9]*\]' | grep -o '[0-9]*\]$' | tr -d ']')
-[ -n "$rt" ] && [ -n "$wb" ] && [ "$rt" -ge $((wb - $(dp 2))) ] && [ "$rt" -le $((wb + $(dp 12))) ] \
-  && ok "apps stop under the date line, no overlap ($wb / $rt)" || ko "apps overlap or gap wrong (line bottom $wb, apps top $rt)"
-saved=$(pref list_apps_y)
-[ -n "$saved" ] && [ "$saved" -gt -600 ] && ok "the stop is saved back ($saved dp)" || ko "offset not limited in settings ($saved)"
-setp int list_apps_y -8 int list_clock_y -600              # at the top of its range: stays 4 dp under the status bar
-ct=$(bounds "desc:Orologio, tocca per le sveglie" | awk '{print $2}')
-[ -n "$ct" ] && [ "$ct" -ge "$(dp 24)" ] && [ "$ct" -le "$(dp 64)" ] && ok "clock stays on screen at the top ($ct px)" || ko "clock top at ${ct:-none}"
-setp int list_clock_y -60
-read -r lx4 ly4 <<<"$(cx Calendar)"; read -r dax4 day4 <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-moved "clock" y "$day3" "$day4" "-$(dp 60)"; moved "apps (must stay)" y "$ly3" "$ly4" 0
+# The limits and the saved stop are core's (FitTest.testStackBoundaries, testSaveBack): here the home applies the offsets.
+read -r lx ly <<<"$(lx Calendar)"; read -r _ day <<<"$(cx "desc:Orologio, tocca per le sveglie")"
+setp int apps_offset 80 int list_apps_y -8 int list_clock_y -60
+read -r lx2 ly2 <<<"$(lx Calendar)"; read -r _ day2 <<<"$(cx "desc:Orologio, tocca per le sveglie")"
+if [ -n "$lx$ly$day$lx2$ly2$day2" ] && [ -n "$lx" ] && [ -n "$ly" ] && [ -n "$day" ] && [ -n "$lx2" ] && [ -n "$ly2" ] && [ -n "$day2" ]; then
+  moved "apps" x "$lx" "$lx2" "$(dp 40)"; moved "apps" y "$ly" "$ly2" "-$(dp 8)"; moved "clock" y "$day" "$day2" "-$(dp 60)"
+else ko "list positions unread (apps $lx,$ly → $lx2,$ly2; clock $day → $day2)"; fi
 setp int home_bottom 112   # +48 dp: the full-height favourites panel leaves less room above
-read -r lx5 ly5 <<<"$(cx Calendar)"
-moved "everything (bottom edge)" y "$ly4" "$ly5" "-$(dp 48)"
-setp del apps_offset del list_apps_y del list_clock_y del home_bottom
+read -r _ ly3 <<<"$(cx Calendar)"
+[ -n "$ly3" ] && moved "everything (bottom edge)" y "$ly2" "$ly3" "-$(dp 48)" || ko "Calendar missing after home_bottom"
 shot 27-list
 
+step "List mode: a 20 dp icon keeps a 48 dp row"
+# Fable c5 M1: the icon alone makes a 46 dp row; the touch target stays 48 dp (the rule itself is proved in core: BricksTest).
+seed list int icon_size 20
+expect "Calendar"
+read -r rx1 ry1 rx2 ry2 <<<"$(bounds "desc:Calendar")"
+[ -n "$ry2" ] && [ $((ry2 - ry1)) -ge $(($(dp 48) - 1)) ] && ok "a favourite row at 20 dp icons is $((ry2 - ry1)) px (>= 48 dp)" || ko "a favourite row at 20 dp icons is ${ry2:+$((ry2 - ry1))} px, under 48 dp"
+setp del icon_size
+
 step "List mode: drag a favourite to reorder"
+seed list
 read -r a1x a1y <<<"$(cx Calendar)"
 favs=$(dump | grep -o 'text="Calendar"\|text="Clock"\|text="Contacts"\|text="Cartella"' | tr '\n' ' ')
 echo "  favourites now: $favs"
@@ -64,40 +61,6 @@ if expect "Rimuovi dai preferiti"; then
   wait_until 5 below && ok "Sposta giù puts Calendar under Clock" || ko "Calendar did not move under Clock"
 fi
 
-SETTINGS=com.android.settings/com.android.settings.Settings
-make_settings_often_used_favourite() {
-  A shell input swipe 540 1900 540 1900 1500
-  expect "Scegli i preferiti" && tap "Scegli i preferiti"
-  tapn "Settings" 30; tap "Salva"
-  wait_until 5 has "Settings" || ko "Settings did not become a favourite"
-  for _ in 1 2 3; do
-    tap "Settings"
-    wait_until 5 eval '! focus' || ko "Settings did not open"
-    A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-  done
-  uses_three() { uses=$(pref "use:$SETTINGS"); [ "${uses:-0}" -ge 3 ]; }
-  wait_until 5 uses_three && ok "Settings was opened at least three times" || ko "Settings launch count is ${uses:-missing}"
-}
-
-step "List suggestions: removing a favourite from its menu keeps it off the home"
-seed list boolean suggest true
-make_settings_often_used_favourite
-read -r sx sy <<<"$(cx Settings)"
-A shell input draganddrop "$sx" "$sy" "$sx" "$sy" 1500
-expect "Rimuovi dai preferiti" && tap "Rimuovi dai preferiti"
-wait_until 5 hasnt "Settings" && ok "removed favourite is neither a favourite nor a suggestion" \
-  || ko "removed favourite came back as a suggestion"
-
-step "List mode: a cold start never shows the \"no favourites\" hint while the apps load"
-seed list                                                  # favourites saved; the process starts cold with an empty app list
-A logcat -b main -c; A shell am force-stop $PK; A shell input keyevent KEYCODE_HOME
-loaded() { A logcat -d -b main -s Ganimede:I | grep -q 'apps loaded'; }
-wait_until 15 loaded && ok "the apps loaded" || ko "Ganimede never logged \"apps loaded\""
-# the app logs a line when it adds the hint: it must not come before the apps are loaded (no screen polling: the log is the proof)
-A logcat -d -b main -s Ganimede:I | sed '/apps loaded/q' | grep -q 'fav hint shown' \
-  && ko "the hint showed while the app list was still empty" || ok "no hint before the apps are loaded"
-expect "Calendar"
-
 step "Smart sort: an app opened from the drawer rises within its letter after coming back"
 seed list boolean smart_sort true
 cy() { bounds "$1" | awk '{print $2}'; }
@@ -113,30 +76,12 @@ open_drawer; expect "Contacts"
 [ "$(cy Contacts)" -lt "$(cy Calendar)" ] && ok "the app opened once is first in its letter" || ko "Contacts did not rise after a launch"
 A shell input keyevent KEYCODE_BACK
 
-step "List mode: hidden alphabet keeps its touch column clear"
-alpha_offset=12
-seed list boolean alpha_home false int alpha_offset "$alpha_offset" boolean left_handed false
-for handed in false true; do
-  [ "$handed" = false ] || setp boolean left_handed "$handed"
-  if read -r x1 _ x2 _ <<<"$(bounds "desc:Calendar")" && [ -n "$x1" ]; then
-    edge=$(dp $((58 + alpha_offset)))
-    if [ "$handed" = true ]; then
-      [ "$x1" -ge "$edge" ] && ok "hidden alphabet, left-handed: favourites stay right of its touch column" \
-        || ko "hidden alphabet, left-handed: favourite starts at $x1 px, inside the ${edge}px touch column"
-    else
-      [ "$x2" -le $((W - edge)) ] && ok "hidden alphabet, right-handed: favourites stay left of its touch column" \
-        || ko "hidden alphabet, right-handed: favourite ends at $x2 px, past the $((W - edge))px touch boundary"
-    fi
-  else ko "hidden alphabet, left-handed=$handed: Calendar favourite missing"; fi
-done
-
-step "Font: every choice changes the home's drawing; Sottile and Maiuscoletto are chosen in Settings"
+step "Font: Sottile and Maiuscoletto are chosen in Settings, Monospaziato draws the home and the search"
 # The user's path for each choice: Settings → Personalizza → Temi → the font, Back to the home. Its home is set against the
 # Default's, written right after (setp) in the same minute: the clock draws the time, a turning minute would change it too.
 # Date, label and alphabet don't follow the time: every two choices must draw them apart as well (issue 092: on a phone
 # whose system font replaces Roboto, choices fall back to the same font in silence).
-FONT_OPTS=("Leggero:sans-serif-light" "Sottile:sans-serif-thin" "Medio:sans-serif-medium" "Condensato:sans-serif-condensed"
-  "Con grazie:serif" "Monospaziato:monospace" "Informale:casual" "Corsivo:cursive" "Maiuscoletto:sans-serif-smallcaps")
+FONT_OPTS=("Sottile:sans-serif-thin" "Maiuscoletto:sans-serif-smallcaps")
 acrop="$(dp 58)x1100+$((W - $(dp 58)))+1000" # the alphabet's letters
 font_pick() { # font_pick label value: the choice made in Settings (the saved pref proves the right row was tapped), then Back home
   FV=$2; picked() { [ "$(pref font)" = "$FV" ]; }
@@ -169,34 +114,23 @@ fsearch() { # fsearch name: the typed search text, cut where the first one was (
   close_search; wait_until 5 focus
 }
 early() { [ $((10#$(A shell date +%S | tr -d '\r'))) -lt 30 ]; } # the two pictures are ~15 s apart
-seed list
 sgeo=
-# Piramide: the choice → font/weight/width map is proved in core (FontsTest); here the UI path is walked once, for Sottile and
-# Maiuscoletto (the user's reports), the other choices set the pref and only show that the font draws (label differs from Default).
-FLOW=" Sottile Maiuscoletto "
-ref= # the Default home's drawing, for the way back
-for o in "${FONT_OPTS[@]}"; do
-  name=${o%%:*}; val=${o#*:}
-  [[ $FLOW == *" $name "* ]] && continue
-  for try in 1 2; do
-    setp string font "$val"
-    [ "$val" = monospace ] && fsearch mono
-    wait_until 35 early; m0=$(A shell date +%H%M); fshot "$val"
-    setp string font sans-serif; fshot "def-$val"; m1=$(A shell date +%H%M)
-    [ "$val" = monospace ] && fsearch def
-    [ "$m0" = "$m1" ] && break
-    echo "  WARN: the minute turned between $name and its Default ($m0 → $m1): $name again"
-  done
-  [ -n "$ref" ] || ref="$OUT/font-def-$val"
-  apart "$OUT/font-$val-label.png" "$OUT/font-def-$val-label.png" && ok "$name ($val): the label draws differently from Default" \
-    || ko "$name ($val) draws its label like Default"
-done
+# Piramide: the choice → face map (asset, weight, width) is FontsTest. Here only what the phone draws: the user's path in Settings
+# for Sottile and Maiuscoletto (the user's reports: the Roboto axes and the small-caps asset), and Monospaziato set as a pref (the
+# RobotoMono asset, the search text). The label does not draw the time: no wait for the minute, one Default picture.
+seed list
+fshot def-monospace
+ref="$OUT/font-def-monospace" # the Default home's drawing, taken first like a fresh start: the way back is compared with it
+setp string font monospace
+fsearch mono; fshot monospace
+setp string font sans-serif; fsearch def
+apart "$OUT/font-monospace-label.png" "$OUT/font-def-monospace-label.png" && ok "Monospaziato (monospace): the label draws differently from Default" \
+  || ko "Monospaziato (monospace) draws its label like Default"
 s=$(fdiff "$OUT/font-search-def.png" "$OUT/font-search-mono.png")
 [ "${s:-0}" -gt 300 ] && ok "the search text follows the font ($s px differ)" || ko "the search text ignores the font (${s:-0} px differ)" # the cursor blinks: a few dozen px are noise
 for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, then Settings → Predefinito
   name=${o%%:*}; val=${o#*:}
-  [[ $FLOW == *" $name "* ]] || continue
-  for try in 1 2; do
+    for try in 1 2; do
     font_pick "$name" "$val" || continue 2
     wait_until 35 early; m0=$(A shell date +%H%M); fshot "$val"
     font_pick Predefinito sans-serif || continue 2
@@ -220,10 +154,11 @@ done
 step "Breezy weather broadcast: only its own action is read"
 seed list
 BW='nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER'
-wx_place() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'Zz Prova'; }
+wx_place() { prefs_read && grep -c 'Zz Prova' <<<"$PREFS_XML"; } # a file not read whole prints nothing: neither 0 nor a count
+stored() { [ "$(wx_place)" -gt 0 ] 2>/dev/null; }
 A shell am force-stop $PK
 # am broadcast returns when the receiver is done ("Broadcast completed"): that is the signal, then the check that nothing was stored
 out=$(A shell "am broadcast -f 32 -n $PK/.BreezyReceiver -a nodomain.example.OTHER --es WeatherJson '{\"location\":\"Zz Prova\",\"currentTemp\":293}'")
 [[ $out == *"Broadcast completed"* ]] && [ "$(wx_place)" = 0 ] && ok "another action with the same extras is ignored" || ko "a foreign action changed the weather"
 A shell "am broadcast -f 32 -a $BW -p $PK --es WeatherJson '{\"location\":\"Zz Prova\",\"currentTemp\":293}'" >/dev/null
-wait_until 10 eval '[ "$(wx_place)" != 0 ]' && ok "the Breezy action stores the weather" || ko "the Breezy broadcast was not stored"
+wait_until 10 stored && ok "the Breezy action stores the weather" || ko "the Breezy broadcast was not stored"

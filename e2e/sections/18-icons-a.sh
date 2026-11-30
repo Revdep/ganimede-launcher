@@ -31,6 +31,10 @@ done
 
 step "No plate colours: the glyph in the accent, nothing behind it, the fill means nothing"
 o="$OUT/icons-classic-original.png"; a="$OUT/icons-classic-accent.png"
+seed classic int accent -2093040 boolean hide_labels true int grid_icon 80 $(model original none solid accent) # hide_labels: only the icon in the crop
+capture_calendar "$o" || ko "no Calendar icon (Original)"
+look line none solid accent
+capture_calendar "$a" || ko "no Calendar icon (accent glyph)"
 pixels=$(colour_pixels "$a" "$RED")
 [ "${pixels:-0}" -gt 20 ] && ok "accent glyph without a plate ($pixels red pixels)" || ko "no red glyph without a plate (${pixels:-0})"
 read -r w h <<<"$(magick "$a" -format "%w %h" info:)"
@@ -44,7 +48,7 @@ capture_calendar "$OUT/icons-classic-accent-soft.png"
 same "$a" "$OUT/icons-classic-accent-soft.png" && ok "no plate: Soft looks as Solid" || ko "no plate: the fill changed the icon"
 
 step "Solid and soft plate"
-look line none solid accent int grid_icon 64 # at 80 dp the icon is wider than its cell, which cuts the plate's sides
+seed classic int accent -2093040 boolean hide_labels true int grid_icon 64 $(model line none solid accent) # at 80 dp the icon is wider than its cell, which cuts the plate's sides
 capture_calendar "$OUT/icons-nop.png"
 look line squircle solid accent
 capture_calendar "$OUT/icons-solid.png"
@@ -67,7 +71,7 @@ if read -r px py pw ph <<<"$(box "$OUT/icons-solid.png" "$RED")" && [ -n "$px" ]
 else ko "solid: no red plate found"; fi
 
 step "Text colour on a solid plate"
-look line circle solid text
+seed classic int accent -2093040 boolean hide_labels true int grid_icon 64 $(model line circle solid text)
 capture_calendar "$OUT/icons-text-plate.png"
 plate=$(colour_pixels "$OUT/icons-text-plate.png" "#FFFFFF"); glyph=$(colour_pixels "$OUT/icons-text-plate.png" "#1B1820")
 red=$(colour_pixels "$OUT/icons-text-plate.png" "$RED")
@@ -75,7 +79,7 @@ red=$(colour_pixels "$OUT/icons-text-plate.png" "$RED")
   && ok "white plate ($plate) with a dark glyph ($glyph), no red" || ko "text plate: white $plate, dark $glyph, red $red"
 
 step "Default accent: the glyph stays readable on the plate"
-look line circle solid accent int accent -4609803
+seed classic boolean hide_labels true int grid_icon 64 int accent -4609803 $(model line circle solid accent)
 capture_calendar "$OUT/icons-default-accent.png" || ko "default accent: Calendar icon not found"
 plate=$(colour_pixels "$OUT/icons-default-accent.png" "#B9A8F5")
 glyph=$(colour_pixels "$OUT/icons-default-accent.png" "#1B1820")
@@ -91,7 +95,7 @@ pg_settings; stap "Personalizza"
 pill "Temi"; tap "Temi"
 pv_now() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q "name=\"icon_pack\">$BUILTIN<"; }
 tapn "Arcticons (integrato)" 60 && wait_until 5 pv_now && ok "choosing it stores icon_pack=$BUILTIN" || ko "choosing it did not store icon_pack=$BUILTIN"
-original_kept() { ! A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q 'name="icon_glyph">[a-z]' || stored icon_glyph original; }
+original_kept() { pref_lacks icon_glyph '^[a-z]' || stored icon_glyph original; } # unset, or Original; an unread file is neither
 original_kept && ok "choosing the built-in set keeps the icon style Original" || ko "choosing the built-in set changed icon_glyph"
 reach "${S}Originale" >/dev/null && ok "with the built-in set the Icons card still offers Original" || ko "no Original tile with the built-in set"
 scroll_find exact "Icone per categoria" || ko "the built-in set: no Category icons row" # which rows show: IconLookTest.testRowsTheIconsCardShows
@@ -114,31 +118,9 @@ for mode in list classic; do
 done
 shot 77-builtin-icons
 
-step "Built-in Arcticons pack: an accent under 3:1 on the dark wallpaper draws the icon in the text colour"
-# hide_labels: only the icon in the crop; no plate: on the wallpaper (the seed's squircle would put the icon on an indigo plate,
-# issue 078); #3F2B96 indigo: about 1.7:1 on a dark backdrop
-seed classic string icon_pack "$BUILTIN" int grid_icon 80 boolean hide_labels true $(model line none solid accent) int accent -12636266
-capture_calendar "$OUT/icons-low-contrast.png" || ko "low contrast: Calendar icon not found"
-white=$(colour_pixels "$OUT/icons-low-contrast.png" "#FFFFFF"); indigo=$(colour_pixels "$OUT/icons-low-contrast.png" "#3F2B96")
-[ "${white:-0}" -gt 20 ] && [ "${indigo:-0}" -le 20 ] && ok "low contrast: drawn in the white text colour ($white px), not indigo ($indigo px)" \
-  || ko "low contrast: white ${white:-0} px, indigo ${indigo:-0} px (expected white, no indigo)"
-
-step "Built-in Arcticons pack: folder thumbnails follow the home's 3:1 rule (dark text, lavender accent)"
-APPS='"com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"'
-# lavender #B9A8F5: under 3:1 on the light backdrop dark text is for
-seed classic string folder:mini "{\"name\":\"Mini\",\"where\":\"fav\",\"apps\":[$APPS]}" string fav 'f:mini' \
-  string icon_pack "$BUILTIN" int grid_icon 80 boolean hide_labels true string text_color dark int accent -4609803
-capture Mini "$OUT/icons-folder-dark-text.png" || ko "folder thumbnails: folder Mini not found"
-# the tile's inside only: the dark wallpaper around it is close to ink
-magick "$OUT/icons-folder-dark-text.png" -gravity center -crop 70%x70%+0+0 +repage "$OUT/icons-folder-inside.png"
-ink=$(colour_pixels "$OUT/icons-folder-inside.png" "#1B1820"); lav=$(colour_pixels "$OUT/icons-folder-inside.png" "#B9A8F5")
-[ "${ink:-0}" -gt 20 ] && [ "${lav:-0}" -le 20 ] && ok "folder thumbnails: drawn in the ink text colour ($ink px), not lavender ($lav px)" \
-  || ko "folder thumbnails: ink ${ink:-0} px, lavender ${lav:-0} px (expected ink, no lavender)"
-
 # Issue 081: the picker offers every icon of the built-in set (no 4000 cap), found by name, saved by name.
 step "Picker reaches icons past 4000"
-seed classic
-setp string icon_pack "$BUILTIN"; setp int grid_icon 80; setp boolean hide_labels true
+seed classic string icon_pack "$BUILTIN" int grid_icon 80 boolean hide_labels true
 capture_calendar "$OUT/icons-pick-before.png" || ko "picker: Calendar icon not found"
 pick_okay && ok "searching okay shows the okay icon, far past the 4000th name" || ko "searching okay finds no okay icon"
 saved() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -qF "name=\"icon:$CAL\">$BUILTIN|okay<"; }
@@ -148,16 +130,6 @@ capture_calendar "$OUT/icons-pick-after.png" || ko "picker: Calendar icon not fo
 d=$(fdiff "$OUT/icons-pick-before.png" "$OUT/icons-pick-after.png")
 [ "${d:-0}" -gt 0 ] && ok "the picked icon replaces Calendar's on the home ($d px)" || ko "the pick leaves Calendar's icon unchanged"
 shot 81-picked-icon
-
-step "About credits Arcticons (CC BY-SA 4.0), in English and Italian"
-for lang in en it; do
-  seed classic string lang $lang
-  if [ $lang = en ]; then pg_settings "Ganimede settings" "Touch a part of the preview to adjust it"; tapn "About" 15; done_by="converted and algorithmically restyled"
-  else pg_settings; tapn "Informazioni" 15; done_by="convertite e ridisegnate in modo algoritmico"; fi # About is at the bottom of a long page
-  credited() { shows "Arcticons" "CC BY-SA 4.0" "https://creativecommons.org/licenses/by-sa/4.0/" "$done_by"; }
-  wait_until 5 credited && ok "$lang: About names Arcticons, CC BY-SA 4.0, its licence URI and “$done_by”" \
-    || ko "$lang: About lacks the Arcticons credit (Arcticons, CC BY-SA 4.0, licence URI, “$done_by”)"
-done
 
 for mode in list classic; do
   step "Built-in treatments differ, the glyph centred on its plate: $mode mode"

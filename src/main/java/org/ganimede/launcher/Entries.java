@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Entry;
@@ -12,6 +13,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -156,7 +158,7 @@ final class Entries {
         boolean app = Entry.kind(entry) == Entry.Kind.APP;
         Item it = app ? apps.find(entry) : null;
         if (app && it == null) return null;
-        int size = iconDp > 0 ? ui.dp(iconDp) : vertical ? ui.dp(drawer ? layout.drawerInt("grid_icon", 48) : ui.prefs.getInt("grid_icon", 48))
+        int size = iconDp > 0 ? ui.dp(iconDp) : vertical ? ui.dp(IconLook.size(drawer ? layout.drawerInt("grid_icon", 48) : ui.prefs.getInt("grid_icon", 48)))
                 : ui.dp(layout.iconSize());
         View icon = icon(entry, size, drawer);
         if (icon == null) return null;
@@ -196,6 +198,7 @@ final class Entries {
             v.setGravity(Gravity.CENTER_VERTICAL);
             int gap = ui.dp(big ? ui.prefs.getInt("fav_gap", 8) : 7); // favourites: the spacing chosen in Settings
             v.setPaddingRelative(0, gap, 0, gap);
+            v.setMinimumHeight(ui.dp(Bricks.TARGET));
             v.addView(iconBox, new LinearLayout.LayoutParams(size + ui.dp(4) + 2 * out, size + ui.dp(2) + out));
             if (nameView != null) {
                 LinearLayout col = new LinearLayout(ui.a);
@@ -223,7 +226,12 @@ final class Entries {
 
     /** Updates only the unread badge and newest-message preview of every live app entry. */
     void refreshNotifications() {
-        if (!NotifService.connected) { notificationViews.clear(); return; }
+        if (!NotifService.connected) {
+            Log.i("Ganimede", "badges not shown: listener not connected"); // the e2e suite reads the badge lines (09-notices)
+            notificationViews.clear();
+            return;
+        }
+        int shown = 0;
         for (Iterator<WeakReference<FrameLayout>> it = notificationViews.iterator(); it.hasNext(); ) {
             FrameLayout iconBox = it.next().get();
             if (iconBox == null) { it.remove(); continue; }
@@ -231,12 +239,14 @@ final class Entries {
             int count = count(row.entry, row.app);
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
             addBadge(iconBox, count);
+            if (count > 0) shown++;
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
             if (row.messages.getChildCount() > 1) row.messages.removeViews(1, row.messages.getChildCount() - 1);
             StatusBarNotification latest = count > 0 ? NotifService.latest(row.app.notifGroup) : null;
             if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count));
         }
+        Log.i("Ganimede", "badges shown " + shown);
     }
 
     /** An entry's unread count: an app's own, a folder's the sum of its apps' (Badge.sum), a shortcut none. */

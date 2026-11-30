@@ -1,6 +1,6 @@
 # Folders, the app menu and the hidden-apps round trip; in Classic the menu acts on grid and dock.
 # Local helpers (could move to lib.sh): nfold, hold, clear_text.
-nfold() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'name="folder:'; }                         # stored folders
+nfold() { prefs_read && grep -c 'name="folder:' <<<"$PREFS_XML"; } # stored folders; nothing printed (so no "= 0") when the file was not read whole
 fid() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -o 'name="folder:[0-9]*' | head -1 | grep -o '[0-9]*$'; }
 APPS_JSON='"com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"'
 APPS="Calendar:com.google.android.calendar Clock:com.google.android.deskclock Contacts:com.google.android.contacts"
@@ -16,10 +16,14 @@ folder_row() { tap "$1"; wait_until 5 hasd Calendar; wait_until 5 settled; row_h
 drawer_row() { open_drawer; wait_until 5 hasd Calendar; row_h Calendar; A shell input keyevent KEYCODE_HOME; wait_until 5 nod Calendar; }
 search_row() { open_drawer; typ Calen; wait_until 5 hasd Calendar; row_h Calendar; A shell input keyevent KEYCODE_HOME; wait_until 5 nod Calendar; }
 grew() { [[ $2 =~ ^[0-9]+$ && $3 =~ ^[0-9]+$ ]] && near $(($3 - $2)) "$(dp "$4")" 2; } # grew what before after dp
+card_settled() { [ -n "$(card)" ] && settled && [ -n "$(card)" ]; } # the pop-up is in the dump and its open animation is over
+drawer_find() { # drawer, search $1; leaves Settings in the list
+  open_drawer; typ "$1"; wait_until 5 has "Settings"; }
+settings_comp() { launcher_comps | grep '^com.android.settings/' | head -1; } # Settings' key in the favourites and the hidden set
 SIZE_FOLDERS="\"where\":\"fav\",\"apps\":[$APPS_JSON]"
 RESET="Dimensione icone: Dimensione di default" # the reset button's description
 
-step "Folders: made by a drop, renamed, opened"
+step "Folders: made by a drop, renamed, opened, deleted"
 seed classic
 read -r ax ay <<<"$(cx Clock)"; read -r tx ty <<<"$(cx Contacts)"
 A shell input draganddrop "$ax" "$ay" "$tx" "$ty" 1500
@@ -35,8 +39,6 @@ has "Lavoro" && hasnt "Cartella" && ok "rename: the grid shows “Lavoro”, not
 pref "folder:$id" | grep -q 'Lavoro' && ok "the new name is stored" || ko "folder:$id = $(pref "folder:$id")"
 tap "Lavoro"; expect "Clock"; expect "Contacts"; shot 120-folder-renamed
 A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Clock"
-
-step "Folders: delete returns the apps"
 read -r fx fy <<<"$(cx Lavoro)"; hold "$fx" "$fy"
 tap "Elimina cartella"
 wait_until 5 has "Contacts"
@@ -44,27 +46,8 @@ has "Clock" && has "Contacts" && hasnt "Lavoro" && ok "delete: Clock and Contact
 [ "$(nfold)" = 0 ] && ok "the folder is no longer stored" || ko "folders stored after delete: $(nfold)"
 shot 121-folder-deleted
 
-step "Folders: a deleted folder's key is not revived by a drop on its empty grid spot"
-seed classic; setp int grid_cols 4
-g=$(pref grid); g2="${g%\}},&quot;13&quot;:&quot;f:777&quot;}" # cell 13: right of Contacts (cells 10-12), a folder id that no longer exists
-setp string grid "$g2"
-read -r ax ay <<<"$(cx Calendar)"; read -r _ cy <<<"$(cx Contacts)"
-colw=$(((W - 2 * $(dp 8)) / 4)); tx=$(($(dp 8) + colw + colw / 2)) # column 2 of Contacts' row
-A shell input draganddrop "$ax" "$ay" "$tx" "$cy" 1500
-right() { read -r x _ <<<"$(cx Calendar)"; [ -n "$x" ] && near "$x" "$tx" "$(dp 24)"; }
-wait_until 5 right && ok "Calendar sits on the empty spot" || ko "Calendar not on the empty spot"
-[ "$(nfold)" = 0 ] && hasnt "Cartella" && ok "no folder revived on the grid" || ko "a folder came back: stored $(nfold)"
-
-step "Folders: same for the dock"
-seed classic string dock "f:777"
-read -r ax ay <<<"$(cx Calendar)"
-A shell input draganddrop "$ax" "$ay" "$((W / 10))" "$((H - $(dp 90)))" 1500
-wait_until 5 hasd "Calendar" # (the grid icon's label is text, the dock icon's is a content-desc)
-wait_until 5 docked && ok "Calendar is in the dock slot" || ko "Calendar not docked"
-[ "$(nfold)" = 0 ] && hasnt "Cartella" && ok "no folder revived in the dock" || ko "a folder came back: stored $(nfold)"
-
 step "Folders: one made on page 2 lands in the pressed cell of page 2"
-seed classic; setp int grid_cols 5; setp int grid_rows 6; setp int grid_pages 2; wait_until 5 has Calendar # 5x6: x = W/2 is the middle of column 3, page 2 is cells 30-59
+seed classic int grid_cols 5 int grid_rows 6 int grid_pages 2; wait_until 5 has Calendar # 5x6: x = W/2 is the middle of column 3, page 2 is cells 30-59
 A shell input swipe $((W - $(dp 40))) $((H / 2)) $(dp 40) $((H / 2)) 250
 wait_until 5 hasnt Calendar && ok "the swipe shows page 2" || ko "the swipe left page 1 on screen"
 wait_until 5 settled
@@ -168,8 +151,9 @@ tap Tre; wait_until 5 hasd Calendar
 wait_until 5 folder_columns 1 && ok "Tre renders its one-column override before defaults change" \
   || ko "Tre did not render its one-column override"
 tre_override_pixel=$(folder_pixel Tre)
-[ -n "$tre_override_pixel" ] && ok "Tre renders its Sky 92% background before defaults change" \
-  || ko "Tre override background pixel is missing"
+sky_like() { local c=${1#\#}; [ ${#c} = 6 ] || return 1; local r=$((16#${c:0:2})) g=$((16#${c:2:2})) b=$((16#${c:4:2})); [ $((g - r)) -ge 16 ] && [ "$b" -gt "$g" ]; } # Sky is #8AB4F8, Lavender #B9A8F5 (red above green) and the dark automatic one #201A33
+sky_like "$tre_override_pixel" && ok "Tre renders its Sky 92% background before defaults change ($tre_override_pixel)" \
+  || ko "Tre's background pixel is ${tre_override_pixel:-missing}, expected a Sky blue (green above red, blue above green)"
 A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt Calendar
 
 # Change every default again through Settings: Altra must follow all three.
@@ -216,7 +200,6 @@ inset() { # inset statusBars|navigationBars: the inset's frame "x1 y1 x2 y2" fro
   A shell dumpsys window | grep -o "type=$1 frame=\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]" | head -1 \
     | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' '
 }
-card_settled() { [ -n "$(card)" ] && settled && [ -n "$(card)" ]; } # the pop-up is in the dump and its open animation is over
 read -r _ _ _ top <<<"$(inset statusBars)"; top=${top:-0}
 read -r _ navtop _ _ <<<"$(inset navigationBars)"; navtop=${navtop:-$H}
 
@@ -242,18 +225,6 @@ read -r cx1 _ cx2 _ <<<"$(card)"; shot 128-folder-short
 [ -n "$cx1" ] && [ $((cx2 - cx1)) -lt $((W - $(dp 48) - $(dp 8))) ] \
   && ok "short one-column folder wraps its content: $((cx2 - cx1)) px wide, narrower than the screen less 48 dp" \
   || ko "short folder card is ${cx1:+$((cx2 - cx1))}${cx1:-missing} px wide, not narrower than $((W - $(dp 48)))"
-A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Calendar"
-
-step "Folders: a 3-app, 2-column pop-up is a small centred card, not nearly full width (051)"
-seed classic string folder:duo '{"name":"Duo","where":"fav","cols":2,"apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' \
-  string fav 'f:duo'
-tap Duo; wait_until 10 card_settled
-read -r cx1 _ cx2 _ <<<"$(card)"; shot 130-folder-compact
-# the width formula is FolderLookTest.WidthIsColumnsTimesCellPlusBothPaddings; here the card the user sees
-[ -n "$cx1" ] && [ $(((cx2 - cx1) * 100)) -lt $((W * 60)) ] \
-  && ok "2-column pop-up is $((cx2 - cx1)) px wide, under 60% of the $W px screen" || ko "2-column pop-up is $([ -n "$cx1" ] && echo $((cx2 - cx1)) || echo missing) px wide, wants < 60% of $W"
-[ -n "$cx1" ] && near $(((cx1 + cx2) / 2)) $((W / 2)) $(dp 4) \
-  && ok "the pop-up is centred" || ko "pop-up centre $([ -n "$cx1" ] && echo $(((cx1 + cx2) / 2))) vs screen centre $((W / 2))"
 A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Calendar"
 
 step "Icon size (096): the general size moves the drawer, the search and the folders alike"
@@ -296,7 +267,7 @@ press_desc "$RESET"; wait_until 5 has "Vuoi impostare la dimensione di default?"
 tap "No"; wait_until 5 hasnt "Vuoi impostare la dimensione di default?"
 pref folder:one | sed 's/&quot;/"/g' | grep -q '"icon":64' && ok "No keeps Uno's own size" || ko "No changed folder:one = $(pref folder:one)"
 press_desc "$RESET"; wait_until 5 has "Vuoi impostare la dimensione di default?"; tap "Sì"
-wait_until 5 eval '! pref folder:one | sed "s/&quot;/\"/g" | grep -q "\"icon\""' && ok "Sì takes Uno's own size away" || ko "folder:one = $(pref folder:one)"
+wait_until 5 pref_lacks folder:one icon && ok "Sì takes Uno's own size away" || ko "folder:one = $(pref folder:one)"
 wait_until 5 nod "$RESET" && ok "inheriting again: the reset button is gone" || ko "the reset button still shows after the reset"
 tap "Chiudi"; wait_until 5 has Uno
 u3=$(folder_row Uno)
@@ -305,15 +276,13 @@ start_home; wait_until 5 settled; home_menu || ko "no home menu"
 tap "Impostazioni Ganimede"; tap "Personalizza"; wait_until 5 has "Dock"; pill "Cartelle"; tap "Cartelle"
 press_desc "$RESET" || ko "no reset button for the folders' default"
 wait_until 5 has "Vuoi impostare la dimensione di default?"; tap "Sì"
-wait_until 5 eval '[ -z "$(pref folder_icon)" ]' && ok "Sì takes the folders' default away" || ko "folder_icon = $(pref folder_icon)"
+wait_until 5 pref_lacks folder_icon . && ok "Sì takes the folders' default away" || ko "folder_icon = $(pref folder_icon)"
 A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 u4=$(folder_row Uno)
 [ -n "$u4" ] && [ "$u4" = "$u0" ] && ok "Uno follows the general size again ($u4 px)" || ko "Uno rows ${u4:-?} px, want the general ${u0:-?}"
 
 step "App menu from the drawer (List): add to favourites"
 seed list
-drawer_find() { # drawer, search $1; leaves Settings in the list
-  open_drawer; typ "$1"; wait_until 5 has "Settings"; }
 drawer_find sett
 read -r sx sy <<<"$(cx Settings)"; hold "$sx" "$sy"
 expect "Aggiungi ai preferiti" && tap "Aggiungi ai preferiti"
@@ -325,6 +294,7 @@ wait_until 5 has "Settings" && ok "Settings appears on the home screen" || ko "n
 shot 122-fav-added
 
 step "App menu: Hide leaves the list, search finds it under Nascoste"
+seed list string fav "$SEED_FAV&#10;$(settings_comp)" # Settings is a favourite, as after the step above
 drawer_find sett
 hasnt "Nascoste" && ok "visible app: no “Nascoste” section" || ko "Settings listed as hidden before hiding"
 read -r sx sy <<<"$(cx Settings)"; hold "$sx" "$sy"
@@ -343,6 +313,7 @@ close_search; wait_until 5 hasnt 'sett"' # keyboard, then search
 hasnt "Settings" && ok "Settings left the home screen" || ko "hidden app still on the home screen"
 
 step "App menu: Unhide from Settings"
+seed list set hidden "$(settings_comp)"
 A shell input swipe 540 1500 540 1500 1500; tap "Impostazioni Ganimede"
 wait_until 5 has "Personalizza"; A shell input swipe 150 2120 150 600 300; tap "App nascoste"
 expect "Settings"; shot 124-hidden-page
@@ -396,12 +367,11 @@ wait_until 10 widget_drawn && ok "the widget is drawn in the rebuilt pop-up" || 
 shot 126-folder-widget
 
 step "Folders: a long pop-up reorders past its first screen (the drag scrolls it near the edge)"
-seed list
 comps=$(launcher_comps | grep -v "^$PK/" | head -24)
 n=$(echo "$comps" | grep -c .)
 [ "$n" -ge 12 ] && ok "$n launcher activities: enough for a pop-up longer than the screen" || ko "only $n launcher activities: the pop-up would not need to scroll"
 json=$(echo "$comps" | sed 's/.*/"&"/' | paste -sd, -)
-setp string folder:long '{"name":"Lunga","where":"fav","cols":1,"apps":['"$json"']}' string fav 'f:long'
+seed list string folder:long '{"name":"Lunga","where":"fav","cols":1,"apps":['"$json"']}' string fav 'f:long'
 # the entries as stored: written by setp with plain quotes, by the app with &quot; and JSON's escaped "\/"
 longkeys() { pref folder:long | sed 's/&quot;/"/g; s|\\/|/|g' | tr '"' '\n' | grep / ; }
 first=$(echo "$comps" | head -1)

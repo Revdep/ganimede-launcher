@@ -91,9 +91,9 @@ public class WxTest {
     }
 
     public static void testWeatherKindOutOfRangeIsClamped() {
-        org.ganimede.launcher.Expect.eq(Wx.SYM[0], Wx.sym(-4), "below the table");
-        org.ganimede.launcher.Expect.eq(Wx.SYM[Wx.SYM.length - 1], Wx.sym(99), "above the table");
-        org.ganimede.launcher.Expect.eq(Wx.TXT[3], Wx.txt(3), "a valid kind");
+        org.ganimede.launcher.Expect.eq("☀", Wx.sym(-4), "below the table");
+        org.ganimede.launcher.Expect.eq("⛈", Wx.sym(99), "above the table");
+        org.ganimede.launcher.Expect.eq("Cloudy", Wx.txt(3), "a valid kind");
     }
 
     public static void testTemperaturesOutside150To350KAreNotWeather() {
@@ -113,7 +113,7 @@ public class WxTest {
         org.ganimede.launcher.Expect.yes(Wx.stale(now - 3 * hour - 1, now), "just over three hours");
     }
 
-    public static void testAllDayEventShowsOnlyOnItsOwnDay() {
+    public static void testAllDayEventShowsOnceItsDayHasBegun() {
         long now = at(5, 12), hour = 3_600_000L;
         org.ganimede.launcher.Expect.yes(!Wx.showsNow(true, now + 2 * hour, now), "an all-day event of tomorrow");
         org.ganimede.launcher.Expect.yes(Wx.showsNow(true, now - 3 * hour, now), "an all-day event of today");

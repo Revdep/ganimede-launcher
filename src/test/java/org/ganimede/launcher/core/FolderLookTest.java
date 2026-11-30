@@ -83,17 +83,17 @@ public class FolderLookTest {
 
     // icon(folder, folders, general): the folder's own size, else the folders' default, else the general icon size
     public static void testIconSizeInheritsFolderThenFoldersDefaultThenGeneral() {
-        eq(54, FolderLook.icon(null, null, 54), "nothing set for folders: the general icon size");
+        eq(56, FolderLook.icon(null, null, 56), "nothing set for folders: the general icon size");
         eq(40, FolderLook.icon(null, 40, 54), "the folders' default wins over the general size");
         eq(64, FolderLook.icon(64, 40, 54), "a folder's own size wins over both");
         eq(64, FolderLook.icon(64, null, 54), "a folder's own size wins with no folders' default too");
     }
 
     public static void testIconSizeStaysOnTheSliderStepsAndRange() {
-        eq(Bricks.ICON_MIN, FolderLook.icon(null, null, 4), "below the range: the smallest icon size");
-        eq(Bricks.ICON_MAX, FolderLook.icon(120, null, 54), "above the range: the biggest icon size");
+        eq(20, FolderLook.icon(null, null, 4), "below the range: the smallest icon size");
+        eq(80, FolderLook.icon(120, null, 54), "above the range: the biggest icon size");
         eq(48, FolderLook.icon(46, null, 54), "between two steps: the nearest 4 dp step");
-        eq(54, FolderLook.icon(null, null, 54), "an inherited general size stays exactly the general size, as the favourites draw it");
+        eq(56, FolderLook.icon(null, null, 54), "an inherited general size lands on the steps too, as the favourites draw it (B3)");
         eq(44, FolderLook.icon(null, 45, 54), "a folders' default off the steps (an old backup) lands on one");
     }
 

@@ -17,6 +17,41 @@ post() { A shell cmd notification post -t "$1" "$2" "$3" >/dev/null; }         #
 wipe() { popup; if wait_until 3 has "Cancella tutte"; then tap "Cancella tutte"; else A shell input keyevent KEYCODE_BACK; fi
   wait_until 5 hasnt "Notifiche"; noclock; }
 bound_home() { seed list; notif_on; }
+summary_counted() { [ "$(pref summary_count)" = $((c0 + 1)) ]; }
+# e2e/fixture, installed and allowed to post once for the section (every step runs alone under STEP=); the last step uninstalls it
+fixture_install && ok "fixture app built and installed" \
+  || ko "fixture app not built or installed (./gradlew -Pe2e :fixture:assembleDebug): the voice checks below can't pass"
+A shell pm grant $FIX android.permission.POST_NOTIFICATIONS
+voice() { A shell am broadcast -n $FIX/.Post "$@" >/dev/null; fx() { A shell dumpsys notification | grep -q "pkg=$FIX"; }; wait_until 10 fx; }
+players() { screen | grep -o 'text="\(Messaggio vocale\|[0-9]:[0-9][0-9] / [0-9]:[0-9][0-9]\)"' | cut -d'"' -f2 | paste -sd'|'; }
+nplayers() { [ "$(players | awk -F'|' '{print NF}')" = "$1" ]; }
+play_at() { screen | grep -o 'content-desc="Riproduci il messaggio vocale"[^>]*bounds="[^"]*"' | sed -n "$1p" \
+  | grep -o '[0-9]*' | tail -4 | paste -sd' ' | awk '{print int(($1 + $3) / 2), int(($2 + $4) / 2)}'; }
+# What plays is told by the app's log, not the screen: while a note plays the seekbar and time change every 250 ms, so
+# uiautomator never gets a dump. VoicePlayer logs "voice plays <ms>" on start and "voice stops" on pause or stop; the last
+# one is the state, shown as the size its note's WAV has (header 44 + 16000 bytes a second, 30 s = 480044): empty when stopped.
+copies() { local l; l=$(A logcat -d -s Ganimede:I | grep -o 'voice \(plays [0-9]*\|stops\)' | tail -1)
+  case "$l" in "voice plays "*) echo $((44 + 16000 * ((${l##* } + 500) / 1000)));; esac; }
+copies_are() { [ "$(copies)" = "$1" ]; }
+# A tap while the note loads does nothing ("Loading…", run 46083578007): a note plays once its row shows its length and the
+# app's player is started in the audio service's list.
+uid=$(A shell cmd package list packages -U $PK | grep -o 'uid:[0-9]*' | head -1 | cut -d: -f2)
+plays() { copies_are "$1" && A shell dumpsys audio | grep -q "u/pid:$uid/.*state:started"; }
+kept() { A exec-out run-as $PK sh -c 'ls no_backup/voice 2>/dev/null' | grep -c .; } # notes copied on arrival
+kept_is() { [ "$(kept)" = "$1" ]; }
+play_note() { # $1: where, $2: which player, $3: its copy's size
+  local p; p=$(play_at "$2"); A shell input tap $p
+  # "plays", not copies_are: the copy is whole while the player still loads, and a pause tap then does nothing, so
+  # the note kept playing and note 2's button was not there to tap (run 46105280536: "copies after tapping note 2")
+  wait_until 10 plays "$3" && ok "$1: note $2 plays" || ko "$1: copies after tapping note $2: $(copies)"
+  A shell input tap $p; wait_until 5 copies_are "" || ko "$1: note $2 did not pause: $(copies)"
+}
+check_voice() { # $1: where, $2: players expected, $3: 1 if the chat has a link, $4: "count" to only count them (the long-press view shows the same players, already played in the pop-up)
+  wait_until 5 nplayers "$2" && ok "$1: $2 players" || ko "$1: players: $(players)"
+  [ "$3" = 1 ] && { has "Apri link" && ok "$1: Open link" || ko "$1: no Open link"; }
+  [ "${4-}" = count ] && return 0
+  play_note "$1" 1 480044; [ "$2" = 2 ] && play_note "$1" 2 640044
+}
 
 step "Two posts from one app are grouped under one header"
 bound_home; wipe
@@ -60,7 +95,7 @@ notif_on
 c0=$(pref summary_count); c0=${c0:-0}
 SUM=sum$(date +%s) # a fresh key: Android keeps an earlier run's snoozed key silent for hours, so a repeated tag is never seen
 post "TitoloRiep" $SUM uno
-summary_counted() { [ "$(pref summary_count)" = $((c0 + 1)) ]; }
+
 wait_until 8 summary_counted && ok "the post was snoozed for the summary (counter +1)" || ko "post not held back by the summary"
 untagged_now() { ! tagged $SUM; }; wait_until 5 untagged_now && ok "it left the active list" || ko "still in the active list"
 timer                                                    # Clock is not in summary_apps: shown at once
@@ -68,36 +103,15 @@ expect_popup "CLOCK"
 hasnt "TitoloRiep" && ok "the held post is absent from the pop-up" || ko "the held post is shown"
 shot 40-popup-summary
 A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Notifiche"
-# The held key is stored (not only in memory): it is still there after Ganimede is stopped and restarted, so a re-post
-# after a restart is recognised. The re-post itself cannot be driven from here: Android keeps a snoozed key silent when it
+# The held key is stored in the prefs file (not only in memory), so a re-post after a restart is recognised. The re-post itself cannot be driven from here: Android keeps a snoozed key silent when it
 # is posted again, and `cmd notification unsnooze` is denied to the shell. Core: SummaryTest.testNotificationNotSnoozedTwice.
 held_key() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q "|$SUM|"; }
-held_key && ok "the held key is stored in the prefs" || ko "no held key in the prefs"
-A shell am force-stop $PK; A shell input keyevent KEYCODE_HOME; wait_until 10 focus
-held_key && ok "and survives a restart of the process" || ko "the held key is lost on restart"
+wait_until 5 held_key && ok "the held key is stored in the prefs" || ko "no held key in the prefs"
 # Alarm-category (shown despite the summary): the shell cannot set a category, so this half is left out.
 bound_home; wipe
 
 step "Two voice notes in one chat notification: a player each, one plays at a time; none when secret (fixture app)"
 # (FIX is in lib.sh) e2e/fixture: posts a MessagingStyle with two silent WAVs of 30 s and 40 s from its own provider
-fixture_install && ok "fixture app built and installed" \
-  || ko "fixture app not built or installed (./gradlew -Pe2e :fixture:assembleDebug): the voice checks below can't pass"
-A shell pm grant $FIX android.permission.POST_NOTIFICATIONS
-voice() { A shell am broadcast -n $FIX/.Post "$@" >/dev/null; fx() { A shell dumpsys notification | grep -q "pkg=$FIX"; }; wait_until 10 fx; }
-players() { screen | grep -o 'text="\(Messaggio vocale\|[0-9]:[0-9][0-9] / [0-9]:[0-9][0-9]\)"' | cut -d'"' -f2 | paste -sd'|'; }
-nplayers() { [ "$(players | awk -F'|' '{print NF}')" = "$1" ]; }
-play_at() { screen | grep -o 'content-desc="Riproduci il messaggio vocale"[^>]*bounds="[^"]*"' | sed -n "$1p" \
-  | grep -o '[0-9]*' | tail -4 | paste -sd' ' | awk '{print int(($1 + $3) / 2), int(($2 + $4) / 2)}'; }
-# What plays is told by the app's log, not the screen: while a note plays the seekbar and time change every 250 ms, so
-# uiautomator never gets a dump. VoicePlayer logs "voice plays <ms>" on start and "voice stops" on pause or stop; the last
-# one is the state, shown as the size its note's WAV has (header 44 + 16000 bytes a second, 30 s = 480044): empty when stopped.
-copies() { local l; l=$(A logcat -d -s Ganimede:I | grep -o 'voice \(plays [0-9]*\|stops\)' | tail -1)
-  case "$l" in "voice plays "*) echo $((44 + 16000 * ((${l##* } + 500) / 1000)));; esac; }
-copies_are() { [ "$(copies)" = "$1" ]; }
-# A tap while the note loads does nothing ("Loading…", run 46083578007): a note plays once its row shows its length and the
-# app's player is started in the audio service's list.
-uid=$(A shell cmd package list packages -U $PK | grep -o 'uid:[0-9]*' | head -1 | cut -d: -f2)
-plays() { copies_are "$1" && A shell dumpsys audio | grep -q "u/pid:$uid/.*state:started"; }
 voice; expect_popup "FIXTURE"
 wait_until 5 eval '[ "$(players)" = "Messaggio vocale|Messaggio vocale" ]' && ok "pop-up: two players" || ko "pop-up players: $(players)"
 shot 41-popup-voice
@@ -118,25 +132,11 @@ wipe; voice --ez secret true; expect_popup "FIXTURE"
 nplayers 0 && ok "secret: no player" || ko "secret notification shows players: $(players)"
 A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Notifiche"
 
-step "Voice notes after text and links: a player each, each plays (fixture app)"
 # Telegram re-posts one chat notification with a message more at each arrival: the fixture does the same, shape by shape
 # (Post.java: a text with a link before the notes, no link, a bare link right before note A, a link then one note, the
 # app revoking its earlier notes' grants before each re-post, a link carrying a preview image). Issue 083.
-kept() { A exec-out run-as $PK sh -c 'ls no_backup/voice 2>/dev/null' | grep -c .; } # notes copied on arrival
-kept_is() { [ "$(kept)" = "$1" ]; }
-play_note() { # $1: where, $2: which player, $3: its copy's size
-  local p; p=$(play_at "$2"); A shell input tap $p
-  # "plays", not copies_are: the copy is whole while the player still loads, and a pause tap then does nothing, so
-  # the note kept playing and note 2's button was not there to tap (run 46105280536: "copies after tapping note 2")
-  wait_until 10 plays "$3" && ok "$1: note $2 plays" || ko "$1: copies after tapping note $2: $(copies)"
-  A shell input tap $p; wait_until 5 copies_are "" || ko "$1: note $2 did not pause: $(copies)"
-}
-check_voice() { # $1: where, $2: players expected, $3: 1 if the chat has a link
-  wait_until 5 nplayers "$2" && ok "$1: $2 players" || ko "$1: players: $(players)"
-  [ "$3" = 1 ] && { has "Apri link" && ok "$1: Open link" || ko "$1: no Open link"; }
-  play_note "$1" 1 480044; [ "$2" = 2 ] && play_note "$1" 2 640044
-}
 for shape in a b c d e f; do
+  step "Voice notes after text and links: shape $shape, a player each, each plays (fixture app)"
   wipe; wait_until 10 kept_is 0
   case $shape in b) chat=tnn;; d) chat=tn;; *) chat=ttnn;; esac # t: a text, n: a note
   for k in $(seq 1 ${#chat}); do # each note kept before the next message arrives, as on a phone
@@ -148,7 +148,7 @@ for shape in a b c d e f; do
   shot "43-popup-voice-$shape"
   check_voice "$shape, pop-up" $want $link
   read -r ax ay <<<"$(cx Anna)"; A shell input swipe "$ax" "$ay" "$ax" "$ay" 1500
-  check_voice "$shape, long-press" $want $link
+  check_voice "$shape, long-press" $want $link count
   A shell input keyevent KEYCODE_BACK; wait_until 5 has "Cancella tutte"
   A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Notifiche"
 done
@@ -189,8 +189,8 @@ wipe; voice; wait_until 10 kept_is 2 || ko "kept notes before the listener goes 
 A shell cmd notification disallow_listener $PK/$PK.NotifService >/dev/null 2>&1; wait_until 10 eval '! notif_bound'
 wait_until 10 kept_is 0 && ok "access off: the kept notes are deleted" || ko "kept after access went off: $(kept)"
 voice --es shape e --ei upto 3 # text, link, note A: nobody listening
-# no event marks "nothing copied": a bound listener's copy of note A takes well under these 3 s
-wait_until 3 eval '! kept_is 0' && ko "kept while not listening: the listener was still bound ($(kept))" || ok "nothing kept while not listening"
+# the copy is the bound listener's work: with Android saying it is unbound, nothing can have been kept, whatever the wait
+notif_bound && ko "the listener is bound after access went off" || { kept_is 0 && ok "nothing kept while not listening" || ko "kept while not listening ($(kept))"; }
 A shell cmd notification allow_listener $PK/$PK.NotifService >/dev/null 2>&1; wait_until 10 notif_bound
 wait_until 10 kept_is 1 && ok "reconnected: note A is kept" || ko "kept notes after reconnecting: $(kept)"
 voice --es shape e --ei upto 4; wait_until 10 kept_is 2 # B arrives, A's grant withdrawn
@@ -222,9 +222,10 @@ fixture_posted() { A shell dumpsys notification | sed -n '/^  Notification List:
 wait_until 5 fixture_posted 1 || ko "the hung note's notification was not posted"
 voice --ei id 3 --ez cancel true # its sweep is queued behind that open
 wait_until 15 kept_is 0 && ok "the queue gave up the hung open at about 11 s, not 20: the sweep behind it ran" || ko "the sweep waited for the hung open: $(kept)"
+A logcat -b main -c
 voice # the chat again, two good notes, queued after the open was given up
-# no event marks "skipped": without the bound they are copied at once, well within 5 s (and before the open returns at 20 s)
-wait_until 5 eval '! kept_is 0' && ko "copied while the app's open still hangs: $(kept)" || ok "the app's next notes are not copied while its open hangs"
+voice_skipped() { A logcat -d -s Ganimede:I | grep -q 'voice copy skipped'; }
+wait_until 10 voice_skipped && kept_is 0 && ok "the app's next notes are not copied while its open hangs (the app logged the skip)" || ko "no skip logged, or copied while the app's open still hangs: $(kept)"
 wait_until 20 eval 'voice; kept_is 2' && ok "re-posted until its open returned: the app's notes are kept again" || ko "kept after the open returned: $(kept)"
 
 step "Summary holds a chat with voice notes: they are kept before it is snoozed (fixture app)"
@@ -232,7 +233,7 @@ wipe; wait_until 10 kept_is 0
 setp del summary_held boolean summary true boolean summary_skip_chats false set summary_apps $FIX
 notif_on
 c0=$(pref summary_count); c0=${c0:-0}
-NID=$((RANDOM + 2)) # a fresh id: Android keeps a snoozed key silent for hours
+NID=$(date +%s) # a fresh id: Android keeps a snoozed key silent for hours
 A shell am broadcast -n $FIX/.Post --es shape s --ei id $NID >/dev/null # snoozing takes the chat app's grant away (issue 083)
 wait_until 8 summary_counted && ok "the chat was held for the summary" || ko "the chat was not held back by the summary"
 wait_until 15 kept_is 2 && ok "both its notes were kept before it was snoozed" || ko "kept notes of the held chat: $(kept)"
@@ -252,8 +253,7 @@ notif_on
 
 step "Favourite bubble (List, preview on): a player per voice note under the fixture's name, each plays, no overlap"
 wipe; voice
-setp string fav "$FIX/$FIX.Open&#10;com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity"
-setp boolean notif_preview true
+setp string fav "$FIX/$FIX.Open&#10;com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity" boolean notif_preview true
 wait_until 10 eval '[ "$(players)" = "Messaggio vocale|Messaggio vocale" ]' && ok "bubble: two players" || ko "bubble players: $(players)"
 shot 42-bubble-voice
 row() { local b; b=$(bounds "desc:$1"'[^"]*'); echo "${b:-0 0 0 0}"; } # notification counts are appended to the row description

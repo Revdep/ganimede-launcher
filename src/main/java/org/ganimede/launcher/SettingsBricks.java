@@ -104,7 +104,7 @@ final class SettingsBricks {
         Layout layout = new Layout(kit.activity(), kit.prefs());
         boolean classic = layout.classic();
         Brick[] all = preview.edit.bricks; // the preview's own, so each knows where it is drawn
-        List<String[]> pills = pills(all, classic, classic && !layout.drawerOn());
+        List<String[]> pills = Bricks.pills(classic, !layout.drawerOn());
         if (pills.stream().noneMatch(p -> p[0].equals(picked))) picked = Brick.SCREEN; // a pill of the other mode, or gone
         Brick b = Brick.find(all, picked);
         boolean themes = picked.equals("look"), drawer = picked.equals("drawer"), classicClock = classic && picked.equals("clock");
@@ -128,18 +128,6 @@ final class SettingsBricks {
             case "grid": grid(b); break;
             default: dock(b);
         }
-    }
-
-    /** What the strip offers: the screen, the bricks, then the themes, in Classic the clock, and the app pages when the drawer is off. */
-    private static List<String[]> pills(Brick[] all, boolean classic, boolean drawerPage) {
-        List<String[]> pills = new ArrayList<>();
-        pills.add(new String[]{Brick.SCREEN, "Whole screen"});
-        for (Brick b : all) pills.add(new String[]{b.id, b.title});
-        pills.add(new String[]{"look", "Themes"});
-        pills.add(new String[]{"folders", "Folders"});
-        if (classic) pills.add(new String[]{"clock", "Clock"});
-        if (drawerPage) pills.add(new String[]{"drawer", "Drawer"});
-        return pills;
     }
 
     /** The pills by name, always in view under the preview: another way to pick one. */

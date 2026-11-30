@@ -10,7 +10,7 @@ public class AccessTest {
 
     public static void testTheFirstTapAsksAndTheTapAfterABackStillAsks() {
         eq(Access.Step.ASK, Access.next(false, false, false), "never asked: ask");
-        // a window closed with Back is not recorded (see records), so asked stays false and no rationale shows
+        yes(!Access.records(false, false), "a window closed with Back is not recorded, so asked stays false and no rationale shows");
         eq(Access.Step.ASK, Access.next(false, false, false), "after Back: the next tap asks again, not App info");
     }
 

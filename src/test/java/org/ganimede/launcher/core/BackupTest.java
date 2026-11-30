@@ -61,8 +61,8 @@ public class BackupTest {
     /** Every number the home screen sizes things by: key, lowest and highest value kept. */
     private static final Object[][] LIMITS = {
         {"grid_cols", 3, 8}, {"grid_rows", 2, 10}, {"dock_count", 0, 8}, {"drawer_cols", 2, 8}, {"drawer_icon", 20, 80},
-        {"drawer_label_scale", 60, 150}, {"grid_pages", 1, 100}, {"grid_icon", 16, 160}, {"icon_size", 16, 160},
-        {"alpha_size", 8, 40}, {"label_scale", 25, 300}, {"list_clock_size", 20, 300}, {"list_widget_h", 0, 2000},
+        {"drawer_label_scale", 60, 150}, {"grid_pages", 1, 100}, {"grid_icon", 20, 80}, {"icon_size", 20, 80},
+        {"alpha_size", 12, 24}, {"label_scale", 25, 300}, {"list_clock_size", 40, 160}, {"list_widget_h", 0, 480},
         {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"dock_alpha", 0, 100}, {"alpha_offset", -20, 40},
         {"alpha_y", -160, 160}, {"clock_offset", 4, 240}, {"line_offset", 4, 240}, {"apps_offset", 4, 240},
         {"home_bottom", 4, 420}, {"classic_pad_l", 4, 80}, {"classic_pad_r", 4, 80}, {"classic_pad_t", 4, 200},
@@ -247,6 +247,16 @@ public class BackupTest {
         eq("zzz", Backup.untag("zzz", "zzz"), "an unknown tag is text");
         eq(Set.of("a", "b"), Backup.untag("set", List.of("a", "b")), "set");
         eq(12, Backup.untag("i", "12"), "a number written as text, as org.json reads it");
+        eq(true, Backup.untag("b", "TRUE"), "a switch written as text");
+        eq(false, Backup.untag("b", "false"), "a switch written as text, off");
+        eq(12, Backup.untag("i", 12.9), "a fractional number keeps its whole part");
+        eq(Integer.MAX_VALUE, Backup.untag("i", 1e99), "a huge number saturates; fits() then refuses it for a limited key");
+        yes(!Backup.fits("icon_size", Integer.MAX_VALUE), "so a saturated number never reaches a limited setting");
+        for (String bad : new String[]{"yes", "1", ""}) {
+            boolean refused = false;
+            try { Backup.untag("b", bad); } catch (RuntimeException e) { refused = true; }
+            yes(refused, "'" + bad + "' is not a switch");
+        }
         boolean threw = false;
         try { Backup.untag("i", "twelve"); } catch (RuntimeException e) { threw = true; }
         yes(threw, "a value that is not its type fails the restore");

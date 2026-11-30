@@ -50,7 +50,7 @@ final class Layout {
 
     /** The general icon size in dp (Look's "Icon size"): favourites, list rows, search results, and folders that don't set theirs. */
     int iconSize() {
-        return prefs.getInt(IconLook.sizeKey(classic()), IconLook.defaultSize(classic()));
+        return IconLook.size(prefs.getInt(IconLook.sizeKey(classic()), IconLook.defaultSize(classic())));
     }
 
     boolean drawerOn() {

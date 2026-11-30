@@ -1,87 +1,103 @@
 # Ganimede Launcher
 
-**Versione 0.0.11 · beta**
+A free, fully offline Android launcher with no Google dependencies.
 
-Un launcher Android libero, senza Google e completamente offline. Ha due modi di mostrare la Home, che condividono
-tutto il resto: **Lista** (orologio, preferiti in colonna, alfabeto a onda sul bordo) e **Classica** (griglia a pagine,
-dock, cartelle, cassetto delle app). Italiano e inglese.
+Ganimede offers two home screen layouts built on a shared core:
 
-## Cosa fa
+- **List**: a clock, a vertical favourites column and an alphabet index along the screen edge.
+- **Classic**: a paged grid with a dock, folders, widgets and an optional app drawer.
 
-- **Home Lista**: orologio, data, meteo, prossimo evento, lettore musicale, preferiti in colonna e alfabeto a onda.
-- **Home Classica**: griglia a pagine, dock, cartelle, widget e cassetto delle app (facoltativo).
-- **Ricerca**: app, contatti, scorciatoie e impostazioni; i motori web aprono solo il browser.
-- **Notifiche**: pallini, anteprime, popup completo, riepilogo a finestre di 6-7 ore e promemoria per le pause.
-- **Aspetto**: forme e pacchetti di icone, caratteri, colori, temi pronti e disposizione libera della Home.
-- **Meteo**: solo da [Breezy Weather](https://github.com/breezy-weather/breezy-weather); Ganimede non si collega mai a internet.
-- **Backup**: tutte le impostazioni in un file JSON scelto da te.
+The app is localised in English and Italian. It is currently in **beta**; see [Releases](../../releases) for the
+latest version.
 
-La guida all'uso è in [docs/GUIDA.md](docs/GUIDA.md).
+## Features
 
-## Privacy e permessi
+- **Home screen**: clock, date, weather, next calendar event and media controls, in either layout.
+- **Search**: apps, contacts, shortcuts and settings. Web search providers are opened in the browser.
+- **Notifications**: badges, previews, a full notification panel, a digest delivered every 6–7 hours, and break
+  reminders.
+- **Appearance**: icon shapes and icon packs, fonts, colours, preset themes and a freely arranged home screen.
+- **Weather**: provided by [Breezy Weather](https://github.com/breezy-weather/breezy-weather); Ganimede itself never
+  connects to the network.
+- **Backup and restore**: all settings are exported to a JSON file in a location you choose.
 
-Nessun permesso INTERNET, nessun servizio Google, nessun tracciamento. Ogni permesso si chiede solo quando accendi la
-funzione che lo usa; Ganimede funziona anche senza.
+A user guide (in Italian) is available in [docs/GUIDA.md](docs/GUIDA.md).
 
-| Permesso | Serve a |
+## Privacy and permissions
+
+Ganimede does not request the `INTERNET` permission, uses no Google services and contains no analytics or tracking.
+Each permission is requested only when the feature that needs it is enabled, and the launcher remains fully usable
+without any of them.
+
+| Permission | Used for |
 |---|---|
-| Calendario, Contatti | prossimo evento; contatti nella ricerca |
-| Accesso alle notifiche | pallini, anteprime, riepilogo, lettore musicale |
-| Accessibilità | azioni di sistema: blocca schermo, screenshot, app recenti, menu di spegnimento, tendina, impostazioni rapide |
-| Pubblicare notifiche | promemoria per le pause |
-| Espandi barra di stato | swipe giù per aprire le notifiche |
-| Richiesta disinstallazione | "Disinstalla" dal menu di un'app |
-| Sveglie (`SET_ALARM`) | azioni "nuova sveglia" e "nuovo timer" |
+| Calendar, Contacts | Next event on the home screen; contacts in search |
+| Notification access | Badges, previews, digest, media controls |
+| Accessibility service | System actions: lock screen, screenshot, recent apps, power menu, notification shade, quick settings |
+| Post notifications | Break reminders |
+| Expand status bar | Swipe down to open notifications |
+| Request uninstall | "Uninstall" from an app's menu |
+| Set alarm (`SET_ALARM`) | "New alarm" and "New timer" actions |
 
-## Installare
+## Installation
 
-Usa [Obtainium](https://github.com/ImranR98/Obtainium): aggiungi l'indirizzo di questo repository e installa l'APK
-delle [Release](../../releases). Poi scegli Ganimede come app Home. Se hai installato l'APK da file, Android 13+ può
-bloccare notifiche e accessibilità: Info app → ⋮ → "Consenti impostazioni con restrizioni".
+The recommended way to install and receive updates is [Obtainium](https://github.com/ImranR98/Obtainium): add this
+repository's URL and install the APK from [Releases](../../releases). Then set Ganimede as the default home app.
 
-## Compilare
+When an APK is sideloaded, Android 13 and later may block notification access and the accessibility service. To allow
+them, open *App info → ⋮ → Allow restricted settings*.
 
-Serve l'SDK Android (compileSdk 35) e Java 17:
+## Building from source
 
-```
+Requirements: Android SDK (compileSdk 35) and JDK 17.
+
+```sh
 ./gradlew assembleDebug assembleRelease
 ```
 
-I test del nucleo (`coreTest`) girano prima di ogni build. Gli APK finiscono nella cartella principale; senza
-`keystore.properties` la release è firmata con la chiave di debug.
+The core unit tests (`coreTest`) run before every build. APKs are written to the project root. Without a
+`keystore.properties` file, the release build is signed with the debug key.
 
-## Caratteri integrati
+### Testing
 
-`src/main/assets/fonts` contiene Roboto (variabile, pesi e larghezza), Roboto Mono e Carrois Gothic SC, copiati senza
-modifiche da [google/fonts](https://github.com/google/fonts) (licenza SIL Open Font License 1.1, vedi
-[LICENSE-FONTS](LICENSE-FONTS)): Leggero, Sottile, Medio, Condensato, Monospaziato e Maiuscoletto disegnano con
-questi, così cambiano anche sui telefoni con un carattere di sistema sostituito dal produttore o da un tema.
+- **Core tests**: `./gradlew coreTest` runs the fast, deterministic unit tests for all non-UI logic.
+- **End-to-end tests**: `e2e/run.sh <device-serial>` runs the UI flow suite against an emulator; set `ONLY=<section>`
+  to run a single section. The full suite runs in CI, sharded across parallel emulators.
 
-## Icone integrate
+## Bundled assets
 
-`src/main/assets/icons.bin` contiene le icone di [Arcticons](https://github.com/Arcticons-Team/Arcticons)
-(Donnnno e collaboratori, licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), vedi
-[LICENSE-ARCTICONS](LICENSE-ARCTICONS)), convertite da
-`tools/icons/pack.py` dal commit `da2fa5694ccfea800a9b88f556131a20908e95c1`. Per rigenerarle, da un clone di
-Arcticons a quel commit:
+### Fonts
 
-```
-python3 -I tools/icons/pack.py <Arcticons> src/main/assets/icons.bin <android-app-categories>
+`src/main/assets/fonts` contains Roboto (variable weight and width), Roboto Mono and Carrois Gothic SC, copied
+unmodified from [google/fonts](https://github.com/google/fonts) under the SIL Open Font License 1.1 (see
+[LICENSE-FONTS](LICENSE-FONTS)). The Light, Thin, Medium, Condensed, Monospace and Small Caps styles are rendered with
+these files, so they stay consistent on devices where the system font has been replaced by the manufacturer or a
+theme.
+
+### Icons
+
+`src/main/assets/icons.bin` contains icons from [Arcticons](https://github.com/Arcticons-Team/Arcticons) (Donnnno and
+contributors, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); see
+[LICENSE-ARCTICONS](LICENSE-ARCTICONS)), converted by `tools/icons/pack.py` from commit
+`da2fa5694ccfea800a9b88f556131a20908e95c1`. To regenerate the file from an Arcticons checkout at that commit:
+
+```sh
+python3 -I tools/icons/pack.py <arcticons-dir> src/main/assets/icons.bin <android-app-categories-dir>
 python3 -I tools/icons/test_pack.py
 ```
 
-Lo stesso file contiene le categorie delle app (un glifo per le app senza icona Arcticons): la tabella curata
-`tools/icons/categories/curated.tsv` e il file di
-[heysupratim/android-app-categories](https://github.com/heysupratim/android-app-categories) al commit
-`05ba4fb166ae3e5dd66ee50645ac8a6186259216` (pubblico dominio, [Unlicense](https://unlicense.org/); dati del 2017).
+The same file holds app categories, used to draw a glyph for apps without an Arcticons icon. They are built from the
+curated table `tools/icons/categories/curated.tsv` and from
+[heysupratim/android-app-categories](https://github.com/heysupratim/android-app-categories) at commit
+`05ba4fb166ae3e5dd66ee50645ac8a6186259216` (public domain, [Unlicense](https://unlicense.org/); data from 2017).
 
-## Licenza
+## License
 
-Copyright (C) 2026 Revdep
+Copyright © 2026 Revdep
 
-Ganimede Launcher è software libero: puoi ridistribuirlo e modificarlo secondo i termini della GNU General Public
-License pubblicata dalla Free Software Foundation, versione 3 o (a tua scelta) qualsiasi versione successiva
-(GPL-3.0-or-later). È distribuito sperando che sia utile, ma SENZA ALCUNA GARANZIA. Il testo completo è nel file
-[LICENSE](LICENSE).
+Ganimede Launcher is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version (GPL-3.0-or-later). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY. See
+[LICENSE](LICENSE) for the full text.
 
-Ganimede non è affiliato né collegato ad altri launcher o ai loro autori.
+Ganimede is not affiliated with or endorsed by any other launcher or its authors.

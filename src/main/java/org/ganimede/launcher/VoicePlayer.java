@@ -67,7 +67,6 @@ final class VoicePlayer {
     private static ExecutorService keeper;
     private static Handler watchdog; // off the main thread: a busy screen must not delay a cut
     private static final Set<String> BUSY = ConcurrentHashMap.newKeySet(); // apps with a kept copy whose thread has not returned
-    private static final int BUSY_MAX = 2;
     // Notifications with notes waiting for a copy, the latest per key; one copy task drains them (SCHEDULED).
     private static final Latest<StatusBarNotification> WAITING = new Latest<>(Voice.QUEUE_MAX);
     private static final AtomicBoolean SCHEDULED = new AtomicBoolean();
@@ -140,11 +139,15 @@ final class VoicePlayer {
      * The copy on a thread of its own, waited for a little past the watchdog: Android can't cut short a call into another
      * app, so one whose open never returns strands that thread, not the queue. When it does return, the watchdog has
      * closed the stream and copy() deletes its half. An app with a copy still stranded gets no other until it returns,
-     * and at most BUSY_MAX apps strand one at a time: one re-posting ever-new notes strands one thread and stalls the
+     * and at most Voice.STRANDED_MAX apps strand one at a time: one re-posting ever-new notes strands one thread and stalls the
      * queue once, not once per note.
      */
     private static File copyAside(ContentResolver cr, String app, Uri uri, File f) {
-        if (BUSY.size() >= BUSY_MAX || !BUSY.add(app)) return null; // only this queue adds
+        if (!Voice.mayCopy(BUSY, app)) {
+            Log.i("Ganimede", "voice copy skipped: an open is still stranded"); // the e2e suite waits for it (13-popup)
+            return null;
+        }
+        BUSY.add(app); // only this queue adds
         FutureTask<File> task = new FutureTask<>(() -> {
             try {
                 return copy(cr, uri, f);
@@ -154,7 +157,7 @@ final class VoicePlayer {
         });
         new Thread(task, "voice-keep").start();
         try {
-            return task.get(Voice.COPY_MS + 1000, TimeUnit.MILLISECONDS);
+            return task.get(Voice.GIVE_UP_MS, TimeUnit.MILLISECONDS);
         } catch (TimeoutException | ExecutionException e) {
             return null;
         } catch (InterruptedException e) {

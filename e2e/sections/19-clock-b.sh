@@ -1,46 +1,17 @@
 emu_only "clock: disables apps and sets accessibility" || return 0
-# Clock, second half: alarms, the date for a screen reader, destinations, the log. Starts from its own seeds (the first half is 19-clock-a).
-step "Il tocco sull'orologio apre le sveglie protette in Lista e Classica"
-fixture_install && ok "fixture sveglie compilata e installata" \
-  || ko "fixture sveglie non compilata o installata (./gradlew -Pe2e :fixture:assembleDebug)"
+# Clock, second half: alarms, the date for a screen reader, destinations, the log. Starts from its own seeds.
 clock_fixture_cleanup() {
   A shell pm enable --user 0 com.google.android.deskclock >/dev/null 2>&1
   A uninstall "$FIX" >/dev/null 2>&1
 }
 defer clock_fixture_cleanup
-A shell pm disable-user --user 0 com.google.android.deskclock >/dev/null \
-  && ok "Orologio Google disabilitato durante la prova" || ko "Orologio Google non disabilitato"
-
-launcher_has_alarm_permission() {
-  A shell dumpsys package "$PK" | grep -q 'com.android.alarm.permission.SET_ALARM: granted=true'
+# The alarms fixture in place of Google Clock: every step that needs it calls this at its start (a step filter runs none before it).
+clock_fixture_on() {
+  fixture_install && ok "fixture sveglie compilata e installata" \
+    || ko "fixture sveglie non compilata o installata (./gradlew -Pe2e :fixture:assembleDebug)"
+  A shell pm disable-user --user 0 com.google.android.deskclock >/dev/null \
+    && ok "Orologio Google disabilitato durante la prova" || ko "Orologio Google non disabilitato"
 }
-fixture_alarms_front() {
-  A shell dumpsys window | grep -q 'mCurrentFocus.*org.ganimede.fixture.*Alarms'
-}
-cant_open_visible() {
-  A shell dumpsys notification --noredact | grep -Fq 'Nessuna app può aprirlo'
-}
-clock_result() {
-  if fixture_alarms_front; then CLOCK_RESULT=opened; return 0; fi
-  if cant_open_visible; then CLOCK_RESULT=refused; return 0; fi
-  return 1
-}
-
-launcher_has_alarm_permission \
-  && ok "Ganimede ha il permesso SET_ALARM" || ko "Ganimede non ha il permesso SET_ALARM concesso"
-for mode in list classic; do
-  seed "$mode"
-  CLOCK_RESULT=
-  read -r clock_x clock_y <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-  A shell input tap "$clock_x" "$clock_y"
-  wait_until 5 clock_result
-  [ "$CLOCK_RESULT" = opened ] \
-    && ok "$mode: la schermata sveglie della fixture è in primo piano" \
-    || ko "$mode: la schermata sveglie della fixture non è in primo piano"
-  [ "$CLOCK_RESULT" != refused ] \
-    && ok "$mode: il messaggio «Nessuna app può aprirlo» non appare" \
-    || ko "$mode: appare «Nessuna app può aprirlo»"
-done
 
 # DayOfWeek draws its time and date at the left and right ends of the middle band.
 dayofweek_points() {
@@ -63,8 +34,42 @@ google_clock_front() {
 a11y_date_action() { A logcat -d -s $A11Y_TAG:I | grep -iEq 'action label=.*(data|agenda|calendario)'; }
 DATE_ACTION='data|agenda|calendario'
 
+one_row() { pref blocks | grep -q 'rowSpan&quot;:1'; }
+BOTTOM_HANDLE="Ridimensiona bordo inferiore"
+
+launcher_has_alarm_permission() {
+  A shell dumpsys package "$PK" | grep -q 'com.android.alarm.permission.SET_ALARM: granted=true'
+}
+fixture_alarms_front() {
+  A shell dumpsys window | grep -q 'mCurrentFocus.*org.ganimede.fixture.*Alarms'
+}
+cant_open_visible() {
+  A shell dumpsys notification --noredact | grep -Fq 'Nessuna app può aprirlo'
+}
+clock_result() {
+  if fixture_alarms_front; then CLOCK_RESULT=opened; return 0; fi
+  if cant_open_visible; then CLOCK_RESULT=refused; return 0; fi
+  return 1
+}
+
+step "Il tocco sull'orologio apre le sveglie protette in Lista e Classica"
+clock_fixture_on
+launcher_has_alarm_permission \
+  && ok "Ganimede ha il permesso SET_ALARM" || ko "Ganimede non ha il permesso SET_ALARM concesso"
+for mode in list classic; do
+  seed "$mode"
+  CLOCK_RESULT=
+  read -r clock_x clock_y <<<"$(cx "desc:Orologio, tocca per le sveglie")"
+  A shell input tap "$clock_x" "$clock_y"
+  wait_until 5 clock_result
+  [ "$CLOCK_RESULT" = opened ] \
+    && ok "$mode: la schermata sveglie della fixture è in primo piano" \
+    || ko "$mode: la schermata sveglie della fixture non è in primo piano"
+done
+clock_fixture_cleanup
+
 step "Orologio con data: azione accessibile separata e click da accessibilità (Lista e Classica)"
-# the fixture and the disabled Google Clock of the alarms step stay: one install, one disable (issue 048)
+clock_fixture_on
 a11y_on
 for mode in list classic; do
   [ "$mode" = list ] && mode_it=Lista || mode_it=Classica
@@ -97,15 +102,16 @@ for mode in list classic; do
   A shell input keyevent KEYCODE_BACK; wait_until 5 focus
   CLOCK_RESULT=; a11y click # the alarms step's result just before must not count
   wait_until 5 clock_result
-  [ "$CLOCK_RESULT" = opened ] && ! has "La tua agenda" \
+  [ "$CLOCK_RESULT" = opened ] && hasnt "La tua agenda" \
     && ok "$mode_it: dopo una pressione lunga sulla data, il click accessibile apre le sveglie" \
     || ko "$mode_it: dopo una pressione lunga sulla data, il click accessibile non apre le sveglie"
   A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 done
+a11y_off; clock_fixture_cleanup
 
-one_row() { pref blocks | grep -q 'rowSpan&quot;:1'; }
 step "Blocchi: ridimensionare con un lettore di schermo"
-BOTTOM_HANDLE="Ridimensiona bordo inferiore"
+clock_fixture_on # the fixture's ScreenReader service
+a11y_on
 seed classic
 wait_until 5 clock_bounds >/dev/null
 read -r x1 y1 x2 y2 <<<"$(clock_bounds)"
@@ -132,7 +138,6 @@ A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 a11y_off; clock_fixture_cleanup
 
 step "Blocchi: ridimensionare con le frecce della tastiera (c3 M15)"
-BOTTOM_HANDLE="Ridimensiona bordo inferiore"
 seed classic
 wait_until 5 clock_bounds >/dev/null
 read -r x1 y1 x2 y2 <<<"$(clock_bounds)"
@@ -175,18 +180,20 @@ for mode in list classic; do
   A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 done
 
-step "Un'attività rifiutata non scrive l'URI dei dati nel log"
-# Calendar gone: the date tap's VIEW content://com.android.calendar/time/... has no handler, so Ui.start refuses it.
-seed list string clock_style dayofweek boolean agenda false
-A shell pm disable-user --user 0 com.google.android.calendar >/dev/null
-defer 'A shell pm enable --user 0 com.google.android.calendar'
-A logcat -b main -c
-read -r time_x date_x band_y <<<"$(dayofweek_points)"
-A shell input tap "$date_x" "$band_y"
-wait_until 5 cant_open_visible \
-  && ok "la data senza Calendar mostra «Nessuna app può aprirlo»" \
-  || ko "la data senza Calendar non mostra «Nessuna app può aprirlo»"
-A logcat -d -s Ganimede | grep -q 'content://' \
-  && ko "il log Ganimede contiene l'URI dei dati (content://…)" \
-  || ok "il log Ganimede non contiene l'URI dei dati"
-A shell pm enable --user 0 com.google.android.calendar >/dev/null
+step "L'orologio segue il cambio 12/24 ore del sistema al ritorno nella Home"
+# clock24 is not in the prefs: the clock follows the system. HomeLook logs the format every time it builds the clock.
+# Back, not HOME: the HOME key is a new intent that redraws the clock by itself (showHome); Back only resumes the activity.
+setting system time_12_24 24
+seed list string clock_style overlap
+built() { A logcat -d -b main -s Ganimede:I | grep -q "clock built 24h=$1"; }
+built true && ok "24 ore: l'orologio è costruito col formato 24" || ko "24 ore: nessuna riga «clock built 24h=true»"
+for fmt in "12 false" "24 true"; do
+  set -- $fmt
+  A shell am start -a android.settings.SETTINGS >/dev/null; wait_until 10 eval '! focus'
+  A logcat -b main -c
+  A shell settings put system time_12_24 "$1"
+  A shell input keyevent KEYCODE_BACK; wait_until 10 focus
+  wait_until 10 built "$2" \
+    && ok "passato a $1 ore: tornati nella Home, l'orologio è ricostruito (24h=$2)" \
+    || ko "passato a $1 ore: l'orologio non è stato ricostruito (nessuna riga «clock built 24h=$2»)"
+done

@@ -1,5 +1,5 @@
 # The icon model (issue 078), third part: the fixture apps' fallback glyphs, the work profile badge, the picker, category glyphs.
-step "The fixture app (old-style icon, monochrome layer, category, icon pack) is installed"
+# The fixture app (old-style icon, monochrome layer, category, icon pack): installed in the preamble, so a STEP filter has it too.
 icons_fixture
 # Issue 079: an app with no Arcticons entry takes its glyph from its own icon (here the fixture's alpha silhouette): same
 # colours as the Arcticons glyph, fitted to 26/48 of the plate and centred on its own pixels.

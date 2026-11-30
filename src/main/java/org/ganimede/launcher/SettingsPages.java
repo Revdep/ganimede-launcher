@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -236,8 +237,15 @@ final class SettingsPages {
     private void buttonIcon(Uri uri) {
         Context app = kit.activity().getApplicationContext();
         fileJob(() -> {
-            ButtonIcon.save(app, uri);
+            Log.i("Ganimede", "icon import started");
+            try {
+                ButtonIcon.save(app, uri);
+            } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
+                Log.w("Ganimede", "icon import failed");
+                throw e;
+            }
             Prefs.of(app).edit().putString("fab_icon", "custom").apply();
+            Log.i("Ganimede", "icon import done");
             return null;
         }, null, "That image could not be used", p -> p.kit.render());
     }
@@ -279,6 +287,7 @@ final class SettingsPages {
                 try {
                     work.call();
                 } catch (Exception | StackOverflowError | OutOfMemoryError e) { // deeply nested JSON overflows the parser's stack
+                    Log.w("Ganimede", "File job failed: " + e.getClass().getName()); // the class only: a message may hold the file's URI
                     done = false;
                 }
                 boolean d = done;

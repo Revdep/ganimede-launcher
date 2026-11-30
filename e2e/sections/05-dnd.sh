@@ -1,5 +1,5 @@
 step "Classic: drag and drop (edit mode)"
-seed classic; setp int grid_cols 4
+seed classic int grid_cols 4
 read -r ax ay <<<"$(cx Calendar)"
 colw=$(((W - 2 * $(dp 8)) / 4)); tx=$(($(dp 8) + colw * 2 + colw / 2)); ty=$((ay + $(dp 260))) # column 3, further down
 A shell input draganddrop "$ax" "$ay" "$tx" "$ty" 1500
