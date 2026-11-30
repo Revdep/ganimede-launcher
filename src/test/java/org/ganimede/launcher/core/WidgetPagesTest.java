@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
 import java.util.Map;
@@ -102,7 +103,39 @@ public class WidgetPagesTest {
         eq(104, WidgetPages.handleHeight(103, 0, 300), "the nearest step");
         eq(220, WidgetPages.handleHeight(500, 80, 300), "the bottom of the page, below the other widgets, stops it");
         eq(299, WidgetPages.handleHeight(500, 1, 300), "the bottom is a stop even off the 4 dp grid");
-        eq(4, WidgetPages.handleHeight(-50, 0, 300), "never smaller than one step");
-        eq(4, WidgetPages.handleHeight(100, 300, 300), "a full page still leaves one step");
+    }
+
+    public static void testTheHandleNeverLeavesAWidgetSmallerThanAFingerCanPress() {
+        eq(48, WidgetPages.handleHeight(-50, 0, 300), "a negative request stops at 48 dp, the handle's own height");
+        eq(48, WidgetPages.handleHeight(4, 0, 300), "the old one-step minimum of 4 dp is gone");
+        eq(48, WidgetPages.handleHeight(20, 100, 300), "room is not the limit when the request is below 48 dp");
+        eq(60, WidgetPages.handleHeight(500, 240, 300), "the page bottom still caps a taller request, when the room is 48 dp or more");
+    }
+
+    public static void testAStackTargetIsNeverAFolder() {
+        yes(WidgetPages.isStack("stack"), "the first page");
+        yes(WidgetPages.isStack("stack:3"), "a numbered page");
+        yes(WidgetPages.isStack("stack:0"), "page zero is still the stack: it must not become a folder");
+        yes(WidgetPages.isStack("stack:abc"), "a damaged page number is still the stack");
+        yes(WidgetPages.isStack("stack:"), "a missing page number is still the stack");
+        yes(!WidgetPages.isStack("f3"), "a folder");
+        yes(!WidgetPages.isStack("button"), "the button pop-up");
+        yes(!WidgetPages.isStack(null), "a missing target");
+    }
+
+    public static void testAWidgetTallerThanThePageIsDrawnAtThePageHeightOnly() {
+        eq(300, WidgetPages.shownHeight(300, 700), "a widget that fits is drawn as it is");
+        eq(700, WidgetPages.shownHeight(900, 700), "a taller one is drawn at the page height");
+        eq(700, WidgetPages.shownHeight(700, 700), "exactly the page height is not cut");
+        eq(900, WidgetPages.shownHeight(900, 0), "a page not laid out yet (capacity 0) changes nothing");
+    }
+
+    public static void testWidgetsWhoseProviderIsGoneLeaveTheStackAndEmptyPagesWithThem() {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.parse("1,2|3|4:90");
+        eq("2|4:90", WidgetPages.serialize(WidgetPages.keepOnly(pages, java.util.Set.of("2", "4"))),
+                "gone ids leave, a page left empty disappears, a chosen height stays");
+        eq("", WidgetPages.serialize(WidgetPages.keepOnly(pages, java.util.Set.of())), "no provider left, no page");
+        eq("1,2|3|4:90", WidgetPages.serialize(WidgetPages.keepOnly(pages, java.util.Set.of("1", "2", "3", "4"))),
+                "all present: nothing changes");
     }
 }
