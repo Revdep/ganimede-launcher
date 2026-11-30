@@ -174,6 +174,7 @@ final class SettingsKit {
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
+        bar.setId(R.id.settings_slider);
         bar.setMax(steps);
         bar.setProgress(at);
         bar.setProgressTintList(ColorStateList.valueOf(ui.accent));
@@ -387,6 +388,7 @@ final class SettingsKit {
             tile.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(8));
             tile.setMinimumWidth(ui.dp(84));
             tile.setMinimumHeight(ui.dp(48));
+            tile.setId(R.id.settings_tile);
             GradientDrawable g = round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
             if (i == sel) g.setStroke(ui.dp(2), ui.accent);
             tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));

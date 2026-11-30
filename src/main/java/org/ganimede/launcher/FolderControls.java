@@ -9,7 +9,7 @@ import android.widget.LinearLayout;
 
 import java.util.function.IntConsumer;
 
-/** The three folder-look controls shared by Settings and the home-side folder dialog. */
+/** The folder-look controls shared by Settings, the home-side folder dialog and (without columns) the widget panel. */
 final class FolderControls {
     /** The global folder look {background, opacity, columns}; a folder's own values override it. */
     static int[] defaults(SharedPreferences prefs, boolean lightText) {
@@ -35,7 +35,7 @@ final class FolderControls {
                         kit.ui.systemDark()).color()),
                 i -> setBackground.accept(colors[i]));
         kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
-        kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
+        if (setColumns != null) kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
     }
 
     /** The folders' default icon size, or null while folders follow the general icon size. */
