@@ -2,7 +2,9 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.IconLook;
+import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.HomeColumn;
 import org.ganimede.launcher.core.Search;
@@ -297,7 +299,7 @@ final class SettingsPreview extends FrameLayout {
         buildList(fg, accent, face, look, labels);
 
         // Same paddings and edge distances as HomeLook.apply.
-        int[] col = HomeColumn.list(p.getInt("alpha_offset", 0), p.getInt("home_bottom", 64),
+        int[] col = HomeColumn.list(p.getInt("home_bottom", 64),
                 p.getInt("clock_offset", 40), p.getInt("line_offset", 40), p.getInt("apps_offset", 40));
         home.setGravity(Gravity.BOTTOM);
         home.setPaddingRelative(0, 0, px(col[0]), px(col[1]));
@@ -312,7 +314,7 @@ final class SettingsPreview extends FrameLayout {
         alpha.color = tint == 0 ? fg : tint;
         alpha.accent = accent;
         alpha.sizeSp = p.getInt("alpha_size", 16);
-        alpha.offsetDp = p.getInt("alpha_offset", 0);
+        alpha.offsetDp = Gestures.alphabetOffsetDp(p.getInt("alpha_offset", 0));
         alpha.setLetters(Search.sections(visible.stream().map(ap -> Apps.label(p, ap)).collect(java.util.stream.Collectors.toList())));
         alpha.setVisibility(p.getBoolean("alpha_home", true) ? VISIBLE : GONE);
         alpha.setTranslationY(px(p.getInt("alpha_y", 0)));
@@ -373,7 +375,7 @@ final class SettingsPreview extends FrameLayout {
 
     private void buildList(int fg, int accent, Typeface face, IconLook look, boolean labels) {
         Context c = getContext();
-        int size = px(layout.iconSize()), gap = px(p.getInt("fav_gap", 8));
+        int size = px(layout.iconSize()), gap = p.getInt("fav_gap", 8);
         List<String> favourites = layout.favourites();
         List<String> shown = Favourites.shown(favourites, p.getStringSet("hidden", java.util.Set.of()), k -> layout.entryExists(k, all::containsKey));
         List<String> faint = new ArrayList<>();
@@ -397,14 +399,15 @@ final class SettingsPreview extends FrameLayout {
         }
     }
 
-    private View row(String entry, int size, int gap, int fg, int accent, Typeface face, IconLook look, boolean labels) {
+    private View row(String entry, int size, int gapDp, int fg, int accent, Typeface face, IconLook look, boolean labels) {
         Context c = getContext();
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPaddingRelative(0, gap, 0, gap);
+        row.setMinimumHeight(px(FavouriteRow.rowHeightDp(layout.iconSize(), gapDp))); // as the home's row (Entries.view)
+        row.setPadding(0, px(gapDp), 0, px(gapDp));
         Apps.Item a = all.get(entry);
         row.addView(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look),
-                new LinearLayout.LayoutParams(size + px(4), size + px(2)));
+                new LinearLayout.LayoutParams(size + px(4), size + px(FavouriteRow.CELL_EXTRA_DP)));
         if (labels) {
             TextView name = new TextView(c);
             name.setTextSize(22 * p.getInt("label_scale", 100) / 100f);
@@ -466,7 +469,7 @@ final class SettingsPreview extends FrameLayout {
                 case "apps": box(b, favs); break;
                 default: { // the alphabet: only as tall as its letters, in its 58 dp column
                     b.shown = alpha.getVisibility() == VISIBLE;
-                    float left = alpha.columnStart(), column = px(58);
+                    float left = alpha.columnStart(), column = px(Gestures.ALPHABET_ZONE_DP);
                     float top = alpha.getTop() + alpha.top() + alpha.getTranslationY();
                     b.at.set(left, top, left + column, top + alpha.height());
                 }

@@ -5,6 +5,23 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.14.1] - 2026-11-30
+
+### Added
+- A black background for folders, in Settings and in each folder's own look.
+- A folder background that follows the system theme: light by day, dark by night. An open folder changes with it.
+
+### Changed
+- A favourite's row on the home follows its icon like the preview in Settings (icon, plus the chosen spacing), also with small
+  icons; the 48 dp touch target is kept without making the row taller (a touch near a row goes to the nearest one).
+- The alphabet's swipe zone is 58 dp from the edge on both sides, always (the opposite side was 32 dp). The apps column
+  never enters either zone: a saved apps offset below 58 dp is read as 58, so those rows may move up to 26 dp. The
+  alphabet's own offset now only moves the letters inside their zone (-20..20 dp; a larger saved one is held there).
+- The unread counter shows the exact number up to 99, then "99+" (it was "9+" from 10).
+
+### Fixed
+- App names in a folder with two or more columns are as big as in one column; a long name wraps to two lines, then ends in "...".
+
 ## [0.0.14] - 2026-11-30
 
 ### Removed

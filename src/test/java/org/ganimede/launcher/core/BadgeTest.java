@@ -34,12 +34,14 @@ public class BadgeTest {
         eq(2, Badge.sum(Arrays.asList("telegram@0", null), BadgeTest::unread), "a shortcut or an uninstalled app: no group");
     }
 
-    public static void testTheBadgeTextIsCappedAndAbsentAtZero() {
+    public static void testTheBadgeTextIsExactUpTo99ThenNinetyNinePlus() {
         eq(null, Badge.text(0), "0: no badge");
         eq("1", Badge.text(1), "one");
-        eq("9", Badge.text(Badge.CAP), "the cap itself is shown");
-        eq("9+", Badge.text(Badge.CAP + 1), "above the cap");
-        eq("9+", Badge.text(123), "far above the cap");
+        eq("9", Badge.text(9), "9 is no longer the cap");
+        eq("10", Badge.text(10), "10 shown as it is");
+        eq("99", Badge.text(99), "the cap itself is shown");
+        eq("99+", Badge.text(100), "above the cap");
+        eq("99+", Badge.text(123), "far above the cap");
     }
 
     public static void testStaysReadableOnTheSmallestIcon() {

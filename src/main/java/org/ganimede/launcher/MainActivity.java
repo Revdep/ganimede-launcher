@@ -294,6 +294,13 @@ public class MainActivity extends Activity implements Actions.Home {
         if (screen != null && screen.alpha != null) screen.alpha.oppositeEdgeDrag = false;
     }
 
+    /** The system's day/night changed (the manifest handles uiMode): an open folder pop-up follows at once. */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        folders.reshowIfChanged();
+    }
+
     private void applyLook() { look.apply(); }
 
     void fitMoves() { look.fitMoves(); }

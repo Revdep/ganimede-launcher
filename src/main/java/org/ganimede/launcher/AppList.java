@@ -91,7 +91,7 @@ final class AppList {
         contacts = new ContactSearch(ui, handler);
         pane = new LinearLayout(ui.a);
         pane.setOrientation(LinearLayout.VERTICAL);
-        pane.setPaddingRelative(ui.dp(Gestures.OPPOSITE_EDGE_STRIP_DP), ui.dp(16), ui.dp(64), 0);
+        pane.setPaddingRelative(ui.dp(Gestures.ALPHABET_ZONE_DP), ui.dp(16), ui.dp(64), 0);
         pane.setVisibility(View.GONE);
         LinearLayout bar = new LinearLayout(ui.a);
         bar.setGravity(Gravity.CENTER_VERTICAL);

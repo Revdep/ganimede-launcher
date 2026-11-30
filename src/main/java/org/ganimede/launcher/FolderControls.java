@@ -20,20 +20,21 @@ final class FolderControls {
 
     static void add(SettingsKit kit, LinearLayout card, int background, int alpha, int columns,
             IntConsumer setBackground, IntConsumer setAlpha, IntConsumer setColumns) {
-        int[] accents = SettingsLook.accents(), colors = new int[accents.length + 1];
-        System.arraycopy(accents, 0, colors, 1, accents.length);
+        int[] palette = FolderLook.palette(SettingsLook.accents()), colors = new int[palette.length + 2];
+        colors[1] = FolderLook.SYSTEM;
+        System.arraycopy(palette, 0, colors, 2, palette.length);
         String[] names = new String[colors.length];
         names[0] = kit.ui.tr("Automatic");
         String[] accentNames = kit.tr(SettingsLook.accentNames());
-        System.arraycopy(accentNames, 0, names, 1, accentNames.length);
+        names[1] = kit.ui.tr("Follow system theme");
+        System.arraycopy(accentNames, 0, names, 2, accentNames.length);
+        names[names.length - 1] = kit.ui.tr("Black");
         SettingsSamples samples = new SettingsSamples(kit);
 
         kit.sub(card, kit.ui.tr("Background colour"));
         kit.tiles(card, colors.length, Choices.index(colors, background), names,
-                i -> samples.swatch(i == 0
-                        ? FolderLook.resolve(FolderLook.DEFAULT_BACKGROUND, 100, 1,
-                                FolderLook.DEFAULT_BACKGROUND, 100, 1, kit.ui.light()).color()
-                        : colors[i]),
+                i -> samples.swatch(FolderLook.resolve(colors[i], 100, 1, FolderLook.DEFAULT_BACKGROUND, 100, 1,
+                        kit.ui.light(), kit.ui.systemDark()).color()),
                 i -> setBackground.accept(colors[i]));
         kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
         kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);

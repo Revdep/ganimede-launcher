@@ -73,7 +73,7 @@ final class HomeLook {
         screen.alpha.setFace(Typeface.create(ui.face, Typeface.BOLD));
         screen.alpha.color = tint == 0 ? fg : tint;
         screen.alpha.sizeSp = prefs.getInt("alpha_size", 16);
-        screen.alpha.offsetDp = prefs.getInt("alpha_offset", 0);
+        screen.alpha.offsetDp = Gestures.alphabetOffsetDp(prefs.getInt("alpha_offset", 0));
         screen.alpha.requestLayout();
         screen.alpha.invalidate();
         // Left-hand use: the whole screen mirrored (alphabet on the left, everything aligned right).
@@ -94,7 +94,7 @@ final class HomeLook {
         // The clock, text line and app column keep their own distance from the edge (never under the
         // alphabet: the column stops before it), and the whole home can be lifted from the bottom.
         screen.home.setGravity(Gravity.BOTTOM);
-        int[] col = HomeColumn.list(prefs.getInt("alpha_offset", 0), prefs.getInt("home_bottom", 64),
+        int[] col = HomeColumn.list(prefs.getInt("home_bottom", 64),
                 prefs.getInt("clock_offset", 40), prefs.getInt("line_offset", 40), prefs.getInt("apps_offset", 40));
         screen.home.setPaddingRelative(0, 0, ui.dp(col[0]), ui.dp(col[1]));
         int clockX = col[2], lineX = col[3], appsX = col[4];
@@ -109,8 +109,8 @@ final class HomeLook {
         screen.favScroll.setVisibility(View.VISIBLE);
         screen.alpha.setTranslationY(ui.dp(prefs.getInt("alpha_y", 0)));
         screen.home.post(this::fitMoves);
-        list.pane.setPaddingRelative(ui.dp(Gestures.OPPOSITE_EDGE_STRIP_DP), ui.dp(16),
-                ui.dp(58 + prefs.getInt("alpha_offset", 0) + 6), 0);
+        list.pane.setPaddingRelative(ui.dp(Gestures.ALPHABET_ZONE_DP), ui.dp(16),
+                ui.dp(Gestures.ALPHABET_ZONE_DP + 6), 0);
         fab.style(!listMode.getAsBoolean());
         activity.setRequestedOrientation(prefs.getBoolean("rotate", false)
                 ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);

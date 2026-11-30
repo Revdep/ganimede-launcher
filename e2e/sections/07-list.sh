@@ -8,20 +8,13 @@ read -r lx ly <<<"$(lx Calendar)"; read -r _ day <<<"$(cx "desc:Orologio, tocca 
 setp int apps_offset 80 int list_apps_y -8 int list_clock_y -60
 read -r lx2 ly2 <<<"$(lx Calendar)"; read -r _ day2 <<<"$(cx "desc:Orologio, tocca per le sveglie")"
 if [ -n "$lx$ly$day$lx2$ly2$day2" ] && [ -n "$lx" ] && [ -n "$ly" ] && [ -n "$day" ] && [ -n "$lx2" ] && [ -n "$ly2" ] && [ -n "$day2" ]; then
-  moved "apps" x "$lx" "$lx2" "$(dp 40)"; moved "apps" y "$ly" "$ly2" "-$(dp 8)"; moved "clock" y "$day" "$day2" "-$(dp 60)"
+  # The apps start at 58 dp, outside the alphabet zone (issue 102), so an offset of 80 moves them 22 dp further in.
+  moved "apps" x "$lx" "$lx2" "$(dp 22)"; moved "apps" y "$ly" "$ly2" "-$(dp 8)"; moved "clock" y "$day" "$day2" "-$(dp 60)"
 else ko "list positions unread (apps $lx,$ly → $lx2,$ly2; clock $day → $day2)"; fi
 setp int home_bottom 112   # +48 dp: the full-height favourites panel leaves less room above
 read -r _ ly3 <<<"$(cx Calendar)"
 [ -n "$ly3" ] && moved "everything (bottom edge)" y "$ly2" "$ly3" "-$(dp 48)" || ko "Calendar missing after home_bottom"
 shot 27-list
-
-step "List mode: a 20 dp icon keeps a 48 dp row"
-# Fable c5 M1: the icon alone makes a 46 dp row; the touch target stays 48 dp (the rule itself is proved in core: BricksTest).
-seed int icon_size 20
-expect "Calendar"
-read -r rx1 ry1 rx2 ry2 <<<"$(bounds "desc:Calendar")"
-[ -n "$ry2" ] && [ $((ry2 - ry1)) -ge $(($(dp 48) - 1)) ] && ok "a favourite row at 20 dp icons is $((ry2 - ry1)) px (>= 48 dp)" || ko "a favourite row at 20 dp icons is ${ry2:+$((ry2 - ry1))} px, under 48 dp"
-setp del icon_size
 
 step "List mode: drag a favourite to reorder"
 seed

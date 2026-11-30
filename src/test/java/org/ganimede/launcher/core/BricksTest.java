@@ -21,10 +21,11 @@ public class BricksTest {
 
     public static void testAppsOffsetStartsFromTheEffectiveValue() {
         Bricks.Spec apps = spec("apps");
-        eq(32, Bricks.effective(apps, 4), "an old apps_offset 4 counts as 32");
-        eq(36, Bricks.arrow(apps, 32, 0, 1, 0, false)[0], "one arrow to the right from the effective offset saves 36");
-        eq(32, Bricks.clampX(apps, 0), "apps never sit inside the 32 dp strip");
-        eq(40, Bricks.effective(apps, 40), "a stored 40 is kept");
+        eq(58, Bricks.effective(apps, 4), "an old apps_offset 4 counts as 58");
+        eq(62, Bricks.arrow(apps, 58, 0, 1, 0, false)[0], "one arrow to the right from the effective offset saves 62");
+        eq(58, Bricks.clampX(apps, 0), "apps never sit inside the 58 dp zone");
+        eq(58, Bricks.effective(apps, 40), "a stored 40 is inside the zone too");
+        eq(60, Bricks.effective(apps, 60), "a stored 60 is kept");
     }
 
     public static void testArrowsMoveFourDpAndClamp() {
@@ -96,10 +97,10 @@ public class BricksTest {
     public static void testDragAppsKeepsTheStripAndMovesTheLeadEdge() {
         Bricks.Spec apps = spec("apps");
         int[] d = Bricks.drag(apps, 40, 0, 1, 40, 300, 0, 50, -200, 0, NO_LINES, NO_LINES, false, 0, 0);
-        eq(32, d[0], "apps stop at the 32 dp gesture strip");
+        eq(58, d[0], "apps stop at the 58 dp alphabet zone");
         // mirrored (right < 0): the lead is the right edge, moving it right lowers x
         int[] m = Bricks.drag(apps, 40, 0, -1, 340, 300, 0, 50, 8, 0, NO_LINES, NO_LINES, false, 0, 0);
-        eq(32, m[0], "mirrored: 8 dp to the right takes 8 dp off x, held at the strip");
+        eq(58, m[0], "mirrored: 8 dp to the right takes 8 dp off x, held at the zone");
     }
 
     public static void testDragWholeBrickStaysInsideItsColumn() {

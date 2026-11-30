@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.Rect;
 import android.view.View;
 import android.widget.TextView;
 
@@ -48,8 +49,66 @@ public final class BadgeFlow {
     @After
     public void clean() {
         Notifications.noClock();
-        Notifications.fixture("--ei id 1 --ez cancel true");
-        Notifications.fixture("--ei id 2 --ez cancel true");
+        for (int id = 1; id <= 12; id++) Notifications.fixture("--ei id " + id + " --ez cancel true");
+    }
+
+    /** Issue 103: the count is exact up to 99 ("99+" is core's BadgeTest); two digits fit their pill, inside the screen, off the name. */
+    @Test
+    public void twoDigitBadgeFitsItsPillAndLeavesTheName() throws Exception {
+        ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open").commit();
+        Notifications.listenerOn();
+        for (int id = 1; id <= 12; id++) Notifications.fixture("--ei id " + id);
+        ganimede.launchHome();
+        Windows.until(() -> "no badge “12” on the home, the badges say " + texts(badges()),
+                () -> badges().stream().anyMatch(b -> "12".contentEquals(b.getText())));
+        Windows.onMain(() -> {
+            TextView badge = badges().stream().filter(b -> "12".contentEquals(b.getText())).findFirst().get();
+            Rect pill = rect(badge), window = rect(badge.getRootView());
+            assertTrue("the text “12” is wider than its pill: " + badge.getLayout().getLineWidth(0) + " of " + badge.getWidth() + " px",
+                    badge.getLayout().getLineWidth(0) <= badge.getWidth());
+            assertTrue("the pill " + pill + " leaves the screen " + window, window.contains(pill));
+            for (View name : Windows.texts(badge.getRootView(), "Fixture"))
+                assertTrue("the pill " + pill + " covers the name " + rect(name), !Rect.intersects(pill, rect(name)));
+            return null;
+        });
+    }
+
+    /**
+     * Review of b15, a guard: at font scale 1.3 and icon 20 the badge stays on one line inside its pill. "99+" itself cannot be
+     * posted: Android keeps 50 notifications per app, so the widest count a device reaches is two digits.
+     */
+    @Test
+    public void badgeStaysOnOneLineAtFontScale13() throws Exception {
+        String scale = Shell.run("settings get system font_scale").trim();
+        try {
+            Shell.run("settings put system font_scale 1.3");
+            ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open").putInt("icon_size", 20).commit();
+            Notifications.listenerOn();
+            for (int id = 1; id <= 12; id++) Notifications.fixture("--ei id " + id);
+            ganimede.launchHome();
+            Windows.until(() -> "no badge “12” on the home, the badges say " + texts(badges()),
+                    () -> badges().stream().anyMatch(b -> "12".contentEquals(b.getText())));
+            Windows.onMain(() -> {
+                TextView badge = badges().stream().filter(b -> "12".contentEquals(b.getText())).findFirst().get();
+                assertTrue("the badge breaks into " + badge.getLineCount() + " lines", badge.getLineCount() == 1);
+                assertTrue("the text is " + badge.getLayout().getHeight() + " px tall in a pill of " + badge.getHeight(), badge.getLayout().getHeight() <= badge.getHeight());
+                return null;
+            });
+        } finally {
+            Shell.run(scale.equals("null") ? "settings delete system font_scale" : "settings put system font_scale " + scale);
+        }
+    }
+
+    private static Rect rect(View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return new Rect(at[0], at[1], at[0] + v.getWidth(), at[1] + v.getHeight());
+    }
+
+    private static List<String> texts(List<TextView> views) {
+        List<String> out = new ArrayList<>();
+        for (TextView v : views) out.add(v.getText().toString());
+        return out;
     }
 
     @Test

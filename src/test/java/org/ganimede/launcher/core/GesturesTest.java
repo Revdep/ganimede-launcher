@@ -3,6 +3,8 @@ package org.ganimede.launcher.core;
 import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
+import java.util.Arrays;
+
 public class GesturesTest {
     private static final float SCREEN = 1080, DENSITY = 3;
 
@@ -55,28 +57,32 @@ public class GesturesTest {
         yes(!Gestures.atEitherEdge(540, 1080, 58), "middle of the screen");
     }
 
-    // Opposite-edge arguments are x px, screen width px, density, then whether the alphabet is on the left.
-    public static void testTheOppositeAlphabetStripIs32DpOnTheLeftWhenRightHanded() {
-        yes(Gestures.inOppositeEdgeGap(60, SCREEN, DENSITY, false), "right-handed: x 20 dp is inside the left strip");
-        yes(Gestures.inOppositeEdgeGap(96, SCREEN, DENSITY, false), "right-handed: the inner 32 dp boundary belongs to the strip");
-        yes(!Gestures.inOppositeEdgeGap(97, SCREEN, DENSITY, false), "right-handed: past 32 dp leaves the left strip");
-    }
-
-    public static void testTheOppositeAlphabetStripIs32DpOnTheRightWhenLeftHanded() {
-        yes(Gestures.inOppositeEdgeGap(1020, SCREEN, DENSITY, true), "left-handed: x 20 dp from the right is inside the strip");
-        yes(Gestures.inOppositeEdgeGap(984, SCREEN, DENSITY, true), "left-handed: the inner 32 dp boundary belongs to the strip");
-        yes(!Gestures.inOppositeEdgeGap(983, SCREEN, DENSITY, true), "left-handed: past 32 dp leaves the right strip");
+    // Opposite-edge arguments are x px, screen width px, density, then whether the alphabet is on the left. 58 dp = 174 px.
+    public static void testBothAlphabetZonesAre58Dp() {
+        yes(Gestures.inOppositeEdgeGap(60, SCREEN, DENSITY, false), "right-handed: x 20 dp is inside the left zone");
+        yes(Gestures.inOppositeEdgeGap(174, SCREEN, DENSITY, false), "right-handed: the 58 dp boundary belongs to the zone");
+        yes(!Gestures.inOppositeEdgeGap(175, SCREEN, DENSITY, false), "right-handed: past 58 dp leaves the left zone");
+        yes(Gestures.inOppositeEdgeGap(1020, SCREEN, DENSITY, true), "left-handed: x 20 dp from the right is inside the zone");
+        yes(Gestures.inOppositeEdgeGap(906, SCREEN, DENSITY, true), "left-handed: the 58 dp boundary belongs to the zone");
+        yes(!Gestures.inOppositeEdgeGap(905, SCREEN, DENSITY, true), "left-handed: past 58 dp leaves the right zone");
     }
 
     public static void testAppsAlwaysEndBeforeTheAlphabetTouchColumn() {
-        eq(72, Gestures.alphabetEndPaddingDp(0), "visible or hidden: reserve the 58 dp alphabet column and 14 dp gap");
-        eq(84, Gestures.alphabetEndPaddingDp(12), "the alphabet offset also moves the apps away from its touch column");
+        eq(72, Gestures.alphabetEndPaddingDp(), "visible or hidden: reserve the 58 dp alphabet zone and 14 dp gap, whatever the offset");
+        eq(-20, Gestures.alphabetOffsetDp(-20), "an old offset is held so the letters stay inside their zone");
+        eq(20, Gestures.alphabetOffsetDp(40), "...on the inner side too");
+        eq(12, Gestures.alphabetOffsetDp(12), "an offset inside the zone is kept");
     }
 
-    public static void testLegacyAppsOffsetsStartAtTheGestureStrip() {
-        eq(32, Gestures.effectiveAppsOffsetDp(4), "a legacy offset below the strip starts at its inner edge");
-        eq(32, Gestures.effectiveAppsOffsetDp(32), "the strip boundary stays unchanged");
-        eq(36, Gestures.effectiveAppsOffsetDp(36), "an offset already outside the strip stays unchanged");
+    public static void testAppBlockNeverEntersEitherZone() {
+        eq(58, Gestures.effectiveAppsOffsetDp(4), "a legacy offset below the zone starts at its inner edge");
+        eq(58, Gestures.effectiveAppsOffsetDp(32), "the old 32 dp strip is inside the 58 dp zone");
+        eq(58, Gestures.effectiveAppsOffsetDp(57), "one dp short of the zone");
+        eq(100, Gestures.effectiveAppsOffsetDp(100), "an offset already outside the zone stays unchanged");
+        Bricks.Spec apps = Arrays.stream(Bricks.of()).filter(s -> s.id().equals("apps")).findFirst().get();
+        eq(58, apps.xmin(), "the apps brick cannot be moved into the zone");
+        eq(58, Bricks.clampX(apps, 0), "clamped out of the zone");
+        eq(new int[]{72, 64, 40, 40, 58}, HomeColumn.list(64, 40, 40, 4), "home column: apps start at 58, end 14 dp before the letters' 58 dp column");
     }
 
     public static void testAfterALongPressMovingPastTheSlopPicksTheIconUpOtherwiseItsMenuStays() {

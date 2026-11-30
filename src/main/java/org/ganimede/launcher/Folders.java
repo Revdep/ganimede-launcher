@@ -25,6 +25,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -74,11 +75,13 @@ final class Folders {
      * other apps' updates change nothing here. A shortcut draws its picked icon straight from the setting.
      */
     private Set<String> looks(String id) {
-        return FolderOrder.looks(Layout.strings(layout.folder(id).optJSONArray("apps")), entries::name, k -> {
+        Set<String> out = new HashSet<>(FolderOrder.looks(Layout.strings(layout.folder(id).optJSONArray("apps")), entries::name, k -> {
             if (k.startsWith("s:")) return ui.prefs.getString(IconSet.pickedKey(k), "");
             Item it = apps.find(k);
             return it == null ? null : FolderOrder.drawnIcon(it.picked, it.installed);
-        });
+        }));
+        out.add("background " + look(layout.folder(id)).color()); // a day/night change of the system repaints an open pop-up
+        return out;
     }
 
     /**
@@ -266,7 +269,7 @@ final class Folders {
     }
 
     /** CELL_PAD_DP: the side padding of Entries' small cell, inside which the icon must fit. */
-    private static final int LABEL_SP = 11, GAP_DP = 3, PAD_DP = 14, CELL_PAD_DP = 2, MIN_WIDGET_DP = 240;
+    private static final int GAP_DP = 3, PAD_DP = 14, CELL_PAD_DP = 2, MIN_WIDGET_DP = 240;
 
     /** A pop-up: the folder's widgets on top, then its apps. */
     void show(String id) {
@@ -311,7 +314,7 @@ final class Folders {
 
     private FolderLook look(JSONObject f) {
         int[] d = FolderControls.defaults(ui.prefs, ui.light());
-        return FolderLook.resolve(number(f, BG), number(f, ALPHA), number(f, COLUMNS), d[0], d[1], d[2], ui.light());
+        return FolderLook.resolve(number(f, BG), number(f, ALPHA), number(f, COLUMNS), d[0], d[1], d[2], ui.light(), ui.systemDark());
     }
 
     /** What a pop-up holds: the title, the widgets, the apps ({@code icon} dp icons) and "Edit pop-up". Sets popupDrag; hasWidgets[0] says if a widget is in. */
@@ -349,7 +352,7 @@ final class Folders {
             refresh.run();
         });
         for (String k : Layout.strings(f.optJSONArray("apps"))) {
-            View v = folderEntry(id, k, look.columns() > 1, icon, dlg, drag);
+            View v = folderEntry(id, k, look.columns(), icon, dlg, drag);
             if (v != null) appViews.add(v);
         }
         if (look.columns() == 1) {
@@ -387,9 +390,9 @@ final class Folders {
     }
 
     /** One entry of a pop-up: a tap closes the pop-up and opens it (an app or a shortcut alike). */
-    private View folderEntry(String id, String key, boolean cell, int icon, Dialog[] dlg, FolderDrag drag) {
+    private View folderEntry(String id, String key, int columns, int icon, Dialog[] dlg, FolderDrag drag) {
         if (!key.startsWith("s:") && apps.find(key) == null) return null;
-        View v = cell ? entries.cell(key, icon, LABEL_SP, GAP_DP) : entries.row(key, icon);
+        View v = columns > 1 ? entries.cell(key, icon, FolderLook.labelSp(columns), GAP_DP) : entries.row(key, icon);
         v.setOnClickListener(x -> { dlg[0].dismiss(); entries.open(key, x); });
         drag.add(v, key);
         return v;

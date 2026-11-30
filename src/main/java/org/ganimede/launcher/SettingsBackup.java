@@ -76,6 +76,7 @@ final class SettingsBackup {
                 Object v = Backup.untag(t.getString("t"), raw);
                 if (v instanceof String) v = safeLinks(k, (String) v);
                 if (v == null) continue; // a link that may not come back
+                v = Backup.older(k, v);
                 if (!Backup.fits(k, v)) continue; // a wrong type or size would crash the home screen: left out
                 if (k.startsWith("folder:") && (v = portableFolder((String) v)) == null) continue; // an old file may still hold the other phone's ids
                 restored.put(k, v);

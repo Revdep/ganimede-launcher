@@ -51,7 +51,7 @@ public class BackupTest {
     private static final Object[][] LIMITS = {
         {"icon_size", 20, 80},
         {"alpha_size", 12, 24}, {"label_scale", 25, 300}, {"list_clock_size", 40, 160}, {"list_widget_h", 0, 480},
-        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"alpha_offset", -20, 40},
+        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"alpha_offset", -20, 20},
         {"alpha_y", -160, 160}, {"clock_offset", 4, 240}, {"line_offset", 4, 240}, {"apps_offset", 4, 240},
         {"home_bottom", 4, 420}, {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
         {"folder_icon", 20, 80},
@@ -73,6 +73,7 @@ public class BackupTest {
         yes(Backup.fits("folder_bg", 0) && Backup.fits("folder_bg", 0xFFE01010),
                 "automatic and explicit folder colours are integers");
         yes(!Backup.fits("folder_bg", "red"), "a folder colour is not text");
+        yes(Backup.fits("folder_bg", FolderLook.SYSTEM), "the follow-the-system background (issue 105) is restored as it was saved");
         yes(Backup.fits("folder_alpha", 0) && Backup.fits("folder_alpha", 100)
                 && !Backup.fits("folder_alpha", -1) && !Backup.fits("folder_alpha", 101),
                 "folder opacity is from zero to one hundred percent");
@@ -86,11 +87,18 @@ public class BackupTest {
         yes(Backup.kept(java.util.Map.of("use:com.a/.Main", 7)).get("use:com.a/.Main").equals(7), "a restore keeps this phone's own counts");
     }
 
+    public static void testAnOlderAlphabetEdgeIsClampedNotDropped() {
+        eq(20, Backup.older("alpha_offset", 35), "an old 35 dp edge comes back as the 20 dp the zone allows");
+        eq(-20, Backup.older("alpha_offset", -20), "inside the range: kept");
+        eq(41, Backup.older("alpha_offset", 41), "never allowed: left to fits(), which drops it");
+        yes(Backup.fits("alpha_offset", (Integer) Backup.older("alpha_offset", 35)), "and the clamped value fits");
+    }
+
     public static void testLayoutNumbersStayInTheRangesSettingsOffer() {
         yes(Backup.fits("list_widget_x", 400), "free sideways moves");
         yes(!Backup.fits("list_widget_x", 401) && !Backup.fits("list_apps_y", -601), "past them");
         yes(Backup.fits("alpha_y", 160) && !Backup.fits("alpha_y", 161), "the alphabet moves less");
-        yes(Backup.fits("alpha_offset", -20) && !Backup.fits("alpha_offset", 41), "the alphabet's edge");
+        yes(Backup.fits("alpha_offset", -20) && !Backup.fits("alpha_offset", 21), "the alphabet's edge, inside its 58 dp zone");
         yes(Backup.fits("clock_offset", 4) && !Backup.fits("apps_offset", 3) && !Backup.fits("apps_offset", 241), "from the edge");
         yes(Backup.fits("line_offset", 4) && Backup.fits("line_offset", 240)
                 && !Backup.fits("line_offset", 3) && !Backup.fits("line_offset", 241), "line from the edge");

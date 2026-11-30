@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.Wave;
 
@@ -91,14 +92,14 @@ public class AlphabetView extends View {
 
     /** Where the 58dp touch column begins, from this view's left edge (the right side, or the left in left-hand mode). */
     float columnStart() {
-        return mirrored() ? offsetDp * d : width() - (58 + offsetDp) * d;
+        return mirrored() ? Gestures.ALPHABET_ZONE_DP * d : width() - Gestures.ALPHABET_ZONE_DP * d;
     }
 
     float height() { return step() * letters.length; }
 
-    /** Distance of the letters' centre from the edge they sit on: half the 58dp column plus the theme offset. */
+    /** Distance of the letters' centre from the edge they sit on: half its zone plus the theme offset. */
     private float centre() {
-        return (29 + offsetDp) * d;
+        return (Gestures.ALPHABET_ZONE_DP / 2f + offsetDp) * d;
     }
 
     /** Horizontal distance of a point from the edge where the letters are drawn. */
@@ -108,7 +109,7 @@ public class AlphabetView extends View {
 
     /** The 58dp touch column on the side where the letters are drawn. */
     boolean inColumn(float x) {
-        return fromEdge(x) <= (58 + offsetDp) * d;
+        return fromEdge(x) <= Gestures.ALPHABET_ZONE_DP * d;
     }
 
     private float amplitude() {

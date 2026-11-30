@@ -61,6 +61,11 @@ public final class Backup {
         return typeOf(k) != null;
     }
 
+    /** An older version's value brought into today's range where that is all it takes: the alphabet's edge was allowed up to 40 dp. */
+    public static Object older(String k, Object v) {
+        return k.equals("alpha_offset") && v instanceof Integer && (Integer) v <= 40 ? Gestures.alphabetOffsetDp((Integer) v) : v;
+    }
+
     /** Whether a value is safe to keep: the type the app reads it as, inside the limits above. */
     public static boolean fits(String k, Object v) {
         String t = typeOf(k);

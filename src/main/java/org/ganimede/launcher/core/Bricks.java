@@ -24,9 +24,9 @@ public final class Bricks {
         Spec(String id, String title, String kx, int edge, String ky, int ymax,
              String ksize, int smin, int smax, int sdef, int sstep, String unit, int grow) {
             this(id, title, kx, edge, ky, ymax, ksize, smin, smax, sdef, sstep, unit, grow,
-                    edge == START ? 40 : 0,
-                    id.equals("apps") ? Gestures.OPPOSITE_EDGE_STRIP_DP : edge == END ? -20 : edge == START ? 4 : -400,
-                    edge == END ? 40 : edge == START ? 240 : 400);
+                    id.equals("apps") ? Gestures.ALPHABET_ZONE_DP : edge == START ? 40 : 0,
+                    id.equals("apps") ? Gestures.ALPHABET_ZONE_DP : edge == END ? -Gestures.ALPHABET_OFFSET_MAX : edge == START ? 4 : -400,
+                    edge == END ? Gestures.ALPHABET_OFFSET_MAX : edge == START ? 240 : 400);
         }
     }
 
@@ -58,7 +58,7 @@ public final class Bricks {
 
     /** The x that counts: an old apps_offset inside the gesture strip is read as the strip's width. */
     public static int effective(Spec s, int stored) {
-        return s.id().equals("apps") ? Gestures.effectiveAppsOffsetDp(stored) : stored;
+        return s.id().equals("apps") ? Gestures.effectiveAppsOffsetDp(stored) : s.id().equals("alpha") ? Gestures.alphabetOffsetDp(stored) : stored;
     }
 
     public static int clampX(Spec s, int v) { return Math.max(s.xmin(), Math.min(s.xmax(), v)); }

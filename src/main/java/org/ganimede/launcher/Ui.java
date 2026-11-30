@@ -62,6 +62,12 @@ final class Ui {
         return p.getBoolean("left_handed", false) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR;
     }
 
+    /** The system's night mode is on. */
+    boolean systemDark() {
+        return (a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
     /** Light text on the wallpaper (the default), which gets a shadow; dark text gets none. */
     boolean light() {
         return fg == Colors.WHITE;

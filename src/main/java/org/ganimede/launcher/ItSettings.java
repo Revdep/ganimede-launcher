@@ -76,6 +76,7 @@ final class ItSettings {
         it("Folders", "Cartelle");
         it("Background colour", "Colore dello sfondo");
         it("Automatic", "Automatico");
+        it("Follow system theme", "Segui il tema di sistema");
         it("Background opacity (%)", "Opacità dello sfondo (%)");
         it("Columns", "Colonne");
         it("Overlap", "Sovrapposto");
@@ -111,6 +112,7 @@ final class ItSettings {
         it("Coral", "Corallo");
         it("Red", "Rosso");
         it("White", "Bianco");
+        it("Black", "Nero");
         it("Icon style", "Stile delle icone");
         it("Plate", "Piastra");
         it("Fill", "Riempimento");

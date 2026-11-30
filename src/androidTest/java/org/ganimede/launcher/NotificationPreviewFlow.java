@@ -27,9 +27,9 @@ import java.util.List;
  * List: a favourite's notifications open with a swipe; no preview under its name by default   favouriteSwipeOpensTheNotifications
  *   the badge counts the notification                                          until a badge (a number) on the home
  *   no preview under the name                                                  “Clock” seen once on the home
- *   swipe right from the overlapping left edge: the pop-up opened              swipeOpens(45 dp, +400): “Notifiche  ·  n” over the home
+ *   swipe right from the overlapping left edge: the pop-up opened              swipeOpens(70 dp, +400): “Notifiche  ·  n” over the home
  *   ...: the notification is still there                                       the timer still listed after Back
- *   left-handed: swipe left from the overlapping right edge: opened / still there   left_handed, home again, swipeOpens(W - 45 dp, -400)
+ *   left-handed: swipe left from the overlapping right edge: opened / still there   left_handed, home again, swipeOpens(W - 70 dp, -400)
  *   search: the Clock row keeps its preview                                    “clo” typed: “Clock” seen twice
  *   search: a tap on the preview opens the pop-up                              tap at the preview's left + 10 px: “Notifiche” over the home
  * List: with the preview switched on it is under the name; a swipe on it opens the pop-up, a tap too   previewOnOpensWithASwipeAndATap
@@ -76,13 +76,13 @@ public final class NotificationPreviewFlow {
                 v -> v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().matches("[0-9]+\\+?")).isEmpty());
         assertEquals("a preview under the name (“Clock” seen that many times)", 1, (int) Windows.onMain(() -> clocks().size()));
         float y = Windows.centreOf(CLOCK)[1];
-        swipeOpens("swipe right from the overlapping left edge", 45 * dp(), y, 400);
+        swipeOpens("swipe right from the overlapping left edge", 70 * dp(), y, 400);
 
         ganimede.prefs().edit().putBoolean("left_handed", true).commit();
         ganimede.launchHome();
         y = Windows.centreOf(CLOCK)[1];
         float w = Windows.onMain(() -> (float) Windows.activityWindow().getWidth());
-        swipeOpens("left-handed: swipe left from the overlapping right edge", w - 45 * dp(), y, -400);
+        swipeOpens("left-handed: swipe left from the overlapping right edge", w - 70 * dp(), y, -400);
         ganimede.prefs().edit().remove("left_handed").commit();
         ganimede.launchHome();
         Windows.centreOf(CLOCK); // the home drawn again

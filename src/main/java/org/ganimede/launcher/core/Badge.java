@@ -10,8 +10,8 @@ import java.util.function.ToIntFunction;
  * notification group (an app in one profile, NotifService.group): the same app in the work profile is another app.
  */
 public final class Badge {
-    /** The highest count shown as it is; above it the badge says "9+". */
-    public static final int CAP = 9;
+    /** The highest count shown as it is; above it the badge says "99+". */
+    public static final int CAP = 99;
     public static final int HEIGHT_DP = 20, TEXT_SP = 11;
 
     /** A folder's count: its apps' groups summed, each once (two icons of one app share its notifications); null = no app. */

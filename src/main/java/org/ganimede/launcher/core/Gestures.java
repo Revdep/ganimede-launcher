@@ -2,8 +2,10 @@ package org.ganimede.launcher.core;
 
 /** What a finished swipe decides. Speeds in px/s, positive = down or right. */
 public final class Gestures {
-    /** Fixed physical-edge strip reserved for the alphabet gesture. */
-    public static final int OPPOSITE_EDGE_STRIP_DP = 32;
+    /** The alphabet gesture's zone, from each physical edge, on both sides of the screen, always. */
+    public static final int ALPHABET_ZONE_DP = 58;
+    /** The letters move this far either way inside their zone (a 24 sp letter still fits its 58 dp, centre 9..49). */
+    public static final int ALPHABET_OFFSET_MAX = 20;
 
     /** A bottom sheet pulled down by ty px closes past a quarter of its height or on a quick flick, if the finger lifted. */
     public static boolean sheetCloses(boolean lifted, float ty, float height, float vy, float flick) {
@@ -56,20 +58,25 @@ public final class Gestures {
         return Math.min(x, width - x) <= reach;
     }
 
-    /** Whether x is in the fixed physical-edge strip opposite the alphabet. */
+    /** Whether x is in the zone opposite the alphabet. */
     public static boolean inOppositeEdgeGap(float x, float width, float density, boolean alphabetOnLeft) {
-        float strip = OPPOSITE_EDGE_STRIP_DP * density;
-        return alphabetOnLeft ? x >= width - strip : x <= strip;
+        float zone = ALPHABET_ZONE_DP * density;
+        return alphabetOnLeft ? x >= width - zone : x <= zone;
     }
 
-    /** End padding that keeps apps before the alphabet's 58dp touch column and its 14dp gap. */
-    public static int alphabetEndPaddingDp(int alphabetOffsetDp) {
-        return 58 + alphabetOffsetDp + 14;
+    /** End padding that keeps apps before the alphabet's zone and its 14dp gap. */
+    public static int alphabetEndPaddingDp() {
+        return ALPHABET_ZONE_DP + 14;
     }
 
-    /** Stored app offsets from older versions still begin outside the opposite-edge gesture strip. */
+    /** Stored app offsets from older versions still begin outside the opposite-edge zone. */
     public static int effectiveAppsOffsetDp(int storedDp) {
-        return Math.max(OPPOSITE_EDGE_STRIP_DP, storedDp);
+        return Math.max(ALPHABET_ZONE_DP, storedDp);
+    }
+
+    /** The letters' offset as stored, held to what keeps them inside their zone (older versions allowed -20..40). */
+    public static int alphabetOffsetDp(int storedDp) {
+        return Math.max(-ALPHABET_OFFSET_MAX, Math.min(ALPHABET_OFFSET_MAX, storedDp));
     }
 
     private Gestures() {}

@@ -46,13 +46,13 @@ A shell input swipe $((W - 2)) $ay 640 $ay 250   # the system Back swipe from th
 wait_until 5 hasnt "Impostazioni Ganimede" && ok "Back from the alphabet's edge closes the menu" || { ko "Back from the alphabet's edge didn't work"; A shell input keyevent KEYCODE_BACK; }
 
 
-step "Old apps_offset 4: a swipe down inside the 32 dp strip scrolls the alphabet"
+step "Old apps_offset 4: a swipe down inside the 58 dp zone scrolls the alphabet"
 seed int apps_offset 4
 edge=$(dp 20)
 A shell input swipe "$edge" $((H / 2)) "$edge" $((H * 8 / 10)) 500
 wait_until 10 has "Cerca app" && hasnt Calendar \
-  && ok "old apps_offset 4: a swipe down inside the 32 dp strip scrolls the alphabet" \
-  || ko "old apps_offset 4: a swipe down inside the 32 dp strip didn't scroll the alphabet"
+  && ok "old apps_offset 4: a swipe down inside the 58 dp zone scrolls the alphabet" \
+  || ko "old apps_offset 4: a swipe down inside the 58 dp zone didn't scroll the alphabet"
 
 for handed in false true; do
   step "Alphabet edges and drag over an icon: left-handed=$handed"
@@ -65,7 +65,7 @@ for handed in false true; do
   # One dump can miss the header (run 46165908960: G drawn in fail-1.png, absent from the dump): read again, as every check does.
   wait_until 5 eval 'gy >/dev/null' && G0=$(gy) || { ko "left-handed=$handed: no G header at the start"; continue; }
   # Over the icons the drag belongs to the list: up can only be the list, never the alphabet (already at A).
-  if [ "$mirrored" = true ]; then icon=$((W - $(dp 60))); else icon=$(dp 60); fi
+  if [ "$mirrored" = true ]; then icon=$((W - $(dp 70))); else icon=$(dp 70); fi
   A shell input swipe "$icon" $((H * 8 / 10)) "$icon" $((H * 3 / 10)) 500
   wait_until 10 hasnt Calendar \
     && ok "left-handed=$handed: a vertical drag over an icon scrolls the list" \
@@ -79,7 +79,7 @@ for handed in false true; do
   done
   has "Cerca app" || ko "left-handed=$handed: the swipe back closed the app list"
   at_g0 || ko "left-handed=$handed: the list didn't come back to the start (G at $(gy), start $G0)" # a fling may stop short of the top
-  # The opposite edge owns a fixed 32 dp strip, independent of where the rows begin.
+  # The opposite edge owns a fixed 58 dp zone, independent of where the rows begin.
   if [ "$mirrored" = true ]; then edge=$((W - $(dp 20))); side=right
   else edge=$(dp 20); side=left; fi
   A shell input swipe "$edge" $((H / 2)) "$edge" $((H * 8 / 10)) 500

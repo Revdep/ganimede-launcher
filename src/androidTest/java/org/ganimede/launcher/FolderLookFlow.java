@@ -92,6 +92,7 @@ public final class FolderLookFlow {
             + "\"com.google.android.contacts/com.android.contacts.activities.PeopleActivity\"";
     private static final String RESET = "Dimensione icone: Dimensione di default", ASK = "Vuoi impostare la dimensione di default?";
     private static final int LAVENDER = 0xFFB9A8F5, SKY = 0xFF8AB4F8;
+    private static final int SYSTEM = 1; // the sentinel proposed in issue 105 (FolderLook.SYSTEM); the fix may rename it, then this follows
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private final Finger finger = new Finger();
@@ -164,6 +165,73 @@ public final class FolderLookFlow {
         open("Altra");
         columns(2);
         assertEquals("List: Altra's background pixel", "#201A33", hex(titlePixel("Altra")));
+        close();
+    }
+
+    /** Issue 104: Cartelle offers a black background, once, and a folder shows it with light text. */
+    @Test
+    public void blackFolderBackground() throws Exception {
+        ganimede.seed().putString("fav", "f:look").putInt("folder_alpha", 100)
+                .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit();
+        ganimede.launchHome();
+        folderSettings();
+        Windows.until(() -> "the Nero tile is not shown exactly once in Cartelle, it is " + describedViews("Nero").size(),
+                () -> describedViews("Nero").size() == 1);
+        Tap.described("Nero");
+        ganimede.awaitPref("folder_bg", 0xFF000000);
+        ganimede.pressHome();
+        open("Tre");
+        assertEquals("Tre's background pixel, expected opaque black", "#000000", hex(titlePixel("Tre")));
+        close();
+    }
+
+    /** Issue 105: "Segui il tema di sistema" follows the system's night mode, live. */
+    @Test
+    public void systemThemeBackground() throws Exception {
+        ganimede.seed().putString("fav", "f:look").putInt("folder_alpha", 100)
+                .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit();
+        ganimede.launchHome();
+        try {
+            Shell.run("cmd uimode night yes");
+            folderSettings();
+            Tap.described("Segui il tema di sistema");
+            ganimede.awaitPref("folder_bg", SYSTEM);
+            ganimede.pressHome();
+            open("Tre");
+            assertEquals("night: Tre's background pixel", "#201A33", hex(titlePixel("Tre")));
+            Shell.run("cmd uimode night no"); // while the pop-up is open, without restarting Ganimede
+            Shell.until(() -> "day: the open pop-up stayed dark", () -> hex(titlePixel("Tre")).equals("#FFF8F0")); // off the main thread: titlePixel reads it
+            close();
+        } finally {
+            Shell.run("cmd uimode night auto");
+        }
+    }
+
+    /** Issue 106: a label is as big at two columns as at one, and a long one wraps to two lines then ends in an ellipsis. */
+    @Test
+    public void labelSizeSameAtOneAndTwoColumns() throws Exception {
+        String long_ = "Un nome di applicazione davvero molto molto lungo";
+        ganimede.seed().putString("fav", "f:uno\nf:due")
+                .putString("folder:uno", "{\"name\":\"Una\",\"where\":\"fav\",\"cols\":1,\"apps\":[" + APPS + "]}")
+                .putString("folder:due", "{\"name\":\"Due\",\"where\":\"fav\",\"cols\":2,\"apps\":[" + APPS + "]}")
+                .putString("rn:com.google.android.contacts/com.android.contacts.activities.PeopleActivity", long_).commit();
+        ganimede.launchHome();
+        open("Una");
+        float one = Windows.onMain(() -> label(popup(), "Calendar").getTextSize());
+        close();
+        open("Due"); // the renamed Contacts is no longer found by columns(), the sizes are what this checks
+        float two = Windows.onMain(() -> label(popup(), "Calendar").getTextSize());
+        assertEquals("a name is " + two + " px at two columns, " + one + " px at one", one, two, 0.5f);
+        TextView longName = Windows.onMain(() -> label(popup(), long_));
+        assertEquals("the long name ends in an ellipsis", android.text.TextUtils.TruncateAt.END, longName.getEllipsize());
+        assertTrue("the long name wraps to at most two lines, maxLines is " + longName.getMaxLines(), longName.getMaxLines() == 2);
+        Rect cardBox = card();
+        int[] at = Windows.onMain(() -> {
+            int[] xy = new int[2];
+            longName.getLocationOnScreen(xy);
+            return new int[]{xy[0], xy[0] + longName.getWidth()};
+        });
+        assertTrue("the long name's box " + at[0] + ".." + at[1] + " sticks out of the card " + cardBox, at[0] >= cardBox.left && at[1] <= cardBox.right);
         close();
     }
 
@@ -330,6 +398,12 @@ public final class FolderLookFlow {
         return null;
     }
 
+    /** Main thread: the name TextView of the app whose text starts with `name`. */
+    private static TextView label(View popup, String name) {
+        for (View v : Windows.all(popup, x -> x instanceof TextView && ((TextView) x).getText().toString().startsWith(name))) return (TextView) v;
+        throw new AssertionError("no label " + name + " in the pop-up");
+    }
+
     /** The screen's pixel 10 dp left of the pop-up's title, at its middle: inside the card's left padding. */
     private int titlePixel(String title) {
         int[] at = Windows.onMain(() -> {
@@ -450,6 +524,13 @@ public final class FolderLookFlow {
                 }
             return false;
         });
+    }
+
+    /** Main thread: every view described `d`, in all windows. */
+    private static List<View> describedViews(String d) {
+        List<View> out = new ArrayList<>();
+        for (View root : Windows.roots()) out.addAll(Windows.all(root, described(d)));
+        return out;
     }
 
     private static java.util.function.Predicate<View> described(String d) {
