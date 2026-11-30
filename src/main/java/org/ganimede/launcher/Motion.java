@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Every pop-up and bottom sheet of the home screen: a full-screen see-through window holding one card that grows out
+ * Every pop-up and sheet of the home screen: a full-screen see-through window holding one card that grows out
  * of what was touched and shrinks back onto it (Morph has the geometry), over a dim that fades with it. However it
  * closes (a row, Back, a tap beside it, a pull, a drag taking over) the close plays first; a close during the
  * opening turns back from where it is.
@@ -39,7 +39,8 @@ final class Motion extends Dialog {
 
     private final Ui ui;
     private final View card;
-    private final boolean sheet;
+    private final boolean sheet, side;
+    private final View header;
     private final ColorDrawable dim = new ColorDrawable(Color.BLACK);
     private final Rect origin = new Rect();
     private View from;
@@ -47,28 +48,37 @@ final class Motion extends Dialog {
     private float pointX = -1, pointY = -1;
     private float p, start, drop;
     private ValueAnimator run;
-    private boolean opened, closing, placed;
+    private boolean opened, closing, placed, pullingDown;
     /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
     private boolean themed;
 
     /** A card that grows out of `from` (null: what was last touched), centred unless it brings its own layout. */
     static Motion pop(Ui ui, View card, View from) {
-        Motion m = new Motion(ui, card, false);
+        Motion m = new Motion(ui, card, false, null);
         m.from = from;
         return m;
     }
 
     /** A full-width sheet at the bottom that rises leaning towards what was touched, and can be pulled down. */
     static Motion sheet(Ui ui, View content) {
-        return new Motion(ui, content, true);
+        return new Motion(ui, content, true, null);
     }
 
-    private Motion(Ui ui, View content, boolean sheet) {
+    /** A full-height panel that enters from the right and can be pulled down only from its header. */
+    static Motion side(Ui ui, View content, View header) {
+        return new Motion(ui, content, false, header);
+    }
+
+    private Motion(Ui ui, View content, boolean sheet, View header) {
         super(ui.a, android.R.style.Theme_DeviceDefault_NoActionBar);
         this.ui = ui;
         this.sheet = sheet;
-        if (sheet) {
-            ScrollView pull = new Pull();
+        this.side = header != null;
+        this.header = header;
+        ViewGroup.LayoutParams contentParams = content.getLayoutParams();
+        if (sheet || side) {
+            Pull pull = new Pull();
+            pull.setFillViewport(side);
             pull.addView(content);
             card = pull;
         } else {
@@ -81,9 +91,10 @@ final class Motion extends Dialog {
         root.setOnClickListener(v -> cancel());
         int m = Math.round(24 * ui.a.getResources().getDisplayMetrics().density);
         FrameLayout.LayoutParams lp = sheet ? new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+                : side ? new FrameLayout.LayoutParams(contentParams == null ? -1 : contentParams.width, -1, Gravity.RIGHT)
                 : card.getLayoutParams() instanceof FrameLayout.LayoutParams ? (FrameLayout.LayoutParams) card.getLayoutParams()
                 : new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
-        if (!sheet && card.getLayoutParams() == null) lp.setMargins(m, m, m, m);
+        if (!sheet && !side && card.getLayoutParams() == null) lp.setMargins(m, m, m, m);
         root.addView(card, lp);
         setContentView(root);
         Window w = getWindow();
@@ -131,7 +142,12 @@ final class Motion extends Dialog {
 
     @Override
     public void dismiss() {
+        dismiss(false);
+    }
+
+    private void dismiss(boolean pulled) {
         if (closing) return;
+        if (side) pullingDown = pulled;
         closing = true;
         if (!isShowing() || !card.isAttachedToWindow() || ui.a.isFinishing()) { end(); return; }
         Window w = getWindow();
@@ -149,6 +165,7 @@ final class Motion extends Dialog {
         run = Anim.run(p, to, Morph.ms(ms, p, to), Anim.EASE, this::at, () -> { // not on cancel: the next trip took over
             run = null;
             at(to);
+            if (to == 1) pullingDown = false;
             card.setLayerType(View.LAYER_TYPE_NONE, null);
             if (to == 0) end();
         });
@@ -165,7 +182,9 @@ final class Motion extends Dialog {
         float s = Morph.scale(start, p);
         card.setScaleX(s);
         card.setScaleY(s);
-        if (sheet) card.setTranslationY(Morph.drop(p, drop));
+        if (side) card.setTranslationX(pullingDown ? 0 : Morph.drop(p, drop));
+        if (sheet || pullingDown) card.setTranslationY(Morph.drop(p, drop));
+        else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
         dim.setAlpha(Math.round(DIM * p));
     }
@@ -209,11 +228,17 @@ final class Motion extends Dialog {
             origin.set(x, y, x, y);
         }
         placed = true;
-        if (sheet) {
+        if (sheet || side) {
             start = Morph.SHEET_SCALE;
-            card.setPivotX(Morph.inside(origin.exactCenterX(), left, w));
-            card.setPivotY(h);
-            drop = root.getHeight() - card.getTop(); // all the way below the screen's edge
+            if (side && !pullingDown) {
+                card.setPivotX(w);
+                card.setPivotY(Morph.inside(origin.exactCenterY(), top, h));
+                drop = root.getWidth() - card.getLeft(); // all the way beyond the right edge
+            } else {
+                card.setPivotX(Morph.inside(origin.exactCenterX(), left, w));
+                card.setPivotY(h);
+                drop = root.getHeight() - card.getTop(); // all the way below the screen's edge
+            }
         } else {
             start = Morph.startScale(origin.width(), origin.height(), w, h);
             card.setPivotX(Morph.pivot(left, w, origin.exactCenterX(), start));
@@ -238,13 +263,14 @@ final class Motion extends Dialog {
     }
 
     /**
-     * The sheet's scroll box: once scrolled to its top it can be pulled down. It follows the finger and closes past
-     * a quarter of its height or on a quick flick (Gestures.sheetCloses), otherwise springs back.
+     * A sheet's scroll box: once scrolled to its top it can be pulled down. A side sheet accepts that pull only from
+     * its header. It follows the finger and closes past a quarter of its height or on a quick flick.
      */
     private final class Pull extends ScrollView {
         final float slop = ViewConfiguration.get(ui.a).getScaledTouchSlop(), flick = 800 * ui.a.getResources().getDisplayMetrics().density;
+        final Rect headerBounds = new Rect();
         float startX, startY;
-        boolean pulling;
+        boolean pulling, fromHeader;
         VelocityTracker vt;
 
         Pull() {
@@ -253,10 +279,17 @@ final class Motion extends Dialog {
 
         /** True once the finger has moved down past the touch slop with the content at its top. */
         boolean startsPull(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { startX = e.getRawX(); startY = e.getRawY(); pulling = false; }
-            else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !pulling && !closing && !canScrollVertically(-1)
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                startX = e.getRawX();
+                startY = e.getRawY();
+                pulling = false;
+                fromHeader = header == null || (header.getGlobalVisibleRect(headerBounds)
+                        && headerBounds.contains((int) startX, (int) startY));
+            } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && fromHeader && !pulling && !closing && !canScrollVertically(-1)
                     && e.getRawY() > startY && Gestures.startsDrag(e.getRawY() - startY, e.getRawX() - startX, slop)) {
                 pulling = true;
+                pullingDown = side;
+                Motion.this.measure(); // side opens on X, but its pull uses the sheet's Y geometry
                 startY = e.getRawY();
                 setLayerType(View.LAYER_TYPE_HARDWARE, null);
             }
@@ -265,7 +298,7 @@ final class Motion extends Dialog {
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            return startsPull(e) || super.onInterceptTouchEvent(e);
+            return startsPull(e) || ((header == null || fromHeader) && super.onInterceptTouchEvent(e));
         }
 
         //noinspection ClickableViewAccessibility: a pull to close (Back does the same); every other touch goes to super
@@ -292,7 +325,7 @@ final class Motion extends Dialog {
                     vt.recycle();
                     vt = null;
                     pulling = false;
-                    if (away) dismiss();
+                    if (away) dismiss(true);
                     else go(1, Morph.OPEN_MS);
                     break;
             }
