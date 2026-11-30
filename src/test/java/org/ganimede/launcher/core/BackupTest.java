@@ -165,6 +165,14 @@ public class BackupTest {
         eq(List.of(4), Backup.folderWidgets(List.of(new int[]{4})), "and its widgets are freed");
     }
 
+    /** Was the shell step "restore keeps this phone's stack": pages and heights, exactly as the panel stores them. */
+    public static void testPanelPagesAndHeightsStayOnThisPhoneThroughARestore() {
+        String stored = WidgetPages.serialize(WidgetPages.parse("101:180,103|102"));
+        eq("101:180,103|102", stored, "the panel's stored form: pages by |, heights by :");
+        eq(Map.of("stack", stored), Backup.kept(Map.of("stack", stored, "fav", "a/.A")), "pages and heights come through a restore untouched");
+        yes(!Backup.restorable("stack") && !Backup.restorable("stack:2"), "and a file cannot bring a stack in");
+    }
+
     public static void testHeldNotificationsStayOnThisPhone() {
         yes(!Backup.travels("summary_held"), "held keys are this phone's: not written to a backup");
         eq(Map.of("summary_held", java.util.Set.of("k|5")), Backup.kept(Map.of("summary_held", java.util.Set.of("k|5"))), "and kept through a restore");
