@@ -105,7 +105,7 @@ public final class WidgetEditFlow {
         onView(widget(id)).perform(longClick());
 
         onView(withId(R.id.widget_panel_handle)).perform(drag(0, 41 * density()));
-        int expected = Math.round((natural + 41) / 4f) * 4;
+        int expected = step(natural + 41);
         assertEquals("the saved height", id + ":" + expected, ganimede.prefs().getString("stack", null));
         assertEquals("the height on screen", expected, heightDp(id));
     }
@@ -117,13 +117,13 @@ public final class WidgetEditFlow {
 
         onView(withId(R.id.widget_panel_handle)).perform(new GeneralSwipeAction(Swipe.FAST,
                 GeneralLocationOf.view(), GeneralLocationOf.screenBottom(), Press.FINGER));
-        int bottom = Widgets.panelCapacityDp(activity());
-        assertEquals("the saved height stops at the page bottom", id + ":" + bottom,
-                ganimede.prefs().getString("stack", null));
+        View hosted = capture(R.id.widget_panel_widget);
         onView(withId(R.id.widget_panel_content)).check((content, missing) -> {
             if (missing != null) throw missing;
-            View widget = content.findViewById(R.id.widget_panel_widget);
-            assertTrue("the widget is cut by its page", widget.getBottom() <= ((ViewGroup) content).getHeight());
+            int bottom = (int) (content.getHeight() / density());
+            assertEquals("the saved height stops at the page bottom", id + ":" + bottom,
+                    ganimede.prefs().getString("stack", null));
+            assertTrue("the widget is cut by its page", bounds(hosted).bottom <= bounds(content).bottom);
         });
     }
 
@@ -131,13 +131,12 @@ public final class WidgetEditFlow {
     public void draggingTheWidgetToTheRightEdgeMakesANewPageForIt() {
         List<Integer> ids = open(2);
         onView(widget(ids.get(0))).perform(holdThenDragToRightEdge());
+        // the system delivers the drop after the last injected touch: wait for the panel the drop rebuilds
+        ViewConditionIdlingResource.await("the new page", capture(R.id.widget_panel_carousel),
+                carousel -> carousel.isAttachedToWindow() && pagesIn(carousel) == 2);
 
         assertEquals("the dragged widget did not get its own page", ids.get(1) + "|" + ids.get(0),
                 ganimede.prefs().getString("stack", null));
-        onView(withId(R.id.widget_panel_dots)).check((dots, missing) -> {
-            if (missing != null) throw missing;
-            assertEquals("one dot per page", 2, ((ViewGroup) dots).getChildCount());
-        });
     }
 
     @Test
@@ -155,13 +154,12 @@ public final class WidgetEditFlow {
         });
 
         onView(cell(ids.get(0))).perform(accessibility(R.id.action_grow));
-        assertEquals("Grow", ids.get(0) + ":" + (natural + 4) + "," + ids.get(1),
-                ganimede.prefs().getString("stack", null));
+        int grown = step(natural + 4), shrunk = step(step(grown - 4) - 4);
+        assertEquals("Grow", ids.get(0) + ":" + grown + "," + ids.get(1), ganimede.prefs().getString("stack", null));
         onView(cell(ids.get(0))).perform(accessibility(R.id.action_shrink), accessibility(R.id.action_shrink));
-        assertEquals("Shrink", ids.get(0) + ":" + (natural - 4) + "," + ids.get(1),
-                ganimede.prefs().getString("stack", null));
+        assertEquals("Shrink", ids.get(0) + ":" + shrunk + "," + ids.get(1), ganimede.prefs().getString("stack", null));
         onView(cell(ids.get(0))).perform(accessibility(R.id.action_move_later));
-        assertEquals("Move to the next page", ids.get(1) + "|" + ids.get(0) + ":" + (natural - 4),
+        assertEquals("Move to the next page", ids.get(1) + "|" + ids.get(0) + ":" + shrunk,
                 ganimede.prefs().getString("stack", null));
     }
 
@@ -234,12 +232,17 @@ public final class WidgetEditFlow {
         return Math.round(px[0] / density());
     }
 
+    /** A height on the 4 dp grid. */
+    private static int step(int dp) { return Math.round(dp / 4f) * 4; }
+
     private float density() { return app.getResources().getDisplayMetrics().density; }
 
-    private Activity activity() {
-        Activity[] result = new Activity[1];
-        home.onActivity(a -> result[0] = a);
-        return result[0];
+    private static int pagesIn(View root) {
+        if (root.getId() == R.id.widget_panel_page) return 1;
+        int count = 0;
+        if (root instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) count += pagesIn(group.getChildAt(i));
+        return count;
     }
 
     private static View capture(int id) {
@@ -318,7 +321,7 @@ public final class WidgetEditFlow {
         }
 
         static CoordinatesProvider screenBottom() {
-            return v -> new float[]{bounds(v).centerX(), v.getRootView().getHeight() - 2};
+            return v -> new float[]{bounds(v).centerX(), v.getRootView().getHeight() - 120}; // above the system gesture zone
         }
     }
 }

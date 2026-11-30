@@ -107,6 +107,8 @@ final class Ask {
     private Ask button(int slot, CharSequence text, DialogInterface.OnClickListener l, int which) {
         TextView b = ui.plain(15, true, ui.accentText());
         b.setText(text);
+        b.setId(which == DialogInterface.BUTTON_POSITIVE ? R.id.ask_positive
+                : which == DialogInterface.BUTTON_NEGATIVE ? R.id.ask_negative : View.NO_ID);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(ui.dp(48));
         b.setPadding(ui.dp(16), 0, ui.dp(16), 0);

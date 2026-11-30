@@ -116,6 +116,14 @@ final class Layout {
         saveWidgetPages(WidgetPages.remove(widgetPages(), id));
     }
 
+    void resizeStackWidget(String id, int heightDp) {
+        saveWidgetPages(WidgetPages.resize(widgetPages(), id, heightDp));
+    }
+
+    void moveStackWidgetToNewPage(String id) {
+        saveWidgetPages(WidgetPages.moveToNewPage(widgetPages(), id));
+    }
+
     private void saveWidgetPages(List<List<WidgetPages.Widget>> pages) {
         prefs.edit().putString("stack", WidgetPages.serialize(pages)).apply();
     }

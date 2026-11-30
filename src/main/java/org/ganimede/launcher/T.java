@@ -109,6 +109,11 @@ final class T {
         // Home menu, pop-ups, widgets
         it("Widget", "Widget");
         it("Add widget", "Aggiungi widget");
+        it("Remove widget", "Rimuovi widget");
+        it("Remove this widget from the panel?", "Togliere questo widget dal pannello?");
+        it("Taller", "Più alto");
+        it("Shorter", "Più basso");
+        it("Move to the next page", "Sposta alla pagina successiva");
         it("Create pop-up folder", "Crea cartella pop-up");
         it("Notifications", "Notifiche");
         it("Wallpaper", "Sfondo");
