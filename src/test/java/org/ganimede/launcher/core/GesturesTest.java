@@ -91,6 +91,21 @@ public class GesturesTest {
         yes(Gestures.pickedUp(6, 6, 8), "8.5 px diagonally counts, any direction");
     }
 
+    public static void testWidgetPanelOpensOnlyForAClearLeftFlingOnEmptyHomeSpace() {
+        yes(Gestures.opensWidgetPanel(-1000, 600, false, false, false), "left and more than 1.5 times the vertical speed");
+        yes(!Gestures.opensWidgetPanel(-900, 600, false, false, false), "exactly 1.5 times is not clear enough");
+        yes(!Gestures.opensWidgetPanel(1000, 0, false, false, false), "a right fling closes the panel, it never opens it");
+        yes(!Gestures.opensWidgetPanel(-1000, 0, true, false, false), "the app list keeps its own gestures");
+        yes(!Gestures.opensWidgetPanel(-1000, 0, false, true, false), "the alphabet column keeps its own gesture");
+        yes(!Gestures.opensWidgetPanel(-1000, 0, false, false, true), "a notification row keeps its mirrored swipe");
+    }
+
+    public static void testTheOppositeAlphabetEdgeGapStillOpensTheWidgetPanel() {
+        yes(Gestures.inOppositeEdgeGap(20, SCREEN, DENSITY, false), "precondition: the touch starts in the opposite edge gap");
+        yes(Gestures.opensWidgetPanel(-1000, 0, false, false, false),
+                "the opposite edge gap is deliberately not an exclusion, including in left-handed layouts");
+    }
+
     public static void testEdgeDragLetsTheRowKeepASidewaysSwipeAndTakesAVerticalOne() {
         eq(0, Gestures.edgeDrag(0, 10, 16), "within slop: undecided");
         eq(1, Gestures.edgeDrag(30, 5, 16), "clearly sideways: the row keeps it");
