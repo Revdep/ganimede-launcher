@@ -109,13 +109,17 @@ public final class WidgetPanelFlow {
     }
 
     @Test
-    public void notificationRowDoesNotOpenThePanelRightHanded() throws Exception {
-        notificationRowDoesNotOpenPanel(false);
+    public void leftSwipeFromANotificationRowOpensThePanelRightHanded() throws Exception {
+        // right-handed, the row's own swipe goes right: a left swipe does not open its notifications
+        swipeLeftOnNotificationRow(false);
+        awaitPanel();
     }
 
     @Test
     public void notificationRowDoesNotOpenThePanelLeftHanded() throws Exception {
-        notificationRowDoesNotOpenPanel(true);
+        // left-handed, the row's own swipe is mirrored: the left swipe opens its notifications instead
+        swipeLeftOnNotificationRow(true);
+        onView(withId(R.id.widget_panel)).check(doesNotExist());
     }
 
     @Test
@@ -183,7 +187,7 @@ public final class WidgetPanelFlow {
         assertEquals("returning to the original configuration rewrote stack", stack, ganimede.prefs().getString("stack", null));
     }
 
-    private void notificationRowDoesNotOpenPanel(boolean leftHanded) throws Exception {
+    private void swipeLeftOnNotificationRow(boolean leftHanded) throws Exception {
         String favourite = FIXTURE + "/" + FIXTURE + ".Open";
         ganimede.seed().putString("fav", favourite).putBoolean("notif_preview", true)
                 .putBoolean("left_handed", leftHanded).commit();
@@ -195,7 +199,6 @@ public final class WidgetPanelFlow {
         ViewConditionIdlingResource.await("fixture notification row", home,
                 view -> view.findViewById(R.id.home_notice_row) != null);
         onView(withId(R.id.home_notice_row)).perform(swipeLeftOnTheRowText());
-        onView(withId(R.id.widget_panel)).check(doesNotExist());
     }
 
     /** The alphabet view spans the screen; its letters sit in the zone the app computes from Gestures.ALPHABET_ZONE_DP (right-handed here). */
