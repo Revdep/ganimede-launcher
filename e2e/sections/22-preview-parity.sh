@@ -20,39 +20,26 @@ top_of() { local b; b=$(bounds "$1"); [ -n "$b" ] && { set -- $b; ny "$2"; }; }
 bottom_of() { local b; b=$(bounds "$1"); [ -n "$b" ] && { set -- $b; ny "$4"; }; }
 left_of() { local b; b=$(bounds "$1"); [ -n "$b" ] && { set -- $b; nx "$1"; }; }
 
-for mode in list classic; do
-  step "Preview parity ($mode): the miniature matches the home"
-  seed $mode string fav "$FAV" string "folder:alpha" "$FOLDER" boolean event_preview true boolean media_player true
-  wait_until 10 has "Folder Alpha" && ok "the home shows the folder" || ko "no Folder Alpha on the home"
-  hasnt "Prossimo evento" && hasnt "Lettore musicale" && ok "the empty blocks are not on the home" || ko "an empty block shows on the home"
-  home_frame
-  if [ $mode = list ]; then
-    h_apps_top=$(top_of "desc:Calendar"); h_apps_bottom=$(bottom_of "desc:Folder Alpha"); h_apps_left=$(left_of "desc:Calendar")
-    h_clock_top=$(top_of "desc:Orologio, tocca per le sveglie")
-  else
-    h_apps_top=$(top_of "desc:Orologio, tocca per le sveglie"); h_apps_left=$(left_of "desc:Orologio, tocca per le sveglie") # the clock block sits in the grid's first cell
-  fi
-  pg_settings; stap "Personalizza"
-  wait_until 10 settled
-  preview_frame || ko "no preview"
-  wait_until 5 has "Calendar" # the miniature reads the apps off the main thread
-  if [ $mode = list ]; then
-    pill "Alfabeto"; tap "Alfabeto"; wait_until 5 settled; preview_frame
-    p_apps_top=$(top_of "desc:Anteprima: preferiti"); p_apps_bottom=$(bottom_of "desc:Anteprima: preferiti"); p_apps_left=$(left_of "desc:Anteprima: preferiti")
-    p_clock_top=$(top_of "desc:Anteprima: orologio")
-    parity "favourites top" "$h_apps_top" "$p_apps_top"
-    parity "favourites bottom (the folder row is there)" "$h_apps_bottom" "$p_apps_bottom"
-    parity "favourites start" "$h_apps_left" "$p_apps_left"
-    parity "clock top" "$h_clock_top" "$p_clock_top"
-    hasd "Segnaposto: Prossimo evento" && hasd "Segnaposto: Lettore musicale" && ok "empty blocks are marked placeholders in the preview" || ko "placeholders not marked"
-    nod "Segnaposto: App musicali" && ok "no music placeholder without chosen apps" || ko "music apps placeholder with no apps chosen"
-  else
-    p_apps_top=$(top_of "desc:Anteprima: griglia"); p_apps_left=$(left_of "desc:Anteprima: griglia")
-    parity "grid top" "$h_apps_top" "$p_apps_top"
-    parity "grid start" "$h_apps_left" "$p_apps_left"
-    nod "Segnaposto: Prossimo evento" && ok "no placeholders in Classic" || ko "placeholder in Classic"
-  fi
-  shot "22-preview-$mode"
-  A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-  setp del fav del "folder:alpha"
-done
+step "Preview parity: the miniature matches the home"
+seed string fav "$FAV" string "folder:alpha" "$FOLDER" boolean event_preview true boolean media_player true
+wait_until 10 has "Folder Alpha" && ok "the home shows the folder" || ko "no Folder Alpha on the home"
+hasnt "Prossimo evento" && hasnt "Lettore musicale" && ok "the empty blocks are not on the home" || ko "an empty block shows on the home"
+home_frame
+h_apps_top=$(top_of "desc:Calendar"); h_apps_bottom=$(bottom_of "desc:Folder Alpha"); h_apps_left=$(left_of "desc:Calendar")
+h_clock_top=$(top_of "desc:Orologio, tocca per le sveglie")
+pg_settings; stap "Personalizza"
+wait_until 10 settled
+preview_frame || ko "no preview"
+wait_until 5 has "Calendar" # the miniature reads the apps off the main thread
+pill "Alfabeto"; tap "Alfabeto"; wait_until 5 settled; preview_frame
+p_apps_top=$(top_of "desc:Anteprima: preferiti"); p_apps_bottom=$(bottom_of "desc:Anteprima: preferiti"); p_apps_left=$(left_of "desc:Anteprima: preferiti")
+p_clock_top=$(top_of "desc:Anteprima: orologio")
+parity "favourites top" "$h_apps_top" "$p_apps_top"
+parity "favourites bottom (the folder row is there)" "$h_apps_bottom" "$p_apps_bottom"
+parity "favourites start" "$h_apps_left" "$p_apps_left"
+parity "clock top" "$h_clock_top" "$p_clock_top"
+hasd "Segnaposto: Prossimo evento" && hasd "Segnaposto: Lettore musicale" && ok "empty blocks are marked placeholders in the preview" || ko "placeholders not marked"
+nod "Segnaposto: App musicali" && ok "no music placeholder without chosen apps" || ko "music apps placeholder with no apps chosen"
+shot 22-preview
+A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+setp del fav del "folder:alpha"

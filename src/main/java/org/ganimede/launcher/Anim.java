@@ -7,7 +7,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.view.View;
 import android.view.ViewPropertyAnimator;
-import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.ScrollView;
@@ -16,7 +15,6 @@ import android.widget.ScrollView;
 final class Anim {
     /** Off quickly, then a long gentle landing: for what the app starts (closing lands as opening does). */
     static final Interpolator EASE = new PathInterpolator(0.2f, 0f, 0f, 1f);
-    static final Interpolator GLIDE = new DecelerateInterpolator(1.5f); // a release the finger's speed carries on
     interface Step { void at(float p); }
     /** False when the system animation scale is 0: callers then jump to the end state. */
     static boolean on() { return ValueAnimator.areAnimatorsEnabled(); }

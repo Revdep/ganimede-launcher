@@ -68,7 +68,7 @@ public class AlphabetView extends View {
         super.onDetachedFromWindow();
     }
 
-    /** The parent's width, which this view always fills: its own is 0 until it was first shown (in the classic home it is GONE). */
+    /** The parent's width, which this view always fills: its own is 0 until it was first shown. */
     private int width() {
         return ((View) getParent()).getWidth();
     }

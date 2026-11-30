@@ -34,13 +34,12 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 /**
- * The home screen: widget stack, clock, date, weather, next event, media player, favourites with pop-up folders (List
- * mode) or grid pages and dock (Classic mode), the quick button, and the A–Z list with smart search. It builds the
+ * The home screen: widget stack, clock, date, weather, next event, media player, favourites with pop-up folders, the
+ * quick button, and the A–Z list with smart search. It builds the
  * screen and wires the parts together; each part lives in its own class.
  */
 public class MainActivity extends Activity implements Actions.Home {
@@ -57,7 +56,6 @@ public class MainActivity extends Activity implements Actions.Home {
     private Entries entries;
     private Widgets widgets;
     private DragDrop drag;
-    private ClassicHome classic;
     private Folders folders;
     private Menus menus;
     private MediaRows media;
@@ -163,20 +161,17 @@ public class MainActivity extends Activity implements Actions.Home {
         entries = new Entries(ui, apps, layout, launcher, notices, id -> folders.show(id), e -> menus.forEntry(e));
         widgets = new Widgets(this, ui, layout, handler, this::refreshAll);
         icons = new IconPicker(ui, sheets, handler, entries::name, this::refreshAll, this::loadApps);
-        drag = new DragDrop(ui, sheets, layout, apps, launcher, notices, handler, e -> menus.forEntry(e), e -> menus.forFavourite(e),
-                (target, d) -> classic.dropOn(target, d), this::refreshAll);
-        classic = new ClassicHome(ui, layout, apps, entries, widgets, drag, launcher, landing, handler, this::refreshAll,
-                v -> menus.home((String) v.getTag()), id -> menus.block(id));
-        widgets.setClassic(classic);
-        folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, classic, this::refreshAll,
+        drag = new DragDrop(ui, sheets, layout, apps, launcher, notices, handler, e -> menus.forFavourite(e),
+                this::refreshAll);
+        folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
-        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, classic, widgets, notices, this::refreshAll);
+        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, widgets, notices, this::refreshAll);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode);
         fab = new QuickButton(ui, handler, this);
-        screen = new HomeScreen(this, prefs, handler, ui, layout, widgets, menus, media, classic, list, fab, drag, root);
+        screen = new HomeScreen(this, prefs, handler, ui, widgets, menus, media, list, fab, drag, root);
         View content = screen.build();
-        look = new HomeLook(this, prefs, ui, layout, widgets, media, classic, list, fab, screen, () -> listMode);
+        look = new HomeLook(this, prefs, ui, widgets, media, list, fab, screen, () -> listMode);
         setContentView(content);
         launcherApps.registerCallback(appsChanged, handler);
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
@@ -245,7 +240,6 @@ public class MainActivity extends Activity implements Actions.Home {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); }
         if (dispatchOppositeAlphabetEdge(e)) return true;
         screen.gestures.onTouchEvent(e);
-        if (layout.classic() && !classic.resizing() && screen.drawer.follow(e)) return true;
         return super.dispatchTouchEvent(e);
     }
 
@@ -300,8 +294,6 @@ public class MainActivity extends Activity implements Actions.Home {
         if (screen != null && screen.alpha != null) screen.alpha.oppositeEdgeDrag = false;
     }
 
-    boolean baseDispatchTouchEvent(MotionEvent e) { return super.dispatchTouchEvent(e); }
-
     private void applyLook() { look.apply(); }
 
     void fitMoves() { look.fitMoves(); }
@@ -317,8 +309,6 @@ public class MainActivity extends Activity implements Actions.Home {
         list.clearCache(); // labels, icons or notifications may have changed
         folders.reshowIfChanged();
         landing.clear();
-        boolean cl = layout.classic();
-        if (cl) classic.build();
         screen.favBox.removeAllViews();
         List<String> favs = layout.favourites();
         Set<String> hidden = apps.hidden();
@@ -329,7 +319,7 @@ public class MainActivity extends Activity implements Actions.Home {
             else if (key.startsWith("s:")) r = entries.shortcutRow(key);
             else r = entries.favouriteRow(apps.find(key));
             drag.favourite(r, key, i);
-            if (!cl) landing.track(key, r); // in classic the grid slots own the keys; this column is hidden
+            landing.track(key, r);
             screen.favBox.addView(r);
         }
         List<Item> visible = apps.visible();
@@ -369,16 +359,9 @@ public class MainActivity extends Activity implements Actions.Home {
 
     private void updateClock() {
         screen.clock.invalidate();
-        classic.blockClock.invalidate();
         String s = Outlook.dateLine(this, prefs, screen.clock.drawsDate());
         screen.date.setText(s);
         screen.date.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
-        classic.blockDate.setText(s);
-        classic.blockDate.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
-        classic.blockDate.setContentDescription(screen.date.getContentDescription());
-        classic.blockWeather.setText(screen.weather.getText());
-        classic.blockWeather.setVisibility(screen.weather.getVisibility());
-        classic.blockWeather.setContentDescription(screen.weather.getContentDescription());
     }
 
     private void updateWeather() {
@@ -428,44 +411,23 @@ public class MainActivity extends Activity implements Actions.Home {
         if (isResumed) enterAnim(); // not while an app just opened from here is still coming up
     }
 
-    /** Back on the home screen after the drawer slid away: only the list's state is undone, the home stays as drawn. */
-    void quietHome() {
-        listMode = false;
-        root.setBackgroundColor(Colors.veil(prefs.getInt("dim_home", 0), !ui.light()));
-        if (!list.empty()) list.search.setText("");
-        list.search.clearFocus();
-        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(list.search.getWindowToken(), 0);
-        list.pane.setVisibility(View.GONE);
-        screen.home.setVisibility(View.VISIBLE);
-        screen.alpha.setVisibility(View.GONE); // classic: the alphabet belongs to the drawer
-        fab.show(true);
-    }
-
     /**
      * Coming back home. From an app: nothing moves, so Android's own close animation is the only motion (a second
-     * movement after it only stutters). Otherwise the favourites (or the grid's icons) glide up quickly, on the GPU.
+     * movement after it only stutters). Otherwise the favourites glide up quickly, on the GPU.
      */
     private void enterAnim() {
         long now = SystemClock.uptimeMillis();
         if (listMode || now - lastEnter < 500 || !Anim.on()) return;
         lastEnter = now;
         if (launcher.takeLaunched()) return;
-        List<View> items = new ArrayList<>();
-        if (layout.classic()) items = classic.visibleIcons();
-        else for (int i = 0; i < screen.favBox.getChildCount(); i++) items.add(screen.favBox.getChildAt(i));
-        for (int i = 0; i < items.size(); i++) {
-            Anim.enter(items.get(i), 0, ui.dp(16), Morph.stagger(i));
+        for (int i = 0; i < screen.favBox.getChildCount(); i++) {
+            Anim.enter(screen.favBox.getChildAt(i), 0, ui.dp(16), Morph.stagger(i));
         }
     }
 
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        // Home pressed on the home itself (Launcher3's test): classic goes back to page 1; from an app the page stays, for the landing.
-        if (hasWindowFocus() && !listMode && (i.getFlags() & Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0 && layout.classic()) {
-            classic.stopResizing();
-            classic.firstPage();
-        }
         if (i.hasCategory(Intent.CATEGORY_HOME)) Motion.dismissAll(); // Home closes the pop-ups, menus and "Arrange pages"
         showHome();
         landing.answer(i);
@@ -478,14 +440,7 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void back() {
-        if (classic.stopResizing()) return;
-        if (listMode) closeList();
-    }
-
-    /** Back home from the list: classic's drawer glides down onto the home screen, the list mode's list just goes. */
-    void closeList() {
-        if (layout.classic()) screen.drawer.slide(false);
-        else showHome();
+        if (listMode) showHome();
     }
 
     @Override

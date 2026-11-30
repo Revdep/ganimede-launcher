@@ -28,7 +28,7 @@ jobs:
       - name: Icon packer and its fixture (tools/icons)
         run: python3 -I tools/icons/test_pack.py
       # the core tests run first and stop the build on a failure; the release build exercises R8 before any tag
-      - run: ./gradlew assembleDebug assembleRelease
+      - run: ./gradlew assembleDebug assembleRelease assembleDebugAndroidTest # the instrumented tests compile (they run in instrumented.yml)
       - run: ./gradlew lintDebug # new errors fail; known issues are in lint-baseline.xml
       - name: e2e fixture compiles
         run: ./gradlew -Pe2e :fixture:assembleDebug

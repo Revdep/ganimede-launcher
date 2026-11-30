@@ -276,7 +276,7 @@ pill() {
     prev=
     for n in 1 2 3 4 5 6; do
       has "$1" && return 0
-      row=$(screen | grep -oE "text=\"(Tutto lo schermo|Dock|Griglia delle app|Orologio|Temi|Cartelle|Data e meteo|Alfabeto|Drawer)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]")
+      row=$(screen | grep -oE "text=\"(Tutto lo schermo|Orologio|Temi|Cartelle|Data e meteo|Alfabeto)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]")
       [ "$row" = "$prev" ] && break # the strip did not move: that end is reached, go the other way
       prev=$row
       y=$(echo "$row" | head -1 | sed -E 's/.*\[[0-9]+,([0-9]+)\]\[[0-9]+,([0-9]+)\]/\1 \2/' | awk '{print int(($1+$2)/2)}')
@@ -370,7 +370,6 @@ hasd() { screen | grep -q "content-desc=\"$1\""; }  # a node with this content-d
 valid() { screen >/dev/null; [ -s "$SCR" ]; } # a screen read that worked: an absent node means nothing without one
 hasnt() { valid && ! has "$1"; }
 nod() { valid && ! hasd "$1"; }
-noexact() { valid && ! exact "$1"; } # exact's negative: the text is absent from a screen that was read
 # two screen reads in a row alike: nothing is moving. The first is the cached one when nothing has acted on the screen since
 # (start_home's drawn just read it): one uiautomator dump (~2 s) less per home restart.
 settled() { local a; a=$(screen); [ -n "$a" ] && [ "$a" = "$(dump)" ]; }
@@ -415,8 +414,8 @@ clock_bounds() {
 }
 # home_menu [row]: long-presses an empty spot (1900) until the home menu shows that row (default Impostazioni Ganimede).
 # Issue 067: in the appicon run of 27 Nov, both emulators loaded by parallel runs, `setp` → HOME → `focus` → long-press
-# lost the press 3 of 3 times, in a classic seed; the same sequence later passed 3/3 in list and classic, and the whole
-# section passed in both modes, so the cause is the load-dependent timing after a restart, not one home mode.
+# lost the press 3 of 3 times; the same sequence later passed 3/3 and the whole section passed,
+# so the cause is the load-dependent timing after a restart.
 home_menu() { # one place for the retry (pg_settings uses it too); the WARN lets lost presses be counted across runs
   local n; for n in 1 2 3; do
     A shell input swipe 540 1900 540 1900 1500; rm -f "$SCR"; wait_until 3 has "${1:-Impostazioni Ganimede}" && return 0
@@ -425,7 +424,7 @@ home_menu() { # one place for the retry (pg_settings uses it too); the WARN lets
 # open_drawer: swipes up from an empty spot until the search shows, for steps that need the drawer open; a step that
 # tests the swipe itself (02-drawer's first ones, 17-anim) keeps its single swipe. Same lost-input cause as home_menu.
 open_drawer() { local _; for _ in 1 2; do A shell input swipe 540 1900 540 600 150; wait_until 3 has "Cerca app" && return 0; done; A shell input swipe 540 1900 540 600 150; expect "Cerca app"; }
-# pg_settings [menu row] [hint]: the classic home's long-press menu (1900 is an empty spot) → Ganimede settings, which
+# pg_settings [menu row] [hint]: the home's long-press menu (1900 is an empty spot of the list home) → Ganimede settings, which
 # shows its hint (Italian by default). For a fresh start (after seed or setp): a running Settings comes back on its last page.
 pg_settings() {
   local hint="${2:-}"
@@ -445,7 +444,7 @@ fdiff() { compare -metric AE ${FUZZ:+-fuzz "$FUZZ"} "$1${3:+[$3]}" "$2${3:+[$3]}
 differ() { [ "$(fdiff "$@")" -gt 0 ] 2>/dev/null; }
 hold() { A shell input draganddrop "$1" "$2" "$1" "$2" 1500; }  # long-press in place and release: opens the item's menu (home or pop-up)
 clear_text() { A shell input keyevent KEYCODE_MOVE_END; A shell input keyevent $(printf 'KEYCODE_DEL %.0s' $(seq 24)); }
-# seed classic|list [setp's settings ...]: a configured app without the wizard: onboarded, mode, favourites, Italian, the
+# seed [setp's settings ...]: a configured app without the wizard: onboarded, favourites, Italian, the
 # home role, and the settings given, all in one start (the APK must be installed). Leaves the home screen in front.
 SEED_FAV="com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity" # seed's favourites
 seed() {
@@ -456,17 +455,16 @@ seed() {
 <map>
     <boolean name="onboarded" value="true" />
     <boolean name="fab" value="true" />
-    <string name="mode">$1</string>
     <string name="fav">$SEED_FAV</string>
     <string name="lang">it</string>
     <string name="icon_container">squircle</string>
 </map>
 XML
-  shift; edit_prefs "$f" "$@"
+  edit_prefs "$f" "$@"
   put_prefs "$f"
   start_home
 }
-# Crop of the wallpaper (an empty spot of the classic home) as a hash: anything drawn over the home changes it.
+# Crop of the wallpaper (an empty spot of the list home) as a hash: anything drawn over the home changes it.
 # A failed screenshot is an error with no hash (md5 of nothing would pass every wall_not), and neither check passes on it.
 wall() { local px; px=$(A exec-out screencap -p | magick png:- -crop "40x40+$((W - 120))+1000" +repage -depth 8 rgb:- 2>/dev/null | base64 -w0); [ -n "$px" ] && md5sum <<<"$px" | cut -d' ' -f1; }
 wall_is() { local h; h=$(wall) && [ "$h" = "$1" ]; }
@@ -506,11 +504,9 @@ fresh_wizard() { # uninstall, install, open the first wizard step ("Welcome to G
   wait_until 10 has "Welcome to Ganimede"
 }
 
-# Helpers of the icon sections (18-icons-a, -b, -c), each of which runs alone.
+# Helpers of the icon section 18-icons-c (18-icons-a and -b are the instrumented IconRenderTest, IconsCardFlow, IconPickerFlow).
 # The icon model (issue 078) and the built-in Arcticons pack (077): shared names.
 RED="#E01010"
-# the Icons card tiles as TalkBack names them: "group: choice" (the rows share some names)
-S="Stile delle icone: " P="Piastra: " C="Colore: "
 
 capture() { # capture desc out.png: only that accessible cell/row/tile, twice alike (an icon may still be drawing)
   local b n=0
@@ -527,7 +523,6 @@ capture() { # capture desc out.png: only that accessible cell/row/tile, twice al
   done
   return 1 # never two shots alike: the picture may still be moving, no caller may compare it
 }
-capture_calendar() { capture Calendar "$1"; }
 same() { [ "$(fdiff "$1" "$2")" = 0 ]; } # same pixels (lib.sh fdiff: never cmp on PNGs)
 
 colour_pixels() { # png #RRGGBB: how many pixels have that colour
@@ -546,51 +541,8 @@ alike() { # hex hex: every channel within 10
 # Every restart costs ~9 s (lib.sh setp): a step gives all its settings to one seed or setp.
 model() { echo string icon_glyph "$1" string icon_container "$2" string icon_fill "$3" string icon_color "$4"; } # as setp's words
 look() { setp $(model "$1" "$2" "$3" "$4") "${@:5}"; } # look glyph container fill colour [setp's settings ...]
-exact() { screen | grep -q "text=\"$1\""; }
-nofill() { valid && ! exact "Riempimento"; }
-reach() { # reach desc [neighbour]: the tile on screen, looked for below then above (a picked tile scrolls its row: swipe it right)
-  local i xy dir
-  for dir in "2100 1600" "1600 2100"; do # slow swipes below the preview and the pills: no fling past the row
-    for i in $(seq 8); do
-      hasd "$1" && break 2; [ -n "${2:-}" ] && hasd "$2" && break 2
-      A shell input swipe 150 ${dir% *} 150 ${dir#* } 1200; rm -f "$SCR"
-    done
-  done
-  # The neighbour as find_desc gives it, above y 2300: a row half under the navigation bar is in the dump (Settings draws
-  # edge to edge), and a swipe to the right along the bar switches to the previous app (run imp/5: Camera, from 11-gestures).
-  if [ -n "${2:-}" ] && ! hasd "$1" && xy=$(find_desc "$2"); then set -- "$1" $xy; A shell input swipe 150 "$3" 900 "$3" 1500; wait_until 5 settled; fi # slow: no fling to stop with the tap
-  find_desc "$1"
-}
-htile() { # htile desc y: the tile of the sideways row at height y whole on the screen (inside the cards' 24 dp), slow swipes along the row
-  local n=0 b x1 y1 x2 y2 dir=left
-  while [ $n -lt 10 ]; do # a row of 7 tiles is under two screens wide: four swipes of 400 px each way reach either end
-    b=$(bounds "desc:$1")
-    if [ -n "$b" ]; then
-      read -r x1 y1 x2 y2 <<<"$b"; [ "$x1" -ge "$(dp 24)" ] && [ "$x2" -le $((W - $(dp 24))) ] && return 0
-      dir=left; [ "$x1" -lt "$(dp 24)" ] && dir=right
-    elif [ $n -eq 4 ]; then dir=right # not on the screen: first looked for on the right, then on the left
-    fi
-    if [ $dir = left ]; then A shell input swipe 700 "$2" 300 "$2" 1000; else A shell input swipe 300 "$2" 700 "$2" 1000; fi # slow: no fling
-    rm -f "$SCR"; n=$((n + 1))
-  done
-  return 1
-}
-tapd() { local xy; xy=$(reach "$@") && [ -n "$xy" ] && { set -- $xy; A shell input tap "$1" "$2"; }; }
-stored() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q "<string name=\"$1\">$2</string>"; }
 BUILTIN=builtin:arcticons
-# pick_okay: long-press Calendar on the home → Icona dell'app… → the built-in set → search "okay" (far past its 4000th name)
-# → tap it; false when the search shows no okay icon. Its pref is "icon:$CAL" = "$BUILTIN|okay".
-pick_okay() {
-  local px py ox oy
-  read -r px py <<<"$(cx "desc:Calendar")"; [ -n "$py" ] || return 1
-  hold "$px" "$py"
-  tap "Icona dell'app…"; tap "Arcticons (integrato)"
-  wait_until 5 has "calendar" && tap "calendar" # the field starts with the app's name
-  clear_text; typ okay
-  wait_until 10 hasd okay || return 1
-  read -r ox oy <<<"$(cx "desc:okay")"; [ -n "$oy" ] && A shell input tap "$ox" "$oy"
-}
-FIXTURE=$FIX # the fixture app: an old-style icon, a monochrome layer, a category, and an icon pack (18-icons-b and -c)
+FIXTURE=$FIX # the fixture app: an old-style icon, a monochrome layer, a category, and an icon pack (18-icons-c)
 icons_fixture() { # installs it for the section, uninstalled when the run ends
   fixture_install && ok "fixture app built and installed" || ko "fixture app not built or installed (./gradlew -Pe2e :fixture:assembleDebug)"
   defer "A uninstall $FIX"

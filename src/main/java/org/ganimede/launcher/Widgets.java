@@ -23,11 +23,9 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
-import java.util.Set;
 
 /** The widget stack on the home screen (swipe between them) and the widgets inside pop-up folders. */
 final class Widgets {
@@ -40,7 +38,6 @@ final class Widgets {
     private final Handler handler;
     private final AppWidgetHost host;
     private final AppWidgetManager awm;
-    private ClassicHome classic;
     /** The home's widget strip, one widget per page. */
     final HorizontalScrollView strip;
     private final LinearLayout row;
@@ -48,7 +45,7 @@ final class Widgets {
     private int pending = -1;
     /** The widget list and sizes the row was last built for: a widget host view is costly, so it's only rebuilt on a change. */
     private String built = "";
-    /** One live host view per id; classic refreshes move these views instead of recreating their remote UI. */
+    /** One live host view per id: a rebuild moves these views instead of recreating their remote UI. */
     private final Map<String, AppWidgetHostView> views = new HashMap<>();
 
     Widgets(Activity a, Ui ui, Layout layout, Handler handler, Runnable refresh) {
@@ -76,8 +73,6 @@ final class Widgets {
             return false;
         });
     }
-
-    void setClassic(ClassicHome classic) { this.classic = classic; }
 
     void start() {
         try {
@@ -114,8 +109,8 @@ final class Widgets {
         if (v == null) {
             v = host.createView(a.getApplicationContext(), id, info);
             v.setAppWidget(id, info);
-            // the provider draws for the size it is told (some draw nothing untold): wherever the view goes (a classic
-            // block, the stack, a pop-up), each new laid-out size is passed on
+            // the provider draws for the size it is told (some draw nothing untold): wherever the view goes (the
+            // stack, a pop-up), each new laid-out size is passed on
             v.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> {
                 if (r - l != or - ol || b - t != ob - ot) x.post(() -> size(x, x.getWidth(), x.getHeight()));
             });
@@ -142,22 +137,16 @@ final class Widgets {
         }
     }
 
+    /** Frees a widget taken off the stack, unless the stack still holds it. */
     void delete(String stored) {
-        delete(List.of(stored));
-    }
-
-    void delete(List<String> stored) {
-        Set<String> used = new HashSet<>(stack());
-        for (org.ganimede.launcher.core.Blocks.Item b : layout.blocks()) used.add(b.id);
-        for (String widget : stored) if (!used.contains(widget) && id(widget) >= 0) {
-            views.remove(widget);
-            host.deleteAppWidgetId(id(widget));
+        if (!stack().contains(stored) && id(stored) >= 0) {
+            views.remove(stored);
+            host.deleteAppWidgetId(id(stored));
         }
     }
 
     /** The home's stack, rebuilt only when its widgets or their size changed. */
     void rebuild() {
-        if (layout.classic()) { strip.setVisibility(View.GONE); return; }
         int w = strip.getWidth();
         if (w <= 0) w = a.getResources().getDisplayMetrics().widthPixels - ui.dp(40 + 72);
         int wh = ui.prefs.getInt("list_widget_h", 0);
@@ -263,12 +252,7 @@ final class Widgets {
         target = ui.prefs.getString("pending_widget_for", target);
         ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
         WidgetTarget to = WidgetTarget.parse(target);
-        if (to.kind == WidgetTarget.Kind.CLASSIC) {
-            AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
-            if (classic == null || info == null) { host.deleteAppWidgetId(id); return; }
-            classic.addWidget(id, to.page, info);
-            return;
-        } else if (to.kind == WidgetTarget.Kind.STACK) {
+        if (to.kind == WidgetTarget.Kind.STACK) {
             if (!layout.addStackWidget(String.valueOf(id))) {
                 host.deleteAppWidgetId(id);
                 ui.toast(ui.tr("Widget stack full: remove a widget first"));

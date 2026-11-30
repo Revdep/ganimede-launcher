@@ -10,26 +10,18 @@ import java.util.Set;
 
 public class BackupTest {
     public static void testTypesByKeyAndPrefix() {
-        eq("b", Backup.typeOf("drawer"), "a switch");
         eq("set", Backup.typeOf("hidden"), "a set");
         eq("set", Backup.typeOf("unsuggested"), "apps explicitly removed from favourites travel as a set");
         eq("b", Backup.typeOf("notif_preview"), "the preview under favourites travels with the backup");
         eq("s", Backup.typeOf("rn:com.a/.Main"), "a renamed app");
         eq("s", Backup.typeOf("icon:f:12"), "a picked icon");
         eq("s", Backup.typeOf("folder:12"), "a folder");
-        eq("s", Backup.typeOf("blocks"), "portable block geometry");
         eq("s", Backup.typeOf("themed_shape"), "the tinted icon plate travels with the theme");
-        eq("b", Backup.typeOf("drawer_follow"), "drawer follows home");
-        eq("s", Backup.typeOf("drawer_font"), "independent drawer font");
-        eq("i", Backup.typeOf("drawer_icon"), "independent drawer icon size");
-        eq("s", Backup.typeOf("drawer_icon_shape"), "an old backup's drawer icon shape still comes back");
         eq("s", Backup.typeOf("icon_shape"), "an old backup's icon shape still comes back");
         for (String k : new String[]{"icon_glyph", "icon_container", "icon_fill", "icon_color"}) {
             eq("s", Backup.typeOf(k), k + " travels with the backup");
-            eq("s", Backup.typeOf("drawer_" + k), "drawer_" + k + " travels with the backup");
         }
         for (String k : IconLook.LEGACY) yes(Backup.restorable(k) && !Backup.travels(k), k + " is read from an old backup, never written to a new one");
-        eq("i", Backup.typeOf("drawer_label_scale"), "independent drawer label size");
         eq("i", Backup.typeOf("folder_bg"), "default folder background colour");
         eq("i", Backup.typeOf("folder_alpha"), "default folder background opacity");
         eq("i", Backup.typeOf("folder_cols"), "default folder columns");
@@ -37,12 +29,12 @@ public class BackupTest {
         eq("i", Backup.typeOf("line_offset"), "line horizontal position");
         eq("i", Backup.typeOf("list_line_y"), "line vertical position");
         eq(null, Backup.typeOf("stack"), "this phone's widgets never come back");
-        yes(Backup.restorable("grid") && !Backup.restorable("weather_json"), "only known keys come back");
+        yes(Backup.restorable("fav") && !Backup.restorable("weather_json"), "only known keys come back");
     }
 
     public static void testValuesMustHaveTheirType() {
-        yes(Backup.fits("drawer", true), "boolean");
-        yes(!Backup.fits("drawer", "true"), "text for a switch");
+        yes(Backup.fits("clock24", true), "boolean");
+        yes(!Backup.fits("clock24", "true"), "text for a switch");
         yes(Backup.fits("fab_y", 0.5f) && !Backup.fits("fab_y", 0.5d), "only a float");
         yes(!Backup.fits("fab_y", Float.NaN) && !Backup.fits("fab_y", Float.POSITIVE_INFINITY), "no NaN or infinity");
         yes(Backup.fits("hidden", Set.of("a")), "a set");
@@ -50,26 +42,20 @@ public class BackupTest {
     }
 
     public static void testNumbersStayInTheirRange() {
-        yes(Backup.fits("grid_cols", 3) && Backup.fits("grid_cols", 8), "the edges");
-        yes(!Backup.fits("grid_cols", 2) && !Backup.fits("grid_cols", 9), "past the edges");
         yes(Backup.fits("accent", -4_000_000), "numbers without a range");
+        yes(Backup.fits("label_scale", 25) && Backup.fits("label_scale", 300) && !Backup.fits("label_scale", 24) && !Backup.fits("label_scale", 301), "the edges");
         yes(Backup.fits("fav_gap", 0) && Backup.fits("fav_gap", 32) && !Backup.fits("fav_gap", 33), "spacing between favourites");
-        yes(Backup.fits("drawer_label_scale", 60) && !Backup.fits("drawer_label_scale", 151), "drawer name size");
-        yes(Backup.fits("drawer_icon", 20) && Backup.fits("drawer_icon", 80) && !Backup.fits("drawer_icon", 19) && !Backup.fits("drawer_icon", 81), "drawer icon size");
     }
 
     /** Every number the home screen sizes things by: key, lowest and highest value kept. */
     private static final Object[][] LIMITS = {
-        {"grid_cols", 3, 8}, {"grid_rows", 2, 10}, {"dock_count", 0, 8}, {"drawer_cols", 2, 8}, {"drawer_icon", 20, 80},
-        {"drawer_label_scale", 60, 150}, {"grid_pages", 1, 100}, {"grid_icon", 20, 80}, {"icon_size", 20, 80},
+        {"icon_size", 20, 80},
         {"alpha_size", 12, 24}, {"label_scale", 25, 300}, {"list_clock_size", 40, 160}, {"list_widget_h", 0, 480},
-        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"dock_alpha", 0, 100}, {"alpha_offset", -20, 40},
+        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"alpha_offset", -20, 40},
         {"alpha_y", -160, 160}, {"clock_offset", 4, 240}, {"line_offset", 4, 240}, {"apps_offset", 4, 240},
-        {"home_bottom", 4, 420}, {"classic_pad_l", 4, 80}, {"classic_pad_r", 4, 80}, {"classic_pad_t", 4, 200},
-        {"classic_pad_b", 4, 200}, {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
+        {"home_bottom", 4, 420}, {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
         {"folder_icon", 20, 80},
-        {"classic_grid_x", -400, 400}, {"classic_dock_x", -400, 400}, {"list_widget_x", -400, 400},
-        {"classic_grid_y", -600, 600}, {"classic_dock_y", -600, 600}, {"list_clock_y", -600, 600},
+        {"list_widget_x", -400, 400}, {"list_clock_y", -600, 600},
         {"list_line_y", -600, 600}, {"list_widget_y", -600, 600}, {"list_apps_y", -600, 600}};
 
     /** An Integer for a number setting; a table row of another type would make restore throw ClassCastException. */
@@ -101,10 +87,8 @@ public class BackupTest {
     }
 
     public static void testLayoutNumbersStayInTheRangesSettingsOffer() {
-        yes(Backup.fits("classic_grid_x", -400) && Backup.fits("list_widget_x", 400), "free sideways moves");
-        yes(!Backup.fits("classic_dock_x", 401) && !Backup.fits("list_apps_y", -601), "past them");
-        eq(null, Backup.typeOf("classic_clock_x"), "old clock positions are ignored on restore");
-        eq(null, Backup.typeOf("classic_widget_y"), "old widget positions are ignored on restore");
+        yes(Backup.fits("list_widget_x", 400), "free sideways moves");
+        yes(!Backup.fits("list_widget_x", 401) && !Backup.fits("list_apps_y", -601), "past them");
         yes(Backup.fits("alpha_y", 160) && !Backup.fits("alpha_y", 161), "the alphabet moves less");
         yes(Backup.fits("alpha_offset", -20) && !Backup.fits("alpha_offset", 41), "the alphabet's edge");
         yes(Backup.fits("clock_offset", 4) && !Backup.fits("apps_offset", 3) && !Backup.fits("apps_offset", 241), "from the edge");
@@ -112,8 +96,6 @@ public class BackupTest {
                 && !Backup.fits("line_offset", 3) && !Backup.fits("line_offset", 241), "line from the edge");
         yes(Backup.fits("list_line_y", -600) && Backup.fits("list_line_y", 600)
                 && !Backup.fits("list_line_y", -601) && !Backup.fits("list_line_y", 601), "line vertically");
-        yes(Backup.fits("classic_pad_l", 80) && !Backup.fits("classic_pad_r", 81) && !Backup.fits("classic_pad_t", 201)
-                && !Backup.fits("classic_pad_b", 3), "edges");
         yes(Backup.fits("home_bottom", 420) && !Backup.fits("home_bottom", 421), "the lifted home");
         yes(Backup.fits("alpha_tint", 0xFFE01010) && Backup.fits("alpha_tint", 0), "any colour");
     }
@@ -126,11 +108,14 @@ public class BackupTest {
     public static void testIconModelKeepsListedValues() {
         yes(!Backup.fits("icon_glyph", "cutout"), "Cutout was removed: a theme from someone else can't bring it");
         yes(Backup.fits("icon_container", "circle") && Backup.fits("icon_fill", "soft") && Backup.fits("icon_color", "text"), "listed values");
-        yes(!Backup.fits("icon_color", "soft") && !Backup.fits("drawer_icon_container", "hexagon"), "unlisted values");
+        yes(!Backup.fits("icon_color", "soft") && !Backup.fits("icon_container", "hexagon"), "unlisted values");
     }
 
-    public static void testModeIsListOrClassic() {
-        yes(Backup.fits("mode", "list") && Backup.fits("mode", "classic") && !Backup.fits("mode", "grid"), "two modes");
+    /** An old backup made on the Classic home: its Classic keys are skipped before they are read, so no value of theirs can fail the restore. */
+    public static void testAnOldClassicBackupsClassicSettingsAreDiscarded() {
+        for (String k : Preferences.CLASSIC_KEYS)
+            yes(!Backup.restorable(k) && !Backup.travels(k), k + " does not come back from a file and is not written to one");
+        yes(Backup.restorable("fav") && Backup.restorable("icon_size") && Backup.restorable("folder:1"), "the List's settings still do");
     }
 
     public static void testFabIconIsOneOfTheFourSupportedValues() {
@@ -140,13 +125,6 @@ public class BackupTest {
         yes(!Backup.fits("fab_icon", "") && !Backup.fits("fab_icon", "grey")
                 && !Backup.fits("fab_icon", "something-new"),
                 "unsupported button icons are rejected");
-    }
-
-    public static void testGridCellsAreNumbersInside100LargestPages() {
-        yes(Backup.cellsFit(List.of("0", "7999").iterator()), "first and last cell");
-        yes(!Backup.cellsFit(List.of("8000").iterator()), "past 100 pages of 10 x 8");
-        yes(!Backup.cellsFit(List.of("-1").iterator()), "negative");
-        yes(!Backup.cellsFit(List.of("x").iterator()), "not a number");
     }
 
     public static void testThisPhonesOwnStateSurvivesARestore() {
@@ -170,19 +148,11 @@ public class BackupTest {
         eq(Map.of(), Backup.kept(wrong), "a value of the wrong type is not carried over");
     }
 
-    public static void testWidgetIdsToFreeAreFoldersAndBlocksNotTheStack() {
-        eq(List.of(11, 12, 30), Backup.widgetsToFree(List.of(11, 12), List.of("clock", "30", "7", "", "x"), "7,9"),
-                "folder widgets and classic blocks; not the clock, not the List stack, not a non-number");
-        eq(List.of(5), Backup.widgetsToFree(List.of(), List.of("5"), ""), "no List stack");
-        eq(List.of(), Backup.widgetsToFree(List.of(), List.of("9"), "7,9"), "a block of the List stack stays bound");
-    }
-
     public static void testListWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced() {
         yes(!Backup.travels("stack") && !Backup.travels("wx"), "List widget ids and weather are not written to a backup");
-        yes(Backup.travels("folder:3") && Backup.travels("blocks"),
-                "folders are written (restore drops their widget ids), blocks too (only the clock)");
+        yes(Backup.travels("folder:3"), "folders are written (restore drops their widget ids)");
         yes(!Backup.kept(Map.of("folder:3", "{\"widgets\":[4]}")).containsKey("folder:3"), "this phone's folder is replaced by the file's");
-        eq(List.of(4), Backup.widgetsToFree(List.of(4), List.of(), ""), "and its widgets are freed");
+        eq(List.of(4), Backup.folderWidgets(List.of(new int[]{4})), "and its widgets are freed");
     }
 
     public static void testHeldNotificationsStayOnThisPhone() {
@@ -266,18 +236,6 @@ public class BackupTest {
         eq("l", Backup.tag(1L), "tag l");
         eq("f", Backup.tag(1f), "tag f");
         eq("s", Backup.tag("x"), "tag s");
-    }
-
-    public static void testOnlyOneClockBlockInsideTheGridIsKept() {
-        yes(Backup.blockCountFits(0) && Backup.blockCountFits(1) && !Backup.blockCountFits(2), "a second block");
-        yes(Backup.clockBlockFits("clock", 6, 0, 0, 0, 10, 8), "the largest clock");
-        yes(!Backup.clockBlockFits("clock", 6, 0, 0, 0, 0, 2) && !Backup.clockBlockFits("clock", 6, 0, 0, 0, 11, 2), "colSpan 0 and 11");
-        yes(!Backup.clockBlockFits("clock", 6, 0, 0, 0, 2, 0) && !Backup.clockBlockFits("clock", 6, 0, 0, 0, 2, 9), "rowSpan 0 and 9");
-        yes(!Backup.clockBlockFits("7", 6, 0, 0, 0, 2, 2), "a widget is not portable");
-        yes(!Backup.clockBlockFits("clock", 7, 0, 0, 0, 2, 2) && !Backup.clockBlockFits("clock", 5, 0, 0, 0, 2, 2), "exactly six fields");
-        yes(!Backup.clockBlockFits("clock", 6, -1, 0, 0, 2, 2) && !Backup.clockBlockFits("clock", 6, Paging.MAX_PAGES, 0, 0, 2, 2), "page");
-        yes(!Backup.clockBlockFits("clock", 6, 0, -1, 0, 2, 2) && !Backup.clockBlockFits("clock", 6, 0, 10, 0, 2, 2), "col");
-        yes(!Backup.clockBlockFits("clock", 6, 0, 0, -1, 2, 2) && !Backup.clockBlockFits("clock", 6, 0, 0, 8, 2, 2), "row");
     }
 
     public static void testOnlyLinksThatMayTravelComeBack() {

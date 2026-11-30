@@ -23,10 +23,10 @@ public record IconLook(String glyph, String container, String fill, String color
     public static final String[] CONTAINER_NAMES = {"No plate", "Squircle", "Circle", "Rounded square", "Teardrop"};
     public static final String[] FILL_NAMES = {"Solid", "Soft"};
     public static final String[] COLOR_NAMES = {"Theme colour", "Text colour"};
-    /** The home's settings; the drawer's own are the same with "drawer_" in front (DrawerSettings.key). */
+    /** The four settings of the icon model. */
     public static final String[] KEYS = {"icon_glyph", "icon_container", "icon_fill", "icon_color"};
     /** The settings the model replaced: a backup, a phone or a copied theme from before still carries them. */
-    public static final String[] LEGACY = {"icon_shape", "themed_shape", "drawer_icon_shape"};
+    public static final String[] LEGACY = {"icon_shape", "themed_shape"};
     private static final String[][] VALUES = {GLYPHS, CONTAINERS, FILLS, COLORS};
     private static final int SOFT_PLATE = 0x38, TEXT_NO_PLATE = 0xD0, DUOTONE_FILL = 0x52; // 32% of 255 = 82 // 22% of 255 = 56; today's Monochrome alpha
 
@@ -56,21 +56,20 @@ public record IconLook(String glyph, String container, String fill, String color
         return new IconLook(pick(GLYPHS, glyph), pick(CONTAINERS, container), pick(FILLS, fill), pick(COLORS, color));
     }
 
-    /** Reads the four settings by their home key (the reader maps it to the drawer's own key when it has to). */
+    /** Reads the four settings through the reader (a pref lookup). */
     public static IconLook read(UnaryOperator<String> value) {
         return of(value.apply(KEYS[0]), value.apply(KEYS[1]), value.apply(KEYS[2]), value.apply(KEYS[3]));
     }
 
     /** Whether a value may be stored under a key: model keys take only their listed values; other keys aren't ruled here. */
     public static boolean allows(String key, String value) {
-        String home = key.startsWith("drawer_") ? key.substring(7) : key;
-        int i = Arrays.asList(KEYS).indexOf(home);
+        int i = Arrays.asList(KEYS).indexOf(key);
         return i < 0 || Arrays.asList(VALUES[i]).contains(value);
     }
 
     /**
-     * The old icon_shape / themed_shape / drawer_icon_shape as the new settings, and the old ones removed (null values):
-     * nothing when none of them is there. The drawer's tinted icons used the home's plate, so they take it here too.
+     * The old icon_shape / themed_shape as the new settings, and the old ones removed (null values):
+     * nothing when none of them is there.
      */
     public static Map<String, Object> migrate(Map<String, ?> current) {
         Map<String, Object> out = new HashMap<>();
@@ -80,10 +79,6 @@ public record IconLook(String glyph, String container, String fill, String color
             put(out, "", legacy(current.get("icon_shape"), plate));
             out.put("icon_shape", null);
             out.put("themed_shape", null);
-        }
-        if (current.containsKey("drawer_icon_shape")) {
-            put(out, "drawer_", legacy(current.get("drawer_icon_shape"), plate));
-            out.put("drawer_icon_shape", null);
         }
         return out;
     }
@@ -162,13 +157,12 @@ public record IconLook(String glyph, String container, String fill, String color
         return Arrays.asList(values).contains(v) ? v : values[0];
     }
 
-    /** The general icon size setting of a mode, the one Look's "Icon size" sets: the grid's in Classic, the favourites' in List. */
-    public static String sizeKey(boolean classic) { return classic ? "grid_icon" : "icon_size"; }
+    /** The general icon size setting, the one Look's "Icon size" sets, and its default in dp. */
+    public static final String SIZE_KEY = "icon_size";
+    public static final int DEFAULT_SIZE = 56;
 
     /** A saved icon size as the slider and the home both show it: on the slider's 4 dp steps, inside its range. */
     public static int size(int saved) {
         return Math.max(Bricks.ICON_MIN, Math.min(Bricks.ICON_MAX, Snap.grid(saved, Bricks.STEP)));
     }
-
-    public static int defaultSize(boolean classic) { return classic ? 48 : 56; }
 }

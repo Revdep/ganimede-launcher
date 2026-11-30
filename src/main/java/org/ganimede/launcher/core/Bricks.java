@@ -30,31 +30,23 @@ public final class Bricks {
         }
     }
 
-    /** The bricks of a mode, top to bottom. List mode stacks from the bottom, so its bricks grow upward. */
-    public static Spec[] of(boolean classic) {
-        if (classic) return new Spec[]{
-                new Spec("grid", "App grid", "classic_grid_x", FREE, "classic_grid_y", 600, null, 0, 0, 0, 0, null, 0),
-                new Spec("dock", "Dock", "classic_dock_x", FREE, "classic_dock_y", 600, null, 0, 0, 0, 0, null, 0)};
+    /** The bricks, top to bottom. The home stacks from the bottom, so its bricks grow upward. */
+    public static Spec[] of() {
         return new Spec[]{
                 new Spec("clock", "Clock", "clock_offset", START, "list_clock_y", 600, "list_clock_size", 40, 160, 100, 5, "%", -1),
                 new Spec("line", "Date and weather", "line_offset", START, "list_line_y", 600, null, 0, 0, 0, 0, null, 0),
                 new Spec("widget", "Widgets", "list_widget_x", FREE, "list_widget_y", 600, "list_widget_h", 0, 480, 0, 4, " dp", -1),
-                new Spec("apps", "Apps", "apps_offset", START, "list_apps_y", 600, "icon_size", ICON_MIN, ICON_MAX, IconLook.defaultSize(false), STEP, " dp", -1),
+                new Spec("apps", "Apps", "apps_offset", START, "list_apps_y", 600, "icon_size", ICON_MIN, ICON_MAX, IconLook.DEFAULT_SIZE, STEP, " dp", -1),
                 new Spec("alpha", "Alphabet", "alpha_offset", END, "alpha_y", 160, "alpha_size", 12, 24, 16, 1, " sp", 1)};
     }
 
-    /**
-     * What Customize's strip offers, as {id, title}: the screen, the mode's bricks, the themes and folders, in Classic
-     * the clock, and (drawerPage) the app pages when the drawer is off.
-     */
-    public static java.util.List<String[]> pills(boolean classic, boolean drawerPage) {
+    /** What Customize's strip offers, as {id, title}: the screen, the bricks, then the themes and folders. */
+    public static java.util.List<String[]> pills() {
         java.util.List<String[]> pills = new java.util.ArrayList<>();
         pills.add(new String[]{SCREEN, "Whole screen"});
-        for (Spec s : of(classic)) pills.add(new String[]{s.id(), s.title()});
+        for (Spec s : of()) pills.add(new String[]{s.id(), s.title()});
         pills.add(new String[]{"look", "Themes"});
         pills.add(new String[]{"folders", "Folders"});
-        if (classic) pills.add(new String[]{"clock", "Clock"});
-        if (classic && drawerPage) pills.add(new String[]{"drawer", "Drawer"});
         return pills;
     }
 

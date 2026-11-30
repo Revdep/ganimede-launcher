@@ -200,40 +200,6 @@ final class SettingsKit {
         return line;
     }
 
-    /** One table-size picker: touching N × M stores both columns and rows in a single change. */
-    void gridPicker(LinearLayout card, String keyCols, String keyRows, int defCols, int defRows,
-                    int minCols, int maxCols, int minRows, int maxRows) {
-        int chosenCols = p.getInt(keyCols, defCols), chosenRows = p.getInt(keyRows, defRows);
-        LinearLayout picker = new LinearLayout(a);
-        picker.setOrientation(LinearLayout.VERTICAL);
-        picker.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(12));
-        for (int rows = minRows; rows <= maxRows; rows++) {
-            LinearLayout line = new LinearLayout(a);
-            for (int cols = minCols; cols <= maxCols; cols++) {
-                String size = cols + " × " + rows;
-                boolean on = cols == chosenCols && rows == chosenRows;
-                TextView cell = text(size, 12, on ? Colors.WHITE : SUB);
-                cell.setGravity(Gravity.CENTER);
-                cell.setMinHeight(ui.dp(44));
-                GradientDrawable bg = round(on ? Colors.alpha(ui.accent, 0x44) : 0x14FFFFFF, 10);
-                if (on) bg.setStroke(ui.dp(2), ui.accent);
-                cell.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, null));
-                cell.setContentDescription(size);
-                selectable(cell, on);
-                int c = cols, r = rows;
-                cell.setOnClickListener(v -> {
-                    save(keyCols, c);
-                    put(keyRows, r);
-                });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(48), 1);
-                lp.setMargins(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(2));
-                line.addView(cell, lp);
-            }
-            picker.addView(line, new LinearLayout.LayoutParams(-1, -2));
-        }
-        card.addView(picker, new LinearLayout.LayoutParams(-1, -2));
-    }
-
     String[] tr(String[] en) {
         String[] out = new String[en.length];
         for (int i = 0; i < en.length; i++) out[i] = ui.tr(en[i]);

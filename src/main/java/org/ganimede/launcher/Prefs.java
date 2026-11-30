@@ -30,14 +30,17 @@ final class Prefs {
         return new java.text.SimpleDateFormat(pattern, l).format(new java.util.Date(ms));
     }
 
-    /** Applies missing preference additions (and the old icon shapes as the icon model) before either activity reads the layout. */
+    /** Applies missing preference additions (the old icon shapes as the icon model, the removed Classic home's settings dropped) before either activity reads the layout. */
     static void prepare(SharedPreferences p) {
-        boolean legacyIcons = false;
-        for (String k : IconLook.LEGACY) legacyIcons |= p.contains(k);
-        if (p.getBoolean(Preferences.LINE_MIGRATED, false) && !legacyIcons) return; // the common case: no full copy of the settings
+        boolean stale = false;
+        for (String k : IconLook.LEGACY) stale |= p.contains(k);
+        for (String k : Preferences.CLASSIC_KEYS) stale |= p.contains(k);
+        stale |= Preferences.pendingForClassic(p.getString("pending_widget_for", null));
+        if (p.getBoolean(Preferences.LINE_MIGRATED, false) && !stale) return; // the common case: no full copy of the settings
         Map<String, ?> all = p.getAll();
         Map<String, Object> additions = new HashMap<>(Preferences.lineMigration(all));
         additions.putAll(IconLook.migrate(all));
+        additions.putAll(Preferences.classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
         if (additions.isEmpty()) return;
         SharedPreferences.Editor e = p.edit();
         for (Map.Entry<String, Object> addition : additions.entrySet()) put(e, addition.getKey(), addition.getValue());

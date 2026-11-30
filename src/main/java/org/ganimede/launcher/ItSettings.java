@@ -24,10 +24,8 @@ final class ItSettings {
         it("About", "Informazioni");
         it("My shortcuts", "Le mie scorciatoie");
         it("Preview of your home screen", "Anteprima della tua schermata Home");
-        it("Preview of your app pages", "Anteprima delle pagine delle app");
         it("Preview: favourites", "Anteprima: preferiti");
         it("Preview: clock", "Anteprima: orologio");
-        it("Preview: grid", "Anteprima: griglia");
         it("Placeholder: Next event", "Segnaposto: Prossimo evento");
         it("Placeholder: Media player", "Segnaposto: Lettore musicale");
         it("Placeholder: Music apps", "Segnaposto: App musicali");
@@ -289,22 +287,10 @@ final class ItSettings {
         it("Built-in fonts: Roboto, Roboto Mono and Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org).",
                 "Caratteri integrati: Roboto, Roboto Mono e Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org).");
         // Home screen: per-mode positions, edges and sizes
-        it("Home screen pages", "Pagine della schermata Home");
-        it("Grid sizes start from a size that suits your screen. On the home screen, long-press an icon and drag it to any cell, onto another app to make a folder, into the dock, or to Remove at the top.",
-                "Le misure della griglia partono da una dimensione adatta al tuo schermo. Sulla Home tieni premuta un'icona e trascinala in qualsiasi cella, sopra un'altra app per creare una cartella, nel dock, oppure su Rimuovi in alto.");
-        it("Grid sizes start from a size that suits your screen. Widgets and the clock occupy cells too; long-press them to move, resize or remove them.",
-                "Le misure della griglia partono da una dimensione adatta al tuo schermo. Anche widget e orologio occupano celle; tienili premuti per spostarli, ridimensionarli o rimuoverli.");
         it("Position", "Posizione");
         it("Date and weather", "Data e meteo");
         it("Widgets", "Widget");
-        it("App grid", "Griglia delle app");
-        it("Dock", "Dock");
         it("Apps column: most of the screen it takes (%)", "Colonna delle app: quanto schermo può occupare (%)");
-        it("Dock background (%, 0 = transparent)", "Sfondo del dock (%, 0 = trasparente)");
-        it("Left edge", "Bordo sinistro");
-        it("Right edge", "Bordo destro");
-        it("Top edge", "Bordo superiore");
-        it("Bottom edge", "Bordo inferiore");
         it("Bottom edge: lift everything", "Bordo inferiore: alza tutto");
         it("Clock size (%)", "Dimensione orologio (%)");
         it("Widget height (0 = automatic)", "Altezza widget (0 = automatica)");
@@ -321,12 +307,6 @@ final class ItSettings {
         it("Undo", "Annulla");
         it("Decrease", "Diminuisci");
         it("Increase", "Aumenta");
-        it("The app drawer", "Cassetto delle app");
-        it("Drawer", "Cassetto");
-        it("Follow home", "Segui home");
-        it("Use the home's icons, app names and font", "Usa icone, nomi delle app e carattere della Home");
-        it("Grid", "Griglia");
-        it("Home grid size", "Dimensione griglia Home");
         it("Whole screen", "Tutto lo schermo");
         it("Position and size", "Posizione e dimensione");
         it("Inside this brick", "Dentro il mattoncino");
@@ -340,13 +320,6 @@ final class ItSettings {
                 "Ancora nessun widget. Tieni premuto un punto vuoto della Home e scegli “Aggiungi widget”; poi spostali e ridimensionali qui.");
         it("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it.",
                 "La tua Home è fatta di mattoncini. Toccane uno nell'anteprima per sceglierlo, trascinalo per spostarlo, tira il suo pomello tondo per ridimensionarlo.");
-        it("Your home screen is made of bricks. Icons, widgets and the clock are arranged on the home screen itself; here you set the grid they sit on and the dock: touch one in the preview.",
-                "La tua Home è fatta di mattoncini. Icone, widget e orologio si sistemano direttamente sulla Home; qui regoli la griglia su cui poggiano e il dock: toccane uno nell'anteprima.");
-        it("Arrange icons, widgets and the clock", "Sistema icone, widget e orologio");
-        it("Right on the home screen: long-press one to move it, resize it or remove it",
-                "Direttamente sulla Home: tienine premuto uno per spostarlo, ridimensionarlo o rimuoverlo");
-        it("Long-press an icon, a widget or the clock, then drag it. Its menu resizes or removes it.",
-                "Tieni premuta un'icona, un widget o l'orologio, poi trascina. Dal suo menu lo ridimensioni o lo rimuovi.");
     }
 
     private ItSettings() {}

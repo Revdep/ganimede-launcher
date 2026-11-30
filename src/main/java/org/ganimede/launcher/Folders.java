@@ -26,7 +26,6 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
@@ -41,7 +40,6 @@ final class Folders {
     private final Entries entries;
     private final Widgets widgets;
     private final IconPicker icons;
-    private final ClassicHome classic;
     private final Runnable refresh;
     /** The long-press menu of an entry inside a folder: (entry, folder id). */
     private final BiConsumer<String, String> entryMenu;
@@ -53,7 +51,7 @@ final class Folders {
     private FolderDrag popupDrag;  // its icons' touch handling: no rebuild under a finger
 
     Folders(Ui ui, Sheets sheets, Layout layout, Apps apps, Entries entries, Widgets widgets,
-            IconPicker icons, ClassicHome classic, Runnable refresh, BiConsumer<String, String> entryMenu) {
+            IconPicker icons, Runnable refresh, BiConsumer<String, String> entryMenu) {
         this.ui = ui;
         this.sheets = sheets;
         this.layout = layout;
@@ -61,7 +59,6 @@ final class Folders {
         this.entries = entries;
         this.widgets = widgets;
         this.icons = icons;
-        this.classic = classic;
         this.refresh = refresh;
         this.entryMenu = entryMenu;
     }
@@ -125,11 +122,10 @@ final class Folders {
 
     /**
      * New folder: a name, then "add apps now?", and if yes the list of every app with check boxes. The folder lands on
-     * the page shown (classic: in `cell`, "g:N", else the first free one) and opens to show what's inside.
+     * the favourites and opens to show what's inside.
      * firstItem: an app or shortcut to put in.
      */
-    void create(String firstItem, String cell) {
-        if (target(cell) < 0) return; // full: said before a name is typed
+    void create(String firstItem) {
         EditText input = new EditText(ui.a);
         input.setHint(ui.tr("Folder name"));
         input.setSingleLine(true);
@@ -137,20 +133,12 @@ final class Folders {
                 .setTitle(ui.tr("Create pop-up folder"))
                 .setView(input)
                 .setPositiveButton(ui.tr("Create"), (d, w) -> {
-                    int at = target(cell); // again: an app installed meanwhile may have taken the cell
-                    if (at < 0) return;
                     String typed = input.getText().toString().trim(), name = typed.isEmpty() ? ui.tr("Folder") : typed;
                     String id = layout.newFolder(name, firstItem == null ? List.of() : List.of(firstItem));
                     if (id == null) return;
-                    if (layout.classic()) { // a grid cell, as a folder made by a drop
-                        Map<Integer, String> g = layout.grid();
-                        g.put(at, "f:" + id);
-                        layout.saveGrid(g);
-                    } else {
-                        List<String> fav = layout.favourites();
-                        fav.add("f:" + id);
-                        layout.saveFavourites(fav);
-                    }
+                    List<String> fav = layout.favourites();
+                    fav.add("f:" + id);
+                    layout.saveFavourites(fav);
                     refresh.run();
                     ui.ask()
                             .setTitle(name)
@@ -164,17 +152,10 @@ final class Folders {
         input.requestFocus();
     }
 
-    /** The classic cell a new folder takes (see ClassicHome.freeCell), 0 in the list mode; -1 and a toast when full. */
-    private int target(String cell) {
-        int at = layout.classic() ? classic.freeCell(cell) : 0;
-        if (at < 0) ui.toast(ui.tr("The home screen is full"));
-        return at;
-    }
-
     /** Puts an app (component key) or a shortcut ("s:…") into an existing folder or a new one. */
     void choose(String entry) {
         List<Sheets.Row> rows = new ArrayList<>();
-        rows.add(item("plus", ui.tr("+ New folder").replace("+ ", ""), () -> create(entry, null)));
+        rows.add(item("plus", ui.tr("+ New folder").replace("+ ", ""), () -> create(entry)));
         for (String id : layout.folderIds()) {
             rows.add(item("folder", layout.folder(id).optString("name", ui.tr("Folder")), () -> {
                 if (!layout.editFolderApps(id, a -> { if (!a.contains(entry)) a.add(entry); })) return;

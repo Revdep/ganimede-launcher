@@ -1,5 +1,5 @@
 emu_only "wizard: uninstalls the launcher" || return 0
-# Fresh install -> setup wizard -> classic home. Tests the wizard itself (the other sections use `seed`).
+# Fresh install -> setup wizard -> list home. Tests the wizard itself (the other sections use `seed`).
 step "Fresh install"
 fresh_wizard
 
@@ -20,21 +20,6 @@ wait_until 10 holder && ok "Ganimede is the home app" || ko "home app not set"
 expect "Rendila la tua Home"                  # still in the wizard afterwards
 # Once Ganimede is home and the wizard goes on, nothing may send the Home back to the settings later (issue 063: return_to_settings)
 wait_until 5 pref_lacks return_to_settings true && ok "the home-role request left no return_to_settings behind" || ko "return_to_settings is still set after the wizard got the home role"
-tap "Avanti"
-
-step "Wizard: style"
-expect "Scegli uno stile" && shot 03-mode
-# Coming back to this step builds both miniatures again (a choice only marks its card, issue 062): the old ones must be freed,
-# not kept alive by the window (GC'd view count, read on a still page).
-views() { wait_until 5 settled; A shell dumpsys meminfo $PK | awk '/Views:/ {print $2; exit}'; }
-v0=$(views)
-for i in 1 2 3 4; do
-  tap "Avanti"; wait_until 10 has "Personalizza adesso" || ko "next step not shown"
-  tap "Indietro"; wait_until 10 has "Scegli uno stile" || ko "style step not shown again"
-done
-v1=$(views)
-[ $((v1 - v0)) -lt 100 ] && ok "old miniatures freed (views $v0 → $v1)" || ko "old miniatures leak (views $v0 → $v1)"
-tap "Classica"; wait_until 5 has "✓ Classica" && ok "classic chosen" || ko "classic not marked"
 tap "Avanti"
 
 step "Wizard: customise now"
@@ -73,7 +58,7 @@ tap "Avanti"
 expect "Tutto pronto" && shot 09-done
 tap "Inizia"
 
-step "Classic home"
+step "List home"
 wait_until 10 focus && ok "home in front" || ko "home not in front"
-shot 10-classic-home
-wait_until 5 has "Clock" && ok "home grid shows chosen apps" || ko "chosen apps missing from the grid"
+shot 10-list-home
+wait_until 5 has "Clock" && ok "home shows the chosen apps" || ko "chosen apps missing from the home"

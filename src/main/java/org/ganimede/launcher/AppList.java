@@ -38,7 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-/** All apps: the search field on top, then the A–Z list (rows of icons in Classic), or what the search found. */
+/** All apps: the search field on top, then the A–Z list, or what the search found. */
 final class AppList {
     /** A search result that isn't an app: a contact, a web search, a suggestion. */
     static final class Extra {
@@ -55,12 +55,6 @@ final class AppList {
     static final class FolderRow {
         final String id;
         FolderRow(String id) { this.id = id; }
-    }
-
-    /** A row of the drawer grid in classic mode. */
-    static final class GridRow {
-        final List<Item> items;
-        GridRow(List<Item> items) { this.items = items; }
     }
 
     private final Ui ui;
@@ -185,18 +179,12 @@ final class AppList {
                 JSONObject f = layout.folder(id);
                 if ("list".equals(f.optString("where"))) listFolders.put(id, Search.letter(f.optString("name")));
             }
-            boolean grid = layout.classic();
             List<String> names = new ArrayList<>();
             for (Item it : visible) names.add(apps.label(it));
-            for (Search.Row r : Search.drawerRows(names, listFolders, grid, layout.drawerCols())) {
+            for (Search.Row r : Search.drawerRows(names, listFolders)) {
                 if (r.letter() != null) rows.add(r.letter());
                 else if (r.folder() != null) rows.add(new FolderRow(r.folder()));
-                else if (!grid) rows.add(visible.get(r.apps().get(0)));
-                else {
-                    List<Item> row = new ArrayList<>();
-                    for (int i : r.apps()) row.add(visible.get(i));
-                    rows.add(new GridRow(row));
-                }
+                else rows.add(visible.get(r.apps().get(0)));
             }
         }
         adapter.notifyDataSetChanged();
@@ -294,43 +282,25 @@ final class AppList {
         return row;
     }
 
-    private View gridRow(GridRow g) {
-        LinearLayout line = new LinearLayout(ui.a);
-        line.setWeightSum(layout.drawerCols());
-        boolean names = ui.prefs.getBoolean("drawer_labels", true); // set apart from the home's: known apps can go without
-        for (Item it : g.items) {
-            View v = entries.cell(it.key, names);
-            if (v != null) line.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        return line;
-    }
-
-    private static String gridKey(GridRow g) {
-        StringBuilder s = new StringBuilder("g:");
-        for (Item it : g.items) s.append(it.key).append(',');
-        return s.toString();
-    }
-
     private final class RowsAdapter extends BaseAdapter {
         public int getCount() { return rows.size(); }
         public Object getItem(int i) { return rows.get(i); }
         public long getItemId(int i) { return i; }
-        public int getViewTypeCount() { return 5; }
+        public int getViewTypeCount() { return 4; }
         public int getItemViewType(int i) {
             Object r = rows.get(i);
-            return r instanceof String ? 0 : r instanceof Item ? 1 : r instanceof Extra ? 2 : r instanceof GridRow ? 4 : 3;
+            return r instanceof String ? 0 : r instanceof Item ? 1 : r instanceof Extra ? 2 : 3;
         }
 
         public View getView(int i, View old, ViewGroup parent) {
             Object r = rows.get(i);
-            Object key = r instanceof GridRow ? gridKey((GridRow) r) : r instanceof FolderRow ? "f:" + ((FolderRow) r).id : r;
+            Object key = r instanceof FolderRow ? "f:" + ((FolderRow) r).id : r;
             View cached = r instanceof Extra ? null : rowCache.get(key);
             if (cached != null && cached.getParent() == null) return cached;
             View v;
             if (r instanceof Item) v = entries.appRow((Item) r, false);
             else if (r instanceof Extra) return extraRow((Extra) r);
             else if (r instanceof FolderRow) v = entries.folderRow(((FolderRow) r).id, false);
-            else if (r instanceof GridRow) v = gridRow((GridRow) r);
             else {
                 TextView h = ui.text(15, true);
                 h.setTextColor(ui.accent);

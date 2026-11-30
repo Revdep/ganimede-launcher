@@ -2,17 +2,14 @@
 
 A free, fully offline Android launcher with no Google dependencies.
 
-Ganimede offers two home screen layouts built on a shared core:
-
-- **List**: a clock, a vertical favourites column and an alphabet index along the screen edge.
-- **Classic**: a paged grid with a dock, folders, widgets and an optional app drawer.
+Ganimede's home screen is a clock, a vertical favourites column and an alphabet index along the screen edge.
 
 The app is localised in English and Italian. It is currently in **beta**; see [Releases](../../releases) for the
 latest version.
 
 ## Features
 
-- **Home screen**: clock, date, weather, next calendar event and media controls, in either layout.
+- **Home screen**: clock, date, weather, next calendar event and media controls.
 - **Search**: apps, contacts, shortcuts and settings. Web search providers are opened in the browser.
 - **Notifications**: badges, previews, a full notification panel, a digest delivered every 6–7 hours, and break
   reminders.

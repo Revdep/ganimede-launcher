@@ -37,9 +37,9 @@ final class Brick {
         grow = s.grow();
     }
 
-    /** The bricks of a mode, top to bottom. */
-    static Brick[] of(boolean classic) {
-        return java.util.Arrays.stream(Bricks.of(classic)).map(Brick::new).toArray(Brick[]::new);
+    /** The bricks, top to bottom. */
+    static Brick[] of() {
+        return java.util.Arrays.stream(Bricks.of()).map(Brick::new).toArray(Brick[]::new);
     }
 
     static Brick find(Brick[] all, String id) {

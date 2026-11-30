@@ -217,7 +217,7 @@ public class IconSetTest {
 
     /** Issue 081: the set is read in the background when an entry's picked icon comes from it, not on the main thread. */
     public static void testNeededForPickedIcon() {
-        yes(IconSet.needed(java.util.Map.of("icon:f:12", "builtin:arcticons|okay", "mode", "classic")), "a folder's icon picked from the set");
+        yes(IconSet.needed(java.util.Map.of("icon:f:12", "builtin:arcticons|okay", "mode", "list")), "a folder's icon picked from the set");
         yes(!IconSet.needed(java.util.Map.of("icon:f:12", "com.pack.icons|ic_phone", "icon_pack", "com.pack.icons")),
                 "icons from an installed pack only");
         yes(!IconSet.needed(java.util.Map.of("rn:x", "builtin:arcticons|okay")), "only picked icons count");
@@ -226,7 +226,7 @@ public class IconSetTest {
 
     /** Fable c2 P2-2: a deleted folder's picked icon key is the one the set check looks at, so removing it frees the 4 MB set. */
     public static void testDroppedPickKeepsNothingNeeded() {
-        java.util.Map<String, Object> prefs = new java.util.HashMap<>(java.util.Map.of("mode", "classic"));
+        java.util.Map<String, Object> prefs = new java.util.HashMap<>(java.util.Map.of("mode", "list"));
         prefs.put(IconSet.pickedKey("f:12"), "builtin:arcticons|okay");
         yes(IconSet.needed(prefs), "the folder's pick needs the set");
         prefs.remove(IconSet.pickedKey("f:12"));

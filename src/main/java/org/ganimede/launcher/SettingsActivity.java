@@ -137,7 +137,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         setContentView(root);
 
         preview = new SettingsPreview(this);
-        preview.onIcons(this::render);
+        // Only the home-screen page reads where the preview draws each brick: any other page keeps its rows (built again, a
+        // tap landing on a row in that moment was lost)
+        preview.onIcons(() -> { if (stack.peek() == Page.HOMESCREEN) render(); });
         preview.edit.onPicked = this::pick;
         bricks = new SettingsBricks(kit, perms, look, samples, preview, undo);
         if (kept != null) bricks.adopt(kept.undo);
@@ -274,7 +276,6 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         slot.removeAllViews();
         kit.pinned.removeAllViews();
         if (page.preview) {
-            if (page != Page.HOMESCREEN) preview.showPage(0);
             int screen = getResources().getDisplayMetrics().heightPixels;
             // At most half the screen, less where the controls need the room: the settings get the rest.
             preview.setHeight(wiz || page == Page.HOMESCREEN ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
@@ -302,7 +303,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             case BACKUP -> pages.backup();
             case LANGUAGE -> pages.language();
             case ABOUT -> pages.about();
-            case W_LANG, W_HOME, W_MODE, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> wizard.page(page);
+            case W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> wizard.page(page);
         }
         kit.pinned.setVisibility(kit.pinned.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         sv.scrollTo(0, y);

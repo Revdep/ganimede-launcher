@@ -4,31 +4,7 @@ import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
 public class GesturesTest {
-    private static final float FLICK = 600;
     private static final float SCREEN = 1080, DENSITY = 3;
-
-    public static void testDrawerOpensPastAThirdFromHome() {
-        yes(Gestures.drawerOpens(0, 0.31f, true, FLICK), "opening: past 0.3");
-        yes(!Gestures.drawerOpens(0, 0.3f, true, FLICK), "opening: not yet");
-    }
-
-    public static void testDrawerClosesPastAThirdFromTheList() {
-        yes(Gestures.drawerOpens(0, 0.71f, false, FLICK), "closing: still above 0.7 stays open");
-        yes(!Gestures.drawerOpens(0, 0.7f, false, FLICK), "closing: a third down closes");
-    }
-
-    public static void testAFlickDecides() {
-        yes(Gestures.drawerOpens(-700, 0.05f, true, FLICK), "flick up opens however short");
-        yes(!Gestures.drawerOpens(700, 0.95f, false, FLICK), "flick down closes however short");
-        yes(Gestures.drawerOpens(-600, 0.1f, true, FLICK) == false, "exactly the flick speed is not a flick");
-    }
-
-    public static void testSettleTimeFollowsTheFinger() {
-        eq(260L, Gestures.settleMs(500, 0), "no speed: the plain glide");
-        eq(120L, Gestures.settleMs(100, 5000), "fast: never under 120 ms");
-        eq(280L, Gestures.settleMs(2000, 2000), "slow: never over 280 ms");
-        eq(200L, Gestures.settleMs(400, 2000), "in between: distance over speed");
-    }
 
     public static void testSheetClosesPastAQuarterOrOnAFlick() {
         yes(Gestures.sheetCloses(true, 101, 400, 0, 800), "pulled past a quarter");
@@ -115,24 +91,5 @@ public class GesturesTest {
         eq(2, Gestures.edgeDrag(0, 30, 16), "vertical: the alphabet takes it");
         eq(2, Gestures.edgeDrag(20, 40, 16), "a bit slanted but vertical enough");
         eq(0, Gestures.edgeDrag(25, 30, 16), "a diagonal stays undecided (1.5x on the cross axis)");
-    }
-
-    public static void testDrawerDragOpensOnlyWhereTheDrawerIsOn() {
-        eq(0, Gestures.drawerDrag(-60, 0, 32, false, false, false, false, true), "drawer off: swipe up opens nothing");
-        eq(1, Gestures.drawerDrag(-60, 0, 32, false, true, false, false, true), "home, drawer on: up opens it");
-        eq(0, Gestures.drawerDrag(-60, 0, 32, false, true, true, false, true), "started in the alphabet column: no");
-        eq(0, Gestures.drawerDrag(60, 0, 32, false, true, false, false, true), "home: down does nothing");
-    }
-
-    public static void testDrawerDragClosesOnlyFromTheTopOfAnEmptySearch() {
-        eq(-1, Gestures.drawerDrag(60, 0, 32, true, true, false, true, true), "list at the top, down: closes");
-        eq(0, Gestures.drawerDrag(60, 0, 32, true, true, false, false, true), "list scrolled: the list scrolls");
-        eq(0, Gestures.drawerDrag(60, 0, 32, true, true, false, true, false), "search typed: no close");
-        eq(0, Gestures.drawerDrag(-60, 0, 32, true, true, false, true, true), "list: up scrolls");
-    }
-
-    public static void testDrawerDragIgnoresADiagonal() {
-        eq(0, Gestures.drawerDrag(-40, 30, 32, false, true, false, false, true), "diagonal: not a drawer drag");
-        eq(0, Gestures.drawerDrag(-20, 0, 32, false, true, false, false, true), "within slop");
     }
 }

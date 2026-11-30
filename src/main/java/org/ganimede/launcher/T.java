@@ -108,17 +108,6 @@ final class T {
         it("%s hidden. Search still finds it.", "%s nascosta. La ricerca la trova comunque.");
         // Home menu, pop-ups, widgets
         it("Add widget", "Aggiungi widget");
-        it("Add clock", "Aggiungi orologio");
-        it("Widget", "Widget");
-        it("Resize", "Ridimensiona");
-        it("Resize left edge", "Ridimensiona bordo sinistro");
-        it("Resize right edge", "Ridimensiona bordo destro");
-        it("Resize top edge", "Ridimensiona bordo superiore");
-        it("Resize bottom edge", "Ridimensiona bordo inferiore");
-        it("Grow", "Allarga");
-        it("Shrink", "Restringi");
-        it("Limit reached", "Limite raggiunto");
-        it("Width %d, height %d", "Larghezza %d, altezza %d");
         it("Remove a widget", "Rimuovi un widget");
         it("Create pop-up folder", "Crea cartella pop-up");
         it("Notifications", "Notifiche");
@@ -276,7 +265,6 @@ final class T {
         it("Start", "Inizia");
         it("Welcome", "Benvenuto");
         it("Make it your home", "Rendila la tua Home");
-        it("Choose a style", "Scegli uno stile");
         it("Make it yours", "Personalizzala");
         it("Your favourite apps", "Le tue app preferite");
         it("Icons", "Icone");
@@ -291,8 +279,6 @@ final class T {
                 "Un permesso veloce. Apre una piccola finestra qui e poi ti riporta indietro.");
         it("Ganimede opens when you press Home", "Ganimede si apre quando premi Home");
         it("You can skip this and allow it later in Settings.", "Puoi saltarlo e consentirlo più tardi nelle Impostazioni.");
-        it("List keeps a few favourites and an A–Z list. Classic is a grid of icons with a dock and an app drawer. You can switch any time.",
-                "Lista tiene pochi preferiti e un elenco A–Z. Classica è una griglia di icone con un dock e un cassetto delle app. Puoi cambiare quando vuoi.");
         it("Pick your apps, icons, font, clock and the Ganimede button now, or start with the default setup and change things later.",
                 "Scegli adesso app, icone, carattere, orologio e pulsante Ganimede, oppure parti con la configurazione standard e cambia tutto dopo.");
         it("Customize now", "Personalizza adesso");
@@ -318,37 +304,13 @@ final class T {
         it("Everything can be changed in Settings", "Puoi cambiare tutto nelle Impostazioni");
         it("Long-press the home screen → Ganimede settings", "Tieni premuto sulla Home → Impostazioni Ganimede");
         it("Run the setup wizard again", "Rifai la configurazione guidata");
-        // Classic mode and layout
-        it("Mode", "Modalità");
-        it("List", "Lista");
-        it("Classic", "Classica");
-        it("Favourites and an A–Z list, like a minimalist launcher", "Preferiti e un elenco A–Z, come un launcher minimalista");
-        it("A grid of icons, a dock and an app drawer", "Una griglia di icone, un dock e un cassetto delle app");
-        it("Home grid: columns", "Griglia Home: colonne");
-        it("Home grid: rows", "Griglia Home: righe");
-        it("Dock icons", "Icone nel dock");
-        it("App drawer: columns", "Cassetto app: colonne");
+        // Layout
         it("Icon size", "Dimensione icone");
         it("Default size", "Dimensione di default");
         it("Set the default size?", "Vuoi impostare la dimensione di default?");
         it("Yes", "Sì");
         it("No", "No");
-        it("Clock above the grid", "Orologio sopra la griglia");
-        it("App drawer", "Attiva cassetto app");
-        it("App names in the app drawer", "Nomi delle app nel cassetto");
-        it("Off: every app sits on the home pages, from page two in alphabetical order, free to move. Pages: long-press an empty spot.", "Spento: tutte le app stanno nelle pagine della Home, dalla seconda in ordine alfabetico, libere di essere spostate. Pagine: tieni premuto un punto vuoto.");
-        it("Create page", "Crea pagina");
-        it("Delete page", "Elimina pagina");
         it("Arrange pages", "Regola pagine");
-        it("Delete this page?", "Eliminare questa pagina?");
-        it("Its apps move to free spots on the other pages.", "Le sue app si spostano negli spazi liberi delle altre pagine.");
-        it("Its icons leave the home screen (the apps stay in the drawer).", "Le sue icone escono dalla Home (le app restano nel cassetto).");
-        it("Its apps move to free spots on the other pages; its blocks are removed.", "Le sue app si spostano negli spazi liberi delle altre pagine; i suoi blocchi vengono rimossi.");
-        it("Its icons and blocks leave the home screen (the apps stay in the drawer).", "Le sue icone e i suoi blocchi escono dalla Home (le app restano nel cassetto).");
-        it("Drag a page to move it, tap it to go there.", "Trascina una pagina per spostarla, toccala per andarci.");
-        it("Done", "Fatto");
-        it("New page", "Nuova pagina");
-        it("Page %d", "Pagina %d");
         it("Widgets below the clock", "Widget sotto l'orologio");
         it("Off: the widget area sits above the clock", "Spento: l'area dei widget sta sopra l'orologio");
         it("App name size (%)", "Dimensione nomi delle app (%)");
@@ -364,9 +326,7 @@ final class T {
         it("Duotone", "Bicolore");
         it("Hollow", "Contorno");
         it("Dots (minimal)", "Puntini (minimal)");
-        it("Remove from home screen", "Togli dalla Home");
         it("Add to home screen", "Aggiungi alla Home");
-        it("Remove from dock", "Togli dal dock");
         it("Clock, tap for alarms", "Orologio, tocca per le sveglie");
         it("Tap to open", "Tocca per aprire");
         it("Open link", "Apri link");
@@ -379,12 +339,6 @@ final class T {
         it("Call %s", "Chiama %s");
         it("Message %s", "Messaggio a %s");
         it("Email %s", "Email a %s");
-        it("The home screen is full: long-press an empty spot → Create page", "La Home è piena: tieni premuto un punto vuoto → Crea pagina");
-        it("The home screen is full", "La Home è piena");
-        it("Folder created: tap it to open, long-press to rename", "Cartella creata: toccala per aprirla, tienila premuta per rinominarla");
-        it("Add to dock", "Aggiungi al dock");
-        it("The dock is full: remove an app first", "Il dock è pieno: togli prima un'app");
-        it("Choose home screen apps", "Scegli le app della Home");
         it("Choose favourites", "Scegli i preferiti");
         it("App icon…", "Icona dell'app…");
         it("Original icon", "Icona originale");
@@ -393,7 +347,7 @@ final class T {
         it("All icon packs", "Tutti i pacchetti di icone");
         it("Search icons", "Cerca icone");
         it("Left-hand use (mirrored)", "Uso con la mano sinistra (specchiato)");
-        it("List: alphabet on the left, everything aligned to the right", "Lista: alfabeto a sinistra, tutto allineato a destra");
+        it("Alphabet on the left, everything aligned to the right", "Alfabeto a sinistra, tutto allineato a destra");
         it("Alphabet", "Alfabeto");
         it("Alphabet: touch and slide to jump to apps", "Alfabeto: tocca e scorri per saltare alle app");
         it("Letter size", "Dimensione lettere");

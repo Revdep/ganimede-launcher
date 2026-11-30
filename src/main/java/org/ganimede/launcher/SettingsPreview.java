@@ -6,8 +6,6 @@ import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.HomeColumn;
 import org.ganimede.launcher.core.Search;
-import org.ganimede.launcher.core.Grid;
-import org.ganimede.launcher.core.Blocks;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -47,8 +45,7 @@ final class SettingsPreview extends FrameLayout {
     private final TextView[] holders = new TextView[3];
     /** See-through views over the miniature that name its parts: it is hidden from accessibility, they are not (the e2e reads their bounds). */
     private final Map<View, View> marks = new LinkedHashMap<>();
-    private final LinearLayout home, favs, dock, dots;
-    private final PreviewGrid grid;
+    private final LinearLayout home, favs;
     private final TextView widget;
     private final FrameLayout stage;
     private final SettingsZoom zoom;
@@ -58,16 +55,11 @@ final class SettingsPreview extends FrameLayout {
     private final List<Apps.Item> items = new ArrayList<>();
     private List<Apps.Item> visible = new ArrayList<>();
     private String pack;
-    private boolean classic;
-    /** Which page of the classic grid shows: 0 the home, 1 the first app page (drawer off). */
-    private int page;
-    /** Called when an icon pack finished loading, so tiles that show sample icons can redraw. */
+    /** Called once the apps and their icons are read and the preview shows them (it has already refreshed itself). */
     private Runnable onIcons;
     /** Called after each layout, once positions are fitted (Settings shows the values that really apply). */
     private Runnable afterFit;
 
-    /** Shows this mode ("list" or "classic") whatever is chosen; null follows the setting. */
-    private final String forcedMode;
     /** The layer on top that picks, moves and sizes the bricks of the home screen (off unless Settings turns it on). */
     final BrickOverlay edit;
     private final GradientDrawable frame = new GradientDrawable();
@@ -75,13 +67,7 @@ final class SettingsPreview extends FrameLayout {
     private final ViewTreeObserver.OnGlobalLayoutListener fitter = this::fit;
 
     SettingsPreview(Context c) {
-        this(c, 0, null);
-    }
-
-    /** heightPx: how tall the miniature is drawn (0: half the screen). */
-    SettingsPreview(Context c, int heightPx, String forcedMode) {
         super(c);
-        this.forcedMode = forcedMode;
         p = Prefs.of(c);
         layout = new Layout(c, p);
         dp = getResources().getDisplayMetrics().density;
@@ -123,20 +109,6 @@ final class SettingsPreview extends FrameLayout {
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.topMargin = px(12);
         home.addView(favs, flp);
-        grid = new PreviewGrid(c);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-        glp.topMargin = px(16);
-        home.addView(grid, glp);
-        dots = new LinearLayout(c);
-        dots.setLayoutDirection(LAYOUT_DIRECTION_LTR); // as on the home: dot i is page i
-        dots.setGravity(Gravity.CENTER);
-        home.addView(dots, new LinearLayout.LayoutParams(-1, px(16)));
-        dock = new LinearLayout(c);
-        dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setPaddingRelative(px(6), px(4), px(6), px(4));
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
-        dl.topMargin = px(12);
-        home.addView(dock, dl);
         alpha = new AlphabetView(c); // the home's own alphabet, drawn with the home's own geometry
         alpha.setEnabled(false);
         alpha.setContentDescription(null);
@@ -154,7 +126,6 @@ final class SettingsPreview extends FrameLayout {
         }
         marks.put(favs, new View(c));
         marks.put(clock, new View(c));
-        marks.put(grid, new View(c));
         fab = new TextView(c);
         fab.setText("✳");
         fab.setTextSize(24);
@@ -176,7 +147,7 @@ final class SettingsPreview extends FrameLayout {
         zoom.setClipToOutline(true);
         frame.setStroke(Math.max(1, px(1.5f)), 0x77FFFFFF);
         zoom.setForeground(frame);
-        setHeight(heightPx > 0 ? heightPx : screenH / 2);
+        setHeight(screenH / 2);
         addView(zoom, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL));
         for (View m : marks.values()) {
             m.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); // out of TalkBack's way; uiautomator still reads them
@@ -202,40 +173,6 @@ final class SettingsPreview extends FrameLayout {
     void onIcons(Runnable r) { onIcons = r; }
 
     void afterFit(Runnable r) { afterFit = r; }
-
-    void showPage(int page) {
-        if (this.page == page) return;
-        this.page = page;
-        refresh();
-    }
-
-    /** The miniature uses the same whole-height cell geometry as the real classic page. */
-    private final class PreviewGrid extends FrameLayout {
-        PreviewGrid(Context c) { super(c); }
-
-        @Override protected void onMeasure(int widthSpec, int heightSpec) {
-            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
-            setMeasuredDimension(width, height);
-            for (int i = 0; i < getChildCount(); i++) {
-                int[] at = (int[]) getChildAt(i).getTag();
-                int w = width * (at[0] + at[2]) / layout.cols() - width * at[0] / layout.cols();
-                int h = height * (at[1] + at[3]) / layout.rows() - height * at[1] / layout.rows();
-                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
-            }
-        }
-
-        @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-            int width = right - left, height = bottom - top;
-            for (int i = 0; i < getChildCount(); i++) {
-                View child = getChildAt(i);
-                int[] at = (int[]) child.getTag();
-                int l = width * at[0] / layout.cols(), t = height * at[1] / layout.rows();
-                child.layout(l, t, width * (at[0] + at[2]) / layout.cols(),
-                        height * (at[1] + at[3]) / layout.rows());
-            }
-        }
-    }
 
     /** How tall the miniature is on screen: it keeps the phone's shape. */
     void setHeight(int px) {
@@ -300,14 +237,11 @@ final class SettingsPreview extends FrameLayout {
         int fg = dark ? Colors.INK : Colors.WHITE, accent = Ui.accent(p);
         Typeface face = Ui.font(c, p.getString("font", "sans-serif"));
         IconLook look = Icons.look(p);
-        boolean wasClassic = classic;
-        classic = "classic".equals(forcedMode != null ? forcedMode : p.getString("mode", "list"));
-        if (classic != wasClassic || edit.bricks.length == 0) edit.bricks = Brick.of(classic);
+        if (edit.bricks.length == 0) edit.bricks = Brick.of();
 
         clock.look(p.getString("clock_style", "overlap"), Prefs.clock24(c, p), fg, accent, face);
         clock.locale = T.locale(c);
-        clock.scale = ClockText.scale(false, p.getInt("list_clock_size", 100));
-        clock.setVisibility(classic ? GONE : VISIBLE);
+        clock.scale = ClockText.scale(p.getInt("list_clock_size", 100));
         clock.requestLayout();
         clock.invalidate();
 
@@ -323,7 +257,6 @@ final class SettingsPreview extends FrameLayout {
         style(line, fg, face, true);
         line.setPaddingRelative(0, showWeather ? px(4) : 0, 0, showWeather ? px(4) : 0);
         line.setText(s.length() == 0 ? " " : s); // keep an otherwise empty line brick pickable
-        line.setVisibility(classic ? GONE : VISIBLE);
         String[][] blocks = {{"Next event", "● "}, {"Media player", "▶  "}, {"Music apps", ""}};
         boolean[] on = {p.getBoolean("event_preview", true), p.getBoolean("media_player", true),
                 p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty()};
@@ -335,15 +268,14 @@ final class SettingsPreview extends FrameLayout {
             outline.setStroke(px(1.5f), Colors.alpha(fg, 0x66), px(6), px(4));
             holders[i].setBackground(outline);
             holders[i].setAlpha(0.5f);
-            holders[i].setVisibility(!classic && on[i] ? VISIBLE : GONE);
+            holders[i].setVisibility(on[i] ? VISIBLE : GONE);
             marks.get(holders[i]).setContentDescription(T.t(c, "Placeholder: " + blocks[i][0]));
         }
         marks.get(favs).setContentDescription(T.t(c, "Preview: favourites"));
         marks.get(clock).setContentDescription(T.t(c, "Preview: clock"));
-        marks.get(grid).setContentDescription(T.t(c, "Preview: grid"));
 
         // Widgets: a placeholder of the chosen height when the home screen has any.
-        widget.setVisibility(classic || p.getString("stack", "").isEmpty() ? GONE : VISIBLE);
+        widget.setVisibility(p.getString("stack", "").isEmpty() ? GONE : VISIBLE);
         int wh = p.getInt("list_widget_h", 0);
         widget.getLayoutParams().height = px(wh > 0 ? wh : 140);
         GradientDrawable wb = new GradientDrawable();
@@ -355,43 +287,24 @@ final class SettingsPreview extends FrameLayout {
         widget.setTextSize(15);
         widget.setTextColor(Colors.alpha(fg, 0xAA));
         boolean below = p.getBoolean("widget_below", false);
-        if (!classic && below != home.indexOfChild(widget) > home.indexOfChild(clock)) {
+        if (below != home.indexOfChild(widget) > home.indexOfChild(clock)) {
             home.removeView(widget);
             home.addView(widget, below ? home.indexOfChild(line) + 1 : 0);
         }
 
         boolean labels = !p.getBoolean("hide_labels", false);
         favs.removeAllViews();
-        grid.removeAllViews();
-        dock.removeAllViews();
-        dots.removeAllViews();
-        if (classic) buildClassic(fg, accent, face, look, labels, dark);
-        else buildList(fg, accent, face, look, labels);
-        favs.setVisibility(classic ? GONE : VISIBLE);
-        grid.setVisibility(classic ? VISIBLE : GONE);
-        LinearLayout.LayoutParams gridLp = (LinearLayout.LayoutParams) grid.getLayoutParams();
-        gridLp.height = classic ? 0 : -2;
-        gridLp.weight = classic ? 1 : 0;
-        gridLp.topMargin = classic ? 0 : px(16);
-        grid.setLayoutParams(gridLp);
-        if (!classic) dock.setVisibility(GONE);
-        dots.setVisibility(classic && p.getInt("grid_pages", 1) > 1 ? VISIBLE : GONE);
+        buildList(fg, accent, face, look, labels);
 
         // Same paddings and edge distances as HomeLook.apply.
         int[] col = HomeColumn.list(p.getInt("alpha_offset", 0), p.getInt("home_bottom", 64),
                 p.getInt("clock_offset", 40), p.getInt("line_offset", 40), p.getInt("apps_offset", 40));
-        if (classic) {
-            home.setGravity(Gravity.TOP);
-            home.setPadding(px(p.getInt("classic_pad_l", 8)), px(p.getInt("classic_pad_t", 16)),
-                    px(p.getInt("classic_pad_r", 8)), px(p.getInt("classic_pad_b", 16)));
-        } else {
-            home.setGravity(Gravity.BOTTOM);
-            home.setPaddingRelative(0, 0, px(col[0]), px(col[1]));
-        }
-        int clockStart = classic ? 8 : col[2];
+        home.setGravity(Gravity.BOTTOM);
+        home.setPaddingRelative(0, 0, px(col[0]), px(col[1]));
+        int clockStart = col[2];
         startMargin(clock, px(clockStart));
-        startMargin(line, px(classic ? clockStart : col[3]));
-        startMargin(widget, px(classic ? 0 : clockStart)); // the widget strip stays aligned to the clock
+        startMargin(line, px(col[3]));
+        startMargin(widget, px(clockStart)); // the widget strip stays aligned to the clock
         for (View v : new View[]{clock, line, widget}) v.setTranslationX(0);
         startMargin(favs, px(col[4]));
 
@@ -401,14 +314,14 @@ final class SettingsPreview extends FrameLayout {
         alpha.sizeSp = p.getInt("alpha_size", 16);
         alpha.offsetDp = p.getInt("alpha_offset", 0);
         alpha.setLetters(Search.sections(visible.stream().map(ap -> Apps.label(p, ap)).collect(java.util.stream.Collectors.toList())));
-        alpha.setVisibility(p.getBoolean("alpha_home", true) && !classic ? VISIBLE : GONE);
+        alpha.setVisibility(p.getBoolean("alpha_home", true) ? VISIBLE : GONE);
         alpha.setTranslationY(px(p.getInt("alpha_y", 0)));
-        // Left-hand use mirrors the whole List preview, like the home screen (Classic never mirrors).
-        stage.setLayoutDirection(Ui.handDirection(p, classic));
+        // Left-hand use mirrors the whole preview, like the home screen.
+        stage.setLayoutDirection(Ui.handDirection(p));
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);
-        setContentDescription(T.t(c, page > 0 ? "Preview of your app pages" : "Preview of your home screen"));
+        setContentDescription(T.t(c, "Preview of your home screen"));
         home.requestLayout();
         invalidate();
     }
@@ -530,138 +443,6 @@ final class SettingsPreview extends FrameLayout {
         return v;
     }
 
-    /** The first page of the real grid (its saved cells, or the favourites before anything was placed) and the dock. */
-    private void buildClassic(int fg, int accent, Typeface face, IconLook look,
-                              boolean labels, boolean dark) {
-        Context c = getContext();
-        int cols = layout.cols(), rows = layout.rows(), icon = px(layout.iconSize());
-        // The app pages (drawer off) may carry their own look: the cells of the page shown, not the dock.
-        boolean app = layout.appPage(page);
-        int cellIcon = app ? px(IconLook.size(layout.drawerInt("grid_icon", 48))) : icon;
-        Typeface cellFace = app ? Ui.font(c, layout.drawerString("font", "sans-serif")) : face;
-        IconLook cellLook = app ? layout.drawerIconLook() : look;
-        boolean cellLabels = app ? layout.drawerLabels() : labels;
-        int cellScale = app ? layout.drawerInt("label_scale", 100) : p.getInt("label_scale", 100);
-        String[] cells = new String[cols * rows];
-        // Before the home first lays out its grid it starts from the favourites; the preview doesn't save that.
-        Map<Integer, String> saved;
-        List<Blocks.Item> blocks;
-        if (layout.classic()) {
-            blocks = layout.blocks(); // migration, when needed, also updates the grid read next
-            saved = p.contains("grid") ? layout.grid() : Grid.seed(layout.favourites(), cells.length);
-        } else {
-            saved = p.contains("grid") ? layout.grid() : Grid.seed(layout.favourites(), cells.length);
-            String old = p.getString("stack", "");
-            Blocks.Result preview = Blocks.migrate(saved, old.isEmpty() ? List.of() : java.util.Arrays.asList(old.split(",")),
-                    true, layout.pages(), cols, rows);
-            blocks = preview.blocks;
-            saved = preview.cells;
-        }
-        saved = Blocks.evict(blocks, saved, layout.pages(), cols, rows).cells; // as the home: no icon under a block
-        for (int i = 0; i < cells.length; i++) cells[i] = saved.getOrDefault(page * cells.length + i, "");
-        for (int r = 0; r < rows; r++) {
-            for (int k = 0; k < cols; k++) {
-                View cell = cell(cells[r * cols + k], cellLabels, cellIcon, fg, accent, cellFace, cellLook, cellScale);
-                cell.setTag(new int[]{k, r, 1, 1});
-                grid.addView(cell);
-            }
-        }
-        for (Blocks.Item b : blocks) if (b.page == page) {
-            View block;
-            if (b.id.equals("clock")) {
-                LinearLayout box = new LinearLayout(c);
-                box.setOrientation(LinearLayout.VERTICAL);
-                ClockView bc = new ClockView(c);
-                bc.look(clock.style, clock.h24, fg, accent, face);
-                bc.locale = T.locale(c);
-                box.addView(bc, new LinearLayout.LayoutParams(-1, 0, 1));
-                TextView bl = new TextView(c);
-                style(bl, fg, face, true);
-                bl.setText(line.getText());
-                bl.setTextSize(18);
-                box.addView(bl, new LinearLayout.LayoutParams(-1, -2));
-                block = box;
-            } else {
-                TextView w = new TextView(c);
-                w.setText(T.t(c, "Widget"));
-                w.setTextSize(15);
-                w.setTextColor(Colors.alpha(fg, 0xAA));
-                w.setGravity(Gravity.CENTER);
-                GradientDrawable bg = new GradientDrawable();
-                bg.setCornerRadius(px(24));
-                bg.setColor(0x22FFFFFF);
-                bg.setStroke(px(2), Colors.alpha(fg, 0x66), px(8), px(6));
-                w.setBackground(bg);
-                block = w;
-            }
-            block.setTag(new int[]{b.col, b.row, b.colSpan, b.rowSpan});
-            grid.addView(block);
-        }
-        for (int i = 0; i < layout.pages(); i++) {
-            View d = new View(c);
-            GradientDrawable g = new GradientDrawable();
-            g.setShape(GradientDrawable.OVAL);
-            g.setColor(i == page ? fg : Colors.alpha(fg, 0x66));
-            d.setBackground(g);
-            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(px(7), px(7));
-            l.setMargins(px(4), 0, px(4), 0);
-            dots.addView(d, l);
-        }
-        String[] slot = layout.dockSlots();
-        dock.setVisibility(slot.length == 0 ? GONE : VISIBLE);
-        dock.setWeightSum(Math.max(1, slot.length));
-        for (String s : slot)
-            dock.addView(cell(s, false, icon, fg, accent, face, look), new LinearLayout.LayoutParams(0, icon + px(20), 1));
-        GradientDrawable shelf = new GradientDrawable();
-        shelf.setCornerRadius(px(28));
-        shelf.setColor(Ui.dockColor(p, dark));
-        dock.setBackground(shelf);
-    }
-
-    private View cell(String entry, boolean labels, int icon, int fg, int accent, Typeface face, IconLook look) {
-        return cell(entry, labels, icon, fg, accent, face, look, p.getInt("label_scale", 100));
-    }
-
-    private View cell(String entry, boolean labels, int icon, int fg, int accent, Typeface face, IconLook look,
-                      int labelScale) {
-        Context c = getContext();
-        LinearLayout box = new LinearLayout(c);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        String name = null;
-        View iv = null;
-        Apps.Item a = all.get(entry);
-        if (a != null) {
-            iv = iconView(a, look, fg, accent, icon);
-            name = Apps.label(p, a);
-        } else if (layout.entryExists(entry, k -> false)) { // a folder that is kept, or a shortcut
-            iv = tile(entry, icon, fg, accent, look);
-            name = entryName(entry);
-        }
-        if (iv == null) { // empty slot: a faint outline, so rows, columns and dock size show even on an empty grid
-            View slot = new View(c);
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(icon / 3f);
-            g.setStroke(px(1.5f), Colors.alpha(fg, 0x40), px(5), px(4));
-            slot.setBackground(g);
-            box.addView(slot, new LinearLayout.LayoutParams(icon * 3 / 4, icon * 3 / 4));
-            return box;
-        }
-        box.addView(iv, new LinearLayout.LayoutParams(icon, icon));
-        if (labels && name != null) {
-            TextView t = new TextView(c);
-            t.setTextSize(13 * labelScale / 100f);
-            t.setSingleLine(true);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, px(7), 0, 0);
-            style(t, fg, face, false);
-            t.setText(name);
-            box.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        }
-        return box;
-    }
-
     /** Positions, exactly as MainActivity.fitMoves does them. */
     private void fit() {
         applyInsets();
@@ -669,23 +450,13 @@ final class SettingsPreview extends FrameLayout {
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
         boolean below = p.getBoolean("widget_below", false);
-        if (classic) {
-            blocks.add(new View[]{grid}); keys.add("classic_grid_y");
-            blocks.add(new View[]{dots}); keys.add(null);
-            blocks.add(new View[]{dock}); keys.add("classic_dock_y");
-        } else {
-            Positions.listBlocks(blocks, keys, below, new View[]{widget}, new View[]{clock}, new View[]{line},
-                    new View[]{favs});
-        }
+        Positions.listBlocks(blocks, keys, below, new View[]{widget}, new View[]{clock}, new View[]{line},
+                new View[]{favs});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) spans.add(span(b, true));
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
         int right = screenW - px(4);
-        if (!classic) Positions.fitSide(p, new View[]{widget}, span(new View[]{widget}, false), "list_widget_x", px(4), right, dp);
-        if (classic) {
-            Positions.fitSide(p, new View[]{grid}, span(new View[]{grid}, false), "classic_grid_x", px(4), right, dp);
-            Positions.fitSide(p, new View[]{dock}, span(new View[]{dock}, false), "classic_dock_x", px(4), right, dp);
-        }
+        Positions.fitSide(p, new View[]{widget}, span(new View[]{widget}, false), "list_widget_x", px(4), right, dp);
         // Where each brick is now, for the editing layer.
         for (Brick b : edit.bricks) {
             switch (b.id) {
@@ -693,8 +464,6 @@ final class SettingsPreview extends FrameLayout {
                 case "line": box(b, new View[]{line}); break;
                 case "widget": box(b, widget); break;
                 case "apps": box(b, favs); break;
-                case "grid": box(b, grid); break;
-                case "dock": box(b, dock); break;
                 default: { // the alphabet: only as tall as its letters, in its 58 dp column
                     b.shown = alpha.getVisibility() == VISIBLE;
                     float left = alpha.columnStart(), column = px(58);
@@ -703,9 +472,9 @@ final class SettingsPreview extends FrameLayout {
                 }
             }
         }
-        // Sideways, List mode's column ends before the alphabet; Classic's parts may go 4 dp from the screen's sides.
-        edit.area.set(classic ? px(4) : Math.max(px(4), home.getPaddingLeft()), home.getTop() + px(4),
-                screenW - (classic ? px(4) : Math.max(px(4), home.getPaddingRight())), home.getBottom() - px(4));
+        // Sideways, the column ends before the alphabet.
+        edit.area.set(Math.max(px(4), home.getPaddingLeft()), home.getTop() + px(4),
+                screenW - Math.max(px(4), home.getPaddingRight()), home.getBottom() - px(4));
         edit.invalidate();
         placeHolders();
         if (afterFit != null) afterFit.run();

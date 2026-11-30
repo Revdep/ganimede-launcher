@@ -1,56 +1,38 @@
 step "Drawer and search"
-seed classic
-A shell input swipe 540 1900 540 600 150; shot 11-drawer
-expect "Cerca app"
+seed
+open_drawer; shot 11-drawer
 typ "cal"
 wait_until 5 has "Calendar" && ok "search finds Calendar" || ko "search misses Calendar"
 # a signal only a search shows (the Web row), and an app the filter takes out: not the unfiltered list
 wait_until 5 has "Cerca “cal” con" && hasnt "Camera" && ok "the search filters: the Web row is there, Camera is gone" || ko "no filtering: no Web row, or Camera still listed"
 shot 12-search
 
-step "Back with the keyboard up: the first hides only the keyboard, the second goes home; key and edge swipe (both modes)"
+step "Back with the keyboard up: the first hides only the keyboard, the second goes home; key and edge swipe"
 # The user's Back is the key or, with gesture navigation, a swipe in from the screen's left edge: the keyboard takes the
 # first one in both cases, the drawer stays (097: an empty search used to close with it).
-for m in classic list; do
-  for how in key edge; do
-    seed $m; open_drawer
-    kbd || tap "Cerca app, contatti, scorciatoie…" # classic's drawer opens for browsing: the keyboard comes with a tap on the search
-    wait_until 5 kbd || ko "$m, $how: no keyboard on the empty search"
-    user_back $how
-    wait_until 5 eval '! kbd' && ! wait_until 3 hasnt "Cerca app" && has "Calendar" \
-      && ok "$m, $how, empty: first back hides only the keyboard, the apps stay" || ko "$m, $how, empty: first back closed the drawer"
-    user_back $how
-    wait_until 5 hasnt "Cerca app" && ok "$m, $how, empty: second back goes home" || ko "$m, $how, empty: drawer still open after the second back"
-    open_drawer; kbd || tap "Cerca app, contatti, scorciatoie…"; typ "cal"; wait_until 5 kbd || ko "$m, $how: no keyboard while typing"
-    user_back $how
-    wait_until 5 eval '! kbd' && ! wait_until 3 hasnt 'cal"' && has "Calendar" \
-      && ok "$m, $how, text: first back hides the keyboard, results stay" || ko "$m, $how, text: first back left the results"
-    user_back $how
-    wait_until 5 hasnt 'cal"' && ok "$m, $how, text: second back goes home" || ko "$m, $how, text: search still open after the second back"
-  done
+for how in key edge; do
+  seed; open_drawer
+  kbd || tap "Cerca app, contatti, scorciatoie…"
+  wait_until 5 kbd || ko "$how: no keyboard on the empty search"
+  user_back $how
+  wait_until 5 eval '! kbd' && ! wait_until 3 hasnt "Cerca app" && has "Calendar" \
+    && ok "$how, empty: first back hides only the keyboard, the apps stay" || ko "$how, empty: first back closed the drawer"
+  user_back $how
+  wait_until 5 hasnt "Cerca app" && ok "$how, empty: second back goes home" || ko "$how, empty: drawer still open after the second back"
+  open_drawer; kbd || tap "Cerca app, contatti, scorciatoie…"; typ "cal"; wait_until 5 kbd || ko "$how: no keyboard while typing"
+  user_back $how
+  wait_until 5 eval '! kbd' && ! wait_until 3 hasnt 'cal"' && has "Calendar" \
+    && ok "$how, text: first back hides the keyboard, results stay" || ko "$how, text: first back left the results"
+  user_back $how
+  wait_until 5 hasnt 'cal"' && ok "$how, text: second back goes home" || ko "$how, text: search still open after the second back"
 done
 
 step "An app's menu over an empty search: the menu takes the keyboard down, the search stays open behind it"
-seed list; A shell input swipe 540 1900 540 600 150; expect "Cerca app"; wait_until 5 kbd || ko "no keyboard on the search"
+seed; open_drawer; wait_until 5 kbd || ko "no keyboard on the search"
 read -r mx my <<<"$(cx Calendar)"; A shell input draganddrop "$mx" "$my" "$mx" "$my" 1500 # long-press: the app's menu
 expect "Rimuovi dai preferiti"
 A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Rimuovi dai preferiti"
 wait_until 3 has "Cerca app" && ok "the search is still open after the menu" || ko "the menu closed the search behind it"
-
-step "Restart after typing: no focus box over the home"
-touch_mode() { A shell dumpsys window | grep -q 'mInTouchMode=true'; }
-A shell input keyevent KEYCODE_DPAD_DOWN  # a key press leaves touch mode, as typing does (a modifier like Shift does not)
-seed classic
-touch_mode && ko "precondition: already in touch mode" || ok "precondition: outside touch mode"
-wait_until 5 settled; home=$(screen) # settled just read the screen: an empty dump was retried
-if [ -z "$home" ]; then
-  ko "no UI dump to check the home focus"
-elif echo "$home" | grep -q 'class="android.widget.HorizontalScrollView"[^>]*focused="true"'; then
-  ko "the pager has the focus: a box over the home"
-else
-  ok "the pager has no focus box over the home"
-fi
-A shell input tap 540 1600; wait_until 3 touch_mode || ko "touch mode not restored" # a touch on an empty cell: back in touch mode
 
 CONTACTS=content://com.android.contacts
 emu_only "drawer: test contacts" || return 0
@@ -73,7 +55,7 @@ for n in "${names[@]}"; do # a raw contact of the e2e account with a name and a 
   else A shell "content insert --uri $CONTACTS/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:555010$id --bind data2:i:2"; fi
 done
 A shell pm grant $PK android.permission.READ_CONTACTS
-seed classic boolean contacts_search true
+seed boolean contacts_search true
 open_drawer
 typ "Zz Prova"
 expect "Zz Prova A"
@@ -103,7 +85,7 @@ wait_until 5 has "Mostra tutti (8)" && ok "search reopened: five again, with Sho
 # Search: a contact's email is read from the provider and its words count
 # The word rules (word start, domain left out, one word per term) are SearchTest's; this proves the email reaches them.
 close_search; wait_until 5 hasnt 'Zz Prova"'
-A shell input swipe 540 1900 540 600 150; expect "Cerca app"; typ "pro pro"
+open_drawer; typ "pro pro"
 wait_until 5 has 'pro pro"' || ko "pro pro not typed"
 # Zz Prova C has "prova" in its name and in its email: two different words, so it stays; Zz Prova A has one
 expect "Zz Prova C"

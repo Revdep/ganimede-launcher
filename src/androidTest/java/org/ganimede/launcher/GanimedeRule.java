@@ -1,0 +1,225 @@
+package org.ganimede.launcher;
+
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.provider.MediaStore;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitor;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
+
+import org.junit.rules.ExternalResource;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+/**
+ * The state every flow starts from, in the app's own process: no activity open, the private button image gone, the prefs
+ * written whole with commit() before the home is launched. Ganimede is not the HOME app here, so Android never restarts it
+ * behind the test's back; "Home" is the HOME intent delivered to MainActivity (its onNewIntent path).
+ * Black box: activities by component name, views by text or description, prefs by file name (the debug APK is minified).
+ */
+public final class GanimedeRule extends ExternalResource {
+    static final String PKG = "org.ganimede.launcher";
+    private static final String MAIN = PKG + ".MainActivity", SETTINGS = PKG + ".SettingsActivity";
+    // e2e/lib.sh seed's favourites: the Google apps of the CI image
+    private static final String FAV = "com.google.android.calendar/com.android.calendar.AllInOneActivity\n"
+            + "com.google.android.deskclock/com.android.deskclock.DeskClock\n"
+            + "com.google.android.contacts/com.android.contacts.activities.PeopleActivity";
+
+    private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+    private final Context app = instrumentation.getTargetContext();
+    private final List<Uri> downloads = new ArrayList<>();
+    private ActivityScenario<Activity> home;
+
+    @Override
+    protected void before() throws InterruptedException {
+        finishAll();
+        clean();
+    }
+
+    @Override
+    protected void after() {
+        if (home != null) home.close();
+        try {
+            finishAll();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        clean();
+        for (Uri u : downloads) app.getContentResolver().delete(u, null, null);
+    }
+
+    private void clean() {
+        new File(app.getFilesDir(), "fab-icon.png").delete();
+    }
+
+    SharedPreferences prefs() { return app.getSharedPreferences("ganimede", Context.MODE_PRIVATE); }
+
+    /** e2e/lib.sh seed: a configured app past the wizard (favourites, Italian), plus the step's own settings. */
+    SharedPreferences.Editor seed() {
+        return prefs().edit().clear()
+                .putBoolean("onboarded", true).putBoolean("fab", true)
+                .putString("fav", FAV).putString("lang", "it").putString("icon_container", "squircle");
+    }
+
+    /** The home, launched once the prefs are written (seed(...).commit()); a home this rule launched before is closed first. */
+    void launchHome() throws InterruptedException {
+        if (home != null) home.close();
+        Shell.run("logcat -c");
+        home = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(PKG, MAIN));
+        // its rows are built again once the app list is read: a press or swipe on a row replaced under the finger is lost
+        // (CI: a long-press on a favourite opened no menu, a swipe up opened no search)
+        for (long end = System.currentTimeMillis() + 10_000; ; Thread.sleep(100)) {
+            if (Shell.run("logcat -d -s Ganimede:I").matches("(?s).*apps (loaded|unchanged).*")) return;
+            assertTrue("the home never read its app list", System.currentTimeMillis() < end);
+        }
+    }
+
+    /** Settings opened fresh on its first page (a Settings left on another page is closed first). */
+    Activity openSettings() throws InterruptedException {
+        return openSettings(a -> {});
+    }
+
+    /** The same; atResume sees the page as resumed, before anything posted in the meantime has run (main thread). */
+    Activity openSettings(Consumer<Activity> atResume) throws InterruptedException {
+        Intent intent = new Intent().setClassName(PKG, SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        return awaitResumed(SETTINGS, () -> app.startActivity(intent), atResume);
+    }
+
+    /** The Home key as Android delivers it to the HOME app. */
+    Activity pressHome() throws InterruptedException {
+        return startAndAwait(homeIntent());
+    }
+
+    private Intent homeIntent() {
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(PKG, MAIN)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** Starts the intent and returns its activity once resumed. */
+    Activity startAndAwait(Intent intent) throws InterruptedException {
+        return awaitResumed(intent.getComponent().getClassName(), () -> app.startActivity(intent));
+    }
+
+    /** Runs the action, then waits for an activity of that class to be resumed after it (the event, not a time). */
+    Activity awaitResumed(String className, Runnable action) throws InterruptedException {
+        return awaitResumed(className, action, a -> {});
+    }
+
+    /** The same; atResume runs in the resume itself, on the main thread. */
+    Activity awaitResumed(String className, Runnable action, Consumer<Activity> atResume) throws InterruptedException {
+        ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        CountDownLatch resumed = new CountDownLatch(1);
+        Activity[] hit = new Activity[1];
+        ActivityLifecycleCallback callback = (a, stage) -> {
+            if (stage == Stage.RESUMED && a.getComponentName().getClassName().equals(className)) {
+                hit[0] = a;
+                atResume.accept(a);
+                resumed.countDown();
+            }
+        };
+        instrumentation.runOnMainSync(() -> monitor.addLifecycleCallback(callback));
+        try {
+            action.run();
+            assertTrue(className + " was not resumed", resumed.await(15, TimeUnit.SECONDS));
+        } finally {
+            instrumentation.runOnMainSync(() -> monitor.removeLifecycleCallback(callback));
+        }
+        return hit[0];
+    }
+
+    String settingsClass() { return SETTINGS; }
+
+    /** Waits for the app to store that value under the key (null: the key gone), heard by a prefs listener in its process. */
+    void awaitPref(String key, Object want) throws InterruptedException {
+        awaitPref(key, "" + want, v -> Objects.equals(v, want));
+    }
+
+    /** Waits for the value stored under the key (null when absent) to match, as above; `want` says what was expected. */
+    void awaitPref(String key, String want, Predicate<Object> match) throws InterruptedException {
+        SharedPreferences p = prefs();
+        CountDownLatch held = new CountDownLatch(1);
+        SharedPreferences.OnSharedPreferenceChangeListener listener = (sp, k) -> {
+            if (match.test(sp.getAll().get(key))) held.countDown();
+        };
+        p.registerOnSharedPreferenceChangeListener(listener);
+        try {
+            if (match.test(p.getAll().get(key))) return;
+            assertTrue(key + " is " + p.getAll().get(key) + ", expected " + want, held.await(10, TimeUnit.SECONDS));
+        } finally {
+            p.unregisterOnSharedPreferenceChangeListener(listener);
+        }
+    }
+
+    /** A picture in the shared Downloads, as a person's would be; deleted after the test. */
+    void download(String name, Writer content) throws IOException {
+        download(name, "image/png", content);
+    }
+
+    /** A file of that type in the shared Downloads; deleted after the test. */
+    void download(String name, String type, Writer content) throws IOException {
+        ContentResolver resolver = app.getContentResolver();
+        resolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, MediaStore.Downloads.DISPLAY_NAME + "=?", new String[]{name});
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+        values.put(MediaStore.Downloads.MIME_TYPE, type);
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        assertTrue("Downloads refused " + name, uri != null);
+        downloads.add(uri);
+        try (OutputStream out = resolver.openOutputStream(uri)) {
+            content.write(out);
+        }
+        values.clear();
+        values.put(MediaStore.Downloads.IS_PENDING, 0);
+        resolver.update(uri, values, null, null);
+    }
+
+    interface Writer { void write(OutputStream out) throws IOException; }
+
+    /** Finishes every activity of the app still alive and waits until each is destroyed. */
+    private void finishAll() throws InterruptedException {
+        ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        Collection<Stage> alive = EnumSet.complementOf(EnumSet.of(Stage.DESTROYED));
+        List<Activity> open = new ArrayList<>();
+        instrumentation.runOnMainSync(() -> {
+            for (Stage s : alive) open.addAll(monitor.getActivitiesInStage(s));
+        });
+        if (open.isEmpty()) return;
+        CountDownLatch gone = new CountDownLatch(open.size());
+        ActivityLifecycleCallback callback = (a, stage) -> {
+            if (stage == Stage.DESTROYED && open.contains(a)) gone.countDown();
+        };
+        instrumentation.runOnMainSync(() -> {
+            monitor.addLifecycleCallback(callback);
+            for (Activity a : open) a.finish();
+        });
+        try {
+            assertTrue("activities left open: " + open, gone.await(15, TimeUnit.SECONDS));
+        } finally {
+            instrumentation.runOnMainSync(() -> monitor.removeLifecycleCallback(callback));
+        }
+    }
+}

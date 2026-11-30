@@ -107,7 +107,7 @@ final class Icons {
         IconPacks.trim(background, p);
     }
 
-    /** The icon settings of the home (the drawer's own: Layout.drawerIconLook). */
+    /** The icon settings of the home. */
     static IconLook look(SharedPreferences p) {
         return IconLook.read(k -> p.getString(k, null));
     }

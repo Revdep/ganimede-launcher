@@ -1,0 +1,167 @@
+package org.ganimede.launcher;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.ganimede.launcher.IconRenderTest.ACCENT;
+import static org.ganimede.launcher.IconRenderTest.BUILTIN;
+import static org.ganimede.launcher.IconRenderTest.assertCentred;
+import static org.ganimede.launcher.IconRenderTest.model;
+import static org.ganimede.launcher.Pictures.RED;
+import static org.ganimede.launcher.Pictures.WHITE;
+import static org.ganimede.launcher.Pictures.box;
+import static org.ganimede.launcher.Pictures.centred;
+import static org.ganimede.launcher.Pictures.diff;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Bitmap;
+import android.graphics.Rect;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
+
+/**
+ * F34, the Icons card of Customize > Themes: the icon pack choice and the tiles of the icon model (was the steps "Built-in
+ * Arcticons pack: offered in the Icon pack card" of e2e/sections/18-icons-a.sh and "Icons card: tiles differ and a tap saves"
+ * of 18-icons-b.sh). Which rows show is core's IconLookTest.testRowsTheIconsCardShows; here the real page. Each check, and
+ * the assertion that replaced it:
+ * <pre>
+ * Built-in Arcticons pack: offered in the Icon pack card                       builtinPackOffered
+ *   choosing it stores icon_pack=builtin:arcticons                               until icon_pack is builtin:arcticons
+ *   choosing the built-in set keeps the icon style Original                      icon_glyph unset or original
+ *   with the built-in set the Icons card still offers Original                   tile "Stile delle icone: Originale" shown
+ *   (a ko) the built-in set: no Category icons row                               "Icone per categoria" clicked (Espresso fails without it)
+ *   a tap on Category icons saves icon_category = false                          until icon_category is false
+ *   back to no pack: the icon style is still Original                            until icon_pack is "", icon_glyph unset or original
+ * Icons card: tiles differ and a tap saves                                      tilesDifferAndATapSaves
+ *   sees the $tile tile (6)                                                      the tile's icon drawn, once final
+ *   Icon style: no Cutout tile                                                   no Cutout/Ritaglio text on the whole page
+ *   Original, Line, Bold, Sharp, Duotone, Hollow tiles all differ                6 different pictures
+ *   built-in glyph centred on its plate                                          assertCentred on the Line tile
+ *   glyph's longer side 26/48 of the plate                                       within 3 px of plate width * 26 / 48
+ *   Original: no Fill, no Colour row on screen                                   no "Riempimento", no "Colore" on the page
+ *   the Bold tile saves icon_glyph = bold                                        until icon_glyph is bold
+ *   (a ko) No plate saved nothing                                                until icon_container is none
+ *   the Text colour tile saves icon_color = text                                 until icon_color is text
+ *   (a ko) Dots saved nothing                                                    until icon_glyph is dot
+ *   no Cutout, Tinted or Monochrome anywhere on the page                         no such text on the whole page
+ * </pre>
+ * The page's views are all built (only scrolled), so "anywhere on the page" reads every view instead of scrolling the
+ * screen; a tile's icon is its own view drawn on a Bitmap (Pictures) instead of a crop of the screenshot.
+ */
+@RunWith(AndroidJUnit4.class)
+@SdkSuppress(minSdkVersion = 30) // WindowInspector (29), as Windows
+public final class IconsCardFlow {
+    static final String S = "Stile delle icone: ", P = "Piastra: ", C = "Colore: ";
+    private static final Pattern CUTOUT = Pattern.compile("(?i)Cutout|Ritaglio");
+    private static final Pattern OLD = Pattern.compile("(?i)Cutout|Ritaglio|Colorata|Monocromatica|Tinted|Monochrome");
+
+    @Rule public final GanimedeRule ganimede = new GanimedeRule();
+
+    @Test
+    public void builtinPackOffered() throws Exception {
+        assertTrue(ganimede.seed().commit());
+        ganimede.launchHome();
+        themes(ganimede);
+        tap(withText("Arcticons (integrato)"));
+        until("choosing it did not store icon_pack=" + BUILTIN, () -> BUILTIN.equals(pref("icon_pack")));
+        assertTrue("choosing the built-in set changed icon_glyph to " + pref("icon_glyph"), originalKept());
+        onView(withContentDescription(S + "Originale")).perform(centred()).check(matches(isDisplayed()));
+        tap(withText("Icone per categoria"));
+        until("Category icons saved nothing", () -> !ganimede.prefs().getBoolean("icon_category", true));
+        tap(withText("Nessuno (icone delle app)"));
+        until("back to no pack: icon_pack is " + pref("icon_pack") + ", icon_glyph " + pref("icon_glyph"),
+                () -> "".equals(pref("icon_pack")) && originalKept());
+    }
+
+    @Test
+    public void tilesDifferAndATapSaves() throws Exception {
+        assertTrue(model(ganimede.seed().putInt("accent", ACCENT), "original", "circle", "solid", "accent").commit());
+        ganimede.launchHome();
+        themes(ganimede);
+        List<Bitmap> tiles = new ArrayList<>();
+        for (String tile : new String[]{"Originale", "Linea", "Marcato", "Spigoloso", "Bicolore", "Contorno"}) tiles.add(tileIcon(S + tile));
+        assertFalse("a Cutout tile is still offered", pageHas(CUTOUT));
+        int different = 0;
+        for (int i = 0; i < tiles.size(); i++) {
+            boolean seen = false;
+            for (int j = 0; j < i; j++) seen |= diff(tiles.get(i), tiles.get(j)) == 0;
+            if (!seen) different++;
+        }
+        assertEquals("different tiles of 6", 6, different);
+        Bitmap line = tiles.get(1);
+        assertCentred("Line tile: built-in glyph", line);
+        Rect glyph = box(line, WHITE), plate = box(line, RED);
+        int longer = Math.max(glyph.width(), glyph.height()), expected = plate.width() * 26 / 48;
+        assertTrue("glyph " + glyph.width() + " x " + glyph.height() + " on a " + plate.width() + " plate, expected a longer side of " + expected,
+                Math.abs(longer - expected) <= 3);
+        onView(withText("Riempimento")).check(doesNotExist()); // the rule: IconLookTest; this is the rendering
+        onView(withText("Colore")).check(doesNotExist());
+
+        tap(withContentDescription(S + "Marcato"));
+        until("Bold saved nothing", () -> "bold".equals(pref("icon_glyph")));
+        tap(withContentDescription(P + "Nessuna piastra"));
+        until("No plate saved nothing", () -> "none".equals(pref("icon_container")));
+        tap(withContentDescription(C + "Colore del testo"));
+        until("Text colour saved nothing", () -> "text".equals(pref("icon_color")));
+        tap(withContentDescription(S + "Puntini (minimal)"));
+        until("Dots saved nothing", () -> "dot".equals(pref("icon_glyph")));
+        assertFalse("an old icon style is still offered", pageHas(OLD));
+    }
+
+    /** Settings > Personalizza > the Temi pill (the icon card), as the shell's pg_settings, stap and pill did. */
+    static void themes(GanimedeRule ganimede) throws InterruptedException {
+        ganimede.openSettings();
+        tap(withText("Personalizza"));
+        tap(withText("Temi"));
+        onView(withText("Nessuno (icone delle app)")).perform(centred()).check(matches(isDisplayed()));
+    }
+
+    static void tap(org.hamcrest.Matcher<View> view) {
+        onView(view).perform(centred(), click());
+    }
+
+    /** The tile's icon (its 44 dp picture, the shell's crop), drawn once final. */
+    private static Bitmap tileIcon(String desc) throws InterruptedException {
+        Windows.until(() -> "no " + desc + " tile with its final icon", () -> Pictures.settled(Pictures.described(desc), true));
+        return Windows.onMain(() -> Pictures.draw(Windows.all(Pictures.described(desc), v -> v instanceof ImageView).get(0)));
+    }
+
+    /** Some text on the Settings page, shown or only scrolled away, matches. */
+    private static boolean pageHas(Pattern p) {
+        return Windows.onMain(() -> !Windows.all(Windows.activityWindow(),
+                v -> v instanceof TextView && p.matcher(((TextView) v).getText()).find()).isEmpty());
+    }
+
+    private String pref(String key) {
+        return ganimede.prefs().getString(key, null);
+    }
+
+    /** icon_glyph unset (or empty), or Original. */
+    private boolean originalKept() {
+        String g = pref("icon_glyph");
+        return g == null || g.isEmpty() || g.equals("original");
+    }
+
+    private static void until(String failure, BooleanSupplier holds) throws InterruptedException {
+        Windows.until(() -> failure, holds);
+    }
+}

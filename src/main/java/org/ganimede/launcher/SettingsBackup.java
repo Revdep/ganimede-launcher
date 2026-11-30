@@ -1,7 +1,6 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Backup;
-import org.ganimede.launcher.core.Blocks;
 import org.ganimede.launcher.core.LimitedInputStream;
 import org.ganimede.launcher.core.Safe;
 
@@ -47,7 +46,6 @@ final class SettingsBackup {
             Object v = e.getValue();
             String k = e.getKey();
             if (!Backup.travels(k)) continue;
-            if (k.equals("blocks")) v = portableBlocks(String.valueOf(v));
             if (k.startsWith("folder:") && (v = portableFolder(String.valueOf(v))) == null) continue;
             JSONObject t = new JSONObject();
             t.put("t", Backup.tag(v)).put("v", v instanceof Set ? new JSONArray((Set<?>) v)
@@ -78,7 +76,7 @@ final class SettingsBackup {
                 Object v = Backup.untag(t.getString("t"), raw);
                 if (v instanceof String) v = safeLinks(k, (String) v);
                 if (v == null) continue; // a link that may not come back
-                if (!fits(k, v)) continue; // a wrong type or size would crash the home screen: left out
+                if (!Backup.fits(k, v)) continue; // a wrong type or size would crash the home screen: left out
                 if (k.startsWith("folder:") && (v = portableFolder((String) v)) == null) continue; // an old file may still hold the other phone's ids
                 restored.put(k, v);
             }
@@ -93,13 +91,7 @@ final class SettingsBackup {
                     folders.add(ids);
                 } catch (Exception broken) { folders.add(null); } // a broken folder has no widgets to free
             }
-            List<String> blockIds = new ArrayList<>();
-            Object oldBlocks = old.get("blocks"), oldStack = old.get("stack");
-            if (oldBlocks instanceof String) try {
-                JSONArray bs = new JSONArray((String) oldBlocks);
-                for (int i = 0; i < bs.length(); i++) blockIds.add(bs.optJSONObject(i) == null ? "" : bs.optJSONObject(i).optString("id"));
-            } catch (Exception ignored) { }
-            List<Integer> widgetIds = Backup.widgetsToFree(Backup.folderWidgets(folders), blockIds, oldStack instanceof String ? (String) oldStack : "");
+            List<Integer> widgetIds = Backup.folderWidgets(folders);
             Map<String, Object> values = Backup.kept(old); // this phone's own state, then the file's settings
             values.putAll(restored);
             SharedPreferences.Editor e = prefs.edit().clear();
@@ -110,34 +102,12 @@ final class SettingsBackup {
             // Only now can old widget ids be freed: until commit succeeded, the old preferences still referred to them.
             AppWidgetHost host = new AppWidgetHost(context, 1024);
             for (int wid : widgetIds) host.deleteAppWidgetId(wid);
-            if (restored.containsKey("blocks")) restoreStackBlocks();
         }
     }
 
     /** A folder without its widget ids (they belong to one phone: elsewhere they point at nothing or the wrong widget), null if broken. */
     private static String portableFolder(String json) {
         try { JSONObject f = new JSONObject(json); f.remove("widgets"); return f.toString(); } catch (Exception broken) { return null; }
-    }
-
-    /** A value from a backup file: safe to keep, and a home grid of cell numbers only. */
-    static boolean fits(String k, Object v) {
-        if (!Backup.fits(k, v)) return false;
-        if (k.equals("blocks")) {
-            try {
-                JSONArray a = new JSONArray((String) v);
-                if (!Backup.blockCountFits(a.length())) return false;
-                if (a.length() == 0) return true;
-                JSONObject b = a.getJSONObject(0);
-                return Backup.clockBlockFits(b.optString("id"), b.length(), b.optInt("page", -1), b.optInt("col", -1),
-                        b.optInt("row", -1), b.optInt("colSpan", 0), b.optInt("rowSpan", 0));
-            } catch (Exception e) { return false; }
-        }
-        if (!k.equals("grid")) return true;
-        try {
-            return Backup.cellsFit(new JSONObject((String) v).keys());
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     /** Returns restored text after rejecting links which must not travel between phones. */
@@ -151,34 +121,5 @@ final class SettingsBackup {
             return out.toString();
         }
         return Backup.fabLinkTravels(k, v);
-    }
-
-    /** Widget ids stay on this phone; only the clock rectangle is portable. */
-    private static String portableBlocks(String saved) {
-        JSONArray out = new JSONArray();
-        try {
-            JSONArray in = new JSONArray(saved);
-            for (int i = 0; i < in.length(); i++) {
-                JSONObject b = in.optJSONObject(i);
-                if (b != null && b.optString("id").equals("clock")) { out.put(b); break; }
-            }
-        } catch (Exception ignored) { }
-        return out.toString();
-    }
-
-    /** Re-adds this phone's preserved List-mode stack around the restored portable clock block. */
-    private void restoreStackBlocks() {
-        Layout l = new Layout(context, prefs);
-        List<Blocks.Item> blocks = l.blocks();
-        Map<Integer, String> cells = l.grid();
-        int pages = l.pages(), height = Math.min(2, l.rows());
-        String stack = prefs.getString("stack", "");
-        for (String id : stack.isEmpty() ? List.<String>of() : java.util.Arrays.asList(stack.split(","))) {
-            Blocks.Result r = Blocks.add(id, l.cols(), height, 0, pages, l.cols(), l.rows(), blocks, cells);
-            blocks = r.blocks;
-            cells = r.cells;
-            pages = r.pages;
-        }
-        l.savePlacement(blocks, cells, pages);
     }
 }

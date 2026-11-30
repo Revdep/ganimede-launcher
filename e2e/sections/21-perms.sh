@@ -2,9 +2,9 @@ emu_only "perms: revokes the notification listener" || return 0
 # Features that need special access (notifications) explain the restricted setting before sending the person to Android.
 # Every step runs with the notification listener revoked, as on a first install.
 nonotif() { A shell cmd notification disallow_listener $PK/$PK.NotifService >/dev/null 2>&1; }
-# perm_settings page: classic home -> Ganimede settings -> the page (the "Finish setting up" box can push its row far down)
+# perm_settings page: home -> Ganimede settings -> the page (the "Finish setting up" box can push its row far down)
 perm_settings() {
-  nonotif; seed classic
+  nonotif; seed
   pg_settings; tapn "$1" 8
 }
 NP="Anteprima delle notifiche sotto i preferiti"
@@ -44,7 +44,7 @@ see "Lettore musicale nella schermata Home"
 has "Accesso alle notifiche" && ok "the Music card shows the notification-access row" || ko "the Music card hides that the player needs notification access"
 
 step "Menu: Notification summary on an app without access shows the explanation"
-nonotif; seed list
+nonotif; seed
 read -r mx my <<<"$(cx Calendar)"; A shell input draganddrop "$mx" "$my" "$mx" "$my" 1500 # long-press: the app's menu
 expect "Rimuovi dai preferiti"; stap "Riepilogo notifiche"
 wait_until 5 shows "Consenti impostazioni con restrizioni" && ok "the menu's summary asks with the explanation" || ko "the menu's “Riepilogo notifiche” gave no explanation"
@@ -67,7 +67,7 @@ pref_lacks quick_lock '^true$' && ok "Cancel: quick_lock is not true" || ko "Can
 
 step "Permission: closing the system dialog with Back is not a refusal, so the next tap asks again (no App info)"
 A shell pm revoke $PK android.permission.READ_CONTACTS; A shell pm clear-permission-flags $PK android.permission.READ_CONTACTS user-set user-fixed
-nonotif; seed classic del asked:android.permission.READ_CONTACTS
+nonotif; seed del asked:android.permission.READ_CONTACTS
 pg_settings
 A shell input swipe 150 2120 150 600 300 # one long scroll: the Privacy row is near the end of the list
 tapn "Privacy e permessi" 6

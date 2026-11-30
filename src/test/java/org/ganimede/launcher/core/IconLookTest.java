@@ -62,16 +62,6 @@ public class IconLookTest {
         eq(Map.of(), IconLook.migrate(Map.of()), "a fresh install: nothing to migrate");
     }
 
-    public static void testDrawerTintedUsesHomePlate() {
-        Map<String, Object> r = IconLook.migrate(legacy("drawer_icon_shape", "theme", "themed_shape", "square"));
-        eq(List.of("line", "square", "solid", "accent"), List.of(r.get("drawer_icon_glyph"), r.get("drawer_icon_container"),
-                r.get("drawer_icon_fill"), r.get("drawer_icon_color")), "the drawer's tinted icons take the home's plate");
-        yes(r.containsKey("drawer_icon_shape") && r.get("drawer_icon_shape") == null, "drawer_icon_shape is removed");
-        eq("text", IconLook.migrate(legacy("drawer_icon_shape", "mono")).get("drawer_icon_color"), "drawer monochrome");
-        r = IconLook.migrate(legacy("icon_shape", "theme"));
-        for (String k : r.keySet()) yes(!k.startsWith("drawer_"), "no drawer key without drawer_icon_shape: " + k);
-    }
-
     private static void colours(String what, IconLook look, int accent, int plate, int border, int glyph, int alpha) {
         IconLook.Colours c = look.colours(accent, WHITE);
         eq(List.of(plate, border, glyph, alpha), List.of(c.plate(), c.border(), c.glyph(), c.alpha()), what);
@@ -189,8 +179,8 @@ public class IconLookTest {
     }
 
     public static void testAllowedValues() {
-        yes(IconLook.allows("icon_container", "circle") && IconLook.allows("drawer_icon_glyph", "sharp"), "listed values");
-        yes(!IconLook.allows("icon_glyph", "cutout") && !IconLook.allows("drawer_icon_color", "soft"), "unlisted values");
+        yes(IconLook.allows("icon_container", "circle") && IconLook.allows("icon_glyph", "sharp"), "listed values");
+        yes(!IconLook.allows("icon_glyph", "cutout") && !IconLook.allows("icon_color", "soft"), "unlisted values");
         yes(IconLook.allows("font", "anything"), "not a model key: not this rule's business");
     }
 
@@ -201,18 +191,15 @@ public class IconLookTest {
         eq(IconLook.of("original", "none", "solid", "accent"), IconLook.of("original", "circle", "solid", "accent").inFolder(), "Original stays");
     }
 
-    public static void testTheGeneralIconSizeIsTheGridsInClassicAndTheFavouritesInList() {
-        eq("grid_icon", IconLook.sizeKey(true), "Classic: the grid's icon size");
-        eq(48, IconLook.defaultSize(true), "Classic default");
-        eq("icon_size", IconLook.sizeKey(false), "List: the favourites' icon size");
-        eq(56, IconLook.defaultSize(false), "List default: on the 4 dp steps, the nearest above the old 54 (what the stepped sliders showed)");
+    public static void testTheGeneralIconSizeIsTheFavouritesInList() {
+        eq("icon_size", IconLook.SIZE_KEY, "the favourites' icon size");
+        eq(56, IconLook.DEFAULT_SIZE, "the default: on the 4 dp steps, the nearest above the old 54 (what the stepped sliders showed)");
     }
 
-    public static void testEveryIconSizeDefaultSitsOnTheSlidersSteps() {
-        for (boolean classic : new boolean[]{true, false})
-            eq(0, (IconLook.defaultSize(classic) - Bricks.ICON_MIN) % Bricks.STEP, (classic ? "Classic" : "List") + " default on a 4 dp step");
-        Bricks.Spec apps = java.util.Arrays.stream(Bricks.of(false)).filter(s -> s.id().equals("apps")).findFirst().orElseThrow();
-        eq(IconLook.defaultSize(false), apps.sdef(), "the Apps brick's size default is the general List icon size");
+    public static void testTheIconSizeDefaultSitsOnTheSlidersSteps() {
+        eq(0, (IconLook.DEFAULT_SIZE - Bricks.ICON_MIN) % Bricks.STEP, "the default on a 4 dp step");
+        Bricks.Spec apps = java.util.Arrays.stream(Bricks.of()).filter(s -> s.id().equals("apps")).findFirst().orElseThrow();
+        eq(IconLook.DEFAULT_SIZE, apps.sdef(), "the Apps brick's size default is the general icon size");
         eq(Bricks.STEP, apps.sstep(), "its knob moves in the sliders' 4 dp steps");
     }
 

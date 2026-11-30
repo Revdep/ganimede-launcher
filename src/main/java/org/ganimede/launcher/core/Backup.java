@@ -3,7 +3,6 @@ package org.ganimede.launcher.core;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,48 +16,35 @@ public final class Backup {
     private static final Map<String, String> TYPES = new HashMap<>();
 
     static {
-        int[][] r = {{3, 8}, {2, 10}, {0, 8}, {2, 8}, {Bricks.ICON_MIN, Bricks.ICON_MAX}, {60, 150}, {1, Paging.MAX_PAGES}, {25, 300},
-                {5, 100}, {0, 95}, {0, 95}, {0, 100}, {4, 420}, {4, 80}, {4, 80}, {4, 200}, {4, 200}, {0, 32}};
-        String[] k = {"grid_cols", "grid_rows", "dock_count", "drawer_cols", "drawer_icon", "drawer_label_scale",
-                "grid_pages", "label_scale", "list_apps_h",
-                "dim", "dim_home", "dock_alpha", "home_bottom",
-                "classic_pad_l", "classic_pad_r", "classic_pad_t", "classic_pad_b", "fav_gap"};
+        int[][] r = {{25, 300}, {5, 100}, {0, 95}, {0, 95}, {4, 420}, {0, 32}};
+        String[] k = {"label_scale", "list_apps_h", "dim", "dim_home", "home_bottom", "fav_gap"};
         for (int i = 0; i < k.length; i++) RANGES.put(k[i], r[i]);
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
         RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         // What Settings moves and sizes (Position): exactly as far as its arrows, preview and sliders let it go.
-        for (boolean classic : new boolean[]{false, true}) {
-            for (Bricks.Spec s : Bricks.of(classic)) {
-                RANGES.put(s.kx(), new int[]{Math.min(s.xmin(), 4), s.xmax()}); // an old apps_offset below the gesture strip is lifted by Bricks.effective
-                RANGES.put(s.ky(), new int[]{-s.ymax(), s.ymax()});
-                if (s.ksize() != null) RANGES.put(s.ksize(), new int[]{s.smin(), s.smax()});
-            }
-            RANGES.put(IconLook.sizeKey(classic), new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
+        for (Bricks.Spec s : Bricks.of()) {
+            RANGES.put(s.kx(), new int[]{Math.min(s.xmin(), 4), s.xmax()}); // an old apps_offset below the gesture strip is lifted by Bricks.effective
+            RANGES.put(s.ky(), new int[]{-s.ymax(), s.ymax()});
+            if (s.ksize() != null) RANGES.put(s.ksize(), new int[]{s.smin(), s.smax()});
         }
+        RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         String[] t = {
-            "fav", "s", "dock", "s", "drawer", "b", "widget_below", "b", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
+            "fav", "s", "widget_below", "b", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
             "clock_style", "s", "clock24", "b", "font", "s", "text_color", "s", "accent", "i", "icon_shape", "s", "themed_shape", "s",
             FolderLook.BACKGROUND_KEY, "i", FolderLook.ALPHA_KEY, "i", FolderLook.COLUMNS_KEY, "i", FolderLook.ICON_KEY, "i",
-            "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "drawer_follow", "b", "drawer_labels", "b",
-            "drawer_font", "s", "drawer_icon_shape", "s", "drawer_icon", "i", "drawer_label_scale", "i",
-            "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
-            "drawer_icon_glyph", "s", "drawer_icon_container", "s", "drawer_icon_fill", "s", "drawer_icon_color", "s",
+            "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
             "label_scale", "i", "show_date", "b",
             "show_battery", "b", "show_weather", "b", "alpha_home", "b", "alpha_tint", "i", "alpha_size", "i",
             "alpha_offset", "i", "apps_offset", "i", "clock_offset", "i", "line_offset", "i", "home_bottom", "i", "left_handed", "b",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
-            "fab_y", "f", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "mode", "s",
-            "grid_cols", "i", "grid_rows", "i", "dock_count", "i", "drawer_cols", "i", "grid_icon", "i",
-            "dock_bg", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
+            "fab_y", "f", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
             "music_hearing_aids", "b", "music_apps", "set", "suggest", "b", "smart_sort", "b", "swipe_search", "b",
             "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s",
             "quick_lock", "b", "haptics", "b", "notif_preview", "b", "summary", "b", "summary_skip_chats", "b", "summary_silent", "b",
             "summary_apps", "set", "breaker_min", "i", "breaker_apps", "set", "lang", "s", "onboarded", "b",
-            "grid", "s", "blocks", "s", "grid_pages", "i", "alpha_y", "i", "dock_alpha", "i", "last_moved", "s", "list_apps_h", "i",
-            "classic_grid_x", "i", "classic_grid_y", "i", "classic_dock_x", "i", "classic_dock_y", "i",
-            "classic_pad_l", "i", "classic_pad_r", "i", "classic_pad_t", "i", "classic_pad_b", "i",
+            "alpha_y", "i", "last_moved", "s", "list_apps_h", "i",
             "list_clock_y", "i", "list_line_y", "i", "list_widget_x", "i",
             "list_widget_y", "i", "list_apps_y", "i", "list_clock_size", "i", "list_widget_h", "i", "fav_gap", "i"};
         for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
@@ -87,22 +73,8 @@ public final class Backup {
         if (v instanceof Float && !(((Float) v) >= 0 && ((Float) v) <= 1)) return false; // fab_y, a fraction of the height; rejects NaN too
         if (k.startsWith("icon:") && !((String) v).matches("([\\w.]+|" + IconSet.PACK + ")\\|\\w+")) return false; // "pack|drawable", as the picker saves it
         if (v instanceof String && ((String) v).length() > 64 * 1024) return false; // a real setting is far smaller
-        if (k.equals("mode")) return v.equals("list") || v.equals("classic");
         if (v instanceof String && !IconLook.allows(k, (String) v)) return false; // e.g. the removed "cutout"
         return !k.equals("fab_icon") || v.equals("default") || v.equals("gray") || v.equals("colour") || v.equals("custom");
-    }
-
-    /** A home grid's cell keys: numbers only, inside MAX_PAGES pages of the largest grid. */
-    public static boolean cellsFit(Iterator<String> cells) {
-        try {
-            while (cells.hasNext()) {
-                int cell = Integer.parseInt(cells.next());
-                if (cell < 0 || cell >= Paging.MAX_PAGES * 10 * 8) return false;
-            }
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
     }
 
     /** This phone's own state, kept through a restore: List widget ids, weather, summary timing, permissions asked. */
@@ -117,16 +89,6 @@ public final class Backup {
                 keep.put(k, v);
         }
         return keep;
-    }
-
-    /** Widget ids to free once a restore is saved: folder widgets and classic blocks, not the clock nor the List stack. */
-    public static List<Integer> widgetsToFree(List<Integer> folderWidgetIds, List<String> blockIds, String stack) {
-        List<Integer> free = new ArrayList<>(folderWidgetIds);
-        List<String> stackIds = List.of(stack.split(","));
-        for (String id : blockIds)
-            if (!id.equals("clock") && !stackIds.contains(id))
-                try { free.add(Integer.parseInt(id)); } catch (NumberFormatException notAWidget) { }
-        return free;
     }
 
     /** Only a Ganimede file of this format version or older may be restored. */
@@ -160,15 +122,6 @@ public final class Backup {
     public static String tag(Object v) {
         return v instanceof Set ? "set" : v instanceof Boolean ? "b" : v instanceof Integer ? "i"
                 : v instanceof Long ? "l" : v instanceof Float ? "f" : "s";
-    }
-
-    /** At most one block (the clock) may come from a file. */
-    public static boolean blockCountFits(int count) { return count <= 1; }
-
-    /** The clock block of a file: exactly six fields, inside the largest grid. */
-    public static boolean clockBlockFits(String id, int fields, int page, int col, int row, int colSpan, int rowSpan) {
-        return fields == 6 && id.equals("clock") && page >= 0 && page < Paging.MAX_PAGES && col >= 0 && col < 10
-                && row >= 0 && row < 8 && colSpan > 0 && colSpan <= 10 && rowSpan > 0 && rowSpan <= 8;
     }
 
     /** A fab key's value as it may come back from a file: a link only with a travelling uri (else null). */

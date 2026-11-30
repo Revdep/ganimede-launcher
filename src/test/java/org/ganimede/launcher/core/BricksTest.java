@@ -10,14 +10,13 @@ public class BricksTest {
     }
 
     private static Bricks.Spec spec(String id) {
-        for (Bricks.Spec s : Bricks.of(false)) if (s.id().equals(id)) return s;
+        for (Bricks.Spec s : Bricks.of()) if (s.id().equals(id)) return s;
         throw new AssertionError("no brick " + id);
     }
 
-    public static void testTableByMode() {
-        eq(2, Bricks.of(true).length, "classic bricks");
-        eq("clock", Bricks.of(false)[0].id(), "list mode starts with the clock");
-        eq(5, Bricks.of(false).length, "list bricks");
+    public static void testTable() {
+        eq("clock", Bricks.of()[0].id(), "the home starts with the clock");
+        eq(5, Bricks.of().length, "the bricks");
     }
 
     public static void testAppsOffsetStartsFromTheEffectiveValue() {
@@ -131,15 +130,13 @@ public class BricksTest {
 
     /** What a backup accepts is what Settings offers: a restored file cannot reach a value the sliders and arrows cannot. */
     public static void testBackupLimitsAreTheLimitsSettingsOffers() {
-        for (boolean classic : new boolean[]{false, true}) {
-            for (Bricks.Spec s : Bricks.of(classic)) {
-                int xlo = Math.min(s.xmin(), 4); // an old apps_offset below the gesture strip is lifted by Bricks.effective
-                limits(s.kx(), xlo, s.xmax());
-                limits(s.ky(), -s.ymax(), s.ymax());
-                if (s.ksize() != null) limits(s.ksize(), s.smin(), s.smax());
-            }
-            limits(IconLook.sizeKey(classic), Bricks.ICON_MIN, Bricks.ICON_MAX);
+        for (Bricks.Spec s : Bricks.of()) {
+            int xlo = Math.min(s.xmin(), 4); // an old apps_offset below the gesture strip is lifted by Bricks.effective
+            limits(s.kx(), xlo, s.xmax());
+            limits(s.ky(), -s.ymax(), s.ymax());
+            if (s.ksize() != null) limits(s.ksize(), s.smin(), s.smax());
         }
+        limits("icon_size", Bricks.ICON_MIN, Bricks.ICON_MAX);
     }
 
     private static void limits(String key, int lo, int hi) {
@@ -147,19 +144,11 @@ public class BricksTest {
         yes(!Backup.fits(key, lo - 1) && !Backup.fits(key, hi + 1), key + " refuses what Settings cannot reach");
     }
 
-    private static java.util.List<String> pillIds(boolean classic, boolean drawerPage) {
+    /** What Customize's strip offers: the screen, the bricks, the themes and folders. */
+    public static void testPills() {
         java.util.List<String> ids = new java.util.ArrayList<>();
-        for (String[] p : Bricks.pills(classic, drawerPage)) ids.add(p[0]);
-        return ids;
-    }
-
-    /** What Customize's strip offers: the screen, the mode's bricks, the themes and folders, then what only one mode has. */
-    public static void testPillsOfEachMode() {
-        eq(java.util.List.of("screen", "clock", "line", "widget", "apps", "alpha", "look", "folders"), pillIds(false, false), "List");
-        eq(java.util.List.of("screen", "grid", "dock", "look", "folders", "clock"), pillIds(true, false), "Classic with the drawer on: no Drawer pill");
-        eq(java.util.List.of("screen", "grid", "dock", "look", "folders", "clock", "drawer"), pillIds(true, true), "Classic with the drawer off: the app pages");
-        eq(java.util.List.of("Whole screen", "App grid", "Dock"), Bricks.pills(true, false).subList(0, 3).stream().map(p -> p[1]).collect(java.util.stream.Collectors.toList()), "titles");
-        yes(!pillIds(false, true).contains("drawer"), "List never has a Drawer pill, whatever the flag");
+        for (String[] p : Bricks.pills()) ids.add(p[0]);
+        eq(java.util.List.of("screen", "clock", "line", "widget", "apps", "alpha", "look", "folders"), ids, "the pills");
     }
 
     /** Fable c5 M1: a touch target is never under 48 dp, whatever its icon. */

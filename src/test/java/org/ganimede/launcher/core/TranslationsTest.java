@@ -119,7 +119,7 @@ public class TranslationsTest {
         Set<String> have = scan(KEY, "T.java", "ItSettings.java"), held = new TreeSet<>(), missing = new TreeSet<>();
         for (String[] names : new String[][]{Fonts.NAMES, IconLook.GLYPH_NAMES, IconLook.CONTAINER_NAMES, IconLook.FILL_NAMES,
                 IconLook.COLOR_NAMES, Wx.TXT}) held.addAll(java.util.Arrays.asList(names));
-        for (boolean classic : new boolean[]{false, true}) for (Bricks.Spec b : Bricks.of(classic)) held.add(b.title());
+        for (Bricks.Spec b : Bricks.of()) held.add(b.title());
         for (Object[] preset : Preferences.PRESETS) { held.add((String) preset[0]); held.add((String) preset[1]); }
         yes(held.size() > 40, "the tables were read");
         for (String h : held) if (!have.contains(h)) missing.add(h);

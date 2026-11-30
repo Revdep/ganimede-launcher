@@ -31,7 +31,7 @@ import java.util.function.Function;
 /**
  * Everything on a home screen is an entry: an app ("component", "component#user"), a pop-up folder ("f:id") or a
  * pinned shortcut / web app ("s:pkg|id|name"). Its name, icon (with the icon picked for it from an icon pack), badge,
- * tap and long-press live here once; List and Classic only lay the same piece out differently.
+ * tap and long-press live here once; rows and pop-up cells only lay the same piece out differently.
  */
 final class Entries {
     /** Marks the exact square Android's launch and return animations target, including a whole folder tile. */
@@ -88,8 +88,8 @@ final class Entries {
     }
 
     /** The entry's icon at this size: an app's own (or picked) icon, a folder tile, a shortcut's icon. */
-    private View icon(String entry, int size, boolean drawer) {
-        IconLook look = drawer ? layout.drawerIconLook() : ui.look;
+    private View icon(String entry, int size) {
+        IconLook look = ui.look;
         Entry.Kind kind = Entry.kind(entry);
         if (kind == Entry.Kind.APP) {
             Item it = apps.find(entry);
@@ -145,22 +145,20 @@ final class Entries {
     }
 
     /**
-     * One entry as a view, the same piece in both modes: icon with its unread count, the name (beside it in List,
-     * under it in Classic), the newest message under the name in List (preview); tap opens it, long-press its menu.
+     * One entry as a view: icon with its unread count, the name (beside it in a row, under it in a pop-up's cell), the
+     * newest message under the name in a row (preview); tap opens it, long-press its menu.
      */
-    View view(String entry, boolean vertical, boolean big, boolean label, boolean preview) {
-        return view(entry, vertical, big, label, preview, false, 0, 0, 0);
+    private View view(String entry, boolean big, boolean label, boolean preview) {
+        return view(entry, false, big, label, preview, 0, 0, 0);
     }
 
-    /** {@code drawer}: a cell of the app pages, with the drawer's own icon size, font, shape and name size. */
-    private View view(String entry, boolean vertical, boolean big, boolean label, boolean preview, boolean drawer,
+    private View view(String entry, boolean vertical, boolean big, boolean label, boolean preview,
             int iconDp, float labelBase, int gapDp) { // 0 = the usual size, label size or gap
         boolean app = Entry.kind(entry) == Entry.Kind.APP;
         Item it = app ? apps.find(entry) : null;
         if (app && it == null) return null;
-        int size = iconDp > 0 ? ui.dp(iconDp) : vertical ? ui.dp(IconLook.size(drawer ? layout.drawerInt("grid_icon", 48) : ui.prefs.getInt("grid_icon", 48)))
-                : ui.dp(layout.iconSize());
-        View icon = icon(entry, size, drawer);
+        int size = ui.dp(iconDp > 0 ? iconDp : layout.iconSize());
+        View icon = icon(entry, size);
         if (icon == null) return null;
         icon.setTag(LAUNCH_ICON);
         int count = count(entry, it);
@@ -178,23 +176,21 @@ final class Entries {
             nameView.setEllipsize(TextUtils.TruncateAt.END);
             nameView.setText(name);
         }
-        if (vertical) { // Classic: icon over its name, 14.4 / 13 sp labels and a 7dp gap
+        if (vertical) { // a pop-up cell: icon over its name
             v.setOrientation(LinearLayout.VERTICAL);
             v.setGravity(Gravity.CENTER_HORIZONTAL);
             v.setPaddingRelative(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
             v.addView(iconBox, new LinearLayout.LayoutParams(size + 2 * out, size + out));
             if (nameView != null) {
-                float base = labelBase > 0 ? labelBase : layout.defaults()[0] >= 5 ? 14.4f : 13;
-                nameView.setTextSize(drawer ? base * layout.drawerInt("label_scale", 100) / 100f : ui.labelSp(base));
+                nameView.setTextSize(ui.labelSp(labelBase));
                 nameView.setTextColor(ui.fg);
-                Typeface face = drawer ? Ui.font(ui.a, layout.drawerString("font", "sans-serif")) : ui.face;
-                nameView.setTypeface(face);
+                nameView.setTypeface(ui.face);
                 if (ui.light()) nameView.setShadowLayer(ui.dp(3), 0, ui.dp(1), 0x99000000);
                 nameView.setGravity(Gravity.CENTER);
                 nameView.setPaddingRelative(0, ui.dp(gapDp > 0 ? gapDp : 7), 0, 0);
                 v.addView(nameView, new LinearLayout.LayoutParams(-1, -2));
             }
-        } else { // List: icon, then the name, with the newest message under it
+        } else { // a row: icon, then the name, with the newest message under it
             v.setGravity(Gravity.CENTER_VERTICAL);
             int gap = ui.dp(big ? ui.prefs.getInt("fav_gap", 8) : 7); // favourites: the spacing chosen in Settings
             v.setPaddingRelative(0, gap, 0, gap);
@@ -292,38 +288,29 @@ final class Entries {
 
     /** A row of the app list, a folder or the suggestions (List mode): no swipe there, so always with its preview. */
     View appRow(Item it, boolean big) {
-        return view(it.key, false, big, !(big && hideLabels()), true);
+        return view(it.key, big, !(big && hideLabels()), true);
     }
 
     /** A favourite's row: its preview only if chosen in Settings; a swipe on it shows the messages (DragDrop). */
     View favouriteRow(Item it) {
-        return view(it.key, false, true, !hideLabels(), ui.prefs.getBoolean("notif_preview", false));
+        return view(it.key, true, !hideLabels(), ui.prefs.getBoolean("notif_preview", false));
     }
 
     View folderRow(String id, boolean big) {
-        return view("f:" + id, false, big, !(big && hideLabels()), true);
+        return view("f:" + id, big, !(big && hideLabels()), true);
     }
 
     View shortcutRow(String entry) {
-        return view(entry, false, true, !hideLabels(), true);
+        return view(entry, true, !hideLabels(), true);
     }
 
     /** A row of a one-column folder pop-up, an app or a shortcut alike: an {@code iconDp} icon, its name and newest message. */
     View row(String entry, int iconDp) {
-        return view(entry, false, false, true, true, false, iconDp, 0, 0);
-    }
-
-    /** A cell of the home grid, the dock or the drawer (Classic mode); {@code drawer}: on the app pages (Layout.appPage). */
-    View cell(String entry, boolean label, boolean drawer) {
-        return view(entry, true, false, label, true, drawer, 0, 0, 0);
+        return view(entry, false, false, true, true, iconDp, 0, 0);
     }
 
     /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (times the label-size setting), {@code gapDp} between. */
     View cell(String entry, int iconDp, float labelBase, int gapDp) {
-        return view(entry, true, false, true, true, false, iconDp, labelBase, gapDp);
-    }
-
-    View cell(String entry, boolean label) {
-        return cell(entry, label, false);
+        return view(entry, true, false, true, true, iconDp, labelBase, gapDp);
     }
 }

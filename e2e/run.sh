@@ -7,7 +7,7 @@
 # A step that fails alone but passes in its section leans on an earlier step's state: fix the step, not the filter.
 # Several emulators at once: e2e/shard.sh (PLAN below splits the sections).
 # Exit: 0 all passed, 1 a check failed (or a section is broken, ran no check or crashed the app), 2 the setup refused.
-# Screenshots go to e2e/out/<serial>/. A section that needs a configured app calls `seed <mode>`; only `wizard` installs fresh.
+# Screenshots go to e2e/out/<serial>/. A section that needs a configured app calls `seed`; only `wizard` installs fresh.
 set -u
 SERIAL="${1:-emulator-5554}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

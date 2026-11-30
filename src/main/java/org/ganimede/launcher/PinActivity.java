@@ -1,6 +1,5 @@
 package org.ganimede.launcher;
 
-import org.ganimede.launcher.core.Blocks;
 import org.ganimede.launcher.core.Safe;
 import org.ganimede.launcher.core.WidgetTarget;
 
@@ -111,7 +110,7 @@ public class PinActivity extends Activity {
         String app = info == null ? null : appLabel(info.provider.getPackageName(), info.getProfile());
         if (app == null) { finish(); return; }
         Layout layout = new Layout(this, p);
-        if (!layout.classic() && !WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
+        if (!WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
             Ui.toast(this, T.t(this, "Widget stack full: remove a widget first"), Toast.LENGTH_LONG);
             finish();
             return;
@@ -162,14 +161,7 @@ public class PinActivity extends Activity {
         if (req == null || !req.isValid()) { abandonWidget(); return; }
         SharedPreferences p = Prefs.of(this);
         Layout layout = new Layout(this, p);
-        Blocks.Result block = null;
-        if (layout.classic()) {
-            android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-            int cw = Math.max(1, m.widthPixels / layout.cols()), ch = Math.max(1, m.heightPixels / layout.rows());
-            block = layout.placeBlock(String.valueOf(pendingWidget), Blocks.spanFor(info.minWidth, cw, layout.cols()),
-                    Blocks.spanFor(info.minHeight, ch, layout.rows()), 0);
-            if (block.pages > 100) { abandonWidget(); return; }
-        } else if (!WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
+        if (!WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
             Ui.toast(this, T.t(this, "Widget stack full: remove a widget first"), Toast.LENGTH_LONG);
             abandonWidget();
             return;
@@ -179,8 +171,7 @@ public class PinActivity extends Activity {
         try {
             if (!req.accept(extras)) { abandonWidget(); return; }
         } catch (RuntimeException expired) { abandonWidget(); return; }
-        if (block != null) layout.savePlacement(block.blocks, block.cells, block.pages);
-        else if (!layout.addStackWidget(String.valueOf(pendingWidget))) { abandonWidget(); return; }
+        if (!layout.addStackWidget(String.valueOf(pendingWidget))) { abandonWidget(); return; }
         pendingWidget = -1;
         Ui.toast(this, T.t(this, "Added"), Toast.LENGTH_SHORT);
         finish();

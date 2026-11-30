@@ -8,28 +8,20 @@ import java.util.Map;
 
 public class SearchTest {
     public static void testDrawerRowsPutsAListFolderUnderItsLetter() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Beta", "Bravo"), Map.of("f1", "B"), false, 4);
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Beta", "Bravo"), Map.of("f1", "B"));
         eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
                 new Search.Row("B", null, List.of()), new Search.Row(null, "f1", List.of()),
                 new Search.Row(null, null, List.of(1)), new Search.Row(null, null, List.of(2))), rows, "list: letter, folder under it, one app per row");
     }
 
     public static void testDrawerRowsKeepsAListFolderWhoseLetterHasNoApps() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "M", "f2", "Y", "f3", "#"), false, 4);
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "M", "f2", "Y", "f3", "#"));
         eq(List.of(new Search.Row("#", null, List.of()), new Search.Row(null, "f3", List.of()),
                 new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
                 new Search.Row("M", null, List.of()), new Search.Row(null, "f1", List.of()),
                 new Search.Row("Y", null, List.of()), new Search.Row(null, "f2", List.of()),
                 new Search.Row("Z", null, List.of()), new Search.Row(null, null, List.of(1))), rows, "an empty letter still shows its folder, in alphabet order");
-        eq(List.of(new Search.Row("Z", null, List.of()), new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Z"), false, 4), "no apps at all");
-    }
-
-    public static void testDrawerRowsWrapsAGridLetterByColumns() {
-        List<String> seven = List.of("A1", "A2", "A3", "A4", "A5", "A6", "A7", "B1");
-        List<Search.Row> rows = Search.drawerRows(seven, Map.of(), true, 5);
-        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0, 1, 2, 3, 4)),
-                new Search.Row(null, null, List.of(5, 6)), new Search.Row("B", null, List.of()), new Search.Row(null, null, List.of(7))), rows,
-                "7 apps on 5 columns: 5 + 2, and the next letter starts a new row");
+        eq(List.of(new Search.Row("Z", null, List.of()), new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Z")), "no apps at all");
     }
 
     public static void testQuickSplitsTheAppFromItsTerms() {

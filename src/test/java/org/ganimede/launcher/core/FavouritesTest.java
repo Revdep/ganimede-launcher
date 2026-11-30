@@ -33,28 +33,6 @@ public class FavouritesTest {
         eq(false, Favourites.showHint(2, true), "something is drawn");
     }
 
-    public static void testMigrationKeyChangesWithEveryInputItReads() {
-        java.util.Map<String, Object> p = new java.util.HashMap<>(java.util.Map.of("fav", "a", "grid", "{}", "dock", "d", "blocks", "[]",
-                "grid_cols", 4, "grid_rows", 5, "grid_pages", 1, "folder:1", "{\"apps\":[\"a\"]}"));
-        String k = Favourites.migrationKey(p);
-        for (String key : List.of("fav", "grid", "dock", "blocks", "grid_cols", "grid_rows", "grid_pages", "folder:1")) {
-            java.util.Map<String, Object> q = new java.util.HashMap<>(p);
-            q.put(key, key.startsWith("grid_") ? 9 : "changed");
-            eq(false, k.equals(Favourites.migrationKey(q)), key + " changes the key");
-        }
-        java.util.Map<String, Object> more = new java.util.HashMap<>(p);
-        more.put("folder:2", "{}");
-        eq(false, k.equals(Favourites.migrationKey(more)), "a new folder changes the key");
-    }
-
-    public static void testMigrationKeyIgnoresOtherPrefsAndOrder() {
-        java.util.Map<String, Object> p = new java.util.LinkedHashMap<>();
-        p.put("fav", "a"); p.put("dock", "d"); p.put("accent", 1);
-        java.util.Map<String, Object> q = new java.util.LinkedHashMap<>();
-        q.put("accent", 2); q.put("dock", "d"); q.put("fav", "a");
-        eq(Favourites.migrationKey(p), Favourites.migrationKey(q), "unrelated prefs do not redo the migration");
-    }
-
     public static void testMoveRowsAreOfferedOnlyOnTheFavouritesList() {
         eq(false, Favourites.canMoveUp(false, 2), "a favourite pressed in the alphabetical list: no Move up");
         eq(false, Favourites.canMoveDown(false, 0, 3), "a favourite pressed in the alphabetical list: no Move down");

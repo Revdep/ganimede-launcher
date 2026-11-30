@@ -88,4 +88,22 @@ public class PreferencesTest {
         org.ganimede.launcher.Expect.yes(java.util.List.of(Preferences.THEME_KEYS).contains(FolderLook.ICON_KEY),
                 "the folders' icon size travels with a theme like the rest of the folder look");
     }
+
+    public static void testTheRemovedClassicHomeLeavesNoSettingBehind() {
+        Map<String, Object> saved = new java.util.HashMap<String, Object>(Map.<String, Object>of("mode", "classic", "grid", "{}", "dock", "a", "blocks", "[]",
+                "grid_cols", 5, "classic_pad_l", 4, "drawer_icon_glyph", "line", "drawer_follow", true, "fav", "a", "icon_size", 56));
+        Map<String, Object> drop = Preferences.classicDiscard(saved);
+        for (String k : new String[]{"mode", "grid", "dock", "blocks", "grid_cols", "classic_pad_l", "drawer_icon_glyph", "drawer_follow"})
+            org.ganimede.launcher.Expect.yes(drop.containsKey(k) && drop.get(k) == null, k + " is removed");
+        org.ganimede.launcher.Expect.yes(!drop.containsKey("fav") && !drop.containsKey("icon_size"), "the List's settings stay");
+        eq(Map.<String, Object>of(), Preferences.classicDiscard(Map.<String, Object>of("fav", "a", "icon_size", 56)), "nothing to remove on a List-only file");
+    }
+
+    public static void testAWidgetPendingForAClassicPageIsForgotten() {
+        Map<String, Object> pending = Map.<String, Object>of("pending_widget", 12, "pending_widget_for", "classic:2");
+        Map<String, Object> drop = Preferences.classicDiscard(pending);
+        org.ganimede.launcher.Expect.yes(drop.containsKey("pending_widget") && drop.containsKey("pending_widget_for"), "no orphan folder is made for it");
+        eq(Map.<String, Object>of(), Preferences.classicDiscard(Map.<String, Object>of("pending_widget", 12, "pending_widget_for", "stack")),
+                "a widget pending for the stack or a folder is kept");
+    }
 }

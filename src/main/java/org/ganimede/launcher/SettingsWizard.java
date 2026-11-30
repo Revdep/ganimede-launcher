@@ -90,10 +90,6 @@ final class SettingsWizard {
                 perms.homeRow(c, "Ganimede opens when you press Home");
                 kit.para(c, kit.ui.tr("You can skip this and allow it later in Settings."), 14, SettingsKit.SUB);
                 break;
-            case W_MODE:
-                hero(page, kit.ui.tr("Choose a style"), kit.ui.tr("List keeps a few favourites and an A–Z list. Classic is a grid of icons with a dock and an app drawer. You can switch any time."));
-                look.modeChooser(kit.card());
-                break;
             case W_CUSTOM:
                 hero(page, kit.ui.tr("Make it yours"), kit.ui.tr("Pick your apps, icons, font, clock and the Ganimede button now, or start with the default setup and change things later."));
                 c = kit.card();
@@ -150,8 +146,6 @@ final class SettingsWizard {
             LinearLayout r = kit.row(c, null, app.label, null, () -> {
                 if (fav.contains(key)) fav.remove(key); else fav.add(key);
                 layout.saveFavourites(fav);
-                // First setup only: a grid laid out by hand stays.
-                if (!kit.prefs().getBoolean("onboarded", false)) kit.prefs().edit().remove("grid").apply();
                 tick(check, fav.contains(key));
                 kit.refresh();
             });

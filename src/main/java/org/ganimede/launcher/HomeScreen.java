@@ -20,11 +20,9 @@ final class HomeScreen {
     final SharedPreferences prefs;
     final Handler handler;
     final Ui ui;
-    final Layout layout;
     final Widgets widgets;
     final Menus menus;
     final MediaRows media;
-    final ClassicHome classic;
     final AppList list;
     final QuickButton fab;
     final DragDrop drag;
@@ -37,20 +35,17 @@ final class HomeScreen {
     AlphabetView alpha;
     GestureDetector gestures;
     Outlook outlook;
-    Drawer drawer;
 
-    HomeScreen(MainActivity activity, SharedPreferences prefs, Handler handler, Ui ui, Layout layout,
-               Widgets widgets, Menus menus, MediaRows media, ClassicHome classic, AppList list,
+    HomeScreen(MainActivity activity, SharedPreferences prefs, Handler handler, Ui ui,
+               Widgets widgets, Menus menus, MediaRows media, AppList list,
                QuickButton fab, DragDrop drag, FrameLayout root) {
         this.activity = activity;
         this.prefs = prefs;
         this.handler = handler;
         this.ui = ui;
-        this.layout = layout;
         this.widgets = widgets;
         this.menus = menus;
         this.media = media;
-        this.classic = classic;
         this.list = list;
         this.fab = fab;
         this.drag = drag;
@@ -76,7 +71,7 @@ final class HomeScreen {
         home.setOrientation(LinearLayout.VERTICAL);
         home.setGravity(Gravity.BOTTOM);
         home.setPaddingRelative(ui.dp(40), 0, ui.dp(72), ui.dp(64)); // start 40dp, end 72dp, bottom 64dp
-        ui.onLongPress(home, v -> { menus.home(null); return true; });
+        ui.onLongPress(home, v -> { menus.home(); return true; });
         GestureDetector homeTaps = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onDoubleTap(MotionEvent e) { activity.quickLock(); return true; }
@@ -116,7 +111,6 @@ final class HomeScreen {
         home.addView(eventLine);
         outlook = new Outlook(ui, handler, weather, eventLine);
         clock.setClockTapListener(ui, outlook);
-        classic.clockClicks(outlook);
         date.setOnClickListener(v -> outlook.onDateTap());
         weather.setOnClickListener(v -> outlook.onWeatherTap());
         eventLine.setOnClickListener(v -> outlook.showAgenda());
@@ -137,7 +131,7 @@ final class HomeScreen {
         // The panel's empty part is the home too: the list fills the panel so a long-press there reaches it
         // (a scroll view itself never reports long-presses).
         favScroll.setFillViewport(true);
-        ui.onLongPress(favBox, v -> { menus.home(null); return true; });
+        ui.onLongPress(favBox, v -> { menus.home(); return true; });
         favScroll.setVerticalScrollBarEnabled(false);
         favScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         favScroll.setFadingEdgeLength(ui.dp(24));
@@ -147,12 +141,6 @@ final class HomeScreen {
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.topMargin = ui.dp(12);
         home.addView(favScroll, flp);
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, 0, 1);
-        home.addView(classic.pager, glp);
-        home.addView(classic.dots, new LinearLayout.LayoutParams(-1, ui.dp(16)));
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
-        dlp.topMargin = ui.dp(12);
-        home.addView(classic.dock, dlp);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         home.getViewTreeObserver().addOnGlobalLayoutListener(activity::fitMoves); // after every layout: keep parts in bounds
 
@@ -171,8 +159,6 @@ final class HomeScreen {
         fp.setMarginEnd(ui.dp(28));
         root.addView(fab.view, fp);
 
-        drawer = new Drawer(ui, layout, root, home, list.pane, list.list, alpha, () -> activity.listMode, list::empty,
-                () -> activity.showList(false), activity::quietHome, activity::baseDispatchTouchEvent);
         gestures = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
             boolean listAtTop; // on touch-down: a downward fling then closes the list instead of scrolling it
 
@@ -185,9 +171,8 @@ final class HomeScreen {
             @Override
             public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
                 if (a == null || Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
-                if (drawer.dragging()) return false; // the classic drawer follows the finger instead
                 if (activity.listMode) { // in the app list: a flick down anywhere (not on the letters) goes home
-                    if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())) activity.closeList();
+                    if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())) activity.showHome();
                     return false;
                 }
                 // A fling that scrolls the favourites is not a "swipe up for search / down for notifications".
@@ -195,7 +180,6 @@ final class HomeScreen {
                 favScroll.getGlobalVisibleRect(r);
                 if (r.contains((int) a.getRawX(), (int) a.getRawY()) && favScroll.canScrollVertically(vy > 0 ? -1 : 1)) return false;
                 if (vy > 0) activity.expandNotifications();
-                else if (layout.classic()) { if (layout.drawerOn()) drawer.slide(true); } // browsing: the keyboard waits for a tap on search
                 else if (prefs.getBoolean("swipe_search", true)) activity.showList(true);
                 return true;
             }

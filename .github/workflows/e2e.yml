@@ -11,8 +11,10 @@ on:
     inputs:
       only: { description: 'ONLY: regex on the section names (empty: all)', default: '' }
       shards: { description: 'how many emulators (auto: one per 300 s of measured sections, at most 18)', default: 'auto' }
+      repeat: { description: 'instrumented tests: runs in a row on the same emulator (determinism proof)', default: '1' }
+      tests: { description: 'instrumented tests: one class (org.ganimede.launcher.FabIconFlow), all, or empty: all unless ONLY is set', default: '' }
 # a dispatch with its own `only` is a different run from the full one on the same ref: only a newer run of the same kind cancels
-concurrency: { group: "e2e-${{ github.ref }}-${{ inputs.only || 'all' }}", cancel-in-progress: true }
+concurrency: { group: "e2e-${{ github.ref }}-${{ inputs.only || 'all' }}-${{ inputs.tests || 'all' }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   plan:
@@ -73,7 +75,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       # release too: apk-size.sh measures it (debug APK icons.bin, release APK). The fixture is built here and fixture_install (e2e/lib.sh) finds it done: a build beside the emulator took adb offline
-      - run: ./gradlew assembleDebug assembleRelease && ./gradlew -Pe2e :fixture:assembleDebug
+      - run: ./gradlew assembleDebug assembleRelease assembleDebugAndroidTest && ./gradlew -Pe2e :fixture:assembleDebug
       - name: APK size (icons.bin < 3 MB, release APK < 4 MB)
         run: e2e/apk-size.sh
       # main's APK, which 20-appicon upgrades from: built here like the fixture, so a shard pays nothing for it
@@ -84,6 +86,7 @@ jobs:
           path: |
             Ganimede-Launcher-debug.apk
             Ganimede-Launcher-release.apk
+            build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             e2e/fixture/build/outputs/apk/debug/fixture-debug.apk
             e2e/legacy/ganimede-main.apk
             e2e/legacy/ganimede-main.commit
@@ -135,8 +138,38 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "e2e-shard-${{ strategy.job-index }}", path: e2e/out/emulator-5554/ }
+  # The instrumented tests (src/androidTest, tools/instrument.sh) on one emulator from the same snapshot, beside the shards.
+  # A dispatch with ONLY (a shell section) runs them only when TESTS asks: a one-section rerun starts no second emulator.
+  instrumented:
+    needs: [plan, build] # plan: the AVD snapshot exists
+    if: github.event_name == 'push' || inputs.only == '' || inputs.only == '.*' || inputs.tests != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: apks }
+      - name: KVM for the runner's user
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { key: avd-35-playstore-pixel9-2, path: "~/.android/avd/*\n~/.android/adb*", fail-on-cache-miss: true }
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}", REPEAT: "${{ inputs.repeat || '1' }}" }
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_9
+          cores: 4
+          ram-size: 3072M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: false # instrument.sh turns them off, and puts them back
+          script: bash tools/instrument.sh emulator-5554 ${CLASS:+-e class "$CLASS"}
   result:
-    needs: shard
+    needs: [shard, instrumented]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -152,12 +185,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: 'e2e-shard-*', path: shards } # not the apks artifact
       - name: Sum of the shards' Result lines
-        env: { SHARDS: "${{ needs.shard.result }}" }
+        env: { SHARDS: "${{ needs.shard.result }}", INSTRUMENTED: "${{ needs.instrumented.result }}" }
         run: |
           rc=0; bash e2e/summary.sh shards > summary.md || rc=$?
           tee -a "$GITHUB_STEP_SUMMARY" < summary.md
-          # red when a shard failed or stopped before its Result line, or a FAIL line is in no Result (a ko outside the count)
-          [ "$SHARDS" = success ] && [ $rc = 0 ]
+          echo "Instrumented tests: $INSTRUMENTED" | tee -a "$GITHUB_STEP_SUMMARY"
+          # red when a shard failed or stopped before its Result line, a FAIL line is in no Result (a ko outside the count),
+          # or the instrumented job failed (skipped only on a one-section rerun)
+          [ "$SHARDS" = success ] && [ $rc = 0 ] && { [ "$INSTRUMENTED" = success ] || [ "$INSTRUMENTED" = skipped ]; }
       # e2e/ci-times from this run: the shards' measured seconds over the checked-in ones (a section not run keeps its own),
       # so PLAN balances on today's times. Refresh after a green full run: gh run download <id> -n ci-times -D e2e, then commit.
       - run: find shards -name times -print0 | xargs -0 -r cat | cat e2e/ci-times - | awk 'NF == 2 { t[$1] = $2 } END { for (n in t) print n, t[n] }' | sort > ci-times

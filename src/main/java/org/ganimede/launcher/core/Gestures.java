@@ -5,19 +5,6 @@ public final class Gestures {
     /** Fixed physical-edge strip reserved for the alphabet gesture. */
     public static final int OPPOSITE_EDGE_STRIP_DP = 32;
 
-    /**
-     * Whether the classic drawer ends open: a flick faster than `flick` decides; otherwise a third of the way is enough
-     * to switch, either way. at: how open it is (0 home .. 1 list); opening: the drag started on the home screen.
-     */
-    public static boolean drawerOpens(float vy, float at, boolean opening, float flick) {
-        return Math.abs(vy) > flick ? vy < 0 : opening ? at > 0.3f : at > 0.7f;
-    }
-
-    /** How long the drawer glides on, at the finger's speed, over the distance left (px). */
-    public static long settleMs(float dist, float speed) {
-        return (long) Math.max(120, Math.min(280, Math.abs(speed) > 1 ? dist / Math.abs(speed) * 1000 : 260));
-    }
-
     /** A bottom sheet pulled down by ty px closes past a quarter of its height or on a quick flick, if the finger lifted. */
     public static boolean sheetCloses(boolean lifted, float ty, float height, float vy, float flick) {
         return lifted && (ty > height / 4f || vy > flick);
@@ -39,18 +26,6 @@ public final class Gestures {
      */
     public static int edgeDrag(float dx, float dy, float slop) {
         return startsDrag(dx, dy, slop) ? 1 : startsDrag(dy, dx * 1.5f, slop) ? 2 : 0;
-    }
-
-    /**
-     * Which way a vertical drag moves the classic drawer: 1 opens it from home (drawer on, not from the alphabet column),
-     * -1 closes it from the top of the list with an empty search, 0 leaves the touch to the screen. slop: already the
-     * drawer's own, doubled.
-     */
-    public static int drawerDrag(float dy, float dx, float slop, boolean inList, boolean drawerOn, boolean inColumn,
-            boolean fromTop, boolean searchEmpty) {
-        if (!startsDrag(dy, dx * 1.5f, slop)) return 0;
-        if (!inList && dy < 0 && drawerOn && !inColumn) return 1;
-        return inList && dy > 0 && fromTop && searchEmpty ? -1 : 0;
     }
 
     /**

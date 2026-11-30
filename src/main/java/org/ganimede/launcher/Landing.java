@@ -43,7 +43,7 @@ final class Landing {
     private final Activity a;
     private final Layout layout;
     private final Handler handler;
-    /** Home icons and favourite rows by entry key, as last drawn. */
+    /** Favourite rows by entry key, as last drawn. */
     private final Map<String, List<View>> icons = new HashMap<>();
     private String openedKey;
     private View openedView;
@@ -81,7 +81,7 @@ final class Landing {
         }
     }
 
-    /** The precise duplicate (page or dock) that started the app. */
+    /** The precise duplicate that started the app. */
     void opened(String entry, View from) {
         openedKey = entry;
         openedView = from;

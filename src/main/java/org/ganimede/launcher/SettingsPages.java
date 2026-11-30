@@ -86,8 +86,7 @@ final class SettingsPages {
         return switch (page) {
             case HOMESCREEN -> {
                 int accent = Choices.index(SettingsLook.accents(), kit.ui.accent); // -1: a colour of its own, no name
-                yield kit.ui.tr(new Layout(kit.activity(), kit.prefs()).classic() ? "Classic" : "List") + " · "
-                        + name(ClockView.NAMES, ClockView.STYLES, kit.prefs().getString("clock_style", "overlap")) + " · "
+                yield name(ClockView.NAMES, ClockView.STYLES, kit.prefs().getString("clock_style", "overlap")) + " · "
                         + name(Fonts.NAMES, Fonts.FAMILIES, kit.prefs().getString("font", "sans-serif"))
                         + (accent < 0 ? "" : " · " + kit.ui.tr(SettingsLook.accentNames()[accent]));
             }
@@ -121,7 +120,7 @@ final class SettingsPages {
             case BACKUP -> kit.ui.tr("Save or restore everything with a file");
             case LANGUAGE -> langName();
             case ABOUT -> kit.ui.f("Version %s · free and open source", version());
-            case HOME, SHORTCUTS, W_LANG, W_HOME, W_MODE, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
+            case HOME, SHORTCUTS, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
         };
     }
 

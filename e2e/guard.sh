@@ -28,7 +28,7 @@ rule() {
   ! grep -qE -- "$1" <<<"$4" || { echo "e2e guard: the rule '$2' flags its own good example: $4" >&2; bad=1; }
   check "$1" "$2"
 }
-rule '(^|[^a-z_])! *(has|hasd|exact|shows|screen)([^a-z_]|$)' 'a bare negation passes on a dump that failed to load: use hasnt/nod/noexact (lib.sh)' \
+rule '(^|[^a-z_])! *(has|hasd|exact|shows|screen)([^a-z_]|$)' 'a bare negation passes on a dump that failed to load: use hasnt/nod (lib.sh)' \
   'valid && ! exact "Colore" && ok' 'hasnt "Colore" && ok'
 rule '&& *\{ *ko' 'braces around ko do not make a negative check safe: use hasnt/nod' \
   'has "Zz" && { ko "x"; return; }' 'has "Zz" || { ko "x"; return; }'

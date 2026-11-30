@@ -1,7 +1,7 @@
 SETTINGS=com.android.settings/com.android.settings.Settings
 
 step "List mode: favourites, positions, reorder"
-seed list
+seed
 expect "Calendar"
 # The limits and the saved stop are core's (FitTest.testStackBoundaries, testSaveBack): here the home applies the offsets.
 read -r lx ly <<<"$(lx Calendar)"; read -r _ day <<<"$(cx "desc:Orologio, tocca per le sveglie")"
@@ -17,14 +17,14 @@ shot 27-list
 
 step "List mode: a 20 dp icon keeps a 48 dp row"
 # Fable c5 M1: the icon alone makes a 46 dp row; the touch target stays 48 dp (the rule itself is proved in core: BricksTest).
-seed list int icon_size 20
+seed int icon_size 20
 expect "Calendar"
 read -r rx1 ry1 rx2 ry2 <<<"$(bounds "desc:Calendar")"
 [ -n "$ry2" ] && [ $((ry2 - ry1)) -ge $(($(dp 48) - 1)) ] && ok "a favourite row at 20 dp icons is $((ry2 - ry1)) px (>= 48 dp)" || ko "a favourite row at 20 dp icons is ${ry2:+$((ry2 - ry1))} px, under 48 dp"
 setp del icon_size
 
 step "List mode: drag a favourite to reorder"
-seed list
+seed
 read -r a1x a1y <<<"$(cx Calendar)"
 favs=$(dump | grep -o 'text="Calendar"\|text="Clock"\|text="Contacts"\|text="Cartella"' | tr '\n' ' ')
 echo "  favourites now: $favs"
@@ -40,7 +40,7 @@ else ko "not enough favourites to reorder"; fi
 shot 28-reordered
 
 step "Long-press menu: Sposta su/giù only on a favourite, never in the alphabetical list"
-seed list
+seed
 open_drawer
 read -r dx dy <<<"$(cx Calendar)"
 hold "$dx" "$dy"
@@ -50,7 +50,7 @@ if expect "Rimuovi dai preferiti"; then   # Calendar is a favourite too: the men
   hasnt "Sposta su" && ok "alphabetical list: no Sposta su" || ko "alphabetical list: the menu offers Sposta su"
 fi
 A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-seed list
+seed
 read -r fx fy <<<"$(cx Calendar)"
 hold "$fx" "$fy"
 if expect "Rimuovi dai preferiti"; then
@@ -62,7 +62,7 @@ if expect "Rimuovi dai preferiti"; then
 fi
 
 step "Smart sort: an app opened from the drawer rises within its letter after coming back"
-seed list boolean smart_sort true
+seed boolean smart_sort true
 cy() { bounds "$1" | awk '{print $2}'; }
 open_drawer; expect "Contacts"
 [ "$(cy Calendar)" -lt "$(cy Contacts)" ] && ok "alphabetical before any use" || ko "Calendar is not above Contacts at the start"
@@ -118,7 +118,7 @@ sgeo=
 # Piramide: the choice → face map (asset, weight, width) is FontsTest. Here only what the phone draws: the user's path in Settings
 # for Sottile and Maiuscoletto (the user's reports: the Roboto axes and the small-caps asset), and Monospaziato set as a pref (the
 # RobotoMono asset, the search text). The label does not draw the time: no wait for the minute, one Default picture.
-seed list
+seed
 fshot def-monospace
 ref="$OUT/font-def-monospace" # the Default home's drawing, taken first like a fresh start: the way back is compared with it
 setp string font monospace
@@ -152,7 +152,7 @@ for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, th
 done
 
 step "Breezy weather broadcast: only its own action is read"
-seed list
+seed
 BW='nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER'
 wx_place() { prefs_read && grep -c 'Zz Prova' <<<"$PREFS_XML"; } # a file not read whole prints nothing: neither 0 nor a count
 stored() { [ "$(wx_place)" -gt 0 ] 2>/dev/null; }

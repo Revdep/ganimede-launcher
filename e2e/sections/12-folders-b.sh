@@ -1,4 +1,5 @@
-# Folders, second half: the pop-up's order (drag, screen reader, menu), another app's update, Choose apps. Starts from its own seeds.
+# Folders, second half: the pop-up's order (screen reader, menu; the drag is src/androidTest FolderReorderFlow), another app's
+# update, Choose apps. Starts from its own seeds.
 order() { pref "folder:ord" | grep -o '\(calendar\|deskclock\|contacts\)[\\/]' | tr -d '\\/' | paste -sd, -; } # the stored order, short names
 card_text() { screen | awk -v RS='class="android.widget.ScrollView"' 'END { printf "%s", $0 }'; } # what follows the card's ScrollView
 in_card() { card_text | grep -q "text=\"$1\""; }
@@ -7,62 +8,11 @@ shown() { # the pop-up's icons in view-tree order (the dump's, TalkBack's), same
     | cut -d'"' -f2 | sed 's/Clock/deskclock/' | tr 'A-Z' 'a-z' | paste -sd, -
 }
 reordered() { [ "$(order)" = "deskclock,contacts,calendar" ]; }
-calendar_up() { A shell dumpsys window | grep mCurrentFocus | grep -q calendar; }
-step "Folders: long-press and drag reorders the icons inside the pop-up, never out of it (082)"
-for variant in classic:1 list:1 classic:2; do # a 2-column pop-up: Calendar and Contacts are on different rows
-  mode=${variant%:*}; cols=${variant#*:}; mode="$mode/$cols col"
-  seed ${variant%:*} string folder:ord '{"name":"Ordine","where":"fav","cols":'$cols',"apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' string fav 'f:ord' del grid
-  tap Ordine; expect "Contacts"
-  [ "$(order)" = "calendar,deskclock,contacts" ] && ok "$mode: starting order stored" || ko "$mode: start order $(order)"
-  read -r ax ay <<<"$(cx Calendar)"; read -r tx ty <<<"$(cx Contacts)"
-  A shell input draganddrop "$ax" "$ay" "$tx" "$ty" 1500
-  wait_until 5 reordered
-  [ "$(order)" = "deskclock,contacts,calendar" ] && ok "$mode: dragging Calendar onto Contacts' place saved the new order" || ko "$mode: order after drag $(order)"
-  has "Contacts" && ok "$mode: the pop-up stays open after the drop" || ko "$mode: the pop-up closed"
-  wait_until 5 settled
-  [ "$(shown)" = "$(order)" ] && ok "$mode: the pop-up's views (TalkBack's reading order) follow the saved order" || ko "$mode: views in the order $(shown), saved $(order)"
-  shot "131-folder-reordered-${variant/:/-}"
-  # the moved icons still answer: in 2 columns Calendar changed row, and a view moved only by translation can't be touched
-  read -r ax ay <<<"$(cx Calendar)"; read -r tx ty <<<"$(cx Clock)"
-  A shell input draganddrop "$ax" "$ay" "$tx" "$ty" 1500
-  order_back() { [ "$(order)" = "calendar,deskclock,contacts" ]; }
-  wait_until 5 order_back && ok "$mode: the moved Calendar answers a long-press: dragged back first" || ko "$mode: the moved Calendar ignored the long-press drag, order $(order)"
-  wait_until 5 settled
-  [ "$(shown)" = "$(order)" ] && ok "$mode: views follow the saved order again" || ko "$mode: views in the order $(shown), saved $(order)"
-  tap Calendar
-  wait_until 10 calendar_up && ok "$mode: a tap on the moved Calendar opens it" || ko "$mode: a tap on the moved Calendar did nothing"
-  A shell input keyevent KEYCODE_HOME; wait_until 10 has Ordine
-  tap Ordine; wait_until 5 has "Contacts"; wait_until 5 settled
-  read -r ax ay <<<"$(cx Clock)"
-  A shell input draganddrop "$ax" "$ay" $((W - 4)) $((H - 4)) 1500
-  wait_until 5 settled # input returns when the finger lifts; the icons then glide for 150 ms
-  [ "$(order | tr , '\n' | sort | paste -sd, -)" = "calendar,contacts,deskclock" ] && ok "$mode: dragged to the screen corner, every app is still in the folder ($(order))" || ko "$mode: apps after drag to the corner: $(order)"
-  has "Contacts" && has "Calendar" && ok "$mode: the icons are still in the open pop-up" || ko "$mode: the pop-up lost its icons"
-  [ "$(pref fav)" = 'f:ord' ] && ok "$mode: nothing dropped on the home" || ko "$mode: fav = $(pref fav)"
-  # a drag cut short (the pop-up closed under the finger) saves nothing and leaves no floating icon behind
-  stored=$(order); read -r ax ay <<<"$(cx Calendar)"; read -r tx ty <<<"$(cx Clock)"
-  A shell input motionevent DOWN "$ax" "$ay"
-  wait_until 5 has "Rimuovi dalla cartella" || ko "$mode: the long-press did not take (no menu): the cancelled drag below proves nothing" # the press is held, as the drag starts
-  A shell "input motionevent MOVE $ax $((ay + $(dp 16))); input motionevent MOVE $tx $ty" # past the touch slop: the menu closes, the drag runs towards Clock
-  A shell input keyevent KEYCODE_BACK; A shell input motionevent UP "$tx" "$ty" # Back cancels it with the finger still down; the lift then drops nothing
-  wait_until 5 hasnt "Calendar"
-  [ "$(order)" = "$stored" ] && ok "$mode: a cancelled drag keeps the stored order ($stored)" || ko "$mode: order after cancel $(order), was $stored"
-  tap Ordine; wait_until 5 has "Calendar"; wait_until 5 settled # the pop-up opens with an animation
-  read -r ax ay <<<"$(cx Calendar)"
-  has "Clock" && has "Contacts" && [ -n "$ax" ] && ok "$mode: the pop-up opens again with all its icons, nothing left floating" || ko "$mode: the reopened pop-up lost an icon"
-  # pressed and released in place: the icon's menu, as on the home, with "Rimuovi dalla cartella"; nothing is taken out
-  still=$(order); hold "$ax" "$ay"
-  wait_until 5 has "Rimuovi dalla cartella" && ok "$mode: long-press in place opens Calendar's menu, with Rimuovi dalla cartella" || ko "$mode: no menu after a long-press in place"
-  [ "$(order)" = "$still" ] && ok "$mode: long-press without moving keeps the order ($still)" || ko "$mode: order after a still long-press $(order), was $still"
-  A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Rimuovi dalla cartella"
-  has "Calendar" && has "Clock" && has "Contacts" && ok "$mode: menu closed, all apps still in the open pop-up" || ko "$mode: the pop-up lost an icon or closed"
-done
-
 step "Folders: a screen reader's Sposta su/giù reorders the icons in the pop-up (FolderDrag actions)"
 fixture_install && ok "fixture installed" || ko "fixture not built or installed (./gradlew -Pe2e :fixture:assembleDebug)"
 defer "A uninstall $FIX >/dev/null 2>&1"
 a11y_on
-seed classic string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' string fav 'f:ord' del grid
+seed string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' string fav 'f:ord'
 tap Ordine; expect "Contacts"; wait_until 5 settled
 a11y list . Calendar
 { A logcat -d -s $A11Y_TAG:I | grep -q 'action label=Sposta giù' && ! A logcat -d -s $A11Y_TAG:I | grep -q 'action label=Sposta su'; } \
@@ -81,7 +31,7 @@ wait_until 5 settled
 a11y_off; A shell input keyevent KEYCODE_BACK
 
 step "Folders: an icon's menu in the pop-up takes it out with Rimuovi dalla cartella, an app or a pinned shortcut (082)"
-seed classic string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta","com.google.android.calendar/com.android.calendar.AllInOneActivity"]}' string fav 'f:sc' del grid
+seed string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta","com.google.android.calendar/com.android.calendar.AllInOneActivity"]}' string fav 'f:sc'
 tap Scorciatoie; expect "Zz Posta"; wait_until 5 settled
 read -r ax ay <<<"$(cx "Zz Posta")"; hold "$ax" "$ay"
 wait_until 5 has "Rimuovi dalla cartella" && ok "the shortcut's menu has Rimuovi dalla cartella" || ko "no Rimuovi dalla cartella in the shortcut's menu"
@@ -135,7 +85,7 @@ update_other() { A logcat -b main -c; A install -r "$FIXAPK" >/dev/null; } # a p
 reloaded() { A logcat -d -b main -s Ganimede:I | grep -q 'apps loaded'; }
 reload_ko() { ko "Ganimede never logged \"apps loaded\" after $1"; }
 popwin() { A shell dumpsys window windows | grep -o "Window{[0-9a-f]* u0 \(Ordine\|[^}]*$PK[^}]*\)}" | sort | paste -sd' ' -; } # its windows
-seed classic string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' string fav 'f:ord' del grid
+seed string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' string fav 'f:ord'
 tap Ordine; expect "Contacts"; wait_until 5 settled
 wins=$(popwin) # (not "before": run.sh counts checks in that name)
 update_other
@@ -165,7 +115,7 @@ A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Contacts"
 A install -r "$FIXAPK" >/dev/null || ko "the fixture app could not be reinstalled" # other sections use it
 
 step "Folders: Choose apps lists the folder's pinned shortcuts; unchecking one takes it out, the order stays (082)"
-seed classic string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta","com.google.android.calendar/com.android.calendar.AllInOneActivity"]}' string fav 'f:sc' del grid
+seed string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta","com.google.android.calendar/com.android.calendar.AllInOneActivity"]}' string fav 'f:sc'
 tap Scorciatoie; expect "Zz Posta"
 tap "✎ Modifica pop-up"; tap "Scegli app"; wait_until 5 has "Zz Posta"
 tap "Zz Posta"; tap "Salva"
@@ -177,7 +127,7 @@ A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Calendar"
 
 
 step "Folders: New folder made from an open pop-up replaces it, never stacks over it (c3 P2-1)"
-seed classic string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock"]}' string fav 'f:ord' del grid
+seed string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock"]}' string fav 'f:ord'
 tap Ordine; expect "Clock"; wait_until 5 settled
 scrolls() { screen | grep -c 'class="android.widget.ScrollView"'; }
 one=$(scrolls)
@@ -192,13 +142,13 @@ A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Clock"
 hasnt "Clock" && ok "Back closes the only pop-up, none is left under it" || ko "an older pop-up was left open under the new one"
 
 step "Folders: a tap on a shortcut closes the pop-up, as a tap on an app does (c3 M2)"
-seed classic string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta"]}' string fav 'f:sc' del grid
+seed string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta"]}' string fav 'f:sc'
 tap Scorciatoie; expect "Zz Posta"; wait_until 5 settled
 tap "Zz Posta"
 wait_until 8 hasnt "Zz Posta" && ok "the pop-up closed on the shortcut's tap" || ko "the pop-up stayed open after tapping the shortcut"
 
 step "Folders: Home closes an open pop-up (c3 M1)"
-seed classic string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock"]}' string fav 'f:ord' del grid
+seed string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock"]}' string fav 'f:ord'
 tap Ordine; expect "Clock"; wait_until 5 settled
 A shell input keyevent KEYCODE_HOME
 wait_until 5 hasnt "Clock" && ok "Home closed the pop-up" || ko "the pop-up stayed open after Home"

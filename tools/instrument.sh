@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# tools/instrument.sh SERIAL [am instrument -e args...]: installs the debug app and its test APK (gradle assembleDebug
+# assembleDebugAndroidTest) on that device and runs the instrumented tests of src/androidTest, animations off.
+# No Gradle on the device's machine, as in CI. Example: tools/instrument.sh emulator-5554 -e class org.ganimede.launcher.FabIconFlow
+# am instrument exits 0 on a failed test too: the exit status here is the result line's.
+# REPEAT=n runs them n times in a row and stops at the first failure (proof of determinism: same device, no retries).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+S=$1; shift
+A() { adb -s "$S" "$@"; }
+A install -r -t -d Ganimede-Launcher-debug.apk >/dev/null # the copy assembleDebug leaves here, as run.sh installs
+A install -r -t -d build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
+# The fixture app (e2e/fixture: an old-style icon and an icon pack, chat notifications, a media session), built by CI's build
+# job or by ./gradlew -Pe2e :fixture:assembleDebug; the notification flows need it. Gone again at the end
+FIXTURE_APK=e2e/fixture/build/outputs/apk/debug/fixture-debug.apk
+[ -f "$FIXTURE_APK" ] || { echo "no $FIXTURE_APK: build it with ./gradlew -Pe2e :fixture:assembleDebug" >&2; exit 1; }
+A install -r "$FIXTURE_APK" >/dev/null
+A shell pm grant org.ganimede.fixture android.permission.POST_NOTIFICATIONS
+# Another launcher is HOME while the tests run: Android never restarts Ganimede behind them (the shell sections take the role back)
+A shell cmd role add-role-holder android.app.role.HOME com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+scales=$(for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings get global $k | tr -d '\r'; done | xargs)
+restore() {
+  local k v; set -- $scales
+  [ ! -f "$FIXTURE_APK" ] || A uninstall org.ganimede.fixture >/dev/null 2>&1 || true
+  for k in window_animation_scale transition_animation_scale animator_duration_scale; do
+    v=$1; shift; if [ "$v" = null ]; then A shell settings delete global $k >/dev/null; else A shell settings put global $k "$v"; fi
+  done
+}
+trap restore EXIT
+trap 'exit 1' INT TERM # a stopped run puts the animations back too
+for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
+for i in $(seq "${REPEAT:-1}"); do
+  A logcat -c
+  out=$(A shell am instrument -w --no-window-animation "$@" org.ganimede.launcher.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r')
+  echo "run $i/${REPEAT:-1}:"; echo "$out"
+  grep -qE '^OK \([1-9][0-9]* tests?\)' <<<"$out" || break
+done
+grep -qE '^OK \([1-9][0-9]* tests?\)' <<<"$out" && exit 0
+# what a crash or a failed wait leaves: the stack traces, and the runner's own lines
+A logcat -d -b crash
+A logcat -d -s TestRunner:* AndroidRuntime:* | tail -200
+A logcat -d -s ActivityTaskManager:I | tail -60 # which activities started, and when
+A logcat -d '*:W' | grep -v TestRunner | tail -150 # the app's and Espresso's warnings (a tap taken as a long press)
+exit 1

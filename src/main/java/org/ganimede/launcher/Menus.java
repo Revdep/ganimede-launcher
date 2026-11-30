@@ -5,7 +5,6 @@ import static org.ganimede.launcher.Sheets.item;
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.FolderOrder;
-import org.ganimede.launcher.core.Grid;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Safe;
 
@@ -17,7 +16,6 @@ import android.os.Build;
 import android.widget.EditText;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -32,13 +30,12 @@ final class Menus {
     private final LauncherApps launcherApps;
     private final Folders folders;
     private final IconPicker icons;
-    private final ClassicHome classic;
     private final Widgets widgets;
     private final Notices notices;
     private final Runnable refresh;
 
     Menus(Ui ui, Sheets sheets, Layout layout, Apps apps, Launcher launcher, LauncherApps launcherApps, Folders folders,
-          IconPicker icons, ClassicHome classic, Widgets widgets, Notices notices, Runnable refresh) {
+          IconPicker icons, Widgets widgets, Notices notices, Runnable refresh) {
         this.ui = ui;
         this.sheets = sheets;
         this.layout = layout;
@@ -47,14 +44,13 @@ final class Menus {
         this.launcherApps = launcherApps;
         this.folders = folders;
         this.icons = icons;
-        this.classic = classic;
         this.widgets = widgets;
         this.notices = notices;
         this.refresh = refresh;
     }
 
     private void saveFavourites(List<String> f) {
-        if (!layout.saveFavourites(f).isEmpty()) ui.toast(ui.tr("The home screen is full"));
+        layout.saveFavourites(f);
         refresh.run();
     }
 
@@ -93,7 +89,6 @@ final class Menus {
         else rows.add(item("close", ui.tr("Remove from favourites"), () -> {
             List<String> f = layout.favourites();
             f.remove(entry);
-            if (layout.classic()) layout.removeFromHome(entry);
             ui.prefs.edit().remove(IconSet.pickedKey(entry)).apply(); // else the 4 MB set stays needed, and in the backup
             saveFavourites(f);
         }));
@@ -115,16 +110,6 @@ final class Menus {
             if (isFav) fav.remove(it.key); else fav.add(it.key);
             saveFavourites(fav);
         }));
-        if (layout.classic()) {
-            String[] slots = layout.dockSlots();
-            boolean docked = Arrays.asList(slots).contains(it.key);
-            rows.add(item("layers", docked ? ui.tr("Remove from dock") : ui.tr("Add to dock"), () -> {
-                String[] now = Grid.dockToggle(slots, it.key);
-                if (now == null) { ui.toast(ui.tr("The dock is full: remove an app first")); return; }
-                layout.saveDock(now);
-                refresh.run();
-            }));
-        }
         rows.add(item("folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key)));
         rows.add(item("edit", ui.tr("Rename"), () -> rename(it)));
         rows.add(item("image", ui.tr("App icon…"), () -> icons.choose(it.key)));
@@ -133,7 +118,6 @@ final class Menus {
             if (!h.remove(it.key)) { h.add(it.key); fav.remove(it.key); }
             ui.prefs.edit().putStringSet("hidden", h).apply();
             layout.saveFavourites(fav);
-            if (!hidden && layout.classic()) layout.removeFromHome(it.key);
             refresh.run();
             ui.toast(ui.f(hidden ? "%s is back in the list." : "%s hidden. Search still finds it.", apps.label(it)));
         }));
@@ -219,42 +203,26 @@ final class Menus {
                 .show();
     }
 
-    /** Long-press on an empty part of the home screen; cell: the classic grid's empty cell pressed ("g:N"), or null. */
-    void home(String cell) {
-        boolean cl = layout.classic();
+    /** Long-press on an empty part of the home screen. */
+    void home() {
         List<Sheets.Row> rows = new ArrayList<>();
-        rows.add(item("check", cl ? ui.tr("Choose home screen apps") : ui.tr("Choose favourites"), this::chooseFavourites));
-        rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null, cell)));
-        if (cl) {
-            rows.add(item("plus", ui.tr("Create page"), classic::createPage));
-            if (layout.pages() > 1 && classic.currentPage() > 0)
-                rows.add(item("close", ui.tr("Delete page"), () -> classic.deletePage(classic.currentPage(), null)));
-            rows.add(item("grid", ui.tr("Arrange pages"), classic::arrangePages));
-            if (!classic.hasBlock("clock")) rows.add(item("clock", ui.tr("Add clock"), classic::addClock));
-        }
-        rows.add(item("widget", ui.tr("Add widget"), () -> widgets.pick(cl ? "classic:" + classic.currentPage() : "stack")));
-        if (!cl) rows.add(item("close", ui.tr("Remove a widget"), widgets::removeDialog));
+        rows.add(item("check", ui.tr("Choose favourites"), this::chooseFavourites));
+        rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null)));
+        rows.add(item("widget", ui.tr("Add widget"), () -> widgets.pick("stack")));
+        rows.add(item("close", ui.tr("Remove a widget"), widgets::removeDialog));
         rows.add(item("bell", ui.tr("Notifications"), () -> notices.show(null)));
         rows.add(item("image", ui.tr("Wallpaper"), () -> ui.open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), ui.tr("Wallpaper")))));
         rows.add(item("gear", ui.tr("Ganimede settings"), ui::settings));
         sheets.show("Ganimede", rows);
     }
 
-    void block(String id) {
-        List<Sheets.Row> rows = new ArrayList<>();
-        rows.add(item("grid", ui.tr("Resize"), () -> classic.resize(id)));
-        rows.add(item("close", ui.tr("Remove"), () -> classic.removeBlock(id)));
-        sheets.show(id.equals("clock") ? ui.tr("Clock") : ui.tr("Widget"), rows);
-    }
-
     /**
-     * Pick favourites on the fly: every app with a check box; ticked ones join the favourites (or the classic home
-     * grid) in list order, while folders, shortcuts and the order of those already there are kept.
+     * Pick favourites on the fly: every app with a check box; ticked ones join the favourites in list order, while
+     * folders, shortcuts and the order of those already there are kept.
      */
     void chooseFavourites() {
         List<Item> all = apps.visible();
         List<String> fav = layout.favourites();
-        boolean cl = layout.classic();
         String[] names = new String[all.size()];
         boolean[] on = new boolean[all.size()];
         for (int i = 0; i < names.length; i++) {
@@ -263,7 +231,7 @@ final class Menus {
             on[i] = fav.contains(k);
         }
         ui.ask()
-                .setTitle(cl ? ui.tr("Choose home screen apps") : ui.tr("Choose favourites"))
+                .setTitle(ui.tr("Choose favourites"))
                 .setMultiChoiceItems(names, on, (d, w, c) -> on[w] = c)
                 .setPositiveButton(ui.tr("Save"), (d, w) -> {
                     List<String> keep = new ArrayList<>();

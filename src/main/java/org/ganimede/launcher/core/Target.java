@@ -34,7 +34,7 @@ public final class Target {
         return "";
     }
 
-    /** Whether the icon just rebuilt at this position of its key's duplicates (page, dock) is the one the window lands on. */
+    /** Whether the icon just rebuilt at this position of its key's duplicates is the one the window lands on. */
     public static boolean isLandingIcon(String entry, int index, String landingKey, int landingIndex) {
         return entry.equals(landingKey) && index == landingIndex;
     }

@@ -3,9 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
-import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.History;
-import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -19,14 +17,13 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * The Customize page: its pills select the whole screen, one home brick, the theme, the clock or the drawer.
+ * The Customize page: its pills select the whole screen, one home brick, the theme or the folders.
  */
 final class SettingsBricks {
     private static final Set<String> KEYS = Preferences.UNDO_KEYS;
@@ -101,32 +98,24 @@ final class SettingsBricks {
     String picked() { return picked; }
 
     void page() {
-        Layout layout = new Layout(kit.activity(), kit.prefs());
-        boolean classic = layout.classic();
         Brick[] all = preview.edit.bricks; // the preview's own, so each knows where it is drawn
-        List<String[]> pills = Bricks.pills(classic, !layout.drawerOn());
-        if (pills.stream().noneMatch(p -> p[0].equals(picked))) picked = Brick.SCREEN; // a pill of the other mode, or gone
+        List<String[]> pills = Bricks.pills();
+        if (pills.stream().noneMatch(p -> p[0].equals(picked))) picked = Brick.SCREEN; // a pill that is gone
         Brick b = Brick.find(all, picked);
-        boolean themes = picked.equals("look"), drawer = picked.equals("drawer"), classicClock = classic && picked.equals("clock");
-        boolean folders = picked.equals("folders");
-        boolean special = themes || folders || drawer || classicClock;
-        preview.showPage(drawer ? 1 : 0);
+        boolean themes = picked.equals("look"), folders = picked.equals("folders");
+        boolean special = themes || folders;
         preview.edit.mode = special ? BrickOverlay.OFF : BrickOverlay.EDIT;
         preview.edit.selected = special ? Brick.SCREEN : picked;
         chips(pills);
         if (themes) { look.themes(); return; }
         if (folders) { look.folders(); return; }
-        if (classicClock) { clockAppearance(); return; }
-        if (drawer) { drawer(layout); return; }
-        if (b == null) { screen(classic); return; }
+        if (b == null) { screen(); return; }
         switch (b.id) {
             case "clock": clock(b); break;
             case "line": line(b); break;
             case "widget": widget(b); break;
             case "apps": apps(b); break;
-            case "alpha": alphabet(b); break;
-            case "grid": grid(b); break;
-            default: dock(b);
+            default: alphabet(b);
         }
     }
 
@@ -217,54 +206,16 @@ final class SettingsBricks {
         kit.para(c, kit.ui.tr("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back."), 14, SettingsKit.SUB);
     }
 
-    private void grid(Brick b) {
-        LinearLayout c = kit.card("Position and size");
-        position(c, b);
-        kit.slider(c, kit.ui.tr("Left edge"), "classic_pad_l", 4, 80, 8);
-        kit.slider(c, kit.ui.tr("Right edge"), "classic_pad_r", 4, 80, 8);
-        kit.slider(c, kit.ui.tr("Top edge"), "classic_pad_t", 4, 200, 16);
-        kit.slider(c, kit.ui.tr("Bottom edge"), "classic_pad_b", 4, 200, 16);
-        c = kit.card("Inside this brick");
-        gridPicker(c);
-        kit.slider(c, kit.ui.tr("Home screen pages"), "grid_pages", 1, 12, 1);
-        kit.slider(c, kit.ui.tr("Icon size"), "grid_icon", Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.defaultSize(true), Bricks.STEP);
-        labels(c);
-        kit.para(c, kit.ui.tr("Grid sizes start from a size that suits your screen. Widgets and the clock occupy cells too; long-press them to move, resize or remove them."), 14, SettingsKit.SUB);
-    }
-
-    private void dock(Brick b) {
-        position(kit.card("Position and size"), b);
-        LinearLayout c = kit.card("Inside this brick");
-        kit.slider(c, kit.ui.tr("Dock icons"), "dock_count", 0, 7, Layout.gridDefaults(kit.activity())[2]);
-        kit.slider(c, kit.ui.tr("Dock background (%, 0 = transparent)"), "dock_alpha", 0, 100, Ui.dockAlpha(kit.prefs()));
-    }
-
-    /** No brick picked: the mode, and what belongs to the whole screen. */
-    private void screen(boolean classic) {
+    /** No brick picked: what belongs to the whole screen. */
+    private void screen() {
         LinearLayout c = kit.card();
-        kit.para(c, kit.ui.tr(classic ? "Your home screen is made of bricks. Icons, widgets and the clock are arranged on the home screen itself; here you set the grid they sit on and the dock: touch one in the preview."
-                : "Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it."), 14, SettingsKit.SUB);
-        if (classic) kit.link(c, "grid", kit.ui.tr("Arrange icons, widgets and the clock"),
-                kit.ui.tr("Right on the home screen: long-press one to move it, resize it or remove it"), this::editOnHome);
-        c = kit.card("Mode");
-        String[] modes = {"list", "classic"};
-        kit.tiles(c, 2, classic ? 1 : 0, kit.tr(new String[]{"List", "Classic"}), null, i -> kit.put("mode", modes[i]));
-        kit.para(c, kit.ui.tr(classic ? "A grid of icons, a dock and an app drawer" : "Favourites and an A–Z list, like a minimalist launcher"), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it."), 14, SettingsKit.SUB);
         c = kit.card("Whole screen");
-        if (classic) outlook(c);
-        else kit.slider(c, kit.ui.tr("Bottom edge: lift everything"), "home_bottom", 4, 420, 64);
+        kit.slider(c, kit.ui.tr("Bottom edge: lift everything"), "home_bottom", 4, 420, 64);
         kit.link(c, "button", kit.ui.tr("Ganimede button"), kit.ui.tr("A round button in the bottom corner with its own pop-up"), () -> kit.open(Page.BUTTON));
-        kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("List: alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
+        kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
         kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);
-        if (classic) {
-            c = kit.card("The app drawer");
-            kit.toggle(c, kit.ui.tr("App drawer"), kit.ui.tr("Off: every app sits on the home pages, from page two in alphabetical order, free to move. Pages: long-press an empty spot."), "drawer", true, kit::render);
-            if (kit.prefs().getBoolean("drawer", true)) {
-                kit.slider(c, kit.ui.tr("App drawer: columns"), "drawer_cols", 3, 7, Layout.gridDefaults(kit.activity())[0]);
-                kit.toggle(c, kit.ui.tr("App names in the app drawer"), null, "drawer_labels", true, kit::render);
-            }
-        }
         c = kit.card("Wallpaper");
         int[] dims = {0, 35, 60, 85};
         String[] names = kit.tr(new String[]{"Off", "Light", "Medium", "Strong"});
@@ -274,12 +225,6 @@ final class SettingsBricks {
         kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim", dims[i]));
-    }
-
-    /** Classic mode's bricks are arranged on the home screen itself: go there, with a reminder of how. */
-    private void editOnHome() {
-        kit.ui.toastLong(kit.ui.tr("Long-press an icon, a widget or the clock, then drag it. Its menu resizes or removes it."));
-        kit.home(0);
     }
 
     // ---- shared controls
@@ -293,34 +238,6 @@ final class SettingsBricks {
     private void labels(LinearLayout c) {
         kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
         kit.slider(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100);
-    }
-
-    private void clockAppearance() {
-        look.clockChoices(kit.card("Clock"));
-        outlook(kit.card("What it shows"));
-    }
-
-    /** Columns × rows of every home page, the app pages too: touch the cell of the size you want. */
-    private void gridPicker(LinearLayout c) {
-        int[] g = Layout.gridDefaults(kit.activity());
-        kit.sub(c, kit.ui.tr("Home grid size"));
-        kit.gridPicker(c, "grid_cols", "grid_rows", g[0], g[1], 3, 7, 3, 8);
-    }
-
-    /** The app pages (drawer off): the preview shows page two; their look follows the home's unless told otherwise. */
-    private void drawer(Layout layout) {
-        kit.toggle(kit.card(), kit.ui.tr("Follow home"), kit.ui.tr("Use the home's icons, app names and font"),
-                "drawer_follow", true, kit::render);
-        gridPicker(kit.card("Grid"));
-        if (layout.drawerFollowsHome()) return;
-        LinearLayout c = kit.card("Icons");
-        look.iconChoices(c, layout::drawerKey);
-        kit.slider(c, kit.ui.tr("Icon size"), layout.drawerKey("grid_icon"), Bricks.ICON_MIN, Bricks.ICON_MAX, kit.prefs().getInt("grid_icon", IconLook.defaultSize(true)), Bricks.STEP);
-        kit.toggle(c, kit.ui.tr("App names in the app drawer"), null, "drawer_labels",
-                !kit.prefs().getBoolean("hide_labels", false), kit::render);
-        kit.slider(c, kit.ui.tr("App name size (%)"), layout.drawerKey("label_scale"), 60, 150,
-                kit.prefs().getInt("label_scale", 100));
-        look.fontChoices(kit.card("Font"), layout.drawerKey("font"));
     }
 
     /**

@@ -57,18 +57,10 @@ final class Ui {
         return p.getInt("accent", Colors.ACCENT);
     }
 
-    /** The dock shelf's colour: white (or black under dark text) at the chosen opacity, 0 = transparent. */
-    static int dockColor(SharedPreferences p, boolean darkText) {
-        return Colors.alpha(darkText ? 0x000000 : 0xFFFFFF, Math.round(dockAlpha(p) * 2.55f));
+    /** Left-hand use mirrors the home (and its preview): alphabet on the left, everything aligned right. */
+    static int handDirection(SharedPreferences p) {
+        return p.getBoolean("left_handed", false) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR;
     }
-
-    /** Left-hand use mirrors the List home (and its preview): alphabet on the left, everything aligned right. Classic never mirrors. */
-    static int handDirection(SharedPreferences p, boolean classic) {
-        return !classic && p.getBoolean("left_handed", false) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR;
-    }
-
-    /** The dock shelf's opacity in percent; before it had a slider it was only on (20) or off. */
-    static int dockAlpha(SharedPreferences p) { return p.getInt("dock_alpha", p.getBoolean("dock_bg", true) ? 20 : 0); }
 
     /** Light text on the wallpaper (the default), which gets a shadow; dark text gets none. */
     boolean light() {

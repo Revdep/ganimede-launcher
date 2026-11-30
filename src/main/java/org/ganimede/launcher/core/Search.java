@@ -227,24 +227,20 @@ public final class Search {
 
     /**
      * The drawer's rows for the names in order: each section letter, the list folders filed under it (folderLetter: id →
-     * letter), then its apps, one per row, or in the classic grid cols to a row.
+     * letter), then its apps, one per row.
      */
-    public static List<Row> drawerRows(List<String> labels, Map<String, String> folderLetter, boolean grid, int cols) {
+    public static List<Row> drawerRows(List<String> labels, Map<String, String> folderLetter) {
         List<Row> rows = new ArrayList<>();
         java.util.SortedSet<String> folderLetters = new java.util.TreeSet<>(folderLetter.values()); // "#" sorts before "A"
         String cur = null;
-        List<Integer> pending = new ArrayList<>();
         for (int i = 0; i < labels.size(); i++) {
             String l = letter(labels.get(i));
             if (!l.equals(cur)) {
-                if (!pending.isEmpty()) { rows.add(new Row(null, null, pending)); pending = new ArrayList<>(); }
                 while (!folderLetters.isEmpty() && folderLetters.first().compareTo(l) < 0) section(rows, folderLetters.first(), folderLetter, folderLetters);
                 section(rows, cur = l, folderLetter, folderLetters);
             }
-            pending.add(i);
-            if (pending.size() == (grid ? cols : 1)) { rows.add(new Row(null, null, pending)); pending = new ArrayList<>(); }
+            rows.add(new Row(null, null, List.of(i)));
         }
-        if (!pending.isEmpty()) rows.add(new Row(null, null, pending));
         while (!folderLetters.isEmpty()) section(rows, folderLetters.first(), folderLetter, folderLetters);
         return rows;
     }

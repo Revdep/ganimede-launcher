@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Backup;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
@@ -16,19 +17,14 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
-import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.os.Process;
 import android.text.format.DateFormat;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -38,7 +34,6 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
 
 /** The look: themes, clock, font, colours, icons and the Ganimede button, with the choosers the wizard and bricks reuse. */
 final class SettingsLook {
@@ -110,9 +105,8 @@ final class SettingsLook {
         c = kit.card("Icons");
         iconChoices(c);
         categoryIcons(c);
-        boolean classic = new Layout(kit.activity(), kit.prefs()).classic();
-        // One slider for the icons of the chosen mode: the preview follows the finger.
-        kit.slider(c, kit.ui.tr("Icon size"), IconLook.sizeKey(classic), Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.defaultSize(classic), Bricks.STEP);
+        // The preview follows the finger.
+        kit.slider(c, kit.ui.tr("Icon size"), IconLook.SIZE_KEY, Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.DEFAULT_SIZE, Bricks.STEP);
         kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
         kit.slider(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100);
 
@@ -121,52 +115,6 @@ final class SettingsLook {
         c = kit.card("Wallpaper");
         kit.row(c, "image", kit.ui.tr("Change wallpaper"), kit.ui.tr("Pick one that suits your theme"),
                 () -> Ui.start(kit.activity(), Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), kit.ui.tr("Wallpaper"))));
-    }
-
-    /** List or classic, as two tappable miniatures of the real home screen. A tap marks its card; the miniatures stay. */
-    void modeChooser(LinearLayout c) {
-        LinearLayout pair = new LinearLayout(kit.activity());
-        pair.setPadding(kit.ui.dp(12), kit.ui.dp(8), kit.ui.dp(12), kit.ui.dp(12));
-        String mode = kit.prefs().getString("mode", "list");
-        String[][] modes = {{"list", "List", "Favourites and an A–Z list, like a minimalist launcher"},
-                {"classic", "Classic", "A grid of icons, a dock and an app drawer"}};
-        TextView[] names = new TextView[modes.length];
-        for (int i = 0; i < modes.length; i++) {
-            String[] m = modes[i];
-            int at = i;
-            LinearLayout cardBox = new LinearLayout(kit.activity());
-            cardBox.setOrientation(LinearLayout.VERTICAL);
-            cardBox.setGravity(Gravity.CENTER_HORIZONTAL);
-            cardBox.setPadding(kit.ui.dp(8), kit.ui.dp(10), kit.ui.dp(8), kit.ui.dp(10));
-            cardBox.addView(new SettingsPreview(kit.activity(), kit.ui.dp(230), m[0]), new LinearLayout.LayoutParams(-2, -2));
-            TextView name = names[i] = kit.text("", 16, Colors.WHITE);
-            name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            name.setPadding(0, kit.ui.dp(8), 0, kit.ui.dp(2));
-            cardBox.addView(name);
-            TextView d = kit.text(kit.ui.tr(m[2]), 13, SettingsKit.SUB);
-            d.setGravity(Gravity.CENTER);
-            cardBox.addView(d);
-            cardBox.setContentDescription(kit.ui.tr(m[1]));
-            markMode(name, m[1], m[0].equals(mode));
-            cardBox.setOnClickListener(v -> {
-                kit.save("mode", m[0]);
-                for (int j = 0; j < modes.length; j++) markMode(names[j], modes[j][1], j == at);
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1); // both cards as tall as the taller
-            lp.setMargins(kit.ui.dp(4), 0, kit.ui.dp(4), 0);
-            pair.addView(cardBox, lp);
-        }
-        c.addView(pair, new LinearLayout.LayoutParams(-1, -2));
-    }
-
-    /** A mode's card as chosen or not: its outline, the ✓ before its name, and its state for TalkBack. */
-    private void markMode(TextView name, String title, boolean on) {
-        View card = (View) name.getParent();
-        GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x33) : 0x14FFFFFF, 20);
-        if (on) g.setStroke(kit.ui.dp(2), kit.ui.accent);
-        card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null));
-        name.setText((on ? "✓ " : "") + kit.ui.tr(title));
-        SettingsKit.selectable(card, on);
     }
 
     // ---- pieces shared by the settings pages and the setup wizard
@@ -178,57 +126,49 @@ final class SettingsLook {
     }
 
     void fontChoices(LinearLayout c) {
-        fontChoices(c, "font");
-    }
-
-    void fontChoices(LinearLayout c, String key) {
         Typeface[] faces = new Typeface[Fonts.FAMILIES.length];
         String[] samples = new String[Fonts.FAMILIES.length];
         for (int i = 0; i < Fonts.FAMILIES.length; i++) {
             faces[i] = Ui.font(kit.activity(), Fonts.FAMILIES[i]);
             samples[i] = "12:30 · Aa Bb Cc 123";
         }
-        String selected = kit.prefs().getString(key, kit.prefs().getString("font", "sans-serif"));
+        String selected = kit.prefs().getString("font", "sans-serif");
         kit.radios(c, kit.tr(Fonts.NAMES), Choices.index(Fonts.FAMILIES, selected), faces, samples,
-                i -> kit.put(key, Fonts.FAMILIES[i]));
+                i -> kit.put("font", Fonts.FAMILIES[i]));
     }
 
+    /** The icon model's four rows. */
     void iconChoices(LinearLayout c) {
-        iconChoices(c, UnaryOperator.identity());
-    }
-
-    /** The icon model's four rows; {@code key} maps a home key to the one saved (the drawer's own on the app pages). */
-    void iconChoices(LinearLayout c, UnaryOperator<String> key) {
         SharedPreferences p = kit.prefs();
-        IconLook l = IconLook.read(k -> p.getString(key.apply(k), p.getString(k, null)));
+        IconLook l = IconLook.read(k -> p.getString(k, null));
         kit.sub(c, kit.ui.tr("Icon style"));
-        iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph", key,
+        iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph",
                 v -> IconLook.of(v, l.container(), l.fill(), l.color()));
         kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow change the stroke only for Arcticons (built-in) icons; the others take the same colour and plate."),
                 13, SettingsKit.SUB);
         EnumSet<IconLook.Row> rows = l.rows(IconSet.PACK.equals(p.getString("icon_pack", "")));
         if (rows.contains(IconLook.Row.PLATE)) {
             kit.sub(c, kit.ui.tr("Plate"));
-            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container", key,
+            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container",
                     v -> IconLook.of(l.glyph(), v, l.fill(), l.color()));
         }
         if (rows.contains(IconLook.Row.FILL)) {
             kit.sub(c, kit.ui.tr("Fill"));
-            iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill", key,
+            iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill",
                     v -> IconLook.of(l.glyph(), l.container(), v, l.color()));
         }
         if (!rows.contains(IconLook.Row.COLOUR)) return; // the apps' own colours: no fill, no colour
         kit.sub(c, kit.ui.tr("Colour"));
-        iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color", key,
+        iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color",
                 v -> IconLook.of(l.glyph(), l.container(), l.fill(), v));
     }
 
     /** One row of tiles, each showing the sample icon with that value; TalkBack hears "group: choice" (rows share names). */
-    private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String homeKey,
-                         UnaryOperator<String> key, java.util.function.Function<String, IconLook> with) {
+    private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String key,
+                         java.util.function.Function<String, IconLook> with) {
         kit.tiles(c, values.length, Choices.index(values, selected), kit.tr(names), described(group, names),
                 i -> samples.sampleIcon(with.apply(values[i]), 44, kit.ui.fg, kit.ui.accent),
-                i -> kit.put(key.apply(homeKey), values[i]));
+                i -> kit.put(key, values[i]));
     }
 
     /** "Category icons" (issue 087): only the built-in set has glyphs to use. */
@@ -442,7 +382,7 @@ final class SettingsLook {
                 if (!o.has(k)) continue;
                 Object v = o.get(k);
                 // A theme comes from other people: only values of the right type and size are taken.
-                if ((v instanceof Boolean || v instanceof Integer || v instanceof String) && SettingsBackup.fits(k, v)) theme.put(k, v);
+                if ((v instanceof Boolean || v instanceof Integer || v instanceof String) && Backup.fits(k, v)) theme.put(k, v);
             }
             theme.putAll(IconLook.migrate(theme));
             List<Object> kv = new ArrayList<>();

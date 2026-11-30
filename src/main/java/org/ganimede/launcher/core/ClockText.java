@@ -2,7 +2,7 @@ package org.ganimede.launcher.core;
 
 import java.util.Locale;
 
-/** What the drawn clock says to a screen reader, where its date goes, and which size applies in which mode. */
+/** What the drawn clock says to a screen reader, where its date goes, and its size. */
 public final class ClockText {
     public enum DateTarget { AGENDA, CALENDAR }
 
@@ -17,9 +17,9 @@ public final class ClockText {
         return agendaOn ? DateTarget.AGENDA : DateTarget.CALENDAR;
     }
 
-    /** The List clock follows list_clock_size (percent); the Classic block is always its own size. */
-    public static float scale(boolean classic, int listSize) {
-        return classic ? 1f : listSize / 100f;
+    /** The clock follows list_clock_size (percent). */
+    public static float scale(int percent) {
+        return percent / 100f;
     }
 
     private ClockText() {}
