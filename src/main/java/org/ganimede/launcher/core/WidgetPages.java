@@ -6,6 +6,8 @@ import java.util.Map;
 
 /** The widget pages stored in {@code stack}; height 0 means the provider's natural height. */
 public final class WidgetPages {
+    public static final String BACKGROUND_KEY = "panel_bg", ALPHA_KEY = "panel_alpha";
+
     public static final class Widget {
         public final String id;
         public final int height;

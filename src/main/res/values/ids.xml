@@ -23,4 +23,7 @@
     <item type="id" name="widget_panel_add" />
     <item type="id" name="widget_panel_settings" />
     <item type="id" name="widget_panel_widget" />
+    <item type="id" name="widget_panel_look" />
+    <item type="id" name="settings_tile" />
+    <item type="id" name="settings_slider" />
 </resources>

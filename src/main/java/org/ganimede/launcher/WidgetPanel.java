@@ -1,8 +1,10 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.WidgetPages;
 
 import android.graphics.Color;
+import android.widget.ScrollView;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -97,6 +99,7 @@ final class WidgetPanel {
             int width = page == 0 ? screenWidth - gap : screenWidth;
             pagesRow.addView(built, new LinearLayout.LayoutParams(width, -1));
         }
+        applyLook();
         carousel.post(() -> carousel.scrollTo(firstOffset, 0));
     }
 
@@ -162,7 +165,7 @@ final class WidgetPanel {
         bar.addView(add, new LinearLayout.LayoutParams(ui.dp(56), -1));
         TextView settings = button("⚙", ui.tr("Settings"));
         settings.setId(R.id.widget_panel_settings);
-        settings.setOnClickListener(v -> { }); // its controls arrive in step 5
+        settings.setOnClickListener(v -> showLook());
         bar.addView(settings, new LinearLayout.LayoutParams(ui.dp(56), -1));
         root.addView(bar, new LinearLayout.LayoutParams(-1, ui.dp(BAR_DP)));
         return root;
@@ -177,9 +180,48 @@ final class WidgetPanel {
         return button;
     }
 
+    private FolderLook look() {
+        return FolderLook.resolve(ui.prefs.getInt(WidgetPages.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
+                ui.prefs.getInt(WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(ui.light())), null,
+                FolderLook.DEFAULT_BACKGROUND, 0, FolderLook.DEFAULT_COLUMNS, ui.systemDark());
+    }
+
+    /** The gear's pop-up: the folders' colour and opacity controls, no columns; every change restyles the open pages. */
+    private void showLook() {
+        Runnable[] draw = new Runnable[1];
+        SettingsKit kit = new SettingsKit(ui.a, ui.prefs, () -> draw[0].run(), page -> {}, () -> {});
+        kit.box.setOrientation(LinearLayout.VERTICAL);
+        draw[0] = () -> {
+            applyLook();
+            kit.box.removeAllViews();
+            LinearLayout card = kit.card();
+            card.setId(R.id.widget_panel_look);
+            FolderControls.add(kit, card, ui.prefs.getInt(WidgetPages.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
+                    ui.prefs.getInt(WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(ui.light())), 0,
+                    v -> kit.put(WidgetPages.BACKGROUND_KEY, v), v -> { kit.save(WidgetPages.ALPHA_KEY, v); applyLook(); }, null);
+        };
+        draw[0].run();
+        ScrollView scroll = new ScrollView(ui.a);
+        scroll.addView(kit.box);
+        ui.ask().setTitle(ui.tr("Settings")).setView(scroll).setNegativeButton(ui.tr("Close"), null).show();
+    }
+
+    private void applyLook() {
+        if (pagesRow == null) return;
+        FolderLook look = look();
+        for (int i = 1; i < pagesRow.getChildCount(); i++) {
+            View page = pagesRow.getChildAt(i);
+            page.setBackground(pageBackground(i == 1));
+            for (int id : new int[]{R.id.widget_panel_title, R.id.widget_panel_add, R.id.widget_panel_settings}) {
+                TextView text = page.findViewById(id);
+                if (text != null) text.setTextColor(look.text());
+            }
+        }
+    }
+
     private GradientDrawable pageBackground(boolean rounded) {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(ui.pal().card);
+        background.setColor(look().color());
         if (rounded) {
             float r = ui.dp(28);
             background.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r});

@@ -80,6 +80,17 @@ public class BackupTest {
                 "a folder has from one to five columns");
     }
 
+    public static void testWidgetPanelLookTravelsWithTheBackupInItsRanges() {
+        eq("i", Backup.typeOf("panel_bg"), "the panel's background colour");
+        eq("i", Backup.typeOf("panel_alpha"), "the panel's background opacity");
+        yes(Backup.fits("panel_bg", 0) && Backup.fits("panel_bg", 0xFFE01010) && !Backup.fits("panel_bg", "red"),
+                "automatic and explicit panel colours are integers");
+        yes(Backup.fits("panel_alpha", 0) && Backup.fits("panel_alpha", 100)
+                && !Backup.fits("panel_alpha", -1) && !Backup.fits("panel_alpha", 101),
+                "panel opacity is from zero to one hundred percent");
+        yes(Backup.restorable("panel_bg") && Backup.travels("panel_alpha"), "both come back from a file");
+    }
+
     public static void testLaunchCountsStayOnThePhone() {
         yes(!Backup.travels("use:com.a/.Main") && !Backup.restorable("use:com.a/.Main"), "how often each app is opened never leaves the phone");
         yes(Backup.kept(java.util.Map.of("use:com.a/.Main", 7)).get("use:com.a/.Main").equals(7), "a restore keeps this phone's own counts");
