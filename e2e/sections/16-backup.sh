@@ -1,6 +1,6 @@
 emu_only "backup: uninstalls the launcher and turns the screen" || return 0
 # Backup & restore through the system file picker (DocumentsUI): the file is written to Downloads, restoring it brings a
-# changed setting back, this phone's own state (stack, wx) survives, and a file that is not a backup changes nothing.
+# changed setting back, this phone's own state (panel pages, wx) survives, and a file that is not a backup changes nothing.
 BK=/sdcard/Download/ganimede-backup.json
 BAD=/sdcard/Download/ganimede-bad.json
 backup_page() { # home screen → Settings → Backup & restore
@@ -19,11 +19,12 @@ restore_file() { # restore_file name: Settings → Restore → pick the file →
   tap "Ripristina"
 }
 WX='{}' # no & or quotes: seed pastes the value through sed into the XML
+STACK='101:180|102'
 FOLDER_X='{"name":"F","where":"fav","apps":[],"widgets":[7],"bg":-2093040,"alpha":73,"cols":4}' # widget ids stay local; look travels
 gap_back() { [ "$(pref fav_gap)" = 12 ]; }
 filed() { A shell "test -s $BK"; }
 export_backup() { # the phone's state, then the Save picker writes the file to Downloads
-  seed int fav_gap 12 string stack "101,102" string wx "$WX" string folder:x "$FOLDER_X"
+  seed int fav_gap 12 string stack "$STACK" string wx "$WX" string folder:x "$FOLDER_X"
   state_unchanged && ok "precondition: stack and wx are on the phone" || ko "precondition: stack='$(pref stack)' wx='$(pref wx)'"
   A shell rm -f "$BK" "$BAD"
   backup_page
@@ -36,14 +37,14 @@ export_backup() { # the phone's state, then the Save picker writes the file to D
 }
 need_backup() { filed || export_backup; } # the steps that restore a file start from it, whichever step ran before
 state_unchanged() { # this phone's own state is still what seed put there
-  [ "$(pref stack)" = "101,102" ] && [ "$(pref wx)" = "$WX" ]
+  [ "$(pref stack)" = "$STACK" ] && [ "$(pref wx)" = "$WX" ]
 }
 
 step "Backup: export writes a file to Downloads"
 export_backup
 json=$(A shell cat $BK)
 echo "$json" | grep -q '"app": "ganimede-launcher"' && ok "the file says it is a Ganimede backup" || ko "no app marker in the file"
-# stack/wx staying off the file and folders travelling: BackupTest.testListWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced
+# stack/wx staying off the file and folders travelling: BackupTest.testPanelWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced
 echo "$json" | tr -d ' \n' | grep -q '"fav_gap":{"t":"i","v":12}' && ok "the file holds fav_gap = 12" || ko "fav_gap missing from the file"
 [[ $json == *'\"bg\":-2093040'* && $json == *'\"alpha\":73'* && $json == *'\"cols\":4'* ]] \
   && ok "the file holds the folder's exact bg, alpha and cols overrides" || ko "folder look missing from the file"
@@ -51,7 +52,7 @@ echo "$json" | grep -q 'widgets' && ko "this phone's folder widget ids leaked in
 
 step "Backup: restore brings the changed setting back, keeps this phone's state"
 need_backup
-seed int fav_gap 20 string stack "101,102" string wx "$WX" string folder:x '{"name":"Changed","where":"fav","apps":[],"bg":-7686920,"alpha":12,"cols":2}'
+seed int fav_gap 20 string stack "$STACK" string wx "$WX" string folder:x '{"name":"Changed","where":"fav","apps":[],"bg":-7686920,"alpha":12,"cols":2}'
 [ "$(pref fav_gap)" = 20 ] && ok "changed fav_gap to 20" || ko "fav_gap = $(pref fav_gap)"
 changed_folder_look() { local f; f=$(pref folder:x | sed 's/&quot;/"/g'); [[ $f == *'"bg":-7686920'* && $f == *'"alpha":12'* && $f == *'"cols":2'* ]]; }
 changed_folder_look && ok "changed all three folder look values before restore" || ko "changed folder:x = $(pref folder:x)"
