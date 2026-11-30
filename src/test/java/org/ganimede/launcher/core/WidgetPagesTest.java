@@ -54,6 +54,22 @@ public class WidgetPagesTest {
         eq(false, pages.stream().anyMatch(List::isEmpty), "no empty page is left behind");
     }
 
+    public static void testAddKeepsANaturalHeightWidgetOnTheRequestedPageWhenItFits() {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.add(WidgetPages.parse("1|3"), 0, "2",
+                Map.of("1", 60, "2", 40, "3", 30), 100);
+        eq("1,2|3", WidgetPages.serialize(pages), "the exact remaining capacity belongs to the requested page");
+        eq(0, pages.get(0).get(1).height, "a newly added widget always keeps its natural height");
+    }
+
+    public static void testAddSavesANewPageImmediatelyAfterTheRequestedOneWhenItDoesNotFit() {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.add(WidgetPages.parse("1:80,2|3"), 0, "4",
+                Map.of("1", 10, "2", 20, "3", 30, "4", 30), 100);
+        eq("1:80,2|4|3", WidgetPages.serialize(pages),
+                "the chosen height counts and the later saved page moves after the new one");
+        eq("5|6", WidgetPages.serialize(WidgetPages.add(WidgetPages.parse("5"), 9, "6",
+                Map.of("5", 20, "6", 500), 100)), "a missing target still becomes the last page");
+    }
+
     public static void testSpillNeverCutsWidgetsAndAnOversizedOneStaysAlone() {
         List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1,2,3|4");
         Map<String, Integer> heights = Map.of("1", 80, "2", 130, "3", 70, "4", 500);
