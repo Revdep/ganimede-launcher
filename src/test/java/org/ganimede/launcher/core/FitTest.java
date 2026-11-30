@@ -46,4 +46,18 @@ public class FitTest {
         eq(36, s[1], "pinned part on the bottom limit stays there");
         eq(0, s[0], "its neighbour is not pushed");
     }
+
+    public static void testSaveBack() {
+        eq(null, Fit.saveBack(100, 100, 3f), "no limit hit: nothing to save");
+        eq(null, Fit.saveBack(103, 100, 3f), "off by exactly 1 dp: nothing to save");
+        eq(null, Fit.saveBack(97, 100, 3f), "off by exactly 1 dp the other way: nothing to save");
+        eq(Integer.valueOf(-2), Fit.saveBack(-6, 0, 3f), "limited by 2 dp: the real offset in dp");
+        eq(Integer.valueOf(12), Fit.saveBack(36, 90, 3f), "limited far: the real offset in dp, rounded");
+        eq(Integer.valueOf(1), Fit.saveBack(4, 12, 3f), "rounded to the nearest dp");
+    }
+
+    public static void testListOrder() {
+        eq(new String[]{"list_widget_y", "list_clock_y", "list_line_y", "list_apps_y"}, Fit.listOrder(false), "widget above the clock");
+        eq(new String[]{"list_clock_y", "list_line_y", "list_widget_y", "list_apps_y"}, Fit.listOrder(true), "widget below the line");
+    }
 }

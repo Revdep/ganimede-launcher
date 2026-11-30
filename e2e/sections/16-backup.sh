@@ -3,7 +3,6 @@ emu_only "backup: uninstalls the launcher and turns the screen" || return 0
 # changed setting back, this phone's own state (stack, wx) survives, and a file that is not a backup changes nothing.
 BK=/sdcard/Download/ganimede-backup.json
 BAD=/sdcard/Download/ganimede-bad.json
-OLD=/sdcard/Download/ganimede-old-backup.json
 backup_page() { # home screen → Settings → Backup & restore
   A shell input keyevent KEYCODE_HOME; wait_until 5 focus
   home_menu; tap "Impostazioni Ganimede" # not pg_settings: Settings may come back on a sub-page
@@ -39,9 +38,8 @@ wait_until 10 filed && ok "ganimede-backup.json exists in Downloads" || ko "no $
 wait_until 5 has "Backup e ripristino" || ko "did not return to the backup page"
 json=$(A shell cat $BK)
 echo "$json" | grep -q '"app": "ganimede-launcher"' && ok "the file says it is a Ganimede backup" || ko "no app marker in the file"
+# stack/wx staying off the file and folders travelling: BackupTest.testListWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced
 echo "$json" | tr -d ' \n' | grep -q '"fav_gap":{"t":"i","v":12}' && ok "the file holds fav_gap = 12" || ko "fav_gap missing from the file"
-echo "$json" | grep -q '"stack"\|"wx"' && ko "this phone's stack/wx leaked into the file" || ok "stack and wx are not in the file"
-echo "$json" | grep -q '"folder:x"' && ok "the folder is in the file" || ko "folder:x missing from the file"
 [[ $json == *'\"bg\":-2093040'* && $json == *'\"alpha\":73'* && $json == *'\"cols\":4'* ]] \
   && ok "the file holds the folder's exact bg, alpha and cols overrides" || ko "folder look missing from the file"
 echo "$json" | grep -q 'widgets' && ko "this phone's folder widget ids leaked into the file" || ok "folder widget ids are not in the file"
@@ -61,27 +59,11 @@ wait_until 10 restored_folder_look && ok "restore returns the folder's exact bg,
 state_unchanged && ok "stack and wx survived the restore" || ko "after restore: stack='$(pref stack)' wx='$(pref wx)'"
 [ "$(A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'name="onboarded" value="true"')" = 1 ] && ok "still onboarded" || ko "onboarded lost"
 
-step "Backup: old clock-only positions migrate to the independent line"
-backup_with() { # backup_with key=value...: the exported backup, without line keys, plus these integer settings
-  A shell cat $BK | python3 -I -c 'import json, sys
-d = json.load(sys.stdin); v = d["values"]
-for k in ("line_offset", "list_line_y"): v.pop(k, None)
-for a in sys.argv[1:]: k, n = a.split("="); v[k] = {"t": "i", "v": int(n)}
-print(json.dumps(d))' "$@"
-}
-backup_with clock_offset=76 list_clock_y=-28 > "$OUT/old-backup.json" # as written before the line had its own position
-A push "$OUT/old-backup.json" "$OLD" >/dev/null
-restore_file ganimede-old-backup.json
-old_positions() { [ "$(pref clock_offset)" = 76 ] && [ "$(pref line_offset)" = 76 ] && [ "$(pref list_clock_y)" = -28 ] && [ "$(pref list_line_y)" = -28 ]; }
-wait_until 10 old_positions && ok "old backup copied both clock axes to the line" \
-  || ko "old restore: clock_offset=$(pref clock_offset), line_offset=$(pref line_offset), list_clock_y=$(pref list_clock_y), list_line_y=$(pref list_line_y)"
-
-# a line already stored on its own is kept: PreferencesTest.testLineMigrationNeverOverwritesItsOwnPosition (same restore path)
-A shell rm -f "$OLD"
-
+# an old clock-only file gives the line its position after a restore: BackupTest.testAnOldClockOnlyFileGetsItsLineAfterTheRestore
 step "Backup: a file that is not a backup is refused and changes nothing"
 setp int fav_gap 20
-for bad in '{broken' '{"app":"other","version":1,"values":{"fav_gap":{"t":"i","v":12}}}'; do
+# another app's file, a newer version: BackupTest.testOnlyOurFileOfVersionOneOrOlderIsAccepted
+for bad in '{broken'; do
   printf '%s' "$bad" > "$OUT/bad.json"; A push "$OUT/bad.json" $BAD >/dev/null
   restore_file ganimede-bad.json
   # the refusal is a Toast: uiautomator does not dump toasts, so the proof is: dialog confirmed and gone, settings page back, prefs unchanged
@@ -91,7 +73,7 @@ for bad in '{broken' '{"app":"other","version":1,"values":{"fav_gap":{"t":"i","v
 done
 A shell rm -f $BAD
 
-step "Backup: one malformed folder:* pref on this phone must not block a restore (suspected bug)"
+step "Backup: one malformed folder:* pref on this phone must not block a restore (the JSON parse is org.json, so not core; the skip is BackupTest.testABrokenFolderDoesNotStopTheOthersWidgetsBeingFreed)"
 setp string folder:bad '{broken' int fav_gap 20
 restore_file ganimede-backup.json
 back2() { [ "$(pref fav_gap)" = 12 ]; }

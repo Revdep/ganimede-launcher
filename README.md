@@ -50,6 +50,13 @@ Serve l'SDK Android (compileSdk 35) e Java 17:
 I test del nucleo (`coreTest`) girano prima di ogni build. Gli APK finiscono nella cartella principale; senza
 `keystore.properties` la release è firmata con la chiave di debug.
 
+## Caratteri integrati
+
+`src/main/assets/fonts` contiene Roboto (variabile, pesi e larghezza), Roboto Mono e Carrois Gothic SC, copiati senza
+modifiche da [google/fonts](https://github.com/google/fonts) (licenza SIL Open Font License 1.1, vedi
+[LICENSE-FONTS](LICENSE-FONTS)): Leggero, Sottile, Medio, Condensato, Monospaziato e Maiuscoletto disegnano con
+questi, così cambiano anche sui telefoni con un carattere di sistema sostituito dal produttore o da un tema.
+
 ## Icone integrate
 
 `src/main/assets/icons.bin` contiene le icone di [Arcticons](https://github.com/Arcticons-Team/Arcticons)

@@ -41,14 +41,14 @@ final class DragDrop {
     private final Launcher launcher;
     private final Notices notices;
     private final Handler handler;
-    private final Consumer<String> menu;
+    private final Consumer<String> menu, favouriteMenu;
     private final BiConsumer<String, Drag> dropOnGrid;
     private final Runnable refresh;
     /** The bar at the top while dragging: Remove and Uninstall targets. */
     final LinearLayout bar;
 
     DragDrop(Ui ui, Sheets sheets, Layout layout, Apps apps, Launcher launcher, Notices notices, Handler handler,
-             Consumer<String> menu, BiConsumer<String, Drag> dropOnGrid, Runnable refresh) {
+             Consumer<String> menu, Consumer<String> favouriteMenu, BiConsumer<String, Drag> dropOnGrid, Runnable refresh) {
         this.ui = ui;
         this.sheets = sheets;
         this.layout = layout;
@@ -57,6 +57,7 @@ final class DragDrop {
         this.notices = notices;
         this.handler = handler;
         this.menu = menu;
+        this.favouriteMenu = favouriteMenu;
         this.dropOnGrid = dropOnGrid;
         this.refresh = refresh;
         bar = buildBar();
@@ -223,7 +224,7 @@ final class DragDrop {
     void favourite(View row, String entry, int index) {
         String where = "fav:" + index;
         row.setTag(where);
-        boolean[] armed = arm(row, () -> menu.accept(entry));
+        boolean[] armed = arm(row, () -> favouriteMenu.accept(entry));
         // Slide a favourite sideways for its notifications (folders and shortcuts have none).
         Item app = entry.startsWith("f:") || entry.startsWith("s:") ? null : apps.find(entry);
         View.OnTouchListener swipe = app == null ? null : notices.swipeOpens(app.notifGroup);

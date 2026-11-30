@@ -108,4 +108,31 @@ public class GesturesTest {
         yes(Gestures.pickedUp(0, -8, 8), "8 px up, the slop itself: the menu closes, the drag starts");
         yes(Gestures.pickedUp(6, 6, 8), "8.5 px diagonally counts, any direction");
     }
+
+    public static void testEdgeDragLetsTheRowKeepASidewaysSwipeAndTakesAVerticalOne() {
+        eq(0, Gestures.edgeDrag(0, 10, 16), "within slop: undecided");
+        eq(1, Gestures.edgeDrag(30, 5, 16), "clearly sideways: the row keeps it");
+        eq(2, Gestures.edgeDrag(0, 30, 16), "vertical: the alphabet takes it");
+        eq(2, Gestures.edgeDrag(20, 40, 16), "a bit slanted but vertical enough");
+        eq(0, Gestures.edgeDrag(25, 30, 16), "a diagonal stays undecided (1.5x on the cross axis)");
+    }
+
+    public static void testDrawerDragOpensOnlyWhereTheDrawerIsOn() {
+        eq(0, Gestures.drawerDrag(-60, 0, 32, false, false, false, false, true), "drawer off: swipe up opens nothing");
+        eq(1, Gestures.drawerDrag(-60, 0, 32, false, true, false, false, true), "home, drawer on: up opens it");
+        eq(0, Gestures.drawerDrag(-60, 0, 32, false, true, true, false, true), "started in the alphabet column: no");
+        eq(0, Gestures.drawerDrag(60, 0, 32, false, true, false, false, true), "home: down does nothing");
+    }
+
+    public static void testDrawerDragClosesOnlyFromTheTopOfAnEmptySearch() {
+        eq(-1, Gestures.drawerDrag(60, 0, 32, true, true, false, true, true), "list at the top, down: closes");
+        eq(0, Gestures.drawerDrag(60, 0, 32, true, true, false, false, true), "list scrolled: the list scrolls");
+        eq(0, Gestures.drawerDrag(60, 0, 32, true, true, false, true, false), "search typed: no close");
+        eq(0, Gestures.drawerDrag(-60, 0, 32, true, true, false, true, true), "list: up scrolls");
+    }
+
+    public static void testDrawerDragIgnoresADiagonal() {
+        eq(0, Gestures.drawerDrag(-40, 30, 32, false, true, false, false, true), "diagonal: not a drawer drag");
+        eq(0, Gestures.drawerDrag(-20, 0, 32, false, true, false, false, true), "within slop");
+    }
 }

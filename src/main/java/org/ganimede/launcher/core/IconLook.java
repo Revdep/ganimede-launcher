@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -109,6 +110,21 @@ public record IconLook(String glyph, String container, String fill, String color
         return builtinSet || !glyph.equals("original");
     }
 
+    /** The rows of the Icons card (issue 087 added Category). */
+    public enum Row { PLATE, FILL, COLOUR, CATEGORY }
+
+    /** Which rows the Icons card shows: Dots take no plate; fill and colour only where a glyph is drawn; category only over the built-in set. */
+    public EnumSet<Row> rows(boolean builtinSet) {
+        EnumSet<Row> rows = EnumSet.noneOf(Row.class);
+        if (!glyph.equals("dot")) rows.add(Row.PLATE);
+        if (tinted(builtinSet)) {
+            if (plated()) rows.add(Row.FILL);
+            rows.add(Row.COLOUR);
+        }
+        if (builtinSet) rows.add(Row.CATEGORY);
+        return rows;
+    }
+
     /** Inside a folder tile (the tile is the plate): the page's glyph and colour, no plate of its own; Dots draws as Line. */
     public IconLook inFolder() {
         return new IconLook(glyph.equals("dot") ? "line" : glyph, "none", fill, color);
@@ -145,4 +161,9 @@ public record IconLook(String glyph, String container, String fill, String color
     private static String pick(String[] values, String v) {
         return Arrays.asList(values).contains(v) ? v : values[0];
     }
+
+    /** The general icon size setting of a mode, the one Look's "Icon size" sets: the grid's in Classic, the favourites' in List. */
+    public static String sizeKey(boolean classic) { return classic ? "grid_icon" : "icon_size"; }
+
+    public static int defaultSize(boolean classic) { return classic ? 48 : 56; }
 }

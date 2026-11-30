@@ -1,6 +1,8 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.Search;
 import org.ganimede.launcher.core.Summary;
 import org.ganimede.launcher.core.Wx;
@@ -36,11 +38,12 @@ import java.util.function.Consumer;
 
 /** The settings home, and the pages that only list switches and choices: weather, search, wellbeing, backup and the like. */
 final class SettingsPages {
-    private static final int REQ_SAVE = 21, REQ_LOAD = 22, REQ_ICON = 25;
+    private static final int REQ_SAVE = 21, REQ_LOAD = 22, REQ_ICON = 25, REQ_SAVE_ASK = 26; // REQ_SAVE_ASK: a backup a question waits for
     private final SettingsKit kit;
     private final SettingsPerms perms;
     private final Runnable restart;
     private final Runnable restored; // what a successful restore does on the page showing now
+    private final Runnable askAgain; // what follows a backup a question waits for (backupThenAsk), saved or not
     private final SettingsBackup backup;
     private Uri confirming; // the file the open "Restore backup?" asks about
     private FileJob job; // the backup, restore or icon import this page shows the end of, while it runs
@@ -48,11 +51,12 @@ final class SettingsPages {
     private EditText formName, formLink;
 
     /** restart: runs the setup wizard again, from its first step. */
-    SettingsPages(SettingsKit kit, SettingsPerms perms, Runnable restart, Runnable restored) {
+    SettingsPages(SettingsKit kit, SettingsPerms perms, Runnable restart, Runnable restored, Runnable askAgain) {
         this.kit = kit;
         this.perms = perms;
         this.restart = restart;
         this.restored = restored;
+        this.askAgain = askAgain;
         backup = new SettingsBackup(kit.activity(), kit.prefs());
     }
 
@@ -80,10 +84,10 @@ final class SettingsPages {
     private String summary(Page page) {
         return switch (page) {
             case HOMESCREEN -> {
-                int accent = SettingsKit.indexOf(SettingsLook.accents(), kit.ui.accent); // -1: a colour of its own, no name
+                int accent = Choices.index(SettingsLook.accents(), kit.ui.accent); // -1: a colour of its own, no name
                 yield kit.ui.tr(new Layout(kit.activity(), kit.prefs()).classic() ? "Classic" : "List") + " · "
                         + name(ClockView.NAMES, ClockView.STYLES, kit.prefs().getString("clock_style", "overlap")) + " · "
-                        + name(SettingsLook.fontNames(), SettingsLook.fonts(), kit.prefs().getString("font", "sans-serif"))
+                        + name(Fonts.NAMES, Fonts.FAMILIES, kit.prefs().getString("font", "sans-serif"))
                         + (accent < 0 ? "" : " · " + kit.ui.tr(SettingsLook.accentNames()[accent]));
             }
             case BUTTON -> !kit.prefs().getBoolean("fab", false) ? kit.ui.tr("Off")
@@ -142,9 +146,18 @@ final class SettingsPages {
         LinearLayout c = kit.card();
         kit.para(c, kit.ui.tr("Saves favourites, pop-ups, names, hidden apps and every setting to a file you choose. Widgets and pinned shortcuts have to be added again after a restore. Keep the file private: it lists your apps."), 15, SettingsKit.SUB);
         c = kit.card();
-        kit.row(c, "backup", kit.ui.tr("Create backup"), kit.ui.tr("Choose where to save the file"), () -> pick(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "ganimede-backup.json"), REQ_SAVE));
+        kit.row(c, "backup", kit.ui.tr("Create backup"), kit.ui.tr("Choose where to save the file"), () -> pick(backupFile(), REQ_SAVE));
         restoreRow(c);
+    }
+
+    private static Intent backupFile() {
+        return new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                .putExtra(Intent.EXTRA_TITLE, "ganimede-backup.json");
+    }
+
+    /** A backup asked for by a question (the icon pack's, issue 095), which asks again when it ends, saved or not. */
+    void backupThenAsk() {
+        if (!pick(backupFile(), REQ_SAVE_ASK)) askAgain.run();
     }
 
     /** The one way in to a restore, on the Backup page and on the wizard's first step. */
@@ -158,13 +171,17 @@ final class SettingsPages {
         pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_ICON);
     }
 
-    /** The file chosen for a backup (REQ_SAVE), a restore (REQ_LOAD) or the button's icon (REQ_ICON). */
+    /** The file chosen for a backup (REQ_SAVE, REQ_SAVE_ASK), a restore (REQ_LOAD) or the button's icon (REQ_ICON). */
     void fileResult(int req, int res, Intent data) {
-        if (res != Activity.RESULT_OK || data == null || data.getData() == null) return;
+        if (res != Activity.RESULT_OK || data == null || data.getData() == null) {
+            if (req == REQ_SAVE_ASK) askAgain.run(); // no file chosen: the question comes back
+            return;
+        }
         Uri u = data.getData();
         SettingsBackup b = backup; // the work holds this and the application's context, never the screen
-        if (req == REQ_SAVE) {
-            fileJob(() -> { b.save(u); return null; }, "Backup created", "Could not write the backup", null);
+        if (req == REQ_SAVE || req == REQ_SAVE_ASK) {
+            fileJob(() -> { b.save(u); return null; }, "Backup created", "Could not write the backup",
+                    req == REQ_SAVE_ASK ? p -> p.askAgain.run() : null, true);
         } else if (req == REQ_LOAD) {
             confirmRestore(u);
         } else if (req == REQ_ICON) {
@@ -227,8 +244,13 @@ final class SettingsPages {
 
     /** File work off the main thread (a storage provider can take seconds), then one message on how it went. */
     private void fileJob(java.util.concurrent.Callable<?> work, String ok, String failed, Consumer<SettingsPages> after) {
+        fileJob(work, ok, failed, after, false);
+    }
+
+    /** always: after runs when the work fails too. */
+    private void fileJob(java.util.concurrent.Callable<?> work, String ok, String failed, Consumer<SettingsPages> after, boolean always) {
         job = new FileJob(kit.activity(), this);
-        job.start(work, ok, failed, after);
+        job.start(work, ok, failed, after, always);
     }
 
     private void ended(Consumer<SettingsPages> after) {
@@ -250,7 +272,7 @@ final class SettingsPages {
             this.owner = owner;
         }
 
-        void start(java.util.concurrent.Callable<?> work, String ok, String failed, Consumer<SettingsPages> after) {
+        void start(java.util.concurrent.Callable<?> work, String ok, String failed, Consumer<SettingsPages> after, boolean always) {
             Handler main = new Handler(Looper.getMainLooper());
             new Thread(() -> {
                 boolean done = true;
@@ -260,7 +282,7 @@ final class SettingsPages {
                     done = false;
                 }
                 boolean d = done;
-                main.post(() -> end(d ? ok : failed, d ? after : null));
+                main.post(() -> end(d ? ok : failed, d || always ? after : null));
             }, "ganimede-file").start();
         }
 
@@ -283,12 +305,13 @@ final class SettingsPages {
         kit.para(c, kit.ui.tr("A free, minimalist home screen without Google: no ads, no tracking, no internet."), 15, Colors.WHITE);
         kit.para(c, kit.ui.tr("Weather by Breezy Weather, sent from your own phone."), 15, SettingsKit.SUB);
         kit.para(c, kit.ui.tr("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled."), 15, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Built-in fonts: Roboto, Roboto Mono and Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org)."), 15, SettingsKit.SUB);
         kit.row(c, "gear", kit.ui.tr("App info"), null, () -> Ui.appInfo(kit.activity()));
         kit.row(c, "arrow", kit.ui.tr("Run the setup wizard again"), null, restart);
     }
 
     private String name(String[] names, String[] values, String v) {
-        return kit.ui.tr(names[Math.max(0, SettingsKit.indexOf(values, v))]);
+        return kit.ui.tr(Choices.label(names, values, v));
     }
 
     private long nextSummary() {
@@ -300,15 +323,18 @@ final class SettingsPages {
         return l.equals("it") ? "Italiano" : l.equals("en") ? "English" : kit.ui.tr("Phone language");
     }
 
-    private void pick(Intent i, int req) {
+    /** Opens the file picker; false (with a toast) when it can't. */
+    private boolean pick(Intent i, int req) {
         if (job != null) { // one at a time: a backup and a restore read and replace the same settings
             kit.ui.toast(kit.ui.tr("Wait until the file operation under way has finished"));
-            return;
+            return false;
         }
         try {
             kit.activity().startActivityForResult(i, req);
+            return true;
         } catch (Exception e) {
             kit.ui.toast(kit.ui.tr("No file picker on this phone"));
+            return false;
         }
     }
 
@@ -377,7 +403,7 @@ final class SettingsPages {
         c = kit.card("Web search engine");
         String[] engines = new String[Search.ENGINES.length];
         for (int i = 0; i < engines.length; i++) engines[i] = Search.ENGINES[i][0];
-        kit.radios(c, engines, Math.max(0, SettingsKit.indexOf(engines, kit.prefs().getString("engine", "DuckDuckGo"))), null, null, i -> kit.put("engine", engines[i]));
+        kit.radios(c, engines, Choices.index(engines, kit.prefs().getString("engine", "DuckDuckGo")), null, null, i -> kit.put("engine", engines[i]));
         kit.para(c, kit.ui.tr("Web searches open in your browser. Ganimede itself never goes online."), 14, SettingsKit.SUB);
     }
 
@@ -416,7 +442,7 @@ final class SettingsPages {
         c = kit.card("Break reminders");
         kit.sub(c, kit.ui.tr("Remind me to take a break after"));
         int[] mins = {10, 15, 30, 45, 60};
-        kit.tiles(c, mins.length, SettingsKit.indexOf(mins, kit.prefs().getInt("breaker_min", 15)),
+        kit.tiles(c, mins.length, Choices.index(mins, kit.prefs().getInt("breaker_min", 15)),
                 new String[]{kit.ui.f("%d min", 10), kit.ui.f("%d min", 15), kit.ui.f("%d min", 30), kit.ui.f("%d min", 45), kit.ui.tr("1 hour")},
                 null, i -> kit.put("breaker_min", mins[i]));
         apps(c, "pause", kit.ui.tr("Apps for break reminders"), "breaker_apps", false);

@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Wx;
 
 import android.Manifest;
@@ -209,7 +210,8 @@ final class Outlook {
         long now = System.currentTimeMillis();
         for (Agenda.Event e : next) {
             if (!Wx.showsNow(e.allDay, e.begin, now)) continue; // all-day events are in local days (Agenda): this one is tomorrow
-            String when = e.allDay ? ui.tr("Today") : e.begin <= now ? ui.tr("Now") : Prefs.time(ui.a, e.begin);
+            String label = Wx.eventWhen(e.allDay, e.begin, now);
+            String when = label == null ? Prefs.time(ui.a, e.begin) : ui.tr(label);
             SpannableString s = new SpannableString("● " + when + "  " + e.title);
             s.setSpan(new ForegroundColorSpan(e.color), 0, 1, 0);
             event.setText(s);
@@ -222,7 +224,7 @@ final class Outlook {
     boolean opensAgenda() { return ui.prefs.getBoolean("agenda", true); }
 
     void onDateTap() {
-        if (!opensAgenda()) {
+        if (ClockText.dateTarget(opensAgenda()) == ClockText.DateTarget.CALENDAR) {
             ui.open(calendarNow());
             return;
         }
@@ -274,8 +276,8 @@ final class Outlook {
                 h.setTextColor(ui.accent);
                 h.setPaddingRelative(0, ui.dp(16), 0, ui.dp(4));
                 String wx = "";
-                int at = off + shift;
-                if (days != null && off >= 0 && at < days.length() && days.optJSONObject(at) != null) {
+                int at = days == null ? -1 : Wx.dayIndex(off, shift, days.length());
+                if (at >= 0 && days.optJSONObject(at) != null) {
                     JSONObject d = days.optJSONObject(at);
                     wx = "    " + Wx.sym(d.optInt("k", 3)) + " " + Wx.temp(d.optDouble("max"), fahrenheit())
                             + " / " + Wx.temp(d.optDouble("min"), fahrenheit());

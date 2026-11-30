@@ -7,6 +7,7 @@ import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Morph;
+import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
 
 import android.app.Activity;
@@ -81,14 +82,14 @@ public class MainActivity extends Activity implements Actions.Home {
     /** Settings written so far, and how many (and which dark/light mode) the screen was last built for: onResume rebuilds only if they differ. */
     private int prefChanges, builtAtChanges = -1, builtAtUiMode = -1;
     private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (p, key) -> {
-        prefChanges++;
+        if (Preferences.rebuildsHome(key, p.getBoolean("smart_sort", false), p.getBoolean("suggest", false))) prefChanges++;
         if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
         else if ("fab_icon".equals(key)) handler.post(() -> fab.style(!listMode)); // a late import, restore or fallback
     };
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
-        @Override public void onPackageRemoved(String p, UserHandle u) { Icons.forget(p); forgetApp(p, u); loadAppsSoon(); }
-        @Override public void onPackageAdded(String p, UserHandle u) { Icons.forget(p); loadAppsSoon(); }
-        @Override public void onPackageChanged(String p, UserHandle u) { Icons.forget(p); loadAppsSoon(); }
+        @Override public void onPackageRemoved(String p, UserHandle u) { IconPacks.forget(p); forgetApp(p, u); loadAppsSoon(); }
+        @Override public void onPackageAdded(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(); }
+        @Override public void onPackageChanged(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(); }
         @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { loadAppsSoon(); }
         @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { loadAppsSoon(); }
         @Override public void onPackagesSuspended(String[] p, UserHandle u) { loadAppsSoon(); }
@@ -156,12 +157,12 @@ public class MainActivity extends Activity implements Actions.Home {
         Sheets sheets = new Sheets(ui);
         root = new FrameLayout(this);
         landing = new Landing(this, layout, handler);
-        launcher = new Launcher(ui, apps, launcherApps, handler, this::showHome, landing);
+        launcher = new Launcher(ui, apps, launcherApps, handler, () -> { if (listMode) showHome(); }, landing);
         notices = new Notices(ui, apps, root, launcher::launch);
         entries = new Entries(ui, apps, layout, launcher, notices, id -> folders.show(id), e -> menus.forEntry(e));
         widgets = new Widgets(this, ui, layout, handler, this::refreshAll);
         icons = new IconPicker(ui, sheets, handler, entries::name, this::refreshAll, this::loadApps);
-        drag = new DragDrop(ui, sheets, layout, apps, launcher, notices, handler, e -> menus.forEntry(e),
+        drag = new DragDrop(ui, sheets, layout, apps, launcher, notices, handler, e -> menus.forEntry(e), e -> menus.forFavourite(e),
                 (target, d) -> classic.dropOn(target, d), this::refreshAll);
         classic = new ClassicHome(ui, layout, apps, entries, widgets, drag, launcher, landing, handler, this::refreshAll,
                 v -> menus.home((String) v.getTag()), id -> menus.block(id));
@@ -261,8 +262,9 @@ public class MainActivity extends Activity implements Actions.Home {
             float dx = e.getRawX() - alphabetEdgeDown.getRawX();
             float dy = e.getRawY() - alphabetEdgeDown.getRawY();
             float slop = ui.slop();
-            if (Gestures.startsDrag(dx, dy, slop)) { clearAlphabetEdgeDrag(); return false; }
-            if (Gestures.startsDrag(dy, dx * 1.5f, slop)) {
+            int drag = Gestures.edgeDrag(dx, dy, slop);
+            if (drag == 1) { clearAlphabetEdgeDrag(); return false; }
+            if (drag == 2) {
                 MotionEvent cancel = MotionEvent.obtain(e);
                 cancel.setAction(MotionEvent.ACTION_CANCEL);
                 super.dispatchTouchEvent(cancel);
@@ -338,7 +340,8 @@ public class MainActivity extends Activity implements Actions.Home {
                 screen.favBox.addView(r);
             }
         }
-        if (screen.favBox.getChildCount() == 0) {
+        if (Favourites.showHint(screen.favBox.getChildCount(), !apps.isEmpty())) {
+            android.util.Log.i("Ganimede", "fav hint shown"); // the e2e checks it never comes before "apps loaded"
             TextView hint = ui.text(15, false);
             hint.setText(ui.tr("Long-press any app in the list to add it here.\nSwipe up or touch the letters to see all apps."));
             hint.setAlpha(0.8f);
@@ -535,11 +538,9 @@ public class MainActivity extends Activity implements Actions.Home {
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
         registerReceiver(tick, f);
         media.resume();
-        String pack = Icons.loadKey(prefs); // the pack and "Category icons": either one changes what Apps.load makes
-        if (!pack.equals(prefs.getString("icon_pack_loaded", ""))) {
-            prefs.edit().putString("icon_pack_loaded", pack).apply();
-            loadApps();
-        }
+        // The pack or "Category icons" changed (in the settings) since the last load: either one changes what Apps.load makes.
+        // A stored key missed a seeded or restored prefs file and loaded twice at every such start.
+        if (apps.staleFor(prefs)) loadApps();
         updateWeather();
         // Back from an app: rebuilding everything is for a setting, the system's dark mode or the apps having changed
         // (Apps.load calls refreshAll itself); otherwise only what moves with time.

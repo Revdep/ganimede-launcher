@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 
 import android.app.Activity;
@@ -119,7 +120,12 @@ final class SettingsKit {
      * held); the preview follows at once.
      */
     void slider(LinearLayout card, String title, String key, int min, int max, int def) {
-        slider(card, title, p.getInt(key, def), min, max, v -> {
+        slider(card, title, key, min, max, def, 1);
+    }
+
+    /** The same, in steps of {@code step} (an icon size: Bricks.STEP). */
+    void slider(LinearLayout card, String title, String key, int min, int max, int def, int step) {
+        slider(card, title, p.getInt(key, def), min, max, step, v -> {
             if (p.getInt(key, def) == v) return;
             p.edit().putInt(key, v).apply();
             refresh.run();
@@ -128,7 +134,36 @@ final class SettingsKit {
 
     /** The same control for a value stored somewhere other than SharedPreferences. */
     void slider(LinearLayout card, String title, int current, int min, int max, IntConsumer pick) {
-        current = Math.max(min, Math.min(max, current));
+        slider(card, title, current, min, max, 1, pick);
+    }
+
+    /** The same control in steps of {@code step} from {@code min} (− and + move one step), e.g. 4 dp for a size. */
+    void slider(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
+        sliderLine(card, title, current, min, max, step, pick);
+    }
+
+    /**
+     * A stepped slider for a value that can inherit ({@code own} null: not set, the slider shows {@code inherited}): beside it
+     * a reset button, there only while the value is its own, asks before {@code reset} takes it away.
+     */
+    void inheritingSlider(LinearLayout card, String title, Integer own, int inherited, int min, int max, int step,
+            IntConsumer pick, Runnable reset) {
+        FrameLayout[] button = new FrameLayout[1]; // made after the slider, shown by its first move
+        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, v -> {
+            pick.accept(v);
+            button[0].setVisibility(View.VISIBLE);
+        });
+        button[0] = glyphButton("reset", 0, title + ": " + ui.tr("Default size"));
+        button[0].setVisibility(own != null ? View.VISIBLE : View.INVISIBLE); // invisible, not gone: the slider keeps its width
+        button[0].setOnClickListener(v -> Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
+                .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show());
+        line.addView(button[0]);
+    }
+
+    /** The slider's row; returns its line (−, bar, +) for a button beside it. */
+    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
+        int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
+        current = min + at * step;
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
@@ -139,15 +174,15 @@ final class SettingsKit {
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
-        bar.setMax(max - min);
-        bar.setProgress(current - min);
+        bar.setMax(steps);
+        bar.setProgress(at);
         bar.setProgressTintList(ColorStateList.valueOf(ui.accent));
         bar.setThumbTintList(ColorStateList.valueOf(ui.accent));
         bar.setContentDescription(title);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
-                value.setText(String.valueOf(min + v));
-                pick.accept(min + v);
+                value.setText(String.valueOf(min + v * step));
+                pick.accept(min + v * step);
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -162,6 +197,7 @@ final class SettingsKit {
         line.addView(more);
         r.addView(line);
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        return line;
     }
 
     /** One table-size picker: touching N × M stores both columns and rows in a single change. */
@@ -425,7 +461,7 @@ final class SettingsKit {
     }
 
     /** The language, as rows (the settings and the wizard's first step). */
-    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, Math.max(0, indexOf(T.LANGS, p.getString("lang", ""))), null, null, i -> put("lang", T.LANGS[i])); }
+    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
     void perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
@@ -476,16 +512,6 @@ final class SettingsKit {
         SharedPreferences.Editor e = p.edit();
         Prefs.put(e, key, value);
         e.apply();
-    }
-
-    static int indexOf(String[] a, String v) {
-        for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i;
-        return -1;
-    }
-
-    static int indexOf(int[] a, int v) {
-        for (int i = 0; i < a.length; i++) if (a[i] == v) return i;
-        return -1;
     }
 
     String time(long ms) {

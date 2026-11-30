@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.WidgetTarget;
 import android.app.Activity;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
@@ -261,15 +262,13 @@ final class Widgets {
         pending = -1;
         target = ui.prefs.getString("pending_widget_for", target);
         ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
-        if (target.startsWith("classic:")) {
+        WidgetTarget to = WidgetTarget.parse(target);
+        if (to.kind == WidgetTarget.Kind.CLASSIC) {
             AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
             if (classic == null || info == null) { host.deleteAppWidgetId(id); return; }
-            int page;
-            try { page = Integer.parseInt(target.substring(8)); } catch (NumberFormatException e) { page = 0; }
-            classic.addWidget(id, page, info);
+            classic.addWidget(id, to.page, info);
             return;
-        } else if (target.equals("stack")) {
-            // Four widgets per stack: enough to swipe through, few enough to stay light.
+        } else if (to.kind == WidgetTarget.Kind.STACK) {
             if (!layout.addStackWidget(String.valueOf(id))) {
                 host.deleteAppWidgetId(id);
                 ui.toast(ui.tr("Widget stack full: remove a widget first"));

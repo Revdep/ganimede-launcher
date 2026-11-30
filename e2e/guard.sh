@@ -21,6 +21,7 @@ check 'sed +(-[a-zA-Z]*i|--in-place)' 'use edit_prefs (lib.sh), or comment guard
 check 'sleep[^;&|]*[;&] *(hasnt|noshows|! *has)' 'wait for a positive signal, then check the negative (wait_until)'
 check "pref[^|]*\\| *grep +-q[^;]*&& *ko|bpref [a-z_]+ *&& *ko|shared_prefs.*grep.*&& *ko" 'use pref_lacks/set_lacks (lib.sh): an empty prefs file passes a negative check'
 check '(has|hasd|shows|exact) +"[^"]*"[^;]*&& *ko' 'use hasnt/nod: a negative check on a dump that failed to load passes'
+check '=\$\((bounds|cx|lx|find_desc|reach) [^;]*; *set -- \$[a-z_]+;.*\$[1-9]' 'no bounds is an empty list: under set -u the $1 after it stops the section (run 46150412800); test the value first'
 check "wait_until +[0-9]+ +([^e ]|e[^v ])[^;&|']*\"\\$\\(" 'wrap the check in a function so each try re-reads it'
 bash "$HERE/guard-lib.sh" || bad=1 # lib.sh's helpers under set -u, on made-up data
 [ $bad = 0 ] || { echo "e2e guard: see e2e/guard.sh" >&2; exit 1; }

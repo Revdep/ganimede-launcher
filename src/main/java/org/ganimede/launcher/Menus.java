@@ -3,7 +3,9 @@ package org.ganimede.launcher;
 import static org.ganimede.launcher.Sheets.item;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.FolderOrder;
+import org.ganimede.launcher.core.Grid;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Safe;
 
@@ -71,8 +73,15 @@ final class Menus {
         else if (entry.startsWith("s:")) shortcut(entry, inFolder);
         else {
             Item it = apps.find(entry);
-            if (it != null) app(it, inFolder);
+            if (it != null) app(it, inFolder, false);
         }
+    }
+
+    /** Long-press on a favourite in the home's favourites list: the same menu, with the rows that reorder it. */
+    void forFavourite(String entry) {
+        Item it = entry.startsWith("f:") || entry.startsWith("s:") ? null : apps.find(entry);
+        if (it != null) app(it, null, true);
+        else forEntry(entry);
     }
 
     /** Long-press on a pinned shortcut or web app: put it in a folder, or take it away from where it is. */
@@ -95,7 +104,7 @@ final class Menus {
         return item("close", ui.tr("Remove from this folder"), () -> folders.remove(folder, entry));
     }
 
-    private void app(Item it, String inFolder) {
+    private void app(Item it, String inFolder, boolean onFavourites) {
         List<String> fav = layout.favourites();
         boolean isFav = fav.contains(it.key), hidden = layout.inSet("hidden", it.key);
         List<ShortcutInfo> scs = apps.shortcuts(it);
@@ -108,12 +117,11 @@ final class Menus {
         }));
         if (layout.classic()) {
             String[] slots = layout.dockSlots();
-            int at = Arrays.asList(slots).indexOf(it.key), free = Arrays.asList(slots).indexOf("");
-            rows.add(item("layers", at >= 0 ? ui.tr("Remove from dock") : ui.tr("Add to dock"), () -> {
-                if (at >= 0) slots[at] = "";
-                else if (free < 0) { ui.toast(ui.tr("The dock is full: remove an app first")); return; }
-                else slots[free] = it.key;
-                layout.saveDock(slots);
+            boolean docked = Arrays.asList(slots).contains(it.key);
+            rows.add(item("layers", docked ? ui.tr("Remove from dock") : ui.tr("Add to dock"), () -> {
+                String[] now = Grid.dockToggle(slots, it.key);
+                if (now == null) { ui.toast(ui.tr("The dock is full: remove an app first")); return; }
+                layout.saveDock(now);
                 refresh.run();
             }));
         }
@@ -139,11 +147,9 @@ final class Menus {
         rows.add(item("gear", ui.tr("Ganimede settings"), ui::settings));
         rows.add(item("trash", ui.tr("Uninstall"), () -> launcher.uninstall(it)));
         rows.add(item(null, ui.tr("More"), null));
-        if (isFav) {
-            int at = fav.indexOf(it.key);
-            if (at > 0) rows.add(item("up", ui.tr("Move up"), () -> saveFavourites(FolderOrder.move(fav, at, at - 1))));
-            if (at < fav.size() - 1) rows.add(item("down", ui.tr("Move down"), () -> saveFavourites(FolderOrder.move(fav, at, at + 1))));
-        }
+        int at = fav.indexOf(it.key);
+        if (Favourites.canMoveUp(onFavourites, at)) rows.add(item("up", ui.tr("Move up"), () -> saveFavourites(FolderOrder.move(fav, at, at - 1))));
+        if (Favourites.canMoveDown(onFavourites, at, fav.size())) rows.add(item("down", ui.tr("Move down"), () -> saveFavourites(FolderOrder.move(fav, at, at + 1))));
         rows.add(item("music", (layout.inSet("music_apps", it.key) ? "✓ " : "") + ui.tr("Music app (show with headphones)"), () -> toggleSet("music_apps", it.key)));
         rows.add(item("pause", (layout.inSet("breaker_apps", it.key) ? "✓ " : "") + ui.tr("Break reminder"), () -> {
             toggleSet("breaker_apps", it.key);

@@ -67,4 +67,11 @@ public class PagingTest {
         eq(0, Paging.turn(0, 4, -1), "left on the first page stays");
         eq(3, Paging.turn(3, 4, 1), "right on the last page stays");
     }
+
+    public static void testPageOneIsNeverEditedAndTheCountStopsAtTheCap() {
+        eq(false, Paging.editable(0), "page one is the favourites page");
+        eq(true, Paging.editable(1), "later pages can move and go");
+        eq(3, Paging.added(2), "a new page");
+        eq(Paging.MAX_PAGES, Paging.added(Paging.MAX_PAGES), "no page past the cap");
+    }
 }

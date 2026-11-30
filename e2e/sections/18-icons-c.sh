@@ -91,6 +91,9 @@ if emu_only "icons: a work profile is created on the emulator"; then
     defer "A shell pm remove-user $wuid"
     A shell am start-user -w "$wuid" >/dev/null 2>&1
     for pk in $FIXTURE com.google.android.calendar; do A shell pm install-existing --user "$wuid" "$pk" >/dev/null 2>&1; done
+    # the profile's first boot goes on after start-user: BOOT_COMPLETED to ~30 receivers of a second user on a 3 GB emulator took
+    # the guest CPU to 80% and adb offline mid-step (run 46142770825, shard 4: put_prefs lost): the checks start once it is delivered
+    t0=$SECONDS; A shell am wait-for-broadcast-idle >/dev/null; echo "  (work profile: broadcasts idle after $((SECONDS - t0)) s)"
     serial=$(A shell dumpsys user | grep -E "UserInfo\{$wuid:" | grep -oE 'serialNo=[0-9]+' | head -1 | cut -d= -f2)
     corner() { magick "$1" -gravity SouthEast -crop "40%x40%+0+0" +repage "$2"; } # where the badge sits
     rest() { magick "$1" -gravity NorthWest -crop "50%x50%+0+0" +repage "$2"; } # where a badge at the icon's scale never reaches

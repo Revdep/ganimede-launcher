@@ -33,6 +33,7 @@ public class BackupTest {
         eq("i", Backup.typeOf("folder_bg"), "default folder background colour");
         eq("i", Backup.typeOf("folder_alpha"), "default folder background opacity");
         eq("i", Backup.typeOf("folder_cols"), "default folder columns");
+        eq("i", Backup.typeOf("folder_icon"), "default size of the icons inside folders");
         eq("i", Backup.typeOf("line_offset"), "line horizontal position");
         eq("i", Backup.typeOf("list_line_y"), "line vertical position");
         eq(null, Backup.typeOf("stack"), "this phone's widgets never come back");
@@ -54,18 +55,19 @@ public class BackupTest {
         yes(Backup.fits("accent", -4_000_000), "numbers without a range");
         yes(Backup.fits("fav_gap", 0) && Backup.fits("fav_gap", 32) && !Backup.fits("fav_gap", 33), "spacing between favourites");
         yes(Backup.fits("drawer_label_scale", 60) && !Backup.fits("drawer_label_scale", 151), "drawer name size");
-        yes(Backup.fits("drawer_icon", 32) && Backup.fits("drawer_icon", 80) && !Backup.fits("drawer_icon", 81), "drawer icon size");
+        yes(Backup.fits("drawer_icon", 20) && Backup.fits("drawer_icon", 80) && !Backup.fits("drawer_icon", 19) && !Backup.fits("drawer_icon", 81), "drawer icon size");
     }
 
     /** Every number the home screen sizes things by: key, lowest and highest value kept. */
     private static final Object[][] LIMITS = {
-        {"grid_cols", 3, 8}, {"grid_rows", 2, 10}, {"dock_count", 0, 8}, {"drawer_cols", 2, 8}, {"drawer_icon", 32, 80},
+        {"grid_cols", 3, 8}, {"grid_rows", 2, 10}, {"dock_count", 0, 8}, {"drawer_cols", 2, 8}, {"drawer_icon", 20, 80},
         {"drawer_label_scale", 60, 150}, {"grid_pages", 1, 100}, {"grid_icon", 16, 160}, {"icon_size", 16, 160},
         {"alpha_size", 8, 40}, {"label_scale", 25, 300}, {"list_clock_size", 20, 300}, {"list_widget_h", 0, 2000},
         {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"dock_alpha", 0, 100}, {"alpha_offset", -20, 40},
         {"alpha_y", -160, 160}, {"clock_offset", 4, 240}, {"line_offset", 4, 240}, {"apps_offset", 4, 240},
         {"home_bottom", 4, 420}, {"classic_pad_l", 4, 80}, {"classic_pad_r", 4, 80}, {"classic_pad_t", 4, 200},
         {"classic_pad_b", 4, 200}, {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
+        {"folder_icon", 20, 80},
         {"classic_grid_x", -400, 400}, {"classic_dock_x", -400, 400}, {"list_widget_x", -400, 400},
         {"classic_grid_y", -600, 600}, {"classic_dock_y", -600, 600}, {"list_clock_y", -600, 600},
         {"list_line_y", -600, 600}, {"list_widget_y", -600, 600}, {"list_apps_y", -600, 600}};
@@ -228,5 +230,68 @@ public class BackupTest {
         yes(Backup.travels("icon_category") && Backup.fits("icon_category", false) && !Backup.fits("icon_category", "x"),
                 "false restores, a non-boolean is dropped");
         yes(Preferences.UNDO_KEYS.contains("icon_category"), "Customize's Undo takes it back like icon_pack");
+    }
+
+    /** T3: the trust boundary of a backup file, decided in core. */
+    public static void testOnlyOurFileOfVersionOneOrOlderIsAccepted() {
+        yes(Backup.accepts("ganimede-launcher", 1) && Backup.accepts("ganimede-launcher", 0), "ours");
+        yes(!Backup.accepts("other", 1) && !Backup.accepts(null, 1) && !Backup.accepts("ganimede-launcher", 2), "another app or a newer file");
+    }
+
+    public static void testTagsDecideTheTypeOfEachValue() {
+        eq(true, Backup.untag("b", true), "switch");
+        eq(12, Backup.untag("i", 12), "int");
+        eq(7L, Backup.untag("l", 7), "long");
+        eq(0.5f, Backup.untag("f", 0.5), "float, from the double JSON holds");
+        eq("x", Backup.untag("s", "x"), "text");
+        eq("zzz", Backup.untag("zzz", "zzz"), "an unknown tag is text");
+        eq(Set.of("a", "b"), Backup.untag("set", List.of("a", "b")), "set");
+        eq(12, Backup.untag("i", "12"), "a number written as text, as org.json reads it");
+        boolean threw = false;
+        try { Backup.untag("i", "twelve"); } catch (RuntimeException e) { threw = true; }
+        yes(threw, "a value that is not its type fails the restore");
+        eq("set", Backup.tag(Set.of("a")), "tag set");
+        eq("b", Backup.tag(false), "tag b");
+        eq("i", Backup.tag(1), "tag i");
+        eq("l", Backup.tag(1L), "tag l");
+        eq("f", Backup.tag(1f), "tag f");
+        eq("s", Backup.tag("x"), "tag s");
+    }
+
+    public static void testOnlyOneClockBlockInsideTheGridIsKept() {
+        yes(Backup.blockCountFits(0) && Backup.blockCountFits(1) && !Backup.blockCountFits(2), "a second block");
+        yes(Backup.clockBlockFits("clock", 6, 0, 0, 0, 10, 8), "the largest clock");
+        yes(!Backup.clockBlockFits("clock", 6, 0, 0, 0, 0, 2) && !Backup.clockBlockFits("clock", 6, 0, 0, 0, 11, 2), "colSpan 0 and 11");
+        yes(!Backup.clockBlockFits("clock", 6, 0, 0, 0, 2, 0) && !Backup.clockBlockFits("clock", 6, 0, 0, 0, 2, 9), "rowSpan 0 and 9");
+        yes(!Backup.clockBlockFits("7", 6, 0, 0, 0, 2, 2), "a widget is not portable");
+        yes(!Backup.clockBlockFits("clock", 7, 0, 0, 0, 2, 2) && !Backup.clockBlockFits("clock", 5, 0, 0, 0, 2, 2), "exactly six fields");
+        yes(!Backup.clockBlockFits("clock", 6, -1, 0, 0, 2, 2) && !Backup.clockBlockFits("clock", 6, Paging.MAX_PAGES, 0, 0, 2, 2), "page");
+        yes(!Backup.clockBlockFits("clock", 6, 0, -1, 0, 2, 2) && !Backup.clockBlockFits("clock", 6, 0, 10, 0, 2, 2), "col");
+        yes(!Backup.clockBlockFits("clock", 6, 0, 0, -1, 2, 2) && !Backup.clockBlockFits("clock", 6, 0, 0, 8, 2, 2), "row");
+    }
+
+    public static void testOnlyLinksThatMayTravelComeBack() {
+        eq("link:Docs|https://x.org", Backup.fabLinkTravels("fab_tap", "link:Docs|https://x.org"), "a web link");
+        eq(null, Backup.fabLinkTravels("fab_tap", "link:Docs|content://x/1"), "a content: link");
+        eq(null, Backup.fabLinkTravels("fab_long", "link:no-separator"), "no uri part");
+        eq("app:org.x", Backup.fabLinkTravels("fab_tap", "app:org.x"), "not a link at all");
+        eq("link:a|content://x", Backup.fabLinkTravels("other", "link:a|content://x"), "only the fab keys");
+    }
+
+    public static void testABrokenFolderDoesNotStopTheOthersWidgetsBeingFreed() {
+        eq(List.of(3, 4, 9), Backup.folderWidgets(java.util.Arrays.asList(new int[]{3, 4}, null, new int[]{-1, 9})),
+                "the broken folder is skipped, a negative id is not a widget");
+        eq(List.of(), Backup.folderWidgets(List.of()), "no folders");
+    }
+
+    public static void testAnOldClockOnlyFileGetsItsLineAfterTheRestore() {
+        // this phone already migrated and has its own line; the file was written before the line had its own position
+        Map<String, Object> values = Backup.kept(Map.of(Preferences.LINE_MIGRATED, true, "line_offset", 120, "list_line_y", 44));
+        Map<String, Object> file = Map.of("clock_offset", 76, "list_clock_y", -28);
+        file.forEach((k, v) -> { if (Backup.restorable(k) && Backup.fits(k, v)) values.put(k, v); });
+        yes(!Backup.restorable(Preferences.LINE_MIGRATED), "the migration mark never comes from a file");
+        Map<String, Object> added = Preferences.lineMigration(values); // what Prefs.prepare adds after the restore's clear
+        eq(76, added.get("line_offset"), "the old clock x is copied to the line");
+        eq(-28, added.get("list_line_y"), "and its old y");
     }
 }

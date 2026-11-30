@@ -10,6 +10,7 @@ import org.ganimede.launcher.core.FolderOrder;
 import android.app.Dialog;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -31,7 +32,7 @@ import java.util.function.BiConsumer;
 
 /** Pop-up folders: creating one, putting things in, its menu, and the pop-up itself (its widgets, then its apps). */
 final class Folders {
-    private static final String BG = "bg", ALPHA = "alpha", COLUMNS = "cols";
+    private static final String BG = "bg", ALPHA = "alpha", COLUMNS = "cols", ICON = "icon";
 
     private final Ui ui;
     private final Sheets sheets;
@@ -48,6 +49,7 @@ final class Folders {
     private ScrollView popupScroll; // its scroll view, whose position survives a rebuild
     private String popupId;        // its folder
     private Set<String> popupLook; // what it shows of each entry (see looks)
+    private int popupIcon;         // its icons' size in dp, kept by a rebuild as the window keeps its width
     private FolderDrag popupDrag;  // its icons' touch handling: no rebuild under a finger
 
     Folders(Ui ui, Sheets sheets, Layout layout, Apps apps, Entries entries, Widgets widgets,
@@ -101,7 +103,7 @@ final class Folders {
         // here; seeing the new look it returns, instead of adding a second card (ScrollView hosts only one child)
         popupLook = looks(popupId);
         sv.removeAllViews();
-        sv.addView(card(popupId, new Dialog[]{popup}, new boolean[1]), new ScrollView.LayoutParams(-1, -2));
+        sv.addView(card(popupId, popupIcon, new Dialog[]{popup}, new boolean[1]), new ScrollView.LayoutParams(-1, -2));
         sv.post(() -> sv.scrollTo(0, scrolled));
         if (focused != null) popupDrag.focus(focused);
     }
@@ -117,9 +119,8 @@ final class Folders {
 
     /** The title; the button's pop-up drops the default name older builds saved for it ("Quick button"). */
     private String name(String id, JSONObject f) {
-        String n = f.optString("name", "");
-        boolean legacy = id.equals("button") && (n.equals("Quick button") || n.equals("Pulsante rapido"));
-        return n.isEmpty() || legacy ? defaultName(id) : n;
+        String n = FolderOrder.title(id, f.optString("name", ""));
+        return n.isEmpty() ? defaultName(id) : n;
     }
 
     /**
@@ -218,9 +219,17 @@ final class Folders {
             kit.box.removeAllViews();
             JSONObject f = layout.folder(id);
             int[] d = FolderControls.defaults(ui.prefs, ui.light());
-            FolderControls.add(kit, kit.card(),
+            LinearLayout card = kit.card();
+            FolderControls.add(kit, card,
                     value(f, BG, d[0]), value(f, ALPHA, d[1]), value(f, COLUMNS, d[2]),
                     v -> { saveLook(id, BG, v); draw[0].run(); }, v -> saveLook(id, ALPHA, v), v -> saveLook(id, COLUMNS, v));
+            FolderControls.iconSize(kit, card, number(f, ICON), FolderLook.icon(null, FolderControls.iconDefault(ui.prefs), layout.iconSize()),
+                    v -> saveLook(id, ICON, v), () -> {
+                        JSONObject folder = layout.folder(id);
+                        folder.remove(ICON);
+                        layout.saveFolder(id, folder);
+                        draw[0].run();
+                    });
         };
         draw[0].run();
         ScrollView scroll = new ScrollView(ui.a);
@@ -231,6 +240,7 @@ final class Folders {
                     folder.remove(BG);
                     folder.remove(ALPHA);
                     folder.remove(COLUMNS);
+                    folder.remove(ICON);
                     layout.saveFolder(id, folder);
                 })
                 .setNegativeButton(ui.tr("Close"), null).show();
@@ -274,7 +284,8 @@ final class Folders {
                 }).setNegativeButton(ui.tr("Cancel"), null).show();
     }
 
-    private static final int CELL_DP = 72, ICON_DP = 40, LABEL_SP = 11, GAP_DP = 3, PAD_DP = 14, MIN_WIDGET_DP = 240;
+    /** CELL_PAD_DP: the side padding of Entries' small cell, inside which the icon must fit. */
+    private static final int LABEL_SP = 11, GAP_DP = 3, PAD_DP = 14, CELL_PAD_DP = 2, MIN_WIDGET_DP = 240;
 
     /** A pop-up: the folder's widgets on top, then its apps. */
     void show(String id) {
@@ -282,12 +293,20 @@ final class Folders {
         Dialog[] dlg = new Dialog[1];
         boolean[] hasWidgets = new boolean[1];
         ScrollView sv = new ScrollView(ui.a);
-        sv.addView(card(id, dlg, hasWidgets), new ScrollView.LayoutParams(-1, -2));
-        FolderLook look = look(layout.folder(id));
+        JSONObject f = layout.folder(id);
+        FolderLook look = look(f);
+        int icon = FolderLook.icon(number(f, ICON), FolderControls.iconDefault(ui.prefs), layout.iconSize());
+        DisplayMetrics screen = ui.a.getResources().getDisplayMetrics();
+        int screenMax = Math.min(screen.widthPixels - ui.dp(48), ui.dp(420));
+        float fontScale = Math.max(1, ui.a.getResources().getConfiguration().fontScale); // bigger text needs wider cells
+        int cell = Math.round(ui.dp(FolderLook.cell(icon)) * fontScale);
+        if (look.columns() > 1) // cells squeezed by the screen's limit draw a smaller icon, never a clipped one (a widget only widens them)
+            icon = (int) (FolderLook.fitIcon(ui.dp(icon), FolderLook.popupWidth(look.columns(), cell, ui.dp(PAD_DP), 0, screenMax),
+                    look.columns(), ui.dp(PAD_DP), ui.dp(CELL_PAD_DP)) / screen.density);
+        popupIcon = icon;
+        sv.addView(card(id, icon, dlg, hasWidgets), new ScrollView.LayoutParams(-1, -2));
         if (look.columns() > 1) { // a grid needs a definite width; one column keeps Motion.pop's own margins
-            int screenMax = Math.min(ui.a.getResources().getDisplayMetrics().widthPixels - ui.dp(48), ui.dp(420));
-            float fontScale = Math.max(1, ui.a.getResources().getConfiguration().fontScale); // bigger text needs wider cells
-            int width = FolderLook.popupWidth(look.columns(), Math.round(ui.dp(CELL_DP) * fontScale), ui.dp(PAD_DP),
+            int width = FolderLook.popupWidth(look.columns(), cell, ui.dp(PAD_DP),
                     hasWidgets[0] ? ui.dp(MIN_WIDGET_DP) : 0, screenMax); // a widget needs room to read
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.CENTER);
             int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
@@ -314,8 +333,8 @@ final class Folders {
         return FolderLook.resolve(number(f, BG), number(f, ALPHA), number(f, COLUMNS), d[0], d[1], d[2], ui.light());
     }
 
-    /** What a pop-up holds: the title, the widgets, the apps and "Edit pop-up". Sets popupDrag; hasWidgets[0] says if a widget is in. */
-    private View card(String id, Dialog[] dlg, boolean[] hasWidgets) {
+    /** What a pop-up holds: the title, the widgets, the apps ({@code icon} dp icons) and "Edit pop-up". Sets popupDrag; hasWidgets[0] says if a widget is in. */
+    private View card(String id, int icon, Dialog[] dlg, boolean[] hasWidgets) {
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
         LinearLayout box = new LinearLayout(ui.a);
@@ -349,7 +368,7 @@ final class Folders {
             refresh.run();
         });
         for (String k : Layout.strings(f.optJSONArray("apps"))) {
-            View v = folderEntry(id, k, look.columns() > 1, dlg, drag);
+            View v = folderEntry(id, k, look.columns() > 1, icon, dlg, drag);
             if (v != null) appViews.add(v);
         }
         if (look.columns() == 1) {
@@ -387,11 +406,9 @@ final class Folders {
     }
 
     /** One entry of a pop-up: a tap closes the pop-up and opens it (an app or a shortcut alike). */
-    private View folderEntry(String id, String key, boolean cell, Dialog[] dlg, FolderDrag drag) {
-        boolean shortcut = key.startsWith("s:");
-        if (!shortcut && apps.find(key) == null) return null;
-        View v = cell ? entries.cell(key, ICON_DP, LABEL_SP, GAP_DP)
-                : shortcut ? entries.shortcutRow(key, false) : entries.appRow(apps.find(key), false);
+    private View folderEntry(String id, String key, boolean cell, int icon, Dialog[] dlg, FolderDrag drag) {
+        if (!key.startsWith("s:") && apps.find(key) == null) return null;
+        View v = cell ? entries.cell(key, icon, LABEL_SP, GAP_DP) : entries.row(key, icon);
         v.setOnClickListener(x -> { dlg[0].dismiss(); entries.open(key, x); });
         drag.add(v, key);
         return v;

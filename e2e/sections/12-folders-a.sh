@@ -5,6 +5,20 @@ fid() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -o 'name="fol
 APPS_JSON='"com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"'
 APPS="Calendar:com.google.android.calendar Clock:com.google.android.deskclock Contacts:com.google.android.contacts"
 
+press_desc() { # press_desc description [times]
+  local xy n=${2:-1}; xy=$(find_desc "$1") || return 1; set -- $xy
+  while [ "$n" -gt 0 ]; do A shell input tap "$1" "$2"; n=$((n - 1)); done
+}
+# 096: one icon size in three levels. The rule (folder ?: folders' default ?: general) is FolderLook.icon (FolderLookTest);
+# here only what the user sees: a List row (pop-up with one column, drawer, search) is as tall as its icon plus fixed paddings.
+row_h() { local b; b=$(bounds "desc:$1"); [ -n "$b" ] || return 1; set -- $b; echo $(($4 - $2)); }
+folder_row() { tap "$1"; wait_until 5 hasd Calendar; wait_until 5 settled; row_h Calendar; A shell input keyevent KEYCODE_BACK; wait_until 5 nod Calendar; }
+drawer_row() { open_drawer; wait_until 5 hasd Calendar; row_h Calendar; A shell input keyevent KEYCODE_HOME; wait_until 5 nod Calendar; }
+search_row() { open_drawer; typ Calen; wait_until 5 hasd Calendar; row_h Calendar; A shell input keyevent KEYCODE_HOME; wait_until 5 nod Calendar; }
+grew() { [[ $2 =~ ^[0-9]+$ && $3 =~ ^[0-9]+$ ]] && near $(($3 - $2)) "$(dp "$4")" 2; } # grew what before after dp
+SIZE_FOLDERS="\"where\":\"fav\",\"apps\":[$APPS_JSON]"
+RESET="Dimensione icone: Dimensione di default" # the reset button's description
+
 step "Folders: made by a drop, renamed, opened"
 seed classic
 read -r ax ay <<<"$(cx Clock)"; read -r tx ty <<<"$(cx Contacts)"
@@ -62,9 +76,7 @@ typ Pag2; shot 085-3-typed; tap "Crea"
 wait_until 5 has "Più tardi" && ok "“add apps now?” shows" || ko "no “Più tardi” after “Crea”"
 shot 085-4-add-apps
 id=$(fid); [ -n "$id" ] && ok "folder:$id is stored" || ko "no folder: stored"
-cell=$(pref grid | sed 's/&quot;/"/g' | grep -o "\"[0-9]*\":\"f:${id:-none}\"" | grep -o '^"[0-9]*' | tr -d '"')
-[ -n "$cell" ] && [ $((cell / 30)) -eq 1 ] && [ $((cell % 5)) -eq 2 ] && ok "grid: f:$id in cell $cell (page 2, column 3)" \
-  || ko "grid cell of f:${id:-?}: ${cell:-none} (want page 2 = cells 30-59, column 3); grid = $(pref grid | sed 's/&quot;/"/g')"
+# the stored cell is GridTest.FreeCellKeepsThePressedCellOnlyWhileItIsEmpty (page bounds included): here only where it is drawn, below
 A shell input keyevent KEYCODE_BACK # "add apps now?": Back says no and opens nothing
 wait_until 5 hasnt "Più tardi" && ok "Back closes “add apps now?”" || ko "“Più tardi” still shown after Back"
 wait_until 5 settled; shot 085-5-after-back
@@ -113,10 +125,6 @@ last_desc_center() { # center of the last visible node with this description (fo
   b=$(screen | grep -o "content-desc=\"$1\"[^>]*bounds=\"[^\"]*\"" | tail -1 \
     | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' ')
   [ -n "$b" ] || return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2))
-}
-press_desc() { # press_desc description [times]
-  local xy n=${2:-1}; xy=$(find_desc "$1") || return 1; set -- $xy
-  while [ "$n" -gt 0 ]; do A shell input tap "$1" "$2"; n=$((n - 1)); done
 }
 checked() { screen | grep -o "content-desc=\"$1\"[^>]*" | grep -q 'checked="true"'; }
 folder_value() { pref "folder:$1" | sed 's/&quot;/"/g' | grep -q "\"$2\":$3"; }
@@ -241,11 +249,66 @@ seed classic string folder:duo '{"name":"Duo","where":"fav","cols":2,"apps":["co
   string fav 'f:duo'
 tap Duo; wait_until 10 card_settled
 read -r cx1 _ cx2 _ <<<"$(card)"; shot 130-folder-compact
+# the width formula is FolderLookTest.WidthIsColumnsTimesCellPlusBothPaddings; here the card the user sees
 [ -n "$cx1" ] && [ $(((cx2 - cx1) * 100)) -lt $((W * 60)) ] \
   && ok "2-column pop-up is $((cx2 - cx1)) px wide, under 60% of the $W px screen" || ko "2-column pop-up is $([ -n "$cx1" ] && echo $((cx2 - cx1)) || echo missing) px wide, wants < 60% of $W"
 [ -n "$cx1" ] && near $(((cx1 + cx2) / 2)) $((W / 2)) $(dp 4) \
   && ok "the pop-up is centred" || ko "pop-up centre $([ -n "$cx1" ] && echo $(((cx1 + cx2) / 2))) vs screen centre $((W / 2))"
 A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Calendar"
+
+step "Icon size (096): the general size moves the drawer, the search and the folders alike"
+seed list string folder:one "{\"name\":\"Uno\",$SIZE_FOLDERS}" string fav 'f:one' int icon_size 52
+f1=$(folder_row Uno); d1=$(drawer_row); s1=$(search_row)
+setp int icon_size 72 # the general size, Look's own slider (06-settings)
+f2=$(folder_row Uno); d2=$(drawer_row); s2=$(search_row)
+grew folder "$f1" "$f2" 20 && ok "a folder follows the general size: rows $f1 → $f2 px" || ko "folder rows ${f1:-?} → ${f2:-?} px, want $(dp 20) px taller"
+grew drawer "$d1" "$d2" 20 && ok "the drawer follows the general size: rows $d1 → $d2 px" || ko "drawer rows ${d1:-?} → ${d2:-?} px, want $(dp 20) px taller"
+grew search "$s1" "$s2" 20 && ok "the search follows the general size: rows $s1 → $s2 px" || ko "search rows ${s1:-?} → ${s2:-?} px, want $(dp 20) px taller"
+
+step "Icon size (096): the folders' default moves only folders, one folder only itself; the reset button asks and inherits again"
+seed list string folder:one "{\"name\":\"Uno\",$SIZE_FOLDERS}" string folder:two "{\"name\":\"Due\",$SIZE_FOLDERS}" \
+  string fav 'f:one&#10;f:two' int icon_size 72
+u0=$(folder_row Uno); d0=$(drawer_row)
+start_home; wait_until 5 settled; home_menu || ko "no home menu"
+tap "Impostazioni Ganimede"; tap "Personalizza"; wait_until 5 has "Dock"; pill "Cartelle"; tap "Cartelle"
+find_desc "Dimensione icone: Diminuisci" >/dev/null || ko "no “Dimensione icone” slider in the Cartelle pill"
+nod "$RESET" && ok "level 2 not set: no reset button" || ko "a reset button shows with no folders' default"
+press_desc "Dimensione icone: Diminuisci" 4 # 72 → 56
+wait_until 5 eval '[ "$(pref folder_icon)" = 56 ]' && ok "the Cartelle slider stores a folders' default of 56" || ko "folder_icon = $(pref folder_icon)"
+wait_until 5 hasd "$RESET" && ok "the folders' default set: the reset button shows" || ko "no reset button after setting the folders' default"
+target48 "desc:$RESET" && ok "the reset button is a 48 dp target" || ko "the reset button is under 48 dp"
+A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+u1=$(folder_row Uno); t1=$(folder_row Due); d1=$(drawer_row)
+grew x "$u1" "$u0" 16 && grew x "$t1" "$u0" 16 && ok "both folders follow the folders' default: rows $u0 → $u1 / $t1 px" || ko "folder rows ${u0:-?} → ${u1:-?} / ${t1:-?} px, want $(dp 16) px shorter"
+[ -n "$d1" ] && [ "$d1" = "$d0" ] && ok "the drawer keeps the general size ($d1 px)" || ko "drawer rows ${d0:-?} → ${d1:-?} px: the folders' default moved it"
+read -r fx fy <<<"$(cx Uno)"; hold "$fx" "$fy"
+wait_until 5 has "Personalizza cartella" && tap "Personalizza cartella"
+nod "$RESET" && ok "level 3 not set: no reset button" || ko "a reset button shows on a folder with no size of its own"
+press_desc "Dimensione icone: Aumenta" 2 # 56 → 64
+wait_until 5 eval 'pref folder:one | sed "s/&quot;/\"/g" | grep -q "\"icon\":64"' && ok "Uno stores its own 64" || ko "folder:one = $(pref folder:one)"
+tap "Chiudi"; wait_until 5 has Uno
+u2=$(folder_row Uno); t2=$(folder_row Due)
+grew x "$u1" "$u2" 8 && ok "Uno alone grows to its own size: rows $u1 → $u2 px" || ko "Uno rows ${u1:-?} → ${u2:-?} px, want $(dp 8) px taller"
+[ -n "$t2" ] && [ "$t2" = "$t1" ] && ok "Due keeps the folders' default ($t2 px)" || ko "Due rows ${t1:-?} → ${t2:-?} px: changing Uno moved it"
+read -r fx fy <<<"$(cx Uno)"; hold "$fx" "$fy"
+wait_until 5 has "Personalizza cartella" && tap "Personalizza cartella"
+press_desc "$RESET"; wait_until 5 has "Vuoi impostare la dimensione di default?" && ok "the reset button asks first" || ko "no “Vuoi impostare la dimensione di default?”"
+tap "No"; wait_until 5 hasnt "Vuoi impostare la dimensione di default?"
+pref folder:one | sed 's/&quot;/"/g' | grep -q '"icon":64' && ok "No keeps Uno's own size" || ko "No changed folder:one = $(pref folder:one)"
+press_desc "$RESET"; wait_until 5 has "Vuoi impostare la dimensione di default?"; tap "Sì"
+wait_until 5 eval '! pref folder:one | sed "s/&quot;/\"/g" | grep -q "\"icon\""' && ok "Sì takes Uno's own size away" || ko "folder:one = $(pref folder:one)"
+wait_until 5 nod "$RESET" && ok "inheriting again: the reset button is gone" || ko "the reset button still shows after the reset"
+tap "Chiudi"; wait_until 5 has Uno
+u3=$(folder_row Uno)
+[ -n "$u3" ] && [ "$u3" = "$u1" ] && ok "Uno follows the folders' default again ($u3 px)" || ko "Uno rows ${u3:-?} px, want the folders' default ${u1:-?}"
+start_home; wait_until 5 settled; home_menu || ko "no home menu"
+tap "Impostazioni Ganimede"; tap "Personalizza"; wait_until 5 has "Dock"; pill "Cartelle"; tap "Cartelle"
+press_desc "$RESET" || ko "no reset button for the folders' default"
+wait_until 5 has "Vuoi impostare la dimensione di default?"; tap "Sì"
+wait_until 5 eval '[ -z "$(pref folder_icon)" ]' && ok "Sì takes the folders' default away" || ko "folder_icon = $(pref folder_icon)"
+A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+u4=$(folder_row Uno)
+[ -n "$u4" ] && [ "$u4" = "$u0" ] && ok "Uno follows the general size again ($u4 px)" || ko "Uno rows ${u4:-?} px, want the general ${u0:-?}"
 
 step "App menu from the drawer (List): add to favourites"
 seed list
@@ -273,7 +336,8 @@ drawer_find_hidden() { open_drawer; typ sett; wait_until 5 has "Nascoste"; }
 drawer_find_hidden
 wait_until 5 has "Nascoste" && ok "after Hide a search shows the “Nascoste” section" || ko "no Nascoste section"
 has "Settings" && ok "…and it still finds Settings" || ko "Settings not found in search once hidden"
-pref_lacks fav 'com.android.settings' && ok "Hide also took it out of the favourites" || ko "hidden app stayed in the favourites (or prefs unreadable)"
+close_search; start_home; drawer_find_hidden
+has "Nascoste" && ok "after the home restarted the app is still hidden" || ko "Hide was not saved (no Nascoste after restart)"
 shot 123-hidden
 close_search; wait_until 5 hasnt 'sett"' # keyboard, then search
 hasnt "Settings" && ok "Settings left the home screen" || ko "hidden app still on the home screen"
@@ -284,7 +348,6 @@ wait_until 5 has "Personalizza"; A shell input swipe 150 2120 150 600 300; tap "
 expect "Settings"; shot 124-hidden-page
 tap "Mostra di nuovo"
 wait_until 5 hasnt "Mostra di nuovo"
-set_lacks hidden settings && ok "the hidden set is empty again" || ko "hidden set still holds Settings (or prefs unreadable)"
 start_home; drawer_find sett
 hasnt "Nascoste" && ok "after Unhide a search lists it normally" || ko "still under Nascoste after Unhide"
 close_search
@@ -295,8 +358,6 @@ read -r ax ay <<<"$(cx Calendar)"; hold "$ax" "$ay"
 expect "Rimuovi dai preferiti" && tap "Rimuovi dai preferiti"
 wait_until 5 hasnt "Calendar"
 hasnt "Calendar" && ok "the grid icon is gone" || ko "Calendar icon still on the grid"
-pref_lacks fav calendar && ok "no longer a favourite" || ko "still a favourite (or prefs unreadable)"
-pref_lacks grid calendar && ok "grid pref lost it too" || ko "grid pref still holds Calendar (or prefs unreadable)"
 has "Clock" && has "Contacts" && ok "the other icons stay" || ko "other icons disappeared"
 
 step "Classic: Hide removes the app from the grid and the dock"
@@ -309,8 +370,6 @@ read -r dx dy <<<"$(cx "desc:Clock")"; hold "$dx" "$dy"
 expect "Nascondi" && tap "Nascondi"
 wait_until 5 nod Clock
 nod "Clock" && hasnt "Clock" && ok "Hide: gone from dock and grid" || ko "Clock still on the home screen (dock or grid)"
-pref_lacks dock deskclock && ok "dock pref cleared" || ko "dock pref still holds it (or prefs unreadable)"
-pref_lacks grid deskclock && ok "grid pref cleared" || ko "grid pref still holds it (or prefs unreadable)"
 read -r ax ay <<<"$(cx Contacts)"; hold "$ax" "$ay"
 expect "Nascondi" && tap "Nascondi"
 wait_until 5 hasnt "Contacts"

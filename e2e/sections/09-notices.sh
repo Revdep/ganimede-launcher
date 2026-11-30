@@ -1,8 +1,7 @@
 emu_only "notices: grants the notification listener" || return 0
 step "Notifications pop-up shows a preview, doesn't open anything"
 seed list
-A shell cmd notification allow_listener $PK/$PK.NotifService >/dev/null 2>&1
-wait_until 5 listening
+notif_on
 A shell cmd notification post -t "Prova" e2etag "Anteprima" >/dev/null   # (the shell sends one word)
 posted() { A shell dumpsys notification | grep -q e2etag; }; wait_until 5 posted
 home_menu "Notifiche"; tap "Notifiche"  # long-press an empty spot (list mode)
@@ -76,3 +75,48 @@ screen | grep -qE 'content-desc="Clock, [0-9]+ notific' && ok "the description s
 noclock
 named() { screen | grep -q 'content-desc="Clock"' && ! screen | grep -q 'content-desc="Clock, '; }
 wait_until 10 named && ok "notification gone: the description is just “Clock” again" || ko "a count left in the Clock description"
+
+step "Classic: at the smallest icon size (20 dp) the badge keeps its size and sticks out, whole"
+setp int grid_icon 20
+timer; A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+wait_until 5 badged && ok "a badge on a 20 dp icon" || ko "no badge on a 20 dp icon"
+shot 29-badge-icon20
+while read -r x1 y1 x2 y2; do
+  near $((y2 - y1)) "$(dp 20)" 1 && [ $((x2 - x1)) -ge $(($(dp 20) - 1)) ] && [ "$x1" -ge 0 ] && [ "$y1" -ge 0 ] \
+    && ok "badge keeps its size and is whole: $((x2 - x1))x$((y2 - y1)) px" || ko "badge shrunk or cut: $x1 $y1 $x2 $y2"
+done <<<"$(badges)"
+noclock
+
+step "A folder's badge is the sum of its apps' (Fixture + Clock); it drops when one is dismissed, none at zero (Classic, then List)"
+# Issue 093. The rule (what counts, the sum, the cap) is core's BadgeTest; here: the folder on the home follows the posts.
+fixture_install && ok "fixture app built and installed" || ko "fixture app not built or installed (./gradlew -Pe2e :fixture:assembleDebug)"
+A shell pm grant $FIX android.permission.POST_NOTIFICATIONS
+seed classic string folder:sum "{\"name\":\"Somma\",\"where\":\"fav\",\"apps\":[\"$FIX/$FIX.Open\",\"com.google.android.deskclock/com.android.deskclock.DeskClock\"]}" string fav "f:sum"
+notif_on
+fpost() { A shell am broadcast -n $FIX/.Post "$@" >/dev/null; } # fpost --ei id n [--ez cancel true]: one chat notification of the fixture
+counted() { case $2 in 0) echo "$1";; 1) echo "$1, 1 notifica";; *) echo "$1, $2 notifiche";; esac; } # what TalkBack reads (Entries.described)
+badge_text() { [ "$1" -gt 9 ] && echo "9+" || echo "$1"; } # Badge.text
+says() { hasd "$(counted Somma "$1")"; } # says n: the folder's description holds n
+folder_desc() { screen | grep -o 'content-desc="Somma[^"]*"'; }
+timer; A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+# Clock's own count, as its icon in the folder's pop-up says it (the timer may post more than one notification)
+tap Somma; wait_until 5 has Clock
+clock_n() { screen | grep -o 'content-desc="Clock, [0-9]*' | grep -o '[0-9]*$'; }
+wait_until 5 eval '[ -n "$(clock_n)" ]'; k=$(clock_n)
+A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt Clock
+if [ -z "$k" ]; then ko "no count on Clock in the pop-up: the timer posted nothing that counts"; else
+  wait_until 10 says "$k" && ok "the folder counts Clock's $k" || ko "folder desc: $(folder_desc), expected “$(counted Somma "$k")”"
+  fpost --ei id 1; fpost --ei id 2
+  wait_until 10 says $((k + 2)) && ok "two fixture posts: the folder says $((k + 2))" \
+    || ko "folder desc: $(folder_desc), expected “$(counted Somma $((k + 2)))”"
+  has "$(badge_text $((k + 2)))\"" && ok "the folder's badge shows $(badge_text $((k + 2)))" || ko "no badge “$(badge_text $((k + 2)))” on the folder"
+  shot 31-folder-badge
+  fpost --ei id 2 --ez cancel true
+  wait_until 10 says $((k + 1)) && ok "one dismissed: the folder drops to $((k + 1))" \
+    || ko "folder desc: $(folder_desc), expected “$(counted Somma $((k + 1)))”"
+  setp string mode list; notif_on
+  wait_until 10 says $((k + 1)) && ok "List: the folder row says $((k + 1))" \
+    || ko "List folder desc: $(folder_desc), expected “$(counted Somma $((k + 1)))”"
+  fpost --ei id 1 --ez cancel true; noclock
+  wait_until 10 hasd Somma && ok "nothing left: the folder has no count" || ko "List folder desc: $(folder_desc), expected “Somma”"
+fi

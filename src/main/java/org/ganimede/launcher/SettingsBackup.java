@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Backup;
 import org.ganimede.launcher.core.Blocks;
 import org.ganimede.launcher.core.LimitedInputStream;
-import org.ganimede.launcher.core.Paging;
 import org.ganimede.launcher.core.Safe;
 
 import android.appwidget.AppWidgetHost;
@@ -19,7 +18,6 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -52,12 +50,8 @@ final class SettingsBackup {
             if (k.equals("blocks")) v = portableBlocks(String.valueOf(v));
             if (k.startsWith("folder:") && (v = portableFolder(String.valueOf(v))) == null) continue;
             JSONObject t = new JSONObject();
-            if (v instanceof Set) t.put("t", "set").put("v", new JSONArray((Set<?>) v));
-            else if (v instanceof Boolean) t.put("t", "b").put("v", v);
-            else if (v instanceof Integer) t.put("t", "i").put("v", v);
-            else if (v instanceof Long) t.put("t", "l").put("v", v);
-            else if (v instanceof Float) t.put("t", "f").put("v", ((Float) v).doubleValue());
-            else t.put("t", "s").put("v", String.valueOf(v));
+            t.put("t", Backup.tag(v)).put("v", v instanceof Set ? new JSONArray((Set<?>) v)
+                    : v instanceof Float ? (Object) ((Float) v).doubleValue() : v);
             vals.put(k, t);
         }
         return new JSONObject().put("app", "ganimede-launcher").put("version", 1).put("values", vals);
@@ -68,43 +62,36 @@ final class SettingsBackup {
         try (InputStream in = context.getContentResolver().openInputStream(uri)) {
             byte[] b = LimitedInputStream.readAll(in, 4 << 20); // a real backup is a few KB
             JSONObject o = new JSONObject(new String(b, java.nio.charset.StandardCharsets.UTF_8));
-            if (!"ganimede-launcher".equals(o.optString("app")) || o.optInt("version") > 1) throw new Exception("not ours");
+            if (!Backup.accepts(o.optString("app", null), o.optInt("version"))) throw new Exception("not ours");
             JSONObject vals = o.getJSONObject("values");
             Map<String, Object> restored = new HashMap<>();
             for (Iterator<String> it = vals.keys(); it.hasNext(); ) {
                 String k = it.next();
                 if (!Backup.restorable(k)) continue; // only Ganimede's own settings come back from a file
                 JSONObject t = vals.getJSONObject(k);
-                Object v;
-                switch (t.getString("t")) {
-                    case "set": {
-                        Set<String> s = new HashSet<>();
-                        JSONArray a = t.getJSONArray("v");
-                        for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
-                        v = s;
-                        break;
-                    }
-                    case "b": v = t.getBoolean("v"); break;
-                    case "i": v = t.getInt("v"); break;
-                    case "l": v = t.getLong("v"); break;
-                    case "f": v = (float) t.getDouble("v"); break;
-                    default: v = safeLinks(k, t.getString("v"));
+                Object raw = t.get("v");
+                if (raw instanceof JSONArray) {
+                    List<Object> items = new ArrayList<>();
+                    for (int i = 0; i < ((JSONArray) raw).length(); i++) items.add(((JSONArray) raw).getString(i));
+                    raw = items;
                 }
+                Object v = Backup.untag(t.getString("t"), raw);
+                if (v instanceof String) v = safeLinks(k, (String) v);
                 if (v == null) continue; // a link that may not come back
                 if (!fits(k, v)) continue; // a wrong type or size would crash the home screen: left out
                 if (k.startsWith("folder:") && (v = portableFolder((String) v)) == null) continue; // an old file may still hold the other phone's ids
                 restored.put(k, v);
             }
             Map<String, ?> old = prefs.getAll();
-            List<Integer> folderWidgets = new ArrayList<>();
+            List<int[]> folders = new ArrayList<>();
             for (Map.Entry<String, ?> f : old.entrySet()) {
                 if (!f.getKey().startsWith("folder:") || !(f.getValue() instanceof String)) continue;
-                JSONArray ws;
-                try { ws = new JSONObject((String) f.getValue()).optJSONArray("widgets"); } catch (Exception broken) { continue; } // a broken folder has no widgets to free
-                for (int i = 0; ws != null && i < ws.length(); i++) {
-                    int wid = ws.optInt(i, -1);
-                    if (wid >= 0) folderWidgets.add(wid);
-                }
+                try {
+                    JSONArray ws = new JSONObject((String) f.getValue()).optJSONArray("widgets");
+                    int[] ids = new int[ws == null ? 0 : ws.length()];
+                    for (int i = 0; i < ids.length; i++) ids[i] = ws.optInt(i, -1);
+                    folders.add(ids);
+                } catch (Exception broken) { folders.add(null); } // a broken folder has no widgets to free
             }
             List<String> blockIds = new ArrayList<>();
             Object oldBlocks = old.get("blocks"), oldStack = old.get("stack");
@@ -112,7 +99,7 @@ final class SettingsBackup {
                 JSONArray bs = new JSONArray((String) oldBlocks);
                 for (int i = 0; i < bs.length(); i++) blockIds.add(bs.optJSONObject(i) == null ? "" : bs.optJSONObject(i).optString("id"));
             } catch (Exception ignored) { }
-            List<Integer> widgetIds = Backup.widgetsToFree(folderWidgets, blockIds, oldStack instanceof String ? (String) oldStack : "");
+            List<Integer> widgetIds = Backup.widgetsToFree(Backup.folderWidgets(folders), blockIds, oldStack instanceof String ? (String) oldStack : "");
             Map<String, Object> values = Backup.kept(old); // this phone's own state, then the file's settings
             values.putAll(restored);
             SharedPreferences.Editor e = prefs.edit().clear();
@@ -138,14 +125,11 @@ final class SettingsBackup {
         if (k.equals("blocks")) {
             try {
                 JSONArray a = new JSONArray((String) v);
-                if (a.length() > 1) return false;
+                if (!Backup.blockCountFits(a.length())) return false;
                 if (a.length() == 0) return true;
                 JSONObject b = a.getJSONObject(0);
-                return b.length() == 6 && b.optString("id").equals("clock") && b.optInt("page", -1) >= 0
-                        && b.optInt("page") < Paging.MAX_PAGES && b.optInt("col", -1) >= 0 && b.optInt("col") < 10
-                        && b.optInt("row", -1) >= 0 && b.optInt("row") < 8
-                        && b.optInt("colSpan", 0) > 0 && b.optInt("colSpan") <= 10
-                        && b.optInt("rowSpan", 0) > 0 && b.optInt("rowSpan") <= 8;
+                return Backup.clockBlockFits(b.optString("id"), b.length(), b.optInt("page", -1), b.optInt("col", -1),
+                        b.optInt("row", -1), b.optInt("colSpan", 0), b.optInt("rowSpan", 0));
             } catch (Exception e) { return false; }
         }
         if (!k.equals("grid")) return true;
@@ -166,11 +150,7 @@ final class SettingsBackup {
             }
             return out.toString();
         }
-        if (k.startsWith("fab_") && v.startsWith("link:")) {
-            String[] parts = v.substring(5).split("\\|", 2);
-            return parts.length == 2 && Safe.restorableLink(parts[1]) ? v : null;
-        }
-        return v;
+        return Backup.fabLinkTravels(k, v);
     }
 
     /** Widget ids stay on this phone; only the clock rectangle is portable. */

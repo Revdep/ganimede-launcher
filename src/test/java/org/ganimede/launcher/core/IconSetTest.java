@@ -246,6 +246,30 @@ public class IconSetTest {
                 "both of com.a's entries, not com.ab, its work-profile copy, a folder or a rename");
     }
 
+    /** Issue 095: a change of pack asks first only when it changes the pack and icons were picked (any entry, any profile). */
+    public static void testAsksBeforePackOnlyWithPickedIcons() {
+        java.util.Map<String, Object> prefs = new java.util.HashMap<>(java.util.Map.of("icon_pack", "com.old.icons", "rn:x", "y"));
+        yes(!IconSet.asksBeforePack(prefs, IconSet.PACK), "nothing picked: no question");
+        prefs.put(IconSet.pickedKey("com.a/com.a.Main#10"), "com.old.icons|ic_a");
+        yes(IconSet.asksBeforePack(prefs, IconSet.PACK), "a work-profile app's pick asks");
+        yes(IconSet.asksBeforePack(prefs, ""), "back to the apps' own icons asks too");
+        yes(!IconSet.asksBeforePack(prefs, "com.old.icons"), "the pack already in use: no change, no question");
+        yes(IconSet.asksBeforePack(java.util.Map.of(IconSet.pickedKey("f:12"), "builtin:arcticons|okay"), "com.new.icons"),
+                "a folder's pick with no pack set yet asks");
+    }
+
+    /** Issue 095: "Yes" lets the new pack replace every picked icon, "No" keeps them; both set the pack, nothing else changes. */
+    public static void testPackChangeOverwritesOnlyOnYes() {
+        java.util.Map<String, Object> prefs = new java.util.HashMap<>(java.util.Map.of("icon_pack", "com.old.icons", "rn:com.a/com.a.Main", "A",
+                IconSet.pickedKey("com.a/com.a.Main"), "com.old.icons|ic_a", IconSet.pickedKey("f:12"), "builtin:arcticons|okay"));
+        eq(java.util.Map.of("icon_pack", IconSet.PACK), IconSet.packChange(prefs, IconSet.PACK, false), "No: only the pack changes");
+        java.util.Map<String, Object> yes = new java.util.HashMap<>();
+        yes.put("icon_pack", IconSet.PACK);
+        yes.put("icon:com.a/com.a.Main", null);
+        yes.put("icon:f:12", null);
+        eq(yes, IconSet.packChange(prefs, IconSet.PACK, true), "Yes: the pack, and every picked icon removed (null), not the rename");
+    }
+
     /** Reads everything a set offers, as the launcher does: every icon and name, and an index lookup. */
     private static void readAll(IconSet set) {
         for (int i = 0; i < set.count(); i++) {

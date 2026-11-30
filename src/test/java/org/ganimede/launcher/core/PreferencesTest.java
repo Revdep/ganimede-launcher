@@ -38,4 +38,53 @@ public class PreferencesTest {
             org.ganimede.launcher.Expect.yes(keys.contains(k), k + " is part of a theme");
         org.ganimede.launcher.Expect.yes(!keys.contains("icon_shape") && !keys.contains("themed_shape"), "the old keys are not");
     }
+
+    public static void testEveryPresetTouchesOnlyThemeKeysOfTheRightType() {
+        java.util.List<String> keys = java.util.List.of(Preferences.THEME_KEYS);
+        for (Object[] p : Preferences.PRESETS)
+            for (int i = 2; i < p.length; i += 2) {
+                String k = (String) p[i];
+                org.ganimede.launcher.Expect.yes(keys.contains(k), p[0] + ": " + k + " is a theme key (Cancel covers it)");
+                org.ganimede.launcher.Expect.yes(Backup.fits(k, p[i + 1]), p[0] + ": " + k + " has the type the app reads");
+            }
+    }
+
+    public static void testMistyForestIsTheTallVerticalClockInCondensed() {
+        for (Object[] p : Preferences.PRESETS)
+            if (p[0].equals("Misty forest")) {
+                java.util.List<Object> kv = java.util.Arrays.asList(p);
+                org.ganimede.launcher.Expect.yes(kv.contains("vertical") && kv.contains("sans-serif-condensed"), "clock vertical, font condensed");
+                return;
+            }
+        org.ganimede.launcher.Expect.yes(false, "Misty forest exists");
+    }
+
+    public static void testKeysTheHomeDoesNotDrawDoNotRebuildIt() {
+        for (String k : new String[]{"summary_held", "summary_last", "summary_count", "icon_pack_loaded", "return_to_settings",
+                "pending_widget", "pending_widget_for"})
+            org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome(k, true, true), k + " alone never rebuilds the home");
+    }
+
+    public static void testTheQuickButtonPositionRebuildsTheHome() {
+        for (String k : new String[]{"fab_left", "fab_y"})
+            org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(k, false, false), k + " is drawn by QuickButton.style");
+    }
+
+    public static void testOpeningAnAppRebuildsOnlyWhenUsageIsShown() {
+        org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome("use:a/b", false, false), "usage counts are not drawn");
+        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("use:a/b", true, false), "smart sort orders the list by them");
+        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("use:a/b", false, true), "suggestions come from them");
+    }
+
+    public static void testOtherKeysAndAClearedFileRebuild() {
+        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("accent", false, false), "a setting the home draws");
+        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("a_new_key", false, false), "an unknown key rebuilds by default");
+        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(null, false, false), "clear() passes no key");
+    }
+
+    public static void testFolderIconSizeIsUndoneAndCarriedByATheme() {
+        org.ganimede.launcher.Expect.yes(Preferences.UNDO_KEYS.contains(FolderLook.ICON_KEY), "Customize's Undo takes the folders' icon size back");
+        org.ganimede.launcher.Expect.yes(java.util.List.of(Preferences.THEME_KEYS).contains(FolderLook.ICON_KEY),
+                "the folders' icon size travels with a theme like the rest of the folder look");
+    }
 }

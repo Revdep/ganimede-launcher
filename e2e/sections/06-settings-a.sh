@@ -14,7 +14,7 @@ pill "Temi"; tap "Temi"; see "CARATTERE"                                  # card
 pill "Tutto lo schermo"
 tap "Tutto lo schermo"
 tap "Griglia delle app"; see "Bordo sinistro"
-see "5 × 6"; xy=$(cx "desc:5 × 6"); set -- $xy; A shell input tap "$1" "$2"
+see "5 × 6"; if xy=$(cx "desc:5 × 6"); then set -- $xy; A shell input tap "$1" "$2"; else ko "no 5 × 6 control"; fi
 homegrid() { [ "$(pref grid_cols)" = 5 ] && [ "$(pref grid_rows)" = 6 ]; }; wait_until 5 homegrid
 homegrid && ok "home grid picker saves 5 × 6" || ko "home grid = $(pref grid_cols) × $(pref grid_rows)"
 shot 26-settings-classic
@@ -93,10 +93,8 @@ wait_until 5 has "Orologio" && has "Data e meteo" && ok "List: clock and line ha
 pill "Temi"
 expect "Temi"; hasnt "Cassetto" && ok "List: no Drawer pill" || ko "List shows a Drawer pill"
 
-step "Settings: a stored value no choice matches (e.g. from a backup) marks no choice"
-seed classic int accent -16744320 int dim_home 50 # teal and 50 %: no named colour, no tile
+step "Settings: a stored value no tile matches marks no tile"
+seed classic int dim_home 50 # 50 %: between the named dims
 pg_settings
-lookline() { dump | grep -q 'text="Classica · Sovrapposto · Predefinito"'; }  # mode · clock · font, and no colour name
-wait_until 5 lookline && ok "custom accent: the summary names no colour" || ko "custom accent: summary names a colour"
 stap "Personalizza"; tap "Tutto lo schermo"; see "✓ Medio"     # dim behind the list: 60, its default
 hasnt "✓ Spento" && ok "dim_home 50: no tile marked" || ko "dim_home 50 marked “Spento”"

@@ -1,7 +1,9 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.IconLook;
 
 import android.content.Context;
@@ -41,11 +43,14 @@ final class Entries {
     private final Consumer<String> showFolder, menu;
     private final List<WeakReference<FrameLayout>> notificationViews = new ArrayList<>();
 
+    /** An entry whose badge follows the notifications: an app (with its preview, if any) or a folder (app null). */
     private static final class NotificationView {
+        final String entry;
         final Item app;
         final String name;
         final LinearLayout messages;
-        NotificationView(Item app, String name, LinearLayout messages) {
+        NotificationView(String entry, Item app, String name, LinearLayout messages) {
+            this.entry = entry;
             this.app = app;
             this.name = name;
             this.messages = messages;
@@ -65,13 +70,13 @@ final class Entries {
 
     /** A pinned shortcut's name ("s:pkg|id|name"). */
     static String shortcutName(String entry) {
-        String[] p = entry.substring(2).split("\\|", 3);
-        return p.length > 2 ? p[2] : p[p.length - 1];
+        return Entry.shortcutName(entry);
     }
 
     String name(String entry) {
-        if (entry.startsWith("f:")) return layout.folder(entry.substring(2)).optString("name", ui.tr("Folder"));
-        if (entry.startsWith("s:")) return shortcutName(entry);
+        Entry.Kind kind = Entry.kind(entry);
+        if (kind == Entry.Kind.FOLDER) return layout.folder(Entry.folderId(entry)).optString("name", ui.tr("Folder"));
+        if (kind == Entry.Kind.SHORTCUT) return shortcutName(entry);
         Item it = apps.find(entry);
         return it == null ? "" : apps.label(it);
     }
@@ -83,15 +88,15 @@ final class Entries {
     /** The entry's icon at this size: an app's own (or picked) icon, a folder tile, a shortcut's icon. */
     private View icon(String entry, int size, boolean drawer) {
         IconLook look = drawer ? layout.drawerIconLook() : ui.look;
-        boolean folder = entry.startsWith("f:");
-        if (!folder && !entry.startsWith("s:")) {
+        Entry.Kind kind = Entry.kind(entry);
+        if (kind == Entry.Kind.APP) {
             Item it = apps.find(entry);
             return it == null ? null : ui.icon(it, size, look); // Apps.load already applied a picked icon
         }
-        Drawable picked = Icons.picked(ui.a, ui.prefs, entry);
+        Drawable picked = IconPacks.picked(ui.a, ui.prefs, entry);
         if (picked != null) return ui.icon(picked, true, size, look);
-        if (folder) return folderTile(ui.a, layout, apps::find, entry.substring(2), size, look, ui.fg, ui.accent);
-        String[] p = entry.substring(2).split("\\|", 3);
+        if (kind == Entry.Kind.FOLDER) return folderTile(ui.a, layout, apps::find, Entry.folderId(entry), size, look, ui.fg, ui.accent);
+        String[] p = Entry.shortcut(entry);
         Drawable d = p.length > 1 ? apps.shortcutIcon(p[0], p[1]) : null;
         return d != null ? ui.icon(d, false, size, look) : folderTile(ui.a, layout, apps::find, null, size, look, ui.fg, ui.accent);
     }
@@ -130,8 +135,9 @@ final class Entries {
 
     /** Opens an entry: an app from its icon (so it can close back onto it), a folder's pop-up, a shortcut. */
     void open(String entry, View from) {
-        if (entry.startsWith("f:")) { showFolder.accept(entry.substring(2)); return; }
-        if (entry.startsWith("s:")) { launcher.openShortcut(entry, from); return; }
+        Entry.Kind kind = Entry.kind(entry);
+        if (kind == Entry.Kind.FOLDER) { showFolder.accept(Entry.folderId(entry)); return; }
+        if (kind == Entry.Kind.SHORTCUT) { launcher.openShortcut(entry, from); return; }
         Item it = apps.find(entry);
         if (it != null) launcher.launch(it, from);
     }
@@ -147,18 +153,19 @@ final class Entries {
     /** {@code drawer}: a cell of the app pages, with the drawer's own icon size, font, shape and name size. */
     private View view(String entry, boolean vertical, boolean big, boolean label, boolean preview, boolean drawer,
             int iconDp, float labelBase, int gapDp) { // 0 = the usual size, label size or gap
-        boolean app = !entry.startsWith("f:") && !entry.startsWith("s:");
+        boolean app = Entry.kind(entry) == Entry.Kind.APP;
         Item it = app ? apps.find(entry) : null;
         if (app && it == null) return null;
         int size = iconDp > 0 ? ui.dp(iconDp) : vertical ? ui.dp(drawer ? layout.drawerInt("grid_icon", 48) : ui.prefs.getInt("grid_icon", 48))
-                : ui.dp(big ? ui.prefs.getInt("icon_size", 54) : 44);
+                : ui.dp(layout.iconSize());
         View icon = icon(entry, size, drawer);
         if (icon == null) return null;
         icon.setTag(LAUNCH_ICON);
-        int count = it == null ? 0 : NotifService.count(it.notifGroup);
+        int count = count(entry, it);
         FrameLayout iconBox = new FrameLayout(ui.a);
-        iconBox.addView(icon, new FrameLayout.LayoutParams(size, size));
-        if (count > 0) iconBox.addView(badge(count), badgeParams());
+        int out = ui.dp(Badge.overhangDp(Math.round(size / ui.a.getResources().getDisplayMetrics().density))); // room for the counter beside a small icon
+        iconBox.addView(icon, new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        addBadge(iconBox, count);
         String name = name(entry);
         LinearLayout v = new LinearLayout(ui.a);
         TextView nameView = null;
@@ -173,12 +180,12 @@ final class Entries {
             v.setOrientation(LinearLayout.VERTICAL);
             v.setGravity(Gravity.CENTER_HORIZONTAL);
             v.setPaddingRelative(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
-            v.addView(iconBox, new LinearLayout.LayoutParams(size, size));
+            v.addView(iconBox, new LinearLayout.LayoutParams(size + 2 * out, size + out));
             if (nameView != null) {
                 float base = labelBase > 0 ? labelBase : layout.defaults()[0] >= 5 ? 14.4f : 13;
                 nameView.setTextSize(drawer ? base * layout.drawerInt("label_scale", 100) / 100f : ui.labelSp(base));
                 nameView.setTextColor(ui.fg);
-                Typeface face = drawer ? Ui.font(layout.drawerString("font", "sans-serif")) : ui.face;
+                Typeface face = drawer ? Ui.font(ui.a, layout.drawerString("font", "sans-serif")) : ui.face;
                 nameView.setTypeface(face);
                 if (ui.light()) nameView.setShadowLayer(ui.dp(3), 0, ui.dp(1), 0x99000000);
                 nameView.setGravity(Gravity.CENTER);
@@ -189,13 +196,13 @@ final class Entries {
             v.setGravity(Gravity.CENTER_VERTICAL);
             int gap = ui.dp(big ? ui.prefs.getInt("fav_gap", 8) : 7); // favourites: the spacing chosen in Settings
             v.setPaddingRelative(0, gap, 0, gap);
-            v.addView(iconBox, new LinearLayout.LayoutParams(size + ui.dp(4), size + ui.dp(2)));
+            v.addView(iconBox, new LinearLayout.LayoutParams(size + ui.dp(4) + 2 * out, size + ui.dp(2) + out));
             if (nameView != null) {
                 LinearLayout col = new LinearLayout(ui.a);
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPaddingRelative(ui.dp(big ? 22 : 16), 0, 0, 0);
                 col.addView(nameView);
-                if (preview) {
+                if (preview && it != null) { // a folder's count has no message of its own to preview
                     StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
                     if (sbn != null) col.addView(notices.bubble(sbn, it, count));
                     messages = col;
@@ -203,8 +210,8 @@ final class Entries {
                 v.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
             }
         }
-        if (it != null) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
-            iconBox.setTag(new NotificationView(it, name, messages));
+        if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
+            iconBox.setTag(new NotificationView(entry, it, name, messages));
             notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
             notificationViews.add(new WeakReference<>(iconBox));
         }
@@ -221,9 +228,9 @@ final class Entries {
             FrameLayout iconBox = it.next().get();
             if (iconBox == null) { it.remove(); continue; }
             NotificationView row = (NotificationView) iconBox.getTag();
-            int count = NotifService.count(row.app.notifGroup);
+            int count = count(row.entry, row.app);
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
-            if (count > 0) iconBox.addView(badge(count), badgeParams());
+            addBadge(iconBox, count);
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
             if (row.messages.getChildCount() > 1) row.messages.removeViews(1, row.messages.getChildCount() - 1);
@@ -232,15 +239,30 @@ final class Entries {
         }
     }
 
+    /** An entry's unread count: an app's own, a folder's the sum of its apps' (Badge.sum), a shortcut none. */
+    private int count(String entry, Item app) {
+        if (app != null) return NotifService.count(app.notifGroup);
+        if (!entry.startsWith("f:")) return 0;
+        List<String> groups = new ArrayList<>();
+        for (String k : layout.folderApps(entry.substring(2))) {
+            Item in = apps.find(k);
+            groups.add(in == null ? null : in.notifGroup);
+        }
+        return Badge.sum(groups, NotifService::count);
+    }
+
     /** What TalkBack reads for an entry: its name, then the unread count the badge shows. */
     private String described(String name, int count) {
         return count == 0 ? name : count == 1 ? ui.f("%s, 1 notification", name) : ui.f("%s, %d notifications", name, count);
     }
 
-    private TextView badge(int count) {
+    /** The unread badge on the icon's top corner, inside its box (no cell or row around it can cut it; a small icon's box has room for it, Badge.overhangDp); none at 0. */
+    private void addBadge(FrameLayout iconBox, int count) {
+        String text = Badge.text(count);
+        if (text == null) return;
         TextView badge = new TextView(ui.a);
-        badge.setText(count > 9 ? "9+" : String.valueOf(count));
-        badge.setTextSize(11);
+        badge.setText(text);
+        badge.setTextSize(Badge.TEXT_SP);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
         badge.setTextColor(Colors.on(ui.accent));
         badge.setGravity(Gravity.CENTER);
@@ -251,12 +273,7 @@ final class Entries {
         badge.setBackground(dot);
         badge.setMinWidth(ui.dp(20));
         badge.setPaddingRelative(ui.dp(5), 0, ui.dp(5), 0);
-        return badge;
-    }
-
-    /** The icon's top corner, inside its box: no cell or row around it can cut the badge. */
-    private FrameLayout.LayoutParams badgeParams() {
-        return new FrameLayout.LayoutParams(-2, ui.dp(20), Gravity.TOP | Gravity.END);
+        iconBox.addView(badge, new FrameLayout.LayoutParams(-2, ui.dp(Badge.HEIGHT_DP), Gravity.TOP | Gravity.END));
     }
 
     private boolean hideLabels() {
@@ -278,11 +295,12 @@ final class Entries {
     }
 
     View shortcutRow(String entry) {
-        return shortcutRow(entry, true);
+        return view(entry, false, true, !hideLabels(), true);
     }
 
-    View shortcutRow(String entry, boolean favourite) {
-        return view(entry, false, favourite, !favourite || !hideLabels(), true);
+    /** A row of a one-column folder pop-up, an app or a shortcut alike: an {@code iconDp} icon, its name and newest message. */
+    View row(String entry, int iconDp) {
+        return view(entry, false, false, true, true, false, iconDp, 0, 0);
     }
 
     /** A cell of the home grid, the dock or the drawer (Classic mode); {@code drawer}: on the app pages (Layout.appPage). */

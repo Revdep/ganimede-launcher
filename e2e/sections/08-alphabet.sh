@@ -66,7 +66,8 @@ for mode in list classic; do
       ko "$mode, left-handed=$handed: browsing didn't settle at Calendar without the keyboard"
       continue
     fi
-    G0=$(gy) || { ko "$mode, left-handed=$handed: no G header at the start"; continue; }
+    # One dump can miss the header (run 46165908960: G drawn in fail-1.png, absent from the dump): read again, as every check does.
+    wait_until 5 eval 'gy >/dev/null' && G0=$(gy) || { ko "$mode, left-handed=$handed: no G header at the start"; continue; }
     # Over the icons the drag belongs to the list: up can only be the list, never the alphabet (already at A).
     if [ "$mirrored" = true ]; then icon=$((W - $(dp 60))); else icon=$(dp 60); fi
     A shell input swipe "$icon" $((H * 8 / 10)) "$icon" $((H * 3 / 10)) 500

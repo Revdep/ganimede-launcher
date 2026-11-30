@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.Inbox;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.Safe;
 
@@ -47,6 +48,9 @@ final class Notices {
     private final View root;
     private final BiConsumer<Item, View> launch;
     private final VoicePlayer voice;
+    private static final int BIND_WAIT_MS = 2000, BIND_STEP_MS = 100;
+    /** Waiting for the listener to bind (right after the grant or a cold start); cleared by pause(), which comes before any destroy. */
+    private Runnable binding;
 
     Notices(Ui ui, Apps apps, View root, BiConsumer<Item, View> launch) {
         this.ui = ui;
@@ -59,6 +63,8 @@ final class Notices {
     /** The home is leaving the screen: a voice note stops and its copy is deleted. */
     void pause() {
         voice.stop();
+        if (binding != null) root.removeCallbacks(binding); // also on destroy: no tick reaches a closed screen
+        binding = null;
     }
 
     /**
@@ -171,13 +177,37 @@ final class Notices {
     }
 
     /**
+     * Access is on but the listener has not bound yet: the bind usually lands within moments, so wait for it (main thread, not
+     * blocking) and open the pop-up then; only if it never comes, say how to bind it again. pause() cancels the wait, so a tick
+     * runs only while the home is resumed (hasWindowFocus is false just after a sheet closes, which dropped a pop-up before: 091).
+     */
+    private void awaitBind(String onlyPkg, int leftMs) {
+        binding = () -> {
+            binding = null;
+            if (ui.a.isDestroyed()) return;
+            if (NotifService.connected) show(onlyPkg);
+            else if (leftMs > 0) awaitBind(onlyPkg, leftMs - BIND_STEP_MS);
+            else {
+                // Access on but never bound: only switching it off and on binds it again (requestRebind cannot)
+                ui.toast(ui.tr("Notifications are not connected: switch access off and on again for Ganimede"));
+                ui.settings();
+            }
+        };
+        root.postDelayed(binding, BIND_STEP_MS);
+    }
+
+    /**
      * All notifications (or one app's), grouped by app: a header with the app's icon and name, then one card per
      * message (title, text, how long ago) with its own dismiss button, so each message clearly starts and ends.
      */
     void show(String onlyPkg) {
         if (!NotifService.connected) {
-            ui.toast(ui.tr("Allow notification access in settings first"));
-            ui.settings();
+            if (binding != null) return; // already waiting for this tap's bind
+            if (Ui.notifAllowed(ui.a)) awaitBind(onlyPkg, BIND_WAIT_MS);
+            else {
+                ui.toast(ui.tr("Allow notification access in settings first"));
+                ui.settings();
+            }
             return;
         }
         List<StatusBarNotification> all = NotifService.all();
@@ -370,29 +400,22 @@ final class Notices {
         }
     }
 
-    /** All of a notification's words: the expanded text, an inbox's lines, or a chat's messages with their senders. */
+    /** All of a notification's words, read from its extras; core chooses and orders the pieces, spans stay on them. */
     private static CharSequence fullText(StatusBarNotification s) {
         try {
             Bundle ex = s.getNotification().extras;
-            Parcelable[] msgs = ex.getParcelableArray("android.messages");
-            if (msgs != null && msgs.length > 0) {
-                SpannableStringBuilder out = new SpannableStringBuilder();
-                for (Parcelable m : msgs) {
-                    if (!(m instanceof Bundle)) continue;
-                    CharSequence who = ((Bundle) m).getCharSequence("sender"), what = ((Bundle) m).getCharSequence("text");
-                    if (what == null) continue;
-                    if (out.length() > 0) out.append('\n');
-                    if (who != null) out.append(who).append(": ");
-                    out.append(what);
-                }
-                if (out.length() > 0) return out;
+            List<CharSequence[]> msgs = new ArrayList<>();
+            Parcelable[] raw = ex.getParcelableArray("android.messages");
+            if (raw != null) for (Parcelable m : raw) {
+                if (m instanceof Bundle) msgs.add(new CharSequence[] {((Bundle) m).getCharSequence("sender"), ((Bundle) m).getCharSequence("text")});
             }
-            CharSequence[] lines = ex.getCharSequenceArray("android.textLines");
-            if (lines != null && lines.length > 0) return TextUtils.join("\n", lines);
-            CharSequence body = ex.getCharSequence("android.bigText");
-            if (body == null) body = ex.getCharSequence("android.text");
-            if (body == null) body = ex.getCharSequence("android.subText");
-            return body;
+            List<CharSequence> parts = Inbox.fullText(msgs, ex.getCharSequenceArray("android.textLines"), ex.getCharSequence("android.bigText"),
+                    ex.getCharSequence("android.text"), ex.getCharSequence("android.subText"));
+            if (parts.isEmpty()) return null;
+            if (parts.size() == 1) return parts.get(0);
+            SpannableStringBuilder out = new SpannableStringBuilder(); // append(CharSequence) keeps each piece's spans
+            for (CharSequence p : parts) out.append(p);
+            return out;
         } catch (RuntimeException unreadable) { // an app's own classes inside: Android can't unpack them here
             return null;
         }
@@ -543,10 +566,12 @@ final class Notices {
     }
 
     private String ago(long when) {
-        long min = (System.currentTimeMillis() - when) / 60_000;
-        if (min < 1) return ui.tr("now");
-        if (min < 60) return ui.f("%d min ago", min);
-        if (min < 24 * 60) return ui.f("%d h ago", min / 60);
-        return DateFormat.getDateFormat(ui.a).format(new Date(when));
+        Inbox.Ago a = Inbox.ago((System.currentTimeMillis() - when) / 60_000);
+        switch (a.unit()) {
+            case NOW: return ui.tr("now");
+            case MIN: return ui.f("%d min ago", a.n());
+            case HOUR: return ui.f("%d h ago", a.n());
+            default: return DateFormat.getDateFormat(ui.a).format(new Date(when));
+        }
     }
 }

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # End-to-end usability test on an emulator, one file per section in sections/NN-name.sh.
-# Usage: [ONLY="drawer|list"] e2e/run.sh [serial]   (default emulator-5554). ONLY: regex on the section names.
+# Usage: [ONLY="drawer|list"] [STEP='title regex'] e2e/run.sh [serial]   (default emulator-5554). ONLY: regex on the section names.
+# STEP: regex on the step titles; each picked section runs only its preamble and the matching steps (steps.awk), and a section
+# with none is skipped. To rerun one or two failed steps locally in seconds:
+#   flock -n /tmp/ganimede-emu.lock env ONLY=<section> STEP='<title>' e2e/run.sh emulator-5554
+# A step that fails alone but passes in its section leans on an earlier step's state: fix the step, not the filter.
 # Several emulators at once: e2e/shard.sh (PLAN below splits the sections).
 # Exit: 0 all passed, 1 a check failed (or a section is broken, ran no check or crashed the app), 2 the setup refused.
 # Screenshots go to e2e/out/<serial>/. A section that needs a configured app calls `seed <mode>`; only `wizard` installs fresh.
@@ -12,9 +16,9 @@ bash "$HERE/guard.sh" || exit 2 # helpers that exist against a race are not bypa
 picked=()
 for f in "$HERE"/sections/[0-9]*.sh; do
   name=$(basename "$f" .sh); name=${name#*-}
-  [ -z "${ONLY:-}" ] || echo "$name" | grep -Eq "$ONLY" && picked+=("$f")
+  { [ -z "${ONLY:-}" ] || echo "$name" | grep -Eq "$ONLY"; } && { [ -z "${STEP:-}" ] || STEP=$STEP awk -f "$HERE/steps.awk" "$f" >/dev/null; } && picked+=("$f")
 done
-[ ${#picked[@]} -gt 0 ] || { echo "no section matches ONLY=${ONLY:-}" >&2; exit 2; }
+[ ${#picked[@]} -gt 0 ] || { echo "no section matches ONLY=${ONLY:-}${STEP:+ with a step matching STEP=$STEP}" >&2; exit 2; }
 TIMES="$HOME/.cache/ganimede/e2e-times" # "name seconds" after every section run; the last line of a name counts
 if [ -n "${PLAN:-}" ]; then # PLAN=n: print n ONLY regexes splitting the picked sections by time (longest first, onto the lightest), run nothing
   # PLAN=auto: n = ceil(total seconds / PLAN_TARGET), 1..18 (PLAN_TARGET default 300), so a longer suite adds shards instead of minutes
@@ -34,12 +38,13 @@ case "${picked[*]}" in *-wizard.sh*) ;; *) A install -r "$APK" >/dev/null || { e
 
 for f in "${picked[@]}"; do
   CUR=$(basename "$f" .sh); t=$SECONDS; before=$((PASS + FAIL + SKIPS))
-  if bash -n "$f"; then . "$f"; else ko "$CUR: syntax error"; fi
+  if ! bash -n "$f"; then ko "$CUR: syntax error"; elif [ -n "${STEP:-}" ]; then . <(STEP=$STEP awk -f "$HERE/steps.awk" "$f"); else . "$f"; fi
   step_time
   [ $((PASS + FAIL + SKIPS)) -gt $before ] || ko "$CUR: ran no check (nor a skip)"
   system_check # before the crash check: a restart's DeadSystemException lines are no crash of Ganimede's (system_check clears them)
   if A logcat -d -b crash | grep -q "org.ganimede.launcher"; then ko "$CUR: the app crashed"; A logcat -d -b crash | grep -A5 "org.ganimede" | head -20; A logcat -b crash -c; fi
   echo "  [$CUR: $((SECONDS - t)) s]"; mkdir -p "${TIMES%/*}"
+  [ -z "${STEP:-}" ] || { CUR=; continue; } # a few steps are not the section's time: PLAN would split the shards wrong
   # shards share the file: append and cut under one lock (a lock on the file itself would die with the mv); the last 200 runs of sections are plenty
   ( flock 8; echo "${CUR#*-} $((SECONDS - t))" >> "$TIMES"; tail -n 200 "$TIMES" > "$TIMES.$$.tmp" && mv "$TIMES.$$.tmp" "$TIMES" ) 8>"$TIMES.lock"; CUR=
 done

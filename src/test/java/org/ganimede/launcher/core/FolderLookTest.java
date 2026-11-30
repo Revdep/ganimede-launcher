@@ -80,4 +80,32 @@ public class FolderLookTest {
     public static void testNoScreenWidthYieldsZero() {
         eq(0, FolderLook.popupWidth(2, 80, 12, 0, 0), "a screen not laid out (width 0) gives width 0, never negative");
     }
+
+    // icon(folder, folders, general): the folder's own size, else the folders' default, else the general icon size
+    public static void testIconSizeInheritsFolderThenFoldersDefaultThenGeneral() {
+        eq(54, FolderLook.icon(null, null, 54), "nothing set for folders: the general icon size");
+        eq(40, FolderLook.icon(null, 40, 54), "the folders' default wins over the general size");
+        eq(64, FolderLook.icon(64, 40, 54), "a folder's own size wins over both");
+        eq(64, FolderLook.icon(64, null, 54), "a folder's own size wins with no folders' default too");
+    }
+
+    public static void testIconSizeStaysOnTheSliderStepsAndRange() {
+        eq(Bricks.ICON_MIN, FolderLook.icon(null, null, 4), "below the range: the smallest icon size");
+        eq(Bricks.ICON_MAX, FolderLook.icon(120, null, 54), "above the range: the biggest icon size");
+        eq(48, FolderLook.icon(46, null, 54), "between two steps: the nearest 4 dp step");
+        eq(54, FolderLook.icon(null, null, 54), "an inherited general size stays exactly the general size, as the favourites draw it");
+        eq(44, FolderLook.icon(null, 45, 54), "a folders' default off the steps (an old backup) lands on one");
+    }
+
+    public static void testCellGrowsWithTheIconAndIsTodays72At40() {
+        eq(72, FolderLook.cell(40), "a 40 dp icon keeps the 72 dp cell");
+        eq(88, FolderLook.cell(56), "a 16 dp bigger icon makes a 16 dp wider cell");
+    }
+
+    // fitIcon(icon, width, columns, padding, cellPadding): the icon, at most what a cell of the card leaves, all in px
+    public static void testIconFitsTheCellOfACappedCard() {
+        eq(44, FolderLook.fitIcon(44, 388, 5, 14, 2), "room enough: the chosen size");
+        eq(50, FolderLook.fitIcon(80, 300, 5, 14, 2), "5 cells of (300 - 2 x 14) / 5 = 54, less 2 x 2: an 80 icon shrinks to 50");
+        eq(0, FolderLook.fitIcon(44, 0, 3, 14, 2), "a card not laid out gives 0, never negative");
+    }
 }

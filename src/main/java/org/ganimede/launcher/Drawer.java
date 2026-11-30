@@ -76,10 +76,9 @@ final class Drawer {
                 if (drag == 0) {
                     float slop = ui.slop() * 2;
                     if (e.getEventTime() - e.getDownTime() > ViewConfiguration.getLongPressTimeout()) return false;
-                    if (!Gestures.startsDrag(dy, dx * 1.5f, slop)) return false;
-                    if (!inList && dy < 0 && layout.drawerOn() && !alpha.inColumn(dragX)) drag = 1;
-                    else if (inList && dy > 0 && fromTop && searchEmpty.getAsBoolean()) drag = -1;
-                    else return false;
+                    drag = Gestures.drawerDrag(dy, dx, slop, inList, layout.drawerOn(), alpha.inColumn(dragX), fromTop,
+                            searchEmpty.getAsBoolean());
+                    if (drag == 0) return false;
                     dragX = e.getRawX(); // start from here: no jump
                     dragY = e.getRawY();
                     MotionEvent cancel = MotionEvent.obtain(e);

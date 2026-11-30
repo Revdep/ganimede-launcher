@@ -7,6 +7,28 @@ import java.util.List;
 import java.util.Map;
 
 public class SearchTest {
+    public static void testDrawerRowsPutsAListFolderUnderItsLetter() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Beta", "Bravo"), Map.of("f1", "B"), false, 4);
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
+                new Search.Row("B", null, List.of()), new Search.Row(null, "f1", List.of()),
+                new Search.Row(null, null, List.of(1)), new Search.Row(null, null, List.of(2))), rows, "list: letter, folder under it, one app per row");
+    }
+
+    public static void testDrawerRowsWrapsAGridLetterByColumns() {
+        List<String> seven = List.of("A1", "A2", "A3", "A4", "A5", "A6", "A7", "B1");
+        List<Search.Row> rows = Search.drawerRows(seven, Map.of(), true, 5);
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0, 1, 2, 3, 4)),
+                new Search.Row(null, null, List.of(5, 6)), new Search.Row("B", null, List.of()), new Search.Row(null, null, List.of(7))), rows,
+                "7 apps on 5 columns: 5 + 2, and the next letter starts a new row");
+    }
+
+    public static void testQuickSplitsTheAppFromItsTerms() {
+        eq(null, Search.quick("maps "), "no terms yet");
+        eq(null, Search.quick("maps"), "one word");
+        eq(List.of("maps", "roma"), List.of(Search.quick("maps roma")), "app and terms");
+        eq(List.of("maps", "via roma"), List.of(Search.quick("maps via roma")), "terms keep their spaces");
+    }
+
     public static void testLetterAndEngine() {
         yes(Search.letter("Éclair").equals("E") && Search.letter("7zip").equals("#") && Search.letter("files").equals("F"), "sections");
         eq("DuckDuckGo", Search.engine("nope")[0], "an unknown engine falls back to the first");
@@ -73,6 +95,31 @@ public class SearchTest {
         eq(5, Search.shownContacts(6, false), "6 found: 5 shown, then Show all (6)");
         eq(6, Search.shownContacts(6, true), "after Show all: every one");
         eq(2, Search.shownContacts(2, false), "fewer than 5: all");
+    }
+
+    public static void testChatContactsAreNotASecondRow() {
+        List<Long> found = List.of(1L, 2L, 3L);
+        List<String> names = List.of("Anna Rossi", "Anna Verdi", "Anna Neri");
+        java.util.Set<Long> phoneless = java.util.Set.of(2L, 3L); // 2 and 3 have no number
+        eq(List.of(1L, 3L), Search.keptContacts(found, phoneless, java.util.Set.of(3L), names, Map.of(), "anna"),
+                "a chat contact with neither number nor email is skipped; with an email it stays");
+        eq(List.of(1L), Search.keptContacts(found, phoneless, java.util.Set.of(), names, Map.of(), "anna"), "no email: only the one with a number");
+        eq(List.of(1L), Search.keptContacts(found, phoneless, java.util.Set.of(3L), names, Map.of(3L, List.of("x@y.org")), "rossi"),
+                "the name filter drops the provider's mid-word matches");
+        eq(List.of(1L, 2L), Search.keptContacts(List.of(1L, 2L), java.util.Set.of(), java.util.Set.of(), List.of("A", "B"), Map.of(), "347 12"),
+                "a number query is not name filtered");
+    }
+
+    public static void testShowAllHoldsOnlyForTheTappedText() {
+        yes(Search.showAllHolds("ann", "ann"), "same text: still all");
+        yes(!Search.showAllHolds("ann", "anna"), "text changed: the first few again");
+        yes(!Search.showAllHolds("ann", ""), "search closed");
+        List<Long> ids = new java.util.ArrayList<>();
+        List<String> names = new java.util.ArrayList<>();
+        for (long i = 1; i <= 8; i++) { ids.add(i); names.add("Anna " + i); }
+        int kept = Search.keptContacts(ids, java.util.Set.of(), java.util.Set.of(), names, Map.of(), "anna").size();
+        eq(8, kept, "8 found");
+        eq(5, Search.shownContacts(kept, Search.showAllHolds("anna", "annaa")), "5 shown and Show all (8) after the text changed");
     }
 
     public static void testScoresAreExact() {

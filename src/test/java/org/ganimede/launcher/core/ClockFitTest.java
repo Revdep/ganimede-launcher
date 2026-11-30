@@ -1,5 +1,6 @@
 package org.ganimede.launcher.core;
 
+import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.near;
 import static org.ganimede.launcher.Expect.yes;
 
@@ -15,6 +16,11 @@ public class ClockFitTest {
     public static void testStylesWithoutADrawnDateOpenTheClockEverywhere() {
         for (String style : new String[]{"overlap", "basic", "words", "flip", "analog", "none"})
             yes(!ClockFit.dateHit(style, 40, 30, 20, 10, 80, 50), style + ": even the date-box coordinates are the clock");
+    }
+
+    public static void testOnlyStylesThatDrawTheDateGetADateAction() {
+        for (String style : new String[]{"dayofweek", "vertical", "horizontal"}) eq(true, ClockFit.drawsDate(style), style + " draws a date");
+        for (String style : new String[]{"basic", "overlap", "words", "flip", "analog", "none"}) eq(false, ClockFit.drawsDate(style), style + " has no date to open");
     }
 
     public static void testScaleNeverEnlargesAndFitsAvailableWidth() {

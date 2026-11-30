@@ -1,9 +1,13 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.IconSet;
+import org.ganimede.launcher.core.ImageLimits;
 import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Safe;
 
@@ -18,6 +22,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
 import android.os.Process;
 import android.text.format.DateFormat;
 import android.view.Gravity;
@@ -29,53 +34,35 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
 /** The look: themes, clock, font, colours, icons and the Ganimede button, with the choosers the wizard and bricks reuse. */
 final class SettingsLook {
-    private static final String[] FONTS = {"sans-serif", "sans-serif-light", "sans-serif-thin", "sans-serif-medium",
-            "sans-serif-condensed", "serif", "monospace", "casual", "cursive", "sans-serif-smallcaps"};
-    private static final String[] FONT_NAMES = {"Default", "Light", "Thin", "Medium", "Condensed", "Serif", "Monospace",
-            "Casual", "Handwriting", "Small caps"};
     private static final int[] ACCENTS = {Colors.ACCENT, 0xFF8AB4F8, 0xFF9FD3C7, 0xFFA8D672, 0xFFF6C177, 0xFFF28B82, 0xFFE01010, 0xFFF0F0F0};
     private static final String[] ACCENT_NAMES = {"Lavender", "Sky", "Mint", "Leaf", "Amber", "Coral", "Red", "White"};
     private static final int[] BUTTON_ICONS = {0, R.drawable.ganimede_gray, R.drawable.ganimede_colour, 0}; // 0: star, own image
-    /** Theme presets: name, description, then setting/value pairs. */
-    private static final Object[][] PRESETS = {
-            {"Lavender wave", "Overlapping clock, round tinted icons", "clock_style", "overlap", "font", "sans-serif",
-                    "text_color", "light", "accent", Colors.ACCENT,
-                    "icon_glyph", "line", "icon_container", "circle", "icon_fill", "solid", "icon_color", "accent",
-                    "hide_labels", false, "alpha_home", true, "fab", false},
-            {"Night rain", "Weekday clock, white icons, no labels", "clock_style", "dayofweek", "font", "sans-serif-light",
-                    "text_color", "light", "accent", 0xFFF0F0F0,
-                    "icon_glyph", "line", "icon_container", "none", "icon_fill", "solid", "icon_color", "text",
-                    "hide_labels", true, "alpha_home", false, "fab", false},
-            {"Sakura", "Simple clock, red dots, Ganimede button", "clock_style", "basic", "font", "casual",
-                    "text_color", "dark", "accent", 0xFFE01010,
-                    "icon_glyph", "dot", "icon_container", "none", "icon_fill", "solid", "icon_color", "accent",
-                    "hide_labels", false, "alpha_home", false, "fab", true, "show_battery", true},
-            {"Misty forest", "Tall vertical clock, square icons", "clock_style", "vertical", "font", "sans-serif-condensed",
-                    "text_color", "light", "accent", 0xFF9FD3C7,
-                    "icon_glyph", "original", "icon_container", "square", "icon_fill", "solid", "icon_color", "accent",
-                    "hide_labels", false, "alpha_home", false, "fab", false}};
 
     private final SettingsKit kit;
     private final SettingsPerms perms;
     private final SettingsSamples samples;
     private final Runnable pickButtonIcon;
+    private final Runnable backup; // the backup's Save picker for the pack question; SettingsPages calls askPack when it ends
+    private String asking; // the pack the open "overwrite your icons?" question is about (issue 095), null if none
+    private boolean backingUp; // that question waits for its backup to end
 
-    SettingsLook(SettingsKit kit, SettingsPerms perms, SettingsSamples samples, Runnable pickButtonIcon) {
+    SettingsLook(SettingsKit kit, SettingsPerms perms, SettingsSamples samples, Runnable pickButtonIcon, Runnable backup) {
         this.kit = kit;
         this.perms = perms;
         this.samples = samples;
         this.pickButtonIcon = pickButtonIcon;
+        this.backup = backup;
     }
 
     /** Copies of the choices, which no other page may change. */
-    static String[] fonts() { return FONTS.clone(); }
-    static String[] fontNames() { return FONT_NAMES.clone(); }
     static int[] accents() { return ACCENTS.clone(); }
     static String[] accentNames() { return ACCENT_NAMES.clone(); }
 
@@ -86,20 +73,25 @@ final class SettingsLook {
         FolderControls.add(kit, c, d[0], d[1], d[2],
                 v -> kit.put(FolderLook.BACKGROUND_KEY, v), v -> kit.save(FolderLook.ALPHA_KEY, v),
                 v -> kit.save(FolderLook.COLUMNS_KEY, v));
+        FolderControls.iconSize(kit, c, FolderControls.iconDefault(kit.prefs()), new Layout(kit.activity(), kit.prefs()).iconSize(),
+                v -> kit.save(FolderLook.ICON_KEY, v), () -> {
+                    kit.prefs().edit().remove(FolderLook.ICON_KEY).apply();
+                    kit.render();
+                });
     }
 
     /** Theme controls reused by the Customize page's Themes pill. */
     void themes() {
         kit.label("Themes");
         LinearLayout grid = null;
-        for (int i = 0; i < PRESETS.length; i++) {
+        for (int i = 0; i < Preferences.PRESETS.length; i++) {
             if (i % 2 == 0) {
                 grid = new LinearLayout(kit.activity());
                 kit.box.addView(grid, new LinearLayout.LayoutParams(-1, -2));
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             lp.setMargins(i % 2 == 0 ? 0 : kit.ui.dp(6), 0, i % 2 == 0 ? kit.ui.dp(6) : 0, kit.ui.dp(12));
-            Object[] pr = PRESETS[i];
+            Object[] pr = Preferences.PRESETS[i];
             grid.addView(samples.presetCard(pr, () -> preset(pr, 2)), lp);
         }
         LinearLayout c = kit.card();
@@ -113,14 +105,14 @@ final class SettingsLook {
         kit.tiles(c, 2, kit.ui.light() ? 0 : 1, new String[]{kit.ui.tr("Light, for dark wallpapers"), kit.ui.tr("Dark, for light wallpapers")},
                 i -> samples.aa(i == 1, kit.ui.face), i -> kit.put("text_color", i == 0 ? "light" : "dark"));
         kit.sub(c, kit.ui.tr("Theme colour"));
-        kit.tiles(c, ACCENTS.length, SettingsKit.indexOf(ACCENTS, kit.ui.accent), kit.tr(ACCENT_NAMES), i -> samples.swatch(ACCENTS[i]), i -> kit.put("accent", ACCENTS[i]));
+        kit.tiles(c, ACCENTS.length, Choices.index(ACCENTS, kit.ui.accent), kit.tr(ACCENT_NAMES), i -> samples.swatch(ACCENTS[i]), i -> kit.put("accent", ACCENTS[i]));
 
         c = kit.card("Icons");
         iconChoices(c);
         categoryIcons(c);
         boolean classic = new Layout(kit.activity(), kit.prefs()).classic();
         // One slider for the icons of the chosen mode: the preview follows the finger.
-        kit.slider(c, kit.ui.tr("Icon size"), classic ? "grid_icon" : "icon_size", 32, 80, classic ? 48 : 54);
+        kit.slider(c, kit.ui.tr("Icon size"), IconLook.sizeKey(classic), Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.defaultSize(classic), Bricks.STEP);
         kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
         kit.slider(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100);
 
@@ -180,7 +172,7 @@ final class SettingsLook {
     // ---- pieces shared by the settings pages and the setup wizard
 
     void clockChoices(LinearLayout c) {
-        kit.tiles(c, ClockView.STYLES.length, Math.max(0, SettingsKit.indexOf(ClockView.STYLES, kit.prefs().getString("clock_style", "overlap"))), kit.tr(ClockView.NAMES),
+        kit.tiles(c, ClockView.STYLES.length, Choices.index(ClockView.STYLES, kit.prefs().getString("clock_style", "overlap")), kit.tr(ClockView.NAMES),
                 i -> samples.clockTile(ClockView.STYLES[i], kit.ui.face, kit.ui.fg, !kit.ui.light()), i -> kit.put("clock_style", ClockView.STYLES[i]));
         kit.toggle(c, kit.ui.tr("24-hour clock"), null, "clock24", DateFormat.is24HourFormat(kit.activity()), kit::render);
     }
@@ -190,15 +182,15 @@ final class SettingsLook {
     }
 
     void fontChoices(LinearLayout c, String key) {
-        Typeface[] faces = new Typeface[FONTS.length];
-        String[] samples = new String[FONTS.length];
-        for (int i = 0; i < FONTS.length; i++) {
-            faces[i] = Ui.font(FONTS[i]);
+        Typeface[] faces = new Typeface[Fonts.FAMILIES.length];
+        String[] samples = new String[Fonts.FAMILIES.length];
+        for (int i = 0; i < Fonts.FAMILIES.length; i++) {
+            faces[i] = Ui.font(kit.activity(), Fonts.FAMILIES[i]);
             samples[i] = "12:30 · Aa Bb Cc 123";
         }
         String selected = kit.prefs().getString(key, kit.prefs().getString("font", "sans-serif"));
-        kit.radios(c, kit.tr(FONT_NAMES), Math.max(0, SettingsKit.indexOf(FONTS, selected)), faces, samples,
-                i -> kit.put(key, FONTS[i]));
+        kit.radios(c, kit.tr(Fonts.NAMES), Choices.index(Fonts.FAMILIES, selected), faces, samples,
+                i -> kit.put(key, Fonts.FAMILIES[i]));
     }
 
     void iconChoices(LinearLayout c) {
@@ -214,17 +206,18 @@ final class SettingsLook {
                 v -> IconLook.of(v, l.container(), l.fill(), l.color()));
         kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow change the stroke only for Arcticons (built-in) icons; the others take the same colour and plate."),
                 13, SettingsKit.SUB);
-        if (!l.glyph().equals("dot")) { // Dots replace the icon: no plate
+        EnumSet<IconLook.Row> rows = l.rows(IconSet.PACK.equals(p.getString("icon_pack", "")));
+        if (rows.contains(IconLook.Row.PLATE)) {
             kit.sub(c, kit.ui.tr("Plate"));
             iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container", key,
                     v -> IconLook.of(l.glyph(), v, l.fill(), l.color()));
         }
-        if (!l.tinted(IconSet.PACK.equals(p.getString("icon_pack", "")))) return; // the apps' own colours: no fill, no colour
-        if (l.plated()) {
+        if (rows.contains(IconLook.Row.FILL)) {
             kit.sub(c, kit.ui.tr("Fill"));
             iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill", key,
                     v -> IconLook.of(l.glyph(), l.container(), v, l.color()));
         }
+        if (!rows.contains(IconLook.Row.COLOUR)) return; // the apps' own colours: no fill, no colour
         kit.sub(c, kit.ui.tr("Colour"));
         iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color", key,
                 v -> IconLook.of(l.glyph(), l.container(), l.fill(), v));
@@ -233,15 +226,16 @@ final class SettingsLook {
     /** One row of tiles, each showing the sample icon with that value; TalkBack hears "group: choice" (rows share names). */
     private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String homeKey,
                          UnaryOperator<String> key, java.util.function.Function<String, IconLook> with) {
-        kit.tiles(c, values.length, Math.max(0, SettingsKit.indexOf(values, selected)), kit.tr(names), described(group, names),
+        kit.tiles(c, values.length, Choices.index(values, selected), kit.tr(names), described(group, names),
                 i -> samples.sampleIcon(with.apply(values[i]), 44, kit.ui.fg, kit.ui.accent),
                 i -> kit.put(key.apply(homeKey), values[i]));
     }
 
     /** "Category icons" (issue 087): only the built-in set has glyphs to use. */
     void categoryIcons(LinearLayout c) {
-        if (IconSet.PACK.equals(kit.prefs().getString("icon_pack", "")))
-            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), Icons.CATEGORY_KEY, true, kit::render);
+        SharedPreferences p = kit.prefs();
+        if (IconLook.read(k -> p.getString(k, null)).rows(IconSet.PACK.equals(p.getString("icon_pack", ""))).contains(IconLook.Row.CATEGORY))
+            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), IconPacks.CATEGORY_KEY, true, kit::render);
     }
 
     void iconPacks(LinearLayout c) {
@@ -250,9 +244,47 @@ final class SettingsLook {
         names.add(kit.ui.tr("None (apps' own icons)"));
         ids.add(IconSet.PACK);
         names.add(kit.ui.tr("Arcticons (built-in)"));
-        for (Map.Entry<String, String> e : Icons.packs(kit.activity()).entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
-        kit.radios(c, names.toArray(new String[0]), Math.max(0, ids.indexOf(kit.prefs().getString("icon_pack", ""))), null, null,
-                i -> kit.put("icon_pack", ids.get(i)));
+        for (Map.Entry<String, String> e : IconPacks.packs(kit.activity()).entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
+        kit.radios(c, names.toArray(new String[0]), ids.indexOf(kit.prefs().getString("icon_pack", "")), null, null,
+                i -> choosePack(ids.get(i)));
+    }
+
+    /** A pack that could replace icons the user picked asks first (issue 095); nothing changes until Yes or No. */
+    private void choosePack(String pack) {
+        if (!IconSet.asksBeforePack(kit.prefs().getAll(), pack)) { setPack(pack, false); return; }
+        asking = pack;
+        askPack();
+    }
+
+    /** The pack question, again after its backup (saved or not) and on a rebuilt screen; back or outside changes nothing. */
+    void askPack() {
+        backingUp = false;
+        String pack = asking;
+        if (pack == null) return;
+        Ui.dialog(kit.activity())
+                .setMessage(kit.ui.tr("Overwrite the icons you customised with the new icon pack?"))
+                .setPositiveButton(kit.ui.tr("Yes"), (d, w) -> setPack(pack, true))
+                .setNegativeButton(kit.ui.tr("No"), (d, w) -> setPack(pack, false))
+                .setNeutralButton(kit.ui.tr("Make a backup"), (d, w) -> { backingUp = true; backup.run(); })
+                .setOnCancelListener(d -> asking = null).show();
+    }
+
+    private void setPack(String pack, boolean overwrite) {
+        asking = null;
+        put(IconSet.packChange(kit.prefs().getAll(), pack, overwrite));
+        kit.render();
+    }
+
+    /** The open pack question, asked again on a rebuilt screen (rotation) unless it waits for its backup. */
+    void save(Bundle out) {
+        if (asking == null) return;
+        out.putString("pack", asking);
+        out.putBoolean("pack_backup", backingUp);
+    }
+
+    void reopen(Bundle in) {
+        asking = in.getString("pack");
+        if (in.getBoolean("pack_backup")) backingUp = true; else askPack();
     }
 
     /** The Ganimede button: what tap, double tap, triple tap and long press do. */
@@ -266,9 +298,8 @@ final class SettingsLook {
 
     /** Two short rows keep every choice on screen and reachable without a horizontal swipe. */
     private void buttonIconChoices(LinearLayout card) {
-        String chosen = kit.prefs().getString("fab_icon", "default");
-        if (chosen.equals("custom") && ButtonIcon.loaded() && ButtonIcon.cached() == null) chosen = "default"; // restored without its image
-        int selected = Math.max(0, SettingsKit.indexOf(ButtonIcon.VALUES, chosen));
+        String chosen = ImageLimits.shownIcon(kit.prefs().getString("fab_icon", "default"), ButtonIcon.loaded(), ButtonIcon.cached() != null);
+        int selected = Choices.index(ButtonIcon.VALUES, chosen);
         for (int start = 0; start < ButtonIcon.VALUES.length; start += 2) {
             int first = start;
             String[] names = java.util.Arrays.copyOfRange(ButtonIcon.NAMES, first, first + 2);
@@ -375,8 +406,15 @@ final class SettingsLook {
 
     /** Saves setting/value pairs, each as its own type. */
     private void put(Object[] kv, int from) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (int i = from; i < kv.length; i += 2) values.put((String) kv[i], kv[i + 1]);
+        put(values);
+    }
+
+    /** Saves settings in one edit, each as its own type (null removes it). */
+    private void put(Map<String, ?> values) {
         SharedPreferences.Editor e = kit.prefs().edit();
-        for (int i = from; i < kv.length; i += 2) Prefs.put(e, (String) kv[i], kv[i + 1]);
+        for (Map.Entry<String, ?> v : values.entrySet()) Prefs.put(e, v.getKey(), v.getValue());
         e.apply();
     }
 

@@ -33,7 +33,7 @@ if read -r gx gy gw gh <<<"$(box "$OUT/icons-d-hollow.png" "#FFFFFF")" && [ -n "
     || ko "Hollow glyph off centre by $dx/2, $dy/2 px"
 else ko "Hollow: no white glyph or red plate"; fi
 
-step "Icons card: Line, Bold, Sharp on a built-in glyph; rows shown only where they mean something"
+step "Icons card: tiles differ and a tap saves (which rows show: IconLookTest.testRowsTheIconsCardShows)"
 seed classic int accent -2093040 $(model original circle solid accent)
 pg_settings; stap "Personalizza"
 pill "Temi"; tap "Temi"
@@ -63,20 +63,18 @@ if read -r gx gy gw gh <<<"$(box "$tile" "#FFFFFF")" && [ -n "$gx" ] && read -r 
   near "$long" "$((qw * 26 / 48))" 3 && ok "glyph's longer side 26/48 of the plate ($gw x $gh on $qw)" \
     || ko "glyph $gw x $gh on a $qw plate, expected a longer side of $((qw * 26 / 48))"
 else ko "Line tile: no glyph or plate found"; fi
-nofill && ! exact "Colore" && ok "Original: no Fill, no Colour" || ko "Original shows Fill or Colour"
+nofill && ! exact "Colore" && ok "Original: no Fill, no Colour row on screen" || ko "Original shows Fill or Colour" # the rule: IconLookTest; this is the rendering
 htile "${S}Marcato" "$row" && tapd "${S}Marcato" # the tile loop left the row scrolled to its end
 wait_until 5 stored icon_glyph bold && ok "the Bold tile saves icon_glyph = bold" || ko "Bold saved nothing"
 tapd "${P}Nessuna piastra" "${P}Cerchio"
 wait_until 5 stored icon_container none || ko "No plate saved nothing"
 reach "${C}Colore del testo" >/dev/null
-nofill && exact "Colore" && ok "No plate: no Fill row, a Colour row" || ko "No plate: Fill or Colour wrong"
 tapd "${C}Colore del testo"
 wait_until 5 stored icon_color text && ok "the Text colour tile saves icon_color = text" || ko "Text colour saved nothing"
 xy=$(reach "${S}Marcato") && htile "${S}Puntini (minimal)" "${xy#* }" && read -r px py <<<"$(cx "desc:${S}Puntini (minimal)")" \
   && A shell input tap "$px" "$py"
 wait_until 5 stored icon_glyph dot || ko "Dots saved nothing"
 reach "${S}Puntini (minimal)" >/dev/null
-valid && ! exact "Piastra" && ! exact "Riempimento" && ok "Dots: no Plate, no Fill" || ko "Dots shows Plate or Fill"
 ! screen | grep -qiE 'text="[^"]*(Cutout|Ritaglio|Colorata|Monocromatica|Tinted|Monochrome)' \
   && ok "no Cutout, Tinted or Monochrome anywhere" || ko "an old icon style is still offered"
 
@@ -149,3 +147,47 @@ expect "Rimuovi dai preferiti" && tap "Rimuovi dai preferiti"
 wait_until 5 hasnt "Zz Posta" || ko "the shortcut is still in the list"
 icon_gone() { prefs_read && ! grep -qF "name=\"icon:$SC\"" <<<"$PREFS_XML"; } # the menu saves with apply(): wait for the file
 wait_until 5 icon_gone && ok "the picked icon went with the shortcut" || ko "the picked icon is still stored after Rimuovi dai preferiti, or prefs unreadable"
+
+# Issue 095: a pack change asks before the new pack replaces the icons the user picked. Back changes nothing, No keeps them,
+# Fai un backup saves a file through the backup's own Save picker (or is cancelled) and asks again, Sì lets the pack replace them.
+step "Icon pack change with a customised icon asks first: turn, back, No, backup, Sì"
+ASK="Vuoi sovrascrivere le icone che hai personalizzato col nuovo icon pack?"
+seed classic
+okay_kept() { prefs_read && grep -qF "name=\"icon:$CAL\">$BUILTIN|okay<" <<<"$PREFS_XML"; }
+pick_okay && wait_until 5 okay_kept && ok "Calendar's icon customised" || ko "Calendar's icon could not be customised"
+pg_settings; stap "Personalizza"
+pill "Temi"; tap "Temi"
+tapn "Arcticons (integrato)" 60
+expect "$ASK" && exact "Sì" && exact "No" && exact "Fai un backup" && ok "the question offers Sì, No and Fai un backup" || ko "no Sì / No / Fai un backup"
+pref_lacks icon_pack . && okay_kept && ok "while it asks, the pack is unchanged" || ko "the pack changed before an answer: icon_pack=$(pref icon_pack)"
+shot 95-pack-ask
+A shell settings put system accelerometer_rotation 0; A shell settings put system user_rotation 1
+defer 'A shell settings put system user_rotation 0; A shell settings put system accelerometer_rotation 1'
+wait_until 8 turned && wait_until 5 has "$ASK" && ok "turned: the question is still there" || ko "turned: the question is gone"
+A shell settings put system user_rotation 0; A shell settings put system accelerometer_rotation 1
+wait_until 8 eval '! turned' && wait_until 5 has "$ASK" || ko "upright again: the question is gone"
+A shell input keyevent KEYCODE_BACK
+wait_until 5 hasnt "$ASK" && pref_lacks icon_pack . && okay_kept && ok "back: no change of pack, the customised icon stays" \
+  || ko "back: icon_pack=$(pref icon_pack), or the customised icon went"
+tapn "Arcticons (integrato)" 60; expect "$ASK" && tap "No"
+wait_until 5 stored icon_pack "$BUILTIN" && okay_kept && ok "No: the built-in pack is chosen, the customised icon stays" \
+  || ko "No: icon_pack=$(pref icon_pack), or the customised icon went"
+tapn "Nessuno (icone delle app)" 60; expect "$ASK"
+if emu_only "095: writes a backup file to Downloads"; then
+  BK=/sdcard/Download/ganimede-backup.json; A shell rm -f $BK
+  tap "Fai un backup"; wait_until 10 has "SAVE" && ok "Fai un backup opens the backup's Save picker" || ko "Fai un backup: no Save picker"
+  A shell input keyevent KEYCODE_BACK
+  wait_until 8 has "$ASK" && stored icon_pack "$BUILTIN" && okay_kept && ok "picker cancelled: the same question again, nothing changed" \
+    || ko "picker cancelled: no question again, or icon_pack=$(pref icon_pack)"
+  tap "Fai un backup"; wait_until 10 has "SAVE" || ko "Fai un backup again: no Save picker"
+  tap "SAVE"
+  filed() { A shell "test -s $BK"; } # the key is matched as org.json writes it, / as \/
+  wait_until 10 filed && A shell cat $BK | grep -qF "\"icon:${CAL//\//\\/}\"" && ok "the backup file is saved, with the customised icon" \
+    || ko "no backup file, or it lacks icon:$CAL"
+  wait_until 8 has "$ASK" && ok "after the backup the same question again" || ko "after the backup: no question"
+  A shell rm -f $BK
+fi
+tap "Sì"
+okay_gone() { prefs_read && ! grep -qF "name=\"icon:$CAL\"" <<<"$PREFS_XML"; }
+wait_until 5 stored icon_pack "" && wait_until 5 okay_gone && ok "Sì: no pack, and the customised icon is replaced" \
+  || ko "Sì: icon_pack=$(pref icon_pack), or the customised icon stays"

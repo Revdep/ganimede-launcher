@@ -72,6 +72,23 @@ public final class Grid {
         return missing;
     }
 
+    /** The dock slots with `key` taken out if it is docked, else put in the first free slot; null when the dock is full. */
+    public static String[] dockToggle(String[] slots, String key) {
+        String[] out = slots.clone();
+        int at = java.util.Arrays.asList(out).indexOf(key);
+        if (at >= 0) { out[at] = ""; return out; }
+        int free = java.util.Arrays.asList(out).indexOf("");
+        if (free < 0) return null;
+        out[free] = key;
+        return out;
+    }
+
+    /** Takes an entry off the home: every grid cell and dock slot that holds it (hide, remove, folder deleted, no longer a favourite). */
+    public static void removeEntry(Map<Integer, String> cells, List<String> dock, String entry) {
+        cells.values().removeIf(entry::equals);
+        dock.removeIf(entry::equals);
+    }
+
     /** Page `from` moved to position `to`; the pages between shift over by one. Cells past the last page are dropped. */
     public static Map<Integer, String> movePage(Map<Integer, String> cells, int per, int pages, int from, int to) {
         List<Integer> order = new ArrayList<>();
@@ -86,6 +103,13 @@ public final class Grid {
         return out;
     }
 
+    /** True when the page holds no icon and no block, so deleting it needs no question. */
+    public static boolean pageEmpty(Map<Integer, String> cells, int per, int page, List<Blocks.Item> blocks) {
+        for (int c = 0; c < per; c++) if (!empty(cells, page * per + c)) return false;
+        for (Blocks.Item b : blocks) if (b.page == page) return false;
+        return true;
+    }
+
     /** Page `page` taken out: the later pages move back one. */
     public static Map<Integer, String> deletePage(Map<Integer, String> cells, int per, int pages, int page) {
         Map<Integer, String> out = movePage(cells, per, pages, page, pages - 1);
@@ -96,10 +120,11 @@ public final class Grid {
     /**
      * Drawer off: every app lives on the home pages. The apps (in the order given) that aren't on a page, in the dock
      * or in a folder there go into the free cells from page two on. Placements hidden by a temporarily smaller grid
-     * stay saved. Returns the page count to keep, or 0 when nothing changed.
+     * stay saved. Cells in `reserved` (covered by a block) are never filled. Returns the page count to keep, or 0 when
+     * nothing changed.
      */
     public static int placeAll(Map<Integer, String> cells, int per, int pages, Collection<String> dock, List<String> apps,
-                               Function<String, List<String>> folderApps) {
+                               Collection<Integer> reserved, Function<String, List<String>> folderApps) {
         Set<String> placed = new HashSet<>(dock);
         placed.addAll(cells.values());
         for (String e : new ArrayList<>(placed)) if (e.startsWith("f:")) placed.addAll(folderApps.apply(e));
@@ -108,10 +133,70 @@ public final class Grid {
         if (missing.isEmpty()) return 0;
         int at = per;
         for (String e : missing) {
-            while (!empty(cells, at)) at++;
+            while (reserved.contains(at) || !empty(cells, at)) at++;
             cells.put(at++, e);
         }
         return Math.max(pages, (at + per - 1) / per);
+    }
+
+    /** The entries ordered by their label, ignoring case; equal labels keep their order. */
+    public static List<String> sortedByLabel(List<String> entries, Function<String, String> label) {
+        List<String> out = new ArrayList<>(entries);
+        out.sort((a, b) -> label.apply(a).compareToIgnoreCase(label.apply(b)));
+        return out;
+    }
+
+    public enum Kind { NONE, MOVE, SWAP, NEW_FOLDER, JOIN_FOLDER, REMOVE }
+
+    /** What a drop does: the rule that applies and the grid and dock as they become. */
+    public static final class Drop {
+        public final Kind kind;
+        public final Map<Integer, String> cells;
+        public final String[] dock;
+        private final String target;
+
+        private Drop(Kind kind, Map<Integer, String> cells, String[] dock, String target) {
+            this.kind = kind;
+            this.cells = cells;
+            this.dock = dock;
+            this.target = target;
+        }
+
+        /** NEW_FOLDER: the folder, once made, takes the dropped-on spot. */
+        public void fill(String entry) {
+            put(cells, dock, target, entry);
+        }
+    }
+
+    /**
+     * What dropping `entry`, dragged from `from` ("g:cell" or "d:slot"), on `target` ("g:cell", "d:slot" or "remove")
+     * does; `occupant` is what's there ("" when empty). Onto itself: nothing. An empty spot: it moves. A folder
+     * receives an app. Onto an app on the grid an app makes a folder of the two. Anything else swaps. The inputs
+     * stay as they are.
+     */
+    public static Drop drop(Map<Integer, String> cells, String[] dock, String from, String target, String entry,
+                            String occupant) {
+        Map<Integer, String> g = new TreeMap<>(cells);
+        String[] d = dock.clone();
+        if (target.equals(from)) return new Drop(Kind.NONE, g, d, target);
+        put(g, d, from, "");
+        if (target.equals("remove")) return new Drop(Kind.REMOVE, g, d, target);
+        Kind kind = Kind.MOVE;
+        String at = entry;
+        if (!occupant.isEmpty()) {
+            boolean folder = entry.startsWith("f:");
+            if (occupant.startsWith("f:") && !folder) { kind = Kind.JOIN_FOLDER; at = occupant; }
+            else if (!folder && target.startsWith("g:")) kind = Kind.NEW_FOLDER;
+            else { kind = Kind.SWAP; put(g, d, from, occupant); }
+        }
+        put(g, d, target, at);
+        return new Drop(kind, g, d, target);
+    }
+
+    private static void put(Map<Integer, String> cells, String[] dock, String where, String entry) {
+        int i = Integer.parseInt(where.substring(2));
+        if (where.startsWith("g:")) { if (entry.isEmpty()) cells.remove(i); else cells.put(i, entry); }
+        else dock[i] = entry;
     }
 
     private static boolean empty(Map<Integer, String> cells, int i) {

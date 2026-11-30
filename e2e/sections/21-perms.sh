@@ -48,8 +48,12 @@ nonotif; seed list
 read -r mx my <<<"$(cx Calendar)"; A shell input draganddrop "$mx" "$my" "$mx" "$my" 1500 # long-press: the app's menu
 expect "Rimuovi dai preferiti"; stap "Riepilogo notifiche"
 wait_until 5 shows "Consenti impostazioni con restrizioni" && ok "the menu's summary asks with the explanation" || ko "the menu's “Riepilogo notifiche” gave no explanation"
+# Cancel is the dialog's wiring (Menus puts the app back out of the set): no core rule to prove it.
+tap "Annulla"; wait_until 5 noshows "Consenti impostazioni con restrizioni"
+pref_lacks summary '^true$' && ok "Cancel: summary is not true" || ko "Cancel left summary = true (or prefs unreadable)"
+set_lacks summary_apps com.google.android.calendar \
+  && ok "Cancel: Calendar is not in summary_apps" || ko "Cancel left Calendar in summary_apps (or prefs unreadable)"
 
-# Regression guards: the code already did this when they were written.
 step "Quick Lock: Cancel in the explanation leaves quick_lock false"
 perm_settings "Gesti"
 see "Blocco rapido" && tap "Blocco rapido"
@@ -60,16 +64,6 @@ case "$loc" in it*) label="Blocco rapido Ganimede";; *) label="Ganimede Quick Lo
 shows "Attiva" "$label" && ok "the explanation names “$label”" || ko "the explanation does not name “$label”"
 tap "Annulla"; wait_until 5 noshows "Consenti impostazioni con restrizioni"
 pref_lacks quick_lock '^true$' && ok "Cancel: quick_lock is not true" || ko "Cancel left quick_lock = true (or prefs unreadable)"
-
-step "Menu: Cancel in the summary's explanation leaves summary and summary_apps untouched"
-nonotif; seed list
-read -r mx my <<<"$(cx Calendar)"; A shell input draganddrop "$mx" "$my" "$mx" "$my" 1500
-expect "Rimuovi dai preferiti"; stap "Riepilogo notifiche"
-wait_until 5 shows "Consenti impostazioni con restrizioni"
-tap "Annulla"; wait_until 5 noshows "Consenti impostazioni con restrizioni"
-pref_lacks summary '^true$' && ok "Cancel: summary is not true" || ko "Cancel left summary = true (or prefs unreadable)"
-set_lacks summary_apps com.google.android.calendar \
-  && ok "Cancel: Calendar is not in summary_apps" || ko "Cancel left Calendar in summary_apps (or prefs unreadable)"
 
 step "Permission: closing the system dialog with Back is not a refusal, so the next tap asks again (no App info)"
 A shell pm revoke $PK android.permission.READ_CONTACTS; A shell pm clear-permission-flags $PK android.permission.READ_CONTACTS user-set user-fixed

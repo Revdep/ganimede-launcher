@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Inbox;
 import org.ganimede.launcher.core.Summary;
 import org.ganimede.launcher.core.Voice;
 
@@ -21,7 +22,6 @@ import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -234,7 +234,8 @@ public class NotifService extends NotificationListenerService {
         Map<String, List<StatusBarNotification>> m = new HashMap<>();
         for (StatusBarNotification s : all) {
             Notification n = s.getNotification();
-            if (!s.isClearable() || (n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_GROUP_SUMMARY)) != 0) continue;
+            if (!Inbox.shown(s.isClearable(), (n.flags & Notification.FLAG_ONGOING_EVENT) != 0,
+                    (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0)) continue;
             m.computeIfAbsent(group(s.getPackageName(), s.getUser()), k -> new ArrayList<>()).add(s);
         }
         // A download's progress re-posts the same notification many times: the home only hears when what it shows changes.
@@ -318,20 +319,11 @@ public class NotifService extends NotificationListenerService {
 
     /** Every unread notification, one run per app (for the pop-up's one header per app): newest first, apps by their newest. */
     static List<StatusBarNotification> all() {
-        Comparator<StatusBarNotification> newest = (a, b) -> Long.compare(b.getPostTime(), a.getPostTime());
-        List<List<StatusBarNotification>> apps = new ArrayList<>();
+        List<StatusBarNotification> flat = new ArrayList<>();
         synchronized (active) {
-            for (List<StatusBarNotification> l : active.values()) {
-                if (l.isEmpty()) continue;
-                List<StatusBarNotification> app = new ArrayList<>(l);
-                app.sort(newest);
-                apps.add(app);
-            }
+            for (List<StatusBarNotification> l : active.values()) flat.addAll(l);
         }
-        apps.sort((a, b) -> newest.compare(a.get(0), b.get(0)));
-        List<StatusBarNotification> out = new ArrayList<>();
-        for (List<StatusBarNotification> app : apps) out.addAll(app);
-        return out;
+        return Inbox.order(flat, s -> group(s.getPackageName(), s.getUser()), StatusBarNotification::getPostTime);
     }
 
     /** The media session that is playing (or paused most recently), or null. Needs notification access. */

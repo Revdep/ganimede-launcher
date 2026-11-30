@@ -13,16 +13,10 @@ final class Positions {
     /** The one List-mode order used by both the home and its preview. */
     static void listBlocks(List<View[]> blocks, List<String> keys, boolean widgetBelow,
                            View[] widget, View[] clock, View[] line, View[] apps) {
-        if (!widgetBelow) add(blocks, keys, widget, "list_widget_y");
-        add(blocks, keys, clock, "list_clock_y");
-        add(blocks, keys, line, "list_line_y");
-        if (widgetBelow) add(blocks, keys, widget, "list_widget_y");
-        add(blocks, keys, apps, "list_apps_y");
-    }
-
-    private static void add(List<View[]> blocks, List<String> keys, View[] views, String key) {
-        blocks.add(views);
-        keys.add(key);
+        for (String key : Fit.listOrder(widgetBelow)) {
+            blocks.add(key.equals("list_widget_y") ? widget : key.equals("list_clock_y") ? clock : key.equals("list_line_y") ? line : apps);
+            keys.add(key);
+        }
     }
 
     /**
@@ -49,8 +43,8 @@ final class Positions {
             if (ks.get(i) == null) continue;
             for (View v : bs.get(i)) v.setTranslationY(fit[i]);
         }
-        if (pinned >= 0 && Math.abs(fit[pinned] - shift[pinned]) > density)
-            p.edit().putInt(ks.get(pinned), Math.round(fit[pinned] / density)).apply();
+        Integer back = pinned >= 0 ? Fit.saveBack(fit[pinned], shift[pinned], density) : null;
+        if (back != null) p.edit().putInt(ks.get(pinned), back).apply();
     }
 
     /** Sideways: keeps a part's drawing 4 dp inside the screen; a limited offset is saved back. */
@@ -59,7 +53,8 @@ final class Positions {
         int want = Math.round(p.getInt(key, 0) * density);
         int got = Fit.span(span[0], span[1], want, lo, hi);
         for (View v : vs) v.setTranslationX(got);
-        if (Math.abs(got - want) > density) p.edit().putInt(key, Math.round(got / density)).apply();
+        Integer back = Fit.saveBack(got, want, density);
+        if (back != null) p.edit().putInt(key, back).apply();
     }
 
     /**

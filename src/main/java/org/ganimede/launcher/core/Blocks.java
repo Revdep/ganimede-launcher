@@ -53,6 +53,12 @@ public final class Blocks {
         }
     }
 
+    /** Cells a widget needs for its minimum size (at least 1, at most the grid's). */
+    public static int spanFor(int minPx, int cellPx, int max) {
+        int cell = Math.max(1, cellPx);
+        return Math.max(1, Math.min(max, (Math.max(1, minPx) + cell - 1) / cell));
+    }
+
     public static boolean overlaps(Item a, Item b) {
         return a.page == b.page && a.col < b.col + b.colSpan && b.col < a.col + a.colSpan
                 && a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan;
@@ -135,6 +141,27 @@ public final class Blocks {
         return new Result(out, icons, count, true);
     }
 
+    /** The saved blocks that still belong on the grid: no repeated id, no page beyond the last, shrunk to fit a smaller grid. */
+    public static Result load(List<Item> saved, int pages, int cols, int rows, Map<Integer, String> cells) {
+        List<Item> out = new ArrayList<>(), shrunk = new ArrayList<>();
+        for (Item s : saved) {
+            Item b = clamp(s, cols, rows); // the grid may have fewer columns or rows now
+            if (s.id.isEmpty() || b == null || b.page >= pages || contains(out, s.id) || contains(shrunk, s.id)) continue;
+            if (b.equals(s)) out.add(b); else shrunk.add(b);
+        }
+        Map<Integer, String> icons = new TreeMap<>(cells);
+        int count = pages;
+        // Put each shrunk block back through the normal placement, so icons it now covers make room.
+        for (Item b : shrunk) {
+            Result r = put(b, count, cols, rows, out, icons);
+            if (!r.changed) continue; // no room: hidden for now, never deleted
+            out = r.blocks;
+            icons = r.cells;
+            count = r.pages;
+        }
+        return new Result(out, icons, count, !shrunk.isEmpty());
+    }
+
     /** First-version conversion: clock at the top, then each old strip widget in a free full-width block. */
     public static Result migrate(Map<Integer, String> cells, List<String> widgetIds, boolean clockOn,
                                  int pages, int cols, int rows) {
@@ -175,6 +202,13 @@ public final class Blocks {
     public static List<Item> deletePage(List<Item> blocks, int page) {
         List<Item> out = new ArrayList<>();
         for (Item b : blocks) if (b.page != page) out.add(copy(b, b.page > page ? b.page - 1 : b.page));
+        return out;
+    }
+
+    /** The widget ids to free when `page` goes: its blocks except the clock, which is no widget. */
+    public static List<String> idsToFree(List<Item> blocks, int page) {
+        List<String> out = new ArrayList<>();
+        for (Item b : blocks) if (b.page == page && !b.id.equals("clock")) out.add(b.id);
         return out;
     }
 

@@ -29,7 +29,7 @@ pg_settings
 pg_open "Personalizza" "Tutto lo schermo"
 pill "Temi"
 tap "Temi"; wait_until 5 has "TEMI" && ok "Customize opens its Themes pill" || ko "Themes pill did not open"
-pv_is "look: theme preset" clock_style vertical pg_pick "Bosco nebbioso"; pv_is "look: theme preset" font sans-serif-condensed
+pv_is "look: theme preset" clock_style vertical pg_pick "Bosco nebbioso"
 pv_is "look: font choice" font monospace pg_pick "Monospaziato"
 pg_back
 

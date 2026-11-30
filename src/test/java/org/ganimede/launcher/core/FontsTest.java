@@ -1,0 +1,54 @@
+package org.ganimede.launcher.core;
+
+import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+
+public class FontsTest {
+    public static void testEveryOfferedChoiceDrawsWithItsOwnFamily() {
+        eq(Fonts.FAMILIES.length, Fonts.NAMES.length, "a name for each choice");
+        eq(Fonts.FAMILIES.length, Set.of(Fonts.FAMILIES).size(), "no two choices save the same value");
+        eq("sans-serif", Fonts.FAMILIES[0], "the first choice is the Default");
+        for (String f : Fonts.FAMILIES) eq(f, Fonts.family(f), f + " keeps its family");
+        yes(List.of(Fonts.NAMES).contains("Small caps") && List.of(Fonts.NAMES).contains("Thin"), "small caps and thin are offered");
+    }
+
+    public static void testNoTwoChoicesDrawWithTheSameFace() {
+        eq(Fonts.FAMILIES.length, (int) java.util.Arrays.stream(Fonts.FAMILIES).map(Fonts::face).distinct().count(), "every choice has its own face");
+    }
+
+    public static void testAnUnknownOrMissingChoiceIsTheDefault() {
+        eq("sans-serif", Fonts.family(null), "nothing saved");
+        eq("sans-serif", Fonts.family("Comic Sans"), "a value from an old backup or another app");
+        yes(!Fonts.family("").isEmpty(), "never an empty family");
+    }
+
+    public static void testWeightWidthAndSmallCapsDrawWithTheFontsGanimedeCarries() {
+        // issue 092: a phone whose maker or theme replaces the system font maps every sans-serif alias to that one font
+        eq(new Fonts.Face("fonts/Roboto.ttf", "sans-serif-light", 300, 100), Fonts.face("sans-serif-light"), "Light");
+        eq(new Fonts.Face("fonts/Roboto.ttf", "sans-serif-thin", 100, 100), Fonts.face("sans-serif-thin"), "Thin");
+        eq(new Fonts.Face("fonts/Roboto.ttf", "sans-serif-medium", 500, 100), Fonts.face("sans-serif-medium"), "Medium");
+        eq(new Fonts.Face("fonts/Roboto.ttf", "sans-serif-condensed", 400, 75), Fonts.face("sans-serif-condensed"), "Condensed");
+        eq(new Fonts.Face("fonts/RobotoMono.ttf", "monospace", 400, 100), Fonts.face("monospace"), "Monospace");
+        eq(new Fonts.Face("fonts/CarroisGothicSC-Regular.ttf", "sans-serif-smallcaps", 400, 100), Fonts.face("sans-serif-smallcaps"),
+                "Small caps: a true small-caps font, as AOSP's own sans-serif-smallcaps");
+        eq("'wght' 400, 'wdth' 75", Fonts.face("sans-serif-condensed").axes(), "the variable font's axes");
+    }
+
+    public static void testTheDefaultAndAnUnknownChoiceStayTheSystemFont() {
+        eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face("sans-serif"), "Default is the phone's own font");
+        eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face("Comic Sans"), "an unknown value is the Default");
+        eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face(null), "nothing saved is the Default");
+    }
+
+    public static void testEveryCarriedFontShipsInTheApk() {
+        for (String f : Fonts.FAMILIES) {
+            String asset = Fonts.face(f).asset();
+            yes(asset == null || Files.isRegularFile(Path.of("src/main/assets", asset)), f + ": " + asset + " is in src/main/assets");
+        }
+    }
+}

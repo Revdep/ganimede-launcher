@@ -28,5 +28,17 @@ public final class Fit {
         return Math.max(l, lo) - left;
     }
 
+    /** The offset (dp) to save back when a limit moved a part more than 1 dp from where it was asked; null when it stayed. */
+    public static Integer saveBack(int fitPx, int wantPx, float density) {
+        return Math.abs(fitPx - wantPx) > density ? Integer.valueOf(Math.round(fitPx / density)) : null;
+    }
+
+    /** The saved-offset keys of the List blocks, top to bottom; the widget sits above the clock or below the date line. */
+    public static String[] listOrder(boolean widgetBelow) {
+        return widgetBelow
+                ? new String[]{"list_clock_y", "list_line_y", "list_widget_y", "list_apps_y"}
+                : new String[]{"list_widget_y", "list_clock_y", "list_line_y", "list_apps_y"};
+    }
+
     private Fit() {}
 }

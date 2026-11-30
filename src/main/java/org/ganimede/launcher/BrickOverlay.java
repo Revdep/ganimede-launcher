@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Snap;
 
@@ -26,7 +27,6 @@ import java.util.function.Consumer;
 final class BrickOverlay extends View {
     /** OFF: a plain miniature. PICK: a tap picks a brick (the settings home). EDIT: bricks are also moved and sized. */
     static final int OFF = 0, PICK = 1, EDIT = 2;
-    private static final int STEP = 4, REACH = 6; // dp: the grid, and how near a guide line pulls
 
     int mode = OFF;
     Brick[] bricks = {};
@@ -160,19 +160,14 @@ final class BrickOverlay extends View {
     private void move(float dx, float dy) {
         int right = held.right(p);
         // A brick that fills its row up to a fixed far edge is aligned by the edge that moves.
-        float lead = !held.stretches() ? from.left : right > 0 ? from.left : from.right;
-        int width = held.stretches() ? 0 : toDp(from.width());
-        int[] mx = Snap.magnet(toDp(lead) + Snap.grid(toDp(dx), STEP), width, linesX, REACH);
-        if (!held.stretches() && from.left >= area.left - 1 && from.right <= area.right + 1) {
-            // Kept whole inside its column: pushed further, its text would wrap against the limit.
-            int most = (int) Math.floor(area.right / dp) - (int) Math.ceil(from.width() / dp);
-            mx[0] = Math.max(toDp(area.left), Math.min(most, mx[0]));
-        }
-        int[] my = Snap.magnet(toDp(from.top) + Snap.grid(toDp(dy), STEP), toDp(from.height()), linesY, REACH);
-        int wantX = x0 + right * (mx[0] - toDp(lead)), wantY = y0 + my[0] - toDp(from.top);
-        int x = held.clampX(wantX), y = held.clampY(wantY);
-        guideX = x == wantX ? mx[1] : Snap.NONE; // a guide only shows when the brick really sits on it
-        guideY = y == wantY ? my[1] : Snap.NONE;
+        float lead = !Bricks.stretches(held.spec) ? from.left : right > 0 ? from.left : from.right;
+        boolean whole = from.left >= area.left - 1 && from.right <= area.right + 1;
+        int most = (int) Math.floor(area.right / dp) - (int) Math.ceil(from.width() / dp);
+        int[] d = Bricks.drag(held.spec, x0, y0, right, toDp(lead), toDp(from.width()), toDp(from.top), toDp(from.height()),
+                toDp(dx), toDp(dy), linesX, linesY, whole, toDp(area.left), most);
+        int x = d[0], y = d[1];
+        guideX = d[2];
+        guideY = d[3];
         // "last_moved": this brick goes where asked and pushes its neighbours.
         p.edit().putInt(held.kx, x).putInt(held.ky, y).putString("last_moved", held.ky).apply();
         readout = String.format(java.util.Locale.ROOT, "x %+d · y %+d", (x - held.xdef) * right, y);
@@ -180,10 +175,7 @@ final class BrickOverlay extends View {
 
     /** pull: how far the knob was dragged outward, in preview pixels. */
     private void size(float pull) {
-        if (held.centred()) pull *= 2;
-        float h = Math.max(1, from.height());
-        int v = held.sizedInDp() ? Math.max(60, toDp(h + pull)) : Math.round(Math.max(1, size0) * (h + pull) / h);
-        v = held.clampSize(Snap.grid(v, held.sstep));
+        int v = Bricks.size(held.spec, size0, from.height() / dp, pull / dp);
         p.edit().putInt(held.ksize, v).putString("last_moved", held.ky).apply();
         readout = v + held.unit;
     }

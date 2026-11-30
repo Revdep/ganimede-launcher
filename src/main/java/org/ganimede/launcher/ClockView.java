@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.ClockFit;
 import org.ganimede.launcher.core.Words;
@@ -270,13 +271,9 @@ public class ClockView extends View {
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
         Calendar now = Calendar.getInstance();
-        int hour = now.get(Calendar.HOUR_OF_DAY);
-        int hh = h24 ? hour : (hour % 12 == 0 ? 12 : hour % 12);
-        String hs = h24 ? String.format(Locale.ROOT, "%02d", hh) : String.valueOf(hh);
-        info.setText(hs + ":" + String.format(Locale.ROOT, "%02d", now.get(Calendar.MINUTE))
-                + " · " + fmt("EEEE, MMMM d", now));
+        info.setText(ClockText.a11y(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), h24, fmt("EEEE", now), fmt("MMMM d", now)));
         if (outlook != null && drawsDate()) {
-            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_OPEN_DATE, T.t(getContext(), outlook.opensAgenda() ? "Open agenda" : "Open calendar")));
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_OPEN_DATE, T.t(getContext(), ClockText.dateTarget(outlook.opensAgenda()) == ClockText.DateTarget.AGENDA ? "Open agenda" : "Open calendar")));
         }
     }
 

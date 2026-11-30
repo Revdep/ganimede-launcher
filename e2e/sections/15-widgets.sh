@@ -5,17 +5,9 @@ longpress() { A shell input swipe "$1" "$2" "$1" "$2" 1300; }
 
 step "Dock: 3 slots, a 4th app can't be added"
 seed classic
-setp string fav "com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity&#10;com.android.settings/com.android.settings.Settings"
-setp int dock_count 3
-i=0
-for app in Calendar Clock Contacts; do
-  wait_until 5 has "$app" || ko "$app not on the home to drag" # setp restarts the home: read its place once drawn
-  read -r ax ay <<<"$(cx "$app")"; [ -n "$ax" ] || continue
-  A shell input draganddrop "$ax" "$ay" $((W * (2 * i + 1) / 6)) $((H - $(dp 90))) 1500
-  i=$((i + 1)); n=$i
-  wait_until 5 eval '[ "$(docked_n)" = "$n" ]'
-done
-[ "$(docked_n)" = 3 ] && ok "3 apps in the 3 dock slots" || ko "dock has $(docked_n) apps, expected 3"
+# a full dock written directly: dropping on a docked app swaps is GridTest.DropOnADockedAppSwaps, here only the drag on the screen
+setp int dock_count 3 del grid string fav "com.android.settings/com.android.settings.Settings" string dock "com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity"
+wait_until 5 has "Settings" && wait_until 5 eval '[ "$(docked_n)" = 3 ]' && ok "3 apps in the 3 dock slots" || ko "dock has $(docked_n) apps, expected 3"
 shot 150-dock-full
 read -r sx sy <<<"$(cx Settings)"
 A shell input draganddrop "$sx" "$sy" $((W / 6)) $((H - $(dp 90))) 1500

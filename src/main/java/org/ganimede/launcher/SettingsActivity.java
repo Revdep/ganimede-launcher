@@ -61,8 +61,8 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         perms = new SettingsPerms(kit);
         SettingsSamples samples = new SettingsSamples(kit);
         pages = new SettingsPages(kit, perms, () -> { start(Page.W_LANG); render(); },
-                this::restored);
-        look = new SettingsLook(kit, perms, samples, pages::pickButtonIcon);
+                this::restored, () -> look.askPack());
+        look = new SettingsLook(kit, perms, samples, pages::pickButtonIcon, pages::backupThenAsk);
         wizard = new SettingsWizard(kit, perms, look, pages);
         Kept kept = (Kept) getLastNonConfigurationInstance();
         if (kept != null) pages.adopt(kept.job); // a file job the screen before this one started
@@ -147,6 +147,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             scrolls.putAll(b.getBundle("scrolls"));
             bricks.pick(b.getString("brick", Brick.SCREEN));
             pages.reopen(b); // the dialog turned with the screen
+            look.reopen(b);
             perms.reopen(b);
         }
     }
@@ -159,6 +160,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         out.putBundle("scrolls", scrolls);
         out.putString("brick", bricks.picked());
         pages.save(out);
+        look.save(out);
         perms.save(out);
     }
 

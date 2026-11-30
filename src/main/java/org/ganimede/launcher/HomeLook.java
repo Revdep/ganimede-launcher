@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.HomeColumn;
@@ -53,13 +54,13 @@ final class HomeLook {
         int fg = ui.fg;
         screen.clock.look(prefs.getString("clock_style", "overlap"), Prefs.clock24(activity, prefs), fg, ui.accent, ui.face);
         screen.clock.locale = T.locale(activity);
-        screen.clock.scale = prefs.getInt("list_clock_size", 100) / 100f;
+        screen.clock.scale = ClockText.scale(false, prefs.getInt("list_clock_size", 100));
         screen.clock.setContentDescription(ui.tr("Clock, tap for alarms"));
         screen.clock.requestLayout();
         screen.clock.invalidate();
         classic.blockClock.look(screen.clock.style, screen.clock.h24, fg, ui.accent, ui.face);
         classic.blockClock.locale = screen.clock.locale;
-        classic.blockClock.scale = 1;
+        classic.blockClock.scale = ClockText.scale(true, prefs.getInt("list_clock_size", 100));
         classic.blockClock.setContentDescription(ui.tr("Clock, tap for alarms"));
         classic.blockClock.requestLayout();
         classic.blockClock.invalidate();

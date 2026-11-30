@@ -14,6 +14,8 @@ import android.provider.Settings;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.LinearLayout;
 
+import org.ganimede.launcher.core.Access;
+
 import java.util.Set;
 
 /** What Ganimede needs allowed: whether it is, and the way to ask for it. */
@@ -21,11 +23,11 @@ final class SettingsPerms {
     static final int REQ_PERM = 23, REQ_HOME = 24;
     private final SettingsKit kit;
     private AlertDialog explaining; // the open notification-access or Quick Lock explanation, what it is for in explainKind/explainKey
-    private Access explainKind;
+    private Kind explainKind;
     private String explainKey;
 
     /** The two accesses a switch can need explained first. */
-    private enum Access { NOTIF, LOCK }
+    private enum Kind { NOTIF, LOCK }
 
     SettingsPerms(SettingsKit kit) {
         this.kit = kit;
@@ -99,18 +101,18 @@ final class SettingsPerms {
 
     private void homeList() { Ui.start(kit.activity(), new Intent(Settings.ACTION_HOME_SETTINGS)); }
 
-    void fixNotif() { explain(Access.NOTIF, null); }
+    void fixNotif() { explain(Kind.NOTIF, null); }
 
     /**
      * Toggle callback for a feature that needs notification access: switching it on without access explains first;
      * if the person does not go on, the switch goes back off.
      */
-    Runnable needNotif(String key, Runnable then) { return guard(key, this::notifAllowed, Access.NOTIF, then); }
+    Runnable needNotif(String key, Runnable then) { return guard(key, this::notifAllowed, Kind.NOTIF, then); }
 
     /** Same for Accessibility (Quick Lock). */
-    Runnable needLock(String key, Runnable then) { return guard(key, this::lockAllowed, Access.LOCK, then); }
+    Runnable needLock(String key, Runnable then) { return guard(key, this::lockAllowed, Kind.LOCK, then); }
 
-    private Runnable guard(String key, java.util.function.BooleanSupplier allowed, Access kind, Runnable then) {
+    private Runnable guard(String key, java.util.function.BooleanSupplier allowed, Kind kind, Runnable then) {
         return () -> {
             if (kit.prefs().getBoolean(key, false) && !allowed.getAsBoolean()) explain(kind, key);
             if (then != null) then.run();
@@ -118,12 +120,12 @@ final class SettingsPerms {
     }
 
     /** The explanation of an access; if the person does not go on, the switch key (may be null) goes back off. */
-    private void explain(Access kind, String key) {
+    private void explain(Kind kind, String key) {
         Runnable declined = key == null ? null : () -> {
             kit.save(key, false);
             if (!kit.activity().isDestroyed()) kit.render(); // also run from onDestroy, where the page is not built again
         };
-        explaining = kind == Access.LOCK ? Ui.explainLock(kit.activity(), declined) : Ui.explainNotif(kit.activity(), declined);
+        explaining = kind == Kind.LOCK ? Ui.explainLock(kit.activity(), declined) : Ui.explainNotif(kit.activity(), declined);
         explainKind = kind;
         explainKey = key;
     }
@@ -139,7 +141,7 @@ final class SettingsPerms {
     void reopen(Bundle in) {
         String key = in.getString("explain_key");
         // destroyed without a rotation, the dialog's dismiss already put the switch off: nothing left to explain
-        if (in.getString("explain") != null && (key == null || kit.prefs().getBoolean(key, false))) explain(Access.valueOf(in.getString("explain")), key);
+        if (in.getString("explain") != null && (key == null || kit.prefs().getBoolean(key, false))) explain(Kind.valueOf(in.getString("explain")), key);
     }
 
     /** The media-player switch, with the notification-access row under it while the player is on without access. */
@@ -153,11 +155,12 @@ final class SettingsPerms {
     void homeRow(LinearLayout c, String why) { kit.perm(c, isHome(), kit.ui.tr("Default home app"), kit.ui.tr(why), this::fixHome); }
     void notifRow(LinearLayout c, String why) { kit.perm(c, notifAllowed(), kit.ui.tr("Notification access"), kit.ui.tr(why), this::fixNotif); }
 
-    void fixLock() { explain(Access.LOCK, null); }
+    void fixLock() { explain(Kind.LOCK, null); }
 
     void ask(String perm) {
-        if (granted(perm)) return;
-        if (!kit.activity().shouldShowRequestPermissionRationale(perm) && kit.prefs().getBoolean("asked:" + perm, false)) {
+        Access.Step step = Access.next(granted(perm), kit.activity().shouldShowRequestPermissionRationale(perm), kit.prefs().getBoolean("asked:" + perm, false));
+        if (step == Access.Step.GRANTED) return;
+        if (step == Access.Step.APP_INFO) {
             // Android stops asking after two refusals: send the person to App info instead.
             kit.ui.toast(kit.ui.tr("Allow it under Permissions in App info"));
             Ui.appInfo(kit.activity());
@@ -173,7 +176,7 @@ final class SettingsPerms {
      */
     void result(String[] asked, int[] results) {
         for (int i = 0; i < asked.length; i++)
-            if (results[i] != PackageManager.PERMISSION_GRANTED && kit.activity().shouldShowRequestPermissionRationale(asked[i]))
+            if (Access.records(results[i] == PackageManager.PERMISSION_GRANTED, kit.activity().shouldShowRequestPermissionRationale(asked[i])))
                 kit.save("asked:" + asked[i], true);
     }
 }

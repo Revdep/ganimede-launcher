@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.IconLook;
 
 import android.app.Activity;
@@ -42,7 +43,7 @@ final class Ui {
     void read() {
         fg = darkText(prefs) ? Colors.INK : Colors.WHITE;
         accent = accent(prefs);
-        face = font(prefs.getString("font", "sans-serif"));
+        face = font(a, prefs.getString("font", "sans-serif"));
         look = Icons.look(prefs);
     }
 
@@ -105,8 +106,12 @@ final class Ui {
     }
 
     /** The typeface a font choice names (the one place a font preference becomes a Typeface). */
-    static Typeface font(String name) {
-        return Typeface.create(name, Typeface.NORMAL);
+    static Typeface font(Context c, String name) {
+        Fonts.Face f = Fonts.face(name);
+        if (f.asset() == null) return Typeface.create(f.family(), Typeface.NORMAL);
+        // Builder caches by asset, axes and weight: refreshing the home does not read the file again
+        return new Typeface.Builder(c.getAssets(), f.asset()).setFontVariationSettings(f.axes()).setWeight(f.weight())
+                .setFallback(f.family()).build();
     }
 
     /** Text on the wallpaper, in the theme's colour and font. */

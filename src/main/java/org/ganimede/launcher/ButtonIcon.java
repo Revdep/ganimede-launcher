@@ -115,17 +115,12 @@ final class ButtonIcon {
 
     /** Applies camera EXIF before the square crop chooses which part of the photo to keep. */
     private static Bitmap orient(Bitmap source, int orientation) {
+        ImageLimits.Orientation o = ImageLimits.orientation(orientation);
+        if (o.isIdentity()) return source;
         Matrix matrix = new Matrix();
-        switch (orientation) {
-            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1, 1);
-            case ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180);
-            case ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1, -1);
-            case ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.setRotate(90); matrix.postScale(-1, 1); }
-            case ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90);
-            case ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.setRotate(-90); matrix.postScale(-1, 1); }
-            case ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90);
-            default -> { return source; }
-        }
+        matrix.setRotate(o.rotate());
+        if (o.flipX()) matrix.postScale(-1, 1);
+        if (o.flipY()) matrix.postScale(1, -1);
         return Bitmap.createBitmap(source, 0, 0, source.getWidth(), source.getHeight(), matrix, true);
     }
 

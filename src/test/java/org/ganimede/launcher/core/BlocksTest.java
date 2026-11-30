@@ -19,6 +19,14 @@ public class BlocksTest {
         return new Blocks.Item(id, page, col, row, cols, rows);
     }
 
+    public static void testWidgetSpanIsTheCellsItsMinimumSizeNeedsWithinTheGrid() {
+        eq(1, Blocks.spanFor(0, 100, 4), "no minimum size: one cell");
+        eq(1, Blocks.spanFor(100, 100, 4), "exactly one cell");
+        eq(2, Blocks.spanFor(101, 100, 4), "rounds up");
+        eq(4, Blocks.spanFor(900, 100, 4), "wider than the grid: the grid");
+        eq(4, Blocks.spanFor(50, 0, 4), "a zero cell size counts as 1 px: no division by zero");
+    }
+
     public static void testCellsAreTheGridIndexesEveryBlockCovers() {
         // 3 columns x 2 rows, 6 cells a page: a 2x1 on page 0 row 1, a 1x2 on page 1 column 2
         eq(Set.of(3, 4, 8, 11), Blocks.cells(List.of(b("clock", 0, 0, 1, 2, 1), b("7", 1, 2, 0, 1, 2)), 3, 2),
@@ -138,5 +146,35 @@ public class BlocksTest {
         eq(-1, Blocks.arrowStep("bottom", "up"), "bottom edge, arrow up: shrinks");
         eq(1, Blocks.arrowStep("bottom", "down"), "bottom edge, arrow down: grows");
         eq(0, Blocks.arrowStep("left", "up"), "an arrow across the edge does nothing");
+    }
+
+    public static void testLoadDropsADuplicateIdAndAPageBeyondTheLast() {
+        Blocks.Result r = Blocks.load(List.of(b("clock", 0, 0, 0, 4, 2), b("clock", 0, 0, 2, 4, 1),
+                b("7", 2, 0, 0, 1, 1), b("", 0, 0, 0, 1, 1), b("8", 1, 0, 0, 1, 1), b("9", -1, 0, 0, 1, 1)),
+                2, 4, 4, cells());
+        eq(List.of(b("clock", 0, 0, 0, 4, 2), b("8", 1, 0, 0, 1, 1)), r.blocks,
+                "second clock, page 2 of 2 pages, empty id and a broken block are dropped");
+    }
+
+    public static void testLoadShrinksToANarrowerGridAndMovesIconsOut() {
+        // saved on 5 columns, the grid is now 4: the block narrows, the icon under it makes room
+        Blocks.Result r = Blocks.load(List.of(b("7", 0, 3, 0, 2, 1)), 1, 4, 2, cells(3, "a"));
+        eq(List.of(b("7", 0, 2, 0, 2, 1)), r.blocks, "narrowed and pulled back inside");
+        yes(!r.cells.containsKey(2) && !r.cells.containsKey(3), "the covered cells are clear");
+        eq(1, r.cells.size(), "the icon moved, not lost");
+    }
+
+    public static void testLoadKeepsTheBlockHiddenWhenThereIsNoRoom() {
+        // 2x1 grid: the shrunk block would overlap a block that stays; it is left out, never deleted from the input
+        List<Blocks.Item> saved = List.of(b("a", 0, 0, 0, 2, 1), b("b", 0, 1, 0, 3, 1));
+        Blocks.Result r = Blocks.load(saved, 1, 2, 1, cells());
+        eq(List.of(b("a", 0, 0, 0, 2, 1)), r.blocks, "only the block that still fits is drawn");
+        eq(2, saved.size(), "the saved list is untouched");
+    }
+
+    public static void testIdsToFreeSkipsTheClockAndOtherPages() {
+        List<Blocks.Item> blocks = List.of(b("clock", 1, 0, 0, 3, 2), b("9", 1, 0, 2, 1, 1), b("12", 2, 0, 0, 1, 1));
+        eq(List.of("9"), Blocks.idsToFree(blocks, 1), "only the page's widgets, never the clock");
+        eq(List.of(), Blocks.idsToFree(List.of(b("clock", 1, 0, 0, 3, 2)), 1), "a page with only the clock frees nothing");
     }
 }

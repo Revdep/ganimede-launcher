@@ -1,8 +1,11 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Choices;
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.History;
+import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -27,7 +30,6 @@ import java.util.Set;
  */
 final class SettingsBricks {
     private static final Set<String> KEYS = Preferences.UNDO_KEYS;
-    private static final int STEP = 4; // dp per arrow press
 
     private final SettingsKit kit;
     private final SettingsPerms perms;
@@ -202,7 +204,7 @@ final class SettingsBricks {
     private void apps(Brick b) {
         LinearLayout c = kit.card("Position and size");
         position(c, b);
-        kit.slider(c, kit.ui.tr("Icon size"), b.ksize, b.smin, b.smax, b.sdef);
+        kit.slider(c, kit.ui.tr("Icon size"), b.ksize, b.smin, b.smax, b.sdef, b.sstep);
         kit.para(c, kit.ui.tr("Apps move sideways up to the alphabet, never under it."), 14, SettingsKit.SUB);
         c = kit.card("Inside this brick");
         kit.slider(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8);
@@ -222,7 +224,7 @@ final class SettingsBricks {
         String[] accentNames = SettingsLook.accentNames(), names = new String[tints.length];
         names[0] = kit.ui.tr("Same as the text");
         for (int i = 1; i < tints.length; i++) { tints[i] = accents[i - 1]; names[i] = kit.ui.tr(accentNames[i - 1]); }
-        kit.tiles(c, tints.length, SettingsKit.indexOf(tints, kit.prefs().getInt("alpha_tint", 0)), names,
+        kit.tiles(c, tints.length, Choices.index(tints, kit.prefs().getInt("alpha_tint", 0)), names,
                 i -> i == 0 ? samples.aa(!kit.ui.light(), kit.ui.face) : samples.swatch(tints[i]), i -> kit.put("alpha_tint", tints[i]));
         kit.para(c, kit.ui.tr("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back."), 14, SettingsKit.SUB);
     }
@@ -237,7 +239,7 @@ final class SettingsBricks {
         c = kit.card("Inside this brick");
         gridPicker(c);
         kit.slider(c, kit.ui.tr("Home screen pages"), "grid_pages", 1, 12, 1);
-        kit.slider(c, kit.ui.tr("Icon size"), "grid_icon", 32, 80, 48);
+        kit.slider(c, kit.ui.tr("Icon size"), "grid_icon", Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.defaultSize(true), Bricks.STEP);
         labels(c);
         kit.para(c, kit.ui.tr("Grid sizes start from a size that suits your screen. Widgets and the clock occupy cells too; long-press them to move, resize or remove them."), 14, SettingsKit.SUB);
     }
@@ -279,10 +281,10 @@ final class SettingsBricks {
         int[] dims = {0, 35, 60, 85};
         String[] names = kit.tr(new String[]{"Off", "Light", "Medium", "Strong"});
         kit.sub(c, kit.ui.tr("Darken the wallpaper on the home screen"));
-        kit.tiles(c, dims.length, SettingsKit.indexOf(dims, kit.prefs().getInt("dim_home", 0)), names,
+        kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim_home", 0)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim_home", dims[i]));
         kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
-        kit.tiles(c, dims.length, SettingsKit.indexOf(dims, kit.prefs().getInt("dim", 60)), names,
+        kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim", dims[i]));
     }
 
@@ -325,7 +327,7 @@ final class SettingsBricks {
         if (layout.drawerFollowsHome()) return;
         LinearLayout c = kit.card("Icons");
         look.iconChoices(c, layout::drawerKey);
-        kit.slider(c, kit.ui.tr("Icon size"), layout.drawerKey("grid_icon"), 32, 80, kit.prefs().getInt("grid_icon", 48));
+        kit.slider(c, kit.ui.tr("Icon size"), layout.drawerKey("grid_icon"), Bricks.ICON_MIN, Bricks.ICON_MAX, kit.prefs().getInt("grid_icon", IconLook.defaultSize(true)), Bricks.STEP);
         kit.toggle(c, kit.ui.tr("App names in the app drawer"), null, "drawer_labels",
                 !kit.prefs().getBoolean("hide_labels", false), kit::render);
         kit.slider(c, kit.ui.tr("App name size (%)"), layout.drawerKey("label_scale"), 60, 150,
@@ -358,9 +360,9 @@ final class SettingsBricks {
             int dx = (int) k[2], dy = (int) k[3];
             Runnable step = () -> {
                 SharedPreferences.Editor e = kit.prefs().edit();
+                int[] to = Bricks.arrow(b.spec, b.x(kit.prefs()), b.y(kit.prefs()), dx, dy, kit.prefs().getBoolean("left_handed", false));
                 if (dx == 0 && dy == 0) e.remove(b.kx).remove(b.ky);
-                if (dx != 0) e.putInt(b.kx, b.clampX(b.x(kit.prefs()) + dx * right * STEP));
-                if (dy != 0) e.putInt(b.ky, b.clampY(b.y(kit.prefs()) + dy * STEP));
+                else { if (dx != 0) e.putInt(b.kx, to[0]); if (dy != 0) e.putInt(b.ky, to[1]); }
                 e.putString("last_moved", b.ky); // this brick goes where asked and pushes its neighbours
                 e.apply();
                 show.run();
@@ -381,7 +383,7 @@ final class SettingsBricks {
         float dp = kit.activity().getResources().getDisplayMetrics().density;
         // Whole dp, rounded inward: a brick pushed a hair past its limit would wrap its text.
         int width = (int) Math.ceil(b.at.width() / dp), lo = (int) Math.ceil(edit.area.left / dp), hi = (int) Math.floor(edit.area.right / dp) - width;
-        int left = where == 0 ? lo : where == 2 ? hi : Math.max(lo, Math.min(hi, Math.round(edit.getWidth() / dp / 2 - width / 2f)));
-        kit.put(b.kx, b.clampX(b.x(kit.prefs()) + b.right(kit.prefs()) * (left - Math.round(b.at.left / dp))));
+        kit.put(b.kx, Bricks.align(b.spec, Math.round(b.at.left / dp), width, lo, hi, edit.getWidth() / dp / 2,
+                where, b.x(kit.prefs()), kit.prefs().getBoolean("left_handed", false)));
     }
 }

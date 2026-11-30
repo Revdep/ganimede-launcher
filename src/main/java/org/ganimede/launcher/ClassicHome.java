@@ -29,7 +29,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -366,9 +366,8 @@ final class ClassicHome {
 
     void addWidget(int id, int page, AppWidgetProviderInfo info) {
         int cw = Math.max(1, pager.getWidth() / layout.cols()), ch = Math.max(1, pager.getHeight() / layout.rows());
-        int cols = Math.max(1, Math.min(layout.cols(), (Math.max(1, info.minWidth) + cw - 1) / cw));
-        int rows = Math.max(1, Math.min(layout.rows(), (Math.max(1, info.minHeight) + ch - 1) / ch));
-        Blocks.Result r = layout.placeBlock(String.valueOf(id), cols, rows, page);
+        Blocks.Result r = layout.placeBlock(String.valueOf(id), Blocks.spanFor(info.minWidth, cw, layout.cols()),
+                Blocks.spanFor(info.minHeight, ch, layout.rows()), page);
         if (r.pages > Paging.MAX_PAGES) { widgets.delete(String.valueOf(id)); ui.toast(ui.tr("The home screen is full")); return; }
         save(r);
     }
@@ -525,17 +524,12 @@ final class ClassicHome {
      */
     private void placeAllApps() {
         if (layout.drawerOn() || apps.isEmpty()) return;
-        List<Item> sorted = apps.visible();
-        Map<Item, String> names = new HashMap<>();
-        for (Item it : sorted) names.put(it, apps.label(it));
-        sorted.sort((a, b) -> names.get(a).compareToIgnoreCase(names.get(b)));
-        List<String> keys = new ArrayList<>();
-        for (Item it : sorted) keys.add(it.key);
+        Map<String, String> names = new LinkedHashMap<>();
+        for (Item it : apps.visible()) names.put(it.key, apps.label(it));
+        List<String> keys = Grid.sortedByLabel(new ArrayList<>(names.keySet()), names::get);
         Map<Integer, String> g = layout.grid();
-        List<Integer> reserved = new ArrayList<>();
-        for (int i : layout.blockCells()) if (!g.containsKey(i)) { g.put(i, "\u0000"); reserved.add(i); }
-        int pages = Grid.placeAll(g, layout.per(), layout.pages(), layout.dock(), keys, e -> layout.folderApps(e.substring(2)));
-        for (int i : reserved) if ("\u0000".equals(g.get(i))) g.remove(i);
+        int pages = Grid.placeAll(g, layout.per(), layout.pages(), layout.dock(), keys, layout.blockCells(),
+                e -> layout.folderApps(e.substring(2)));
         if (pages == 0) return;
         layout.saveGrid(g);
         layout.setPages(pages);
@@ -544,35 +538,30 @@ final class ClassicHome {
     // ---- pages
 
     void createPage() {
-        layout.setPages(Math.min(Paging.MAX_PAGES, layout.pages() + 1));
+        layout.setPages(Paging.added(layout.pages()));
         refresh.run();
         pager.post(() -> snapPage(layout.pages() - 1));
     }
 
     private void movePage(int from, int to) {
-        if (from == 0 || to == 0) return; // page one is the favourites page
+        if (!Paging.editable(from) || !Paging.editable(to)) return;
         layout.savePlacement(Blocks.movePage(layout.blocks(), layout.pages(), from, to),
                 Grid.movePage(layout.grid(), layout.per(), layout.pages(), from, to), layout.pages());
     }
 
     /** Deletes a page (after asking when it holds anything): the later pages move back one. */
     void deletePage(int page, Runnable after) {
-        if (page == 0) return; // page one is the favourites page
+        if (!Paging.editable(page)) return;
         int per = layout.per();
         Map<Integer, String> g = layout.grid();
-        boolean empty = true;
-        for (int c = 0; c < per; c++) if (!g.getOrDefault(page * per + c, "").isEmpty()) empty = false;
-        List<Blocks.Item> blocks = layout.blocks();
-        for (Blocks.Item b : blocks) if (b.page == page) empty = false;
+        boolean empty = Grid.pageEmpty(g, per, page, layout.blocks());
         Runnable go = () -> {
             int count = layout.pages();
             if (count <= 1) return;
             List<Blocks.Item> oldBlocks = layout.blocks();
-            List<String> removed = new ArrayList<>();
-            for (Blocks.Item b : oldBlocks) if (b.page == page && !b.id.equals("clock")) removed.add(b.id);
             layout.savePlacement(Blocks.deletePage(oldBlocks, page),
                     Grid.deletePage(layout.grid(), per, count, page), count - 1);
-            widgets.delete(removed);
+            widgets.delete(Blocks.idsToFree(oldBlocks, page));
             refresh.run();
             if (after != null) after.run();
         };
@@ -793,40 +782,24 @@ final class ClassicHome {
         String[] slots = layout.dockSlots();
         String savedOccupant = target.startsWith("g:") ? g.getOrDefault(at(target), "") : target.startsWith("d:") ? slots[at(target)] : "";
         final String occupant = !savedOccupant.isEmpty() && entries.exists(savedOccupant) ? savedOccupant : "";
-        // take it out of where it came from
-        if (d.from.startsWith("g:")) g.remove(at(d.from));
-        if (d.from.startsWith("d:")) slots[at(d.from)] = "";
         if (target.equals("uninstall")) {
             Item it = apps.find(d.entry);
             if (it != null) launcher.uninstall(it);
             build();
             return;
         }
-        if (!target.equals("remove")) { // "remove": nothing else, it's off the home screen
-            String put = d.entry, back = "";
-            if (!occupant.isEmpty()) {
-                if (occupant.startsWith("f:") && !d.entry.startsWith("f:")) { // into an existing folder
-                    layout.editFolderApps(occupant.substring(2), a -> { if (!a.contains(d.entry)) a.add(d.entry); });
-                    put = occupant;
-                } else if (!d.entry.startsWith("f:") && target.startsWith("g:")) { // two apps make a folder
-                    String id = layout.newFolder(ui.tr("Folder"), List.of(occupant, d.entry));
-                    if (id == null) return;
-                    put = "f:" + id;
-                    ui.toast(ui.tr("Folder created: tap it to open, long-press to rename"));
-                } else {
-                    back = occupant; // swap places
-                }
-            }
-            if (target.startsWith("g:")) g.put(at(target), put);
-            else slots[at(target)] = put;
-            if (!back.isEmpty()) {
-                if (d.from.startsWith("g:")) g.put(at(d.from), back);
-                else if (d.from.startsWith("d:")) slots[at(d.from)] = back;
-            }
+        Grid.Drop drop = Grid.drop(g, slots, d.from, target, d.entry, occupant);
+        if (drop.kind == Grid.Kind.JOIN_FOLDER)
+            layout.editFolderApps(occupant.substring(2), a -> { if (!a.contains(d.entry)) a.add(d.entry); });
+        else if (drop.kind == Grid.Kind.NEW_FOLDER) {
+            String id = layout.newFolder(ui.tr("Folder"), List.of(occupant, d.entry));
+            if (id == null) return;
+            drop.fill("f:" + id);
+            ui.toast(ui.tr("Folder created: tap it to open, long-press to rename"));
         }
-        layout.saveGrid(g);
-        layout.saveDock(slots);
-        if (target.equals("remove")) {
+        layout.saveGrid(drop.cells);
+        layout.saveDock(drop.dock);
+        if (drop.kind == Grid.Kind.REMOVE) {
             List<String> fav = layout.favourites();
             if (fav.remove(d.entry)) layout.saveFavourites(fav);
         }

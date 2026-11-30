@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Grid;
 import org.ganimede.launcher.core.Pins;
@@ -7,6 +8,7 @@ import org.ganimede.launcher.core.Blocks;
 import org.ganimede.launcher.core.DrawerSettings;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Suggestions;
+import org.ganimede.launcher.core.WidgetTarget;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -44,6 +46,11 @@ final class Layout {
 
     boolean classic() {
         return "classic".equals(prefs.getString("mode", "list"));
+    }
+
+    /** The general icon size in dp (Look's "Icon size"): favourites, list rows, search results, and folders that don't set theirs. */
+    int iconSize() {
+        return prefs.getInt(IconLook.sizeKey(classic()), IconLook.defaultSize(classic()));
     }
 
     boolean drawerOn() {
@@ -132,7 +139,7 @@ final class Layout {
         List<String> dock = dock();
         Set<String> removed = new HashSet<>(before);
         removed.removeAll(f);
-        dock.removeIf(removed::contains);
+        for (String r : removed) Grid.removeEntry(g, dock, r); // the dock too: no longer a favourite
         List<String> elsewhere = new ArrayList<>(dock);
         for (String id : folderIds()) elsewhere.addAll(folderApps(id));
         List<String> missing = Grid.syncFavourites(g, reserved, elsewhere, before, f, per());
@@ -170,8 +177,19 @@ final class Layout {
         }
     }
 
+    /** The inputs of the last {@link #ensureFavourites} run: the same inputs give the same (already saved) result. */
+    private String ensured;
+
+    private String ensureKey() {
+        return Favourites.migrationKey(prefs.getAll());
+    }
+
     /** Adds favourites missing from an older classic grid without changing any existing placement. */
-    void ensureFavourites() { if (classic()) saveFavourites(favourites()); }
+    void ensureFavourites() {
+        if (!classic() || ensureKey().equals(ensured)) return;
+        saveFavourites(favourites());
+        ensured = ensureKey();
+    }
 
     private List<String> lines(String key) {
         String s = prefs.getString(key, "");
@@ -216,35 +234,20 @@ final class Layout {
             savePlacement(migrated.blocks, migrated.cells, migrated.pages);
             return migrated.blocks;
         }
-        List<Blocks.Item> out = new ArrayList<>(), shrunk = new ArrayList<>();
+        List<Blocks.Item> saved = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(prefs.getString("blocks", "[]"));
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);
                 if (o == null) continue;
-                String id = o.optString("id");
-                Blocks.Item saved = new Blocks.Item(id, o.optInt("page", -1), o.optInt("col", -1),
-                        o.optInt("row", -1), o.optInt("colSpan", 0), o.optInt("rowSpan", 0));
-                Blocks.Item b = Blocks.clamp(saved, cols(), rows()); // the grid may have fewer columns or rows now
-                if (id.isEmpty() || b == null || b.page >= pages() || Blocks.contains(out, id)) continue;
-                if (b.equals(saved)) out.add(b); else shrunk.add(b);
+                saved.add(new Blocks.Item(o.optString("id"), o.optInt("page", -1), o.optInt("col", -1),
+                        o.optInt("row", -1), o.optInt("colSpan", 0), o.optInt("rowSpan", 0)));
             }
         } catch (JSONException ignored) {
             // Unreadable blocks are an empty list; the icon grid remains intact.
         }
-        if (shrunk.isEmpty()) return out;
-        // Put each shrunk block back through the normal placement, so icons it now covers make room.
-        Map<Integer, String> cells = grid();
-        int pages = pages();
-        for (Blocks.Item b : shrunk) {
-            Blocks.Result r = Blocks.put(b, pages, cols(), rows(), out, cells);
-            if (!r.changed) continue; // no room: hidden for now, never deleted
-            out = r.blocks;
-            cells = r.cells;
-            pages = r.pages;
-        }
-        // This is only the drawing for the smaller grid. The saved rectangles and icon cells return when it grows.
-        return out;
+        // Only the drawing for a smaller grid: the saved rectangles and icon cells return when it grows.
+        return Blocks.load(saved, pages(), cols(), rows(), grid()).blocks;
     }
 
     void saveBlocks(List<Blocks.Item> blocks) {
@@ -272,7 +275,7 @@ final class Layout {
 
     boolean addStackWidget(String id) {
         List<String> stack = widgetStack();
-        if (stack.size() >= 4) return false;
+        if (!WidgetTarget.stackHasRoom(stack.size())) return false;
         stack.add(id);
         prefs.edit().putString("stack", String.join(",", stack)).apply();
         return true;
@@ -339,18 +342,16 @@ final class Layout {
         List<String> fav = favourites();
         fav.remove(entry);
         Map<Integer, String> g = grid();
-        g.values().removeIf(entry::equals);
         List<String> dock = dock();
-        dock.removeIf(entry::equals);
+        Grid.removeEntry(g, dock, entry);
         prefs.edit().remove("folder:" + id).remove(IconSet.pickedKey(entry)).putString("fav", String.join("\n", fav))
                 .putString("grid", gridJson(g).toString()).putString("dock", String.join("\n", dock)).apply();
     }
 
     void removeFromHome(String entry) {
         Map<Integer, String> g = grid();
-        g.values().removeIf(entry::equals);
         List<String> dock = dock();
-        dock.removeIf(entry::equals);
+        Grid.removeEntry(g, dock, entry);
         prefs.edit().putString("grid", gridJson(g).toString()).putString("dock", String.join("\n", dock)).apply();
     }
 

@@ -84,4 +84,10 @@ public final class FolderOrder {
     }
 
     private FolderOrder() { }
+
+    /** The name saved for a folder; "" when the caller shows its default: none saved, or the button's old default name. */
+    public static String title(String id, String stored) {
+        boolean legacy = id.equals("button") && (stored.equals("Quick button") || stored.equals("Pulsante rapido"));
+        return legacy ? "" : stored;
+    }
 }

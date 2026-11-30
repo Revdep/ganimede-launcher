@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Favourites;
@@ -182,7 +183,6 @@ final class SettingsPreview extends FrameLayout {
             addView(m, new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
         }
         setPadding(0, px(4), 0, px(8));
-        loadApps(c);
         refresh();
     }
 
@@ -254,12 +254,17 @@ final class SettingsPreview extends FrameLayout {
         return Math.round(v * dp);
     }
 
-    private void loadApps(Context c) {
-        try {
-            for (Apps.Item a : Apps.named(c)) { all.put(a.key, a); items.add(a); }
-        } catch (Exception ignored) {
-            // No launcher service: the miniature shows no icons.
+    private List<Apps.Item> named;
+
+    private synchronized List<Apps.Item> named(Context c) {
+        if (named == null) {
+            try {
+                named = Apps.named(c);
+            } catch (Exception e) {
+                named = new ArrayList<>(); // No launcher service: the miniature shows no icons.
+            }
         }
+        return named;
     }
 
 
@@ -267,10 +272,12 @@ final class SettingsPreview extends FrameLayout {
         pack = want;
         Context c = getContext();
         new Thread(() -> {
-            Icons.load(c, want);
-            Icons.preload(c, p); // a picked built-in icon needs the set read, or the preview shows the original
-            for (Apps.Item a : items) Apps.resolveIcon(c, p, a); // the icons (a disk read each) off the main thread
+            IconPacks.load(c, want);
+            IconPacks.preload(c, p); // a picked built-in icon needs the set read, or the preview shows the original
+            List<Apps.Item> apps = named(c); // one system call per app: off the main thread, like the icons
+            for (Apps.Item a : apps) Apps.resolveIcon(c, p, a); // the icons (a disk read each) too
             post(() -> {
+                if (items.isEmpty()) for (Apps.Item a : apps) { all.put(a.key, a); items.add(a); }
                 if (!want.equals(pack)) return;
                 refresh();
                 if (onIcons != null) onIcons.run();
@@ -291,7 +298,7 @@ final class SettingsPreview extends FrameLayout {
         if (!want.equals(pack)) loadPack(want);
         boolean dark = Ui.darkText(p);
         int fg = dark ? Colors.INK : Colors.WHITE, accent = Ui.accent(p);
-        Typeface face = Ui.font(p.getString("font", "sans-serif"));
+        Typeface face = Ui.font(c, p.getString("font", "sans-serif"));
         IconLook look = Icons.look(p);
         boolean wasClassic = classic;
         classic = "classic".equals(forcedMode != null ? forcedMode : p.getString("mode", "list"));
@@ -299,7 +306,7 @@ final class SettingsPreview extends FrameLayout {
 
         clock.look(p.getString("clock_style", "overlap"), Prefs.clock24(c, p), fg, accent, face);
         clock.locale = T.locale(c);
-        clock.scale = p.getInt("list_clock_size", 100) / 100f;
+        clock.scale = ClockText.scale(false, p.getInt("list_clock_size", 100));
         clock.setVisibility(classic ? GONE : VISIBLE);
         clock.requestLayout();
         clock.invalidate();
@@ -453,14 +460,14 @@ final class SettingsPreview extends FrameLayout {
 
     private void buildList(int fg, int accent, Typeface face, IconLook look, boolean labels) {
         Context c = getContext();
-        int size = px(p.getInt("icon_size", 54)), gap = px(p.getInt("fav_gap", 8));
+        int size = px(p.getInt("icon_size", IconLook.defaultSize(false))), gap = px(p.getInt("fav_gap", 8));
         List<String> favourites = layout.favourites();
         List<String> shown = Favourites.shown(favourites, p.getStringSet("hidden", java.util.Set.of()), k -> layout.entryExists(k, all::containsKey));
         List<String> faint = new ArrayList<>();
         if (p.getBoolean("suggest", false))
             faint = Favourites.suggested(visible.stream().map(ap -> ap.key).collect(java.util.stream.Collectors.toList()),
                     favourites, p.getStringSet("unsuggested", java.util.Set.of()), k -> p.getInt("use:" + k, 0));
-        if (shown.isEmpty() && faint.isEmpty()) { // as the home: say how to fill the column
+        if (Favourites.showHint(shown.size() + faint.size(), !items.isEmpty())) { // as the home: say how to fill the column
             TextView hint = new TextView(c);
             hint.setTextSize(15);
             style(hint, fg, face, false);
@@ -510,7 +517,7 @@ final class SettingsPreview extends FrameLayout {
 
     /** A folder's or shortcut's icon: a soft tile with its mark. */
     private View tile(String entry, int icon, int fg, int accent, IconLook look) {
-        Drawable picked = Icons.picked(getContext(), p, entry); // the icon chosen for it, as the home shows it
+        Drawable picked = IconPacks.picked(getContext(), p, entry); // the icon chosen for it, as the home shows it
         if (picked != null) {
             ImageView iv = new ImageView(getContext());
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -531,7 +538,7 @@ final class SettingsPreview extends FrameLayout {
         // The app pages (drawer off) may carry their own look: the cells of the page shown, not the dock.
         boolean app = layout.appPage(page);
         int cellIcon = app ? px(layout.drawerInt("grid_icon", 48)) : icon;
-        Typeface cellFace = app ? Ui.font(layout.drawerString("font", "sans-serif")) : face;
+        Typeface cellFace = app ? Ui.font(c, layout.drawerString("font", "sans-serif")) : face;
         IconLook cellLook = app ? layout.drawerIconLook() : look;
         boolean cellLabels = app ? layout.drawerLabels() : labels;
         int cellScale = app ? layout.drawerInt("label_scale", 100) : p.getInt("label_scale", 100);

@@ -4,8 +4,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalInt;
 
 /**
@@ -142,6 +144,26 @@ public final class IconSet {
     public static List<String> pickedKeysOf(Map<String, ?> prefs, String pkg) {
         List<String> out = new ArrayList<>();
         for (String k : prefs.keySet()) if (k.startsWith(pickedKey(pkg + "/")) && k.indexOf('#') < 0) out.add(k);
+        return out;
+    }
+
+    /** Whether choosing this pack asks first (issue 095): it changes the pack and the user picked icons it could replace. */
+    public static boolean asksBeforePack(Map<String, ?> prefs, String pack) {
+        return !pack.equals(Objects.requireNonNullElse(prefs.get("icon_pack"), "")) && !picked(prefs).isEmpty();
+    }
+
+    /** The preference edits that choose this pack (null removes): with overwrite every picked icon goes, so the pack's own shows. */
+    public static Map<String, Object> packChange(Map<String, ?> prefs, String pack, boolean overwrite) {
+        Map<String, Object> out = new HashMap<>();
+        out.put("icon_pack", pack);
+        if (overwrite) for (String k : picked(prefs)) out.put(k, null);
+        return out;
+    }
+
+    /** Every entry's picked-icon key, of any profile. */
+    private static List<String> picked(Map<String, ?> prefs) {
+        List<String> out = new ArrayList<>();
+        for (String k : prefs.keySet()) if (k.startsWith(pickedKey(""))) out.add(k);
         return out;
     }
 

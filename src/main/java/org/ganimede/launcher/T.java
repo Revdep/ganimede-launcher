@@ -143,6 +143,7 @@ final class T {
         it("No notifications", "Nessuna notifica");
         it("%s, 1 notification", "%s, 1 notifica");
         it("%s, %d notifications", "%s, %d notifiche");
+        it("Notifications are not connected: switch access off and on again for Ganimede", "Notifiche non collegate: spegni e riaccendi l'accesso per Ganimede");
         it("Allow notification access in settings first", "Prima consenti l'accesso alle notifiche nelle impostazioni");
         it("Clear all", "Cancella tutte");
         it("Dismiss", "Ignora");
@@ -302,6 +303,10 @@ final class T {
                 "Spunta le app che usi di più. Vanno nella schermata Home; le altre sono a uno scorrimento di distanza.");
         it("How app icons look. The preview above changes as you choose.", "Come appaiono le icone delle app. L'anteprima qui sopra cambia mentre scegli.");
         it("Icon pack", "Pacchetto icone");
+        it("Overwrite the icons you customised with the new icon pack?", "Vuoi sovrascrivere le icone che hai personalizzato col nuovo icon pack?");
+        it("Yes", "Sì");
+        it("No", "No");
+        it("Make a backup", "Fai un backup");
         it("Each one is shown in its own letters.", "Ognuno è mostrato con le sue lettere.");
         it("Nine styles, from a simple time to words and a flip clock.", "Nove stili, dall'ora semplice alle parole e all'orologio a palette.");
         it("A round button that does what you choose: one tap, a double or triple tap, or a long press can open an app or a shortcut, take a screenshot, turn on the flashlight, open the camera, switch light and dark, and more. Drag it anywhere; it snaps to the nearest edge.",
@@ -324,6 +329,10 @@ final class T {
         it("Dock icons", "Icone nel dock");
         it("App drawer: columns", "Cassetto app: colonne");
         it("Icon size", "Dimensione icone");
+        it("Default size", "Dimensione di default");
+        it("Set the default size?", "Vuoi impostare la dimensione di default?");
+        it("Yes", "Sì");
+        it("No", "No");
         it("Clock above the grid", "Orologio sopra la griglia");
         it("App drawer", "Attiva cassetto app");
         it("App names in the app drawer", "Nomi delle app nel cassetto");

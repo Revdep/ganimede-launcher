@@ -3,9 +3,11 @@ package org.ganimede.launcher.core;
 import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.ganimede.launcher.core.IconSet.Cap;
 import org.ganimede.launcher.core.IconSet.Join;
@@ -113,6 +115,19 @@ public class IconLookTest {
         yes(IconLook.of("dot", "none", "solid", "accent").tinted(false), "Dots: a dot in the colour");
     }
 
+    private static Set<IconLook.Row> rows(String glyph, String container, boolean builtin) {
+        return IconLook.of(glyph, container, "solid", "accent").rows(builtin);
+    }
+
+    public static void testRowsTheIconsCardShows() {
+        eq(EnumSet.of(IconLook.Row.PLATE), rows("original", "circle", false), "Original, own icons: a plate, no Fill or Colour");
+        eq(EnumSet.of(IconLook.Row.PLATE, IconLook.Row.FILL, IconLook.Row.COLOUR, IconLook.Row.CATEGORY), rows("original", "circle", true), "Original over the built-in set: all four");
+        eq(EnumSet.of(IconLook.Row.PLATE, IconLook.Row.COLOUR), rows("line", "none", false), "No plate: Colour, no Fill");
+        eq(EnumSet.of(IconLook.Row.PLATE, IconLook.Row.FILL, IconLook.Row.COLOUR), rows("bold", "squircle", false), "Plated glyph: Fill and Colour");
+        eq(EnumSet.of(IconLook.Row.COLOUR), rows("dot", "circle", false), "Dots: no Plate, no Fill, even with a container saved");
+        eq(EnumSet.of(IconLook.Row.COLOUR, IconLook.Row.CATEGORY), rows("dot", "none", true), "Dots over the built-in set: Category");
+    }
+
     private static void stroke(String glyph, float width, Cap cap, Join join) {
         IconLook.Stroke s = IconLook.of(glyph, "none", "solid", "accent").stroke();
         eq(List.of(width, cap, join), List.of(s.width(), s.cap(), s.join()), glyph);
@@ -178,5 +193,20 @@ public class IconLookTest {
         eq(IconLook.of("bold", "none", "soft", "text"), IconLook.of("bold", "squircle", "soft", "text").inFolder(), "the plate dropped");
         eq(IconLook.of("line", "none", "solid", "accent"), IconLook.of("dot", "circle", "solid", "accent").inFolder(), "Dots: a Line glyph");
         eq(IconLook.of("original", "none", "solid", "accent"), IconLook.of("original", "circle", "solid", "accent").inFolder(), "Original stays");
+    }
+
+    public static void testTheGeneralIconSizeIsTheGridsInClassicAndTheFavouritesInList() {
+        eq("grid_icon", IconLook.sizeKey(true), "Classic: the grid's icon size");
+        eq(48, IconLook.defaultSize(true), "Classic default");
+        eq("icon_size", IconLook.sizeKey(false), "List: the favourites' icon size");
+        eq(56, IconLook.defaultSize(false), "List default: on the 4 dp steps, the nearest above the old 54 (what the stepped sliders showed)");
+    }
+
+    public static void testEveryIconSizeDefaultSitsOnTheSlidersSteps() {
+        for (boolean classic : new boolean[]{true, false})
+            eq(0, (IconLook.defaultSize(classic) - Bricks.ICON_MIN) % Bricks.STEP, (classic ? "Classic" : "List") + " default on a 4 dp step");
+        Bricks.Spec apps = java.util.Arrays.stream(Bricks.of(false)).filter(s -> s.id().equals("apps")).findFirst().orElseThrow();
+        eq(IconLook.defaultSize(false), apps.sdef(), "the Apps brick's size default is the general List icon size");
+        eq(Bricks.STEP, apps.sstep(), "its knob moves in the sliders' 4 dp steps");
     }
 }

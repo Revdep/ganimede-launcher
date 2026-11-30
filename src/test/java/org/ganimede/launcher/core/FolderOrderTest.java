@@ -95,4 +95,12 @@ public class FolderOrderTest {
                 "Mail, in the folder, updated: rebuilt (its own icon may have changed)");
         eq(false, a.equals(FolderOrder.drawnIcon("arcticons|okay", "/data/app/~~x1/a-1")), "a picked icon: new look");
     }
+
+    public static void testTheButtonDropsTheDefaultNameOlderBuildsSavedForIt() {
+        eq("", FolderOrder.title("button", "Quick button"), "English legacy name");
+        eq("", FolderOrder.title("button", "Pulsante rapido"), "Italian legacy name");
+        eq("", FolderOrder.title("button", ""), "no name saved");
+        eq("Pulsante rapido", FolderOrder.title("f1", "Pulsante rapido"), "a folder may be called that");
+        eq("Work", FolderOrder.title("button", "Work"), "a name the user chose");
+    }
 }

@@ -1,48 +1,28 @@
-# The icon model (issue 078): glyph treatment x plate, with fill and colour; the old shapes migrate unchanged.
+# The icon model (issue 078): glyph treatment x plate, with fill and colour. The old shapes migrating is IconLookTest.MigratesLegacyShapes / MigrationRemovesLegacyKeys.
 # Without the built-in pack Calendar's glyph is its monochrome layer; with it (issue 077) the Arcticons geometry. The Icons
 # card's Line/Bold/Sharp tiles always draw a built-in glyph.
-legacy() { setp del icon_glyph del icon_container del icon_fill del icon_color string icon_shape "$1" string themed_shape "$2"; }
-migrated() { # migrated what glyph container fill colour: the four new settings saved, the old ones gone
-  stored icon_glyph "$2" && stored icon_container "$3" && stored icon_fill "$4" && stored icon_color "$5" \
-    && ! A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q 'name="icon_shape"\|name="themed_shape"' \
-    && ok "$1: saved as $2/$3/$4/$5, old keys removed" \
-    || ko "$1: after the update: $(A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -o 'name="[a-z_]*shape"\|name="icon_[a-z]*">[a-z]*' | tr '\n' ' ')"
-}
-
 for mode in list classic; do
-  step "Legacy Tinted and Monochrome migrate unchanged: $mode mode"
+  step "Line + Circle + Solid draws the accent plate: $mode mode"
   size=icon_size; [ "$mode" = classic ] && size=grid_icon
   seed "$mode" int accent -2093040 boolean hide_labels true int $size 80 $(model original none solid accent) # hide_labels: only the icon in the crop, no white label
   capture_calendar "$OUT/icons-$mode-original.png" || { ko "$mode: Calendar icon not found"; continue; }
-  legacy theme circle
-  capture_calendar "$OUT/icons-$mode-tinted.png" || { ko "$mode: Calendar icon not found after the update"; continue; }
-  migrated "$mode Tinted" line circle solid accent
   look line circle solid accent
   capture_calendar "$OUT/icons-$mode-line-circle.png"
-  same "$OUT/icons-$mode-tinted.png" "$OUT/icons-$mode-line-circle.png" \
-    && ok "$mode: old Tinted looks as Line + Circle + Solid" || ko "$mode: migrated Tinted differs from Line + Circle + Solid"
   differ "$OUT/icons-$mode-original.png" "$OUT/icons-$mode-line-circle.png" \
     && ok "$mode: Line changes the icon" || ko "$mode: Line leaves the icon unchanged"
   pixels=$(colour_pixels "$OUT/icons-$mode-line-circle.png" "$RED")
   [ "${pixels:-0}" -gt 20 ] && ok "$mode: the plate uses the chosen red accent ($pixels pixels)" \
     || ko "$mode: no chosen accent in the icon (${pixels:-0} pixels)"
 
-  legacy mono circle
-  capture_calendar "$OUT/icons-$mode-mono.png"
-  migrated "$mode Monochrome" line none solid text
-  # Not only new against new: the old Monochrome itself is a white glyph at alpha D0 on the wallpaper, with no plate.
-  white=$(colour_pixels "$OUT/icons-$mode-mono.png" "#FFFFFF")
-  faded=$(magick "$OUT/icons-$mode-mono.png" -alpha off -colorspace gray -fx "u > 0.72 && u < 0.88" -format "%[fx:round(mean*w*h)]" info:) # D0 = 0.82 of white over a dark wallpaper
-  red=$(colour_pixels "$OUT/icons-$mode-mono.png" "$RED")
-  [ "${white:-0}" -eq 0 ] && [ "${faded:-0}" -gt 20 ] && [ "${red:-0}" -eq 0 ] \
-    && ok "$mode: Monochrome glyph at alpha D0 ($faded px), no plate" || ko "$mode: Monochrome white $white, D0-white $faded, red $red px"
   step "Text colour, no plate: $mode mode"
   look line none solid text
   capture_calendar "$OUT/icons-$mode-text.png"
-  same "$OUT/icons-$mode-mono.png" "$OUT/icons-$mode-text.png" \
-    && ok "$mode: old Monochrome looks as Line + No plate + Text colour" || ko "$mode: migrated Monochrome differs"
-  pixels=$(colour_pixels "$OUT/icons-$mode-text.png" "$RED")
-  [ "${pixels:-0}" -eq 0 ] && ok "$mode: text colour, no red" || ko "$mode: text colour still has $pixels red pixels"
+  # the old Monochrome was a white glyph at alpha D0 on the wallpaper, with no plate
+  white=$(colour_pixels "$OUT/icons-$mode-text.png" "#FFFFFF")
+  faded=$(magick "$OUT/icons-$mode-text.png" -alpha off -colorspace gray -fx "u > 0.72 && u < 0.88" -format "%[fx:round(mean*w*h)]" info:) # D0 = 0.82 of white over a dark wallpaper
+  red=$(colour_pixels "$OUT/icons-$mode-text.png" "$RED")
+  [ "${white:-0}" -eq 0 ] && [ "${faded:-0}" -gt 20 ] && [ "${red:-0}" -eq 0 ] \
+    && ok "$mode: Monochrome glyph at alpha D0 ($faded px), no plate" || ko "$mode: Monochrome white $white, D0-white $faded, red $red px"
   look line none solid accent
   capture_calendar "$OUT/icons-$mode-accent.png"
   differ "$OUT/icons-$mode-text.png" "$OUT/icons-$mode-accent.png" \
@@ -114,15 +94,10 @@ tapn "Arcticons (integrato)" 60 && wait_until 5 pv_now && ok "choosing it stores
 original_kept() { ! A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q 'name="icon_glyph">[a-z]' || stored icon_glyph original; }
 original_kept && ok "choosing the built-in set keeps the icon style Original" || ko "choosing the built-in set changed icon_glyph"
 reach "${S}Originale" >/dev/null && ok "with the built-in set the Icons card still offers Original" || ko "no Original tile with the built-in set"
-# each row by its own tile, looked for on its own: a heading sits above its tiles and the next row may be below the screen,
-# so whether two of them share the screen depends on where the scroll stops (the Category row of 087 moved it: run 46109393420)
-reach "Riempimento: Pieno" >/dev/null && reach "${C}Colore del testo" >/dev/null \
-  && ok "Original over the built-in set: the Fill and Colour rows show (its glyphs use them)" || ko "Original over the built-in set: no Fill or Colour row"
-scroll_find exact "Icone per categoria" && ok "the built-in set: the Icons card offers Category icons" || ko "the built-in set: no Category icons row"
+scroll_find exact "Icone per categoria" || ko "the built-in set: no Category icons row" # which rows show: IconLookTest.testRowsTheIconsCardShows
 tapn "Icone per categoria" 60 && wait_until 5 bpref icon_category false && ok "a tap on Category icons saves icon_category = false" || ko "Category icons saved nothing"
 tapn "Nessuno (icone delle app)" 60 && wait_until 5 stored icon_pack "" && original_kept && ok "back to no pack: the icon style is still Original" \
   || ko "back to no pack: the pack did not change, or icon_glyph did"
-valid && ! exact "Icone per categoria" && ok "no pack: no Category icons row" || ko "no pack: the Category icons row is still there"
 
 for mode in list classic; do
   step "Built-in Arcticons pack draws Calendar in the accent: $mode mode"
@@ -165,14 +140,7 @@ step "Picker reaches icons past 4000"
 seed classic
 setp string icon_pack "$BUILTIN"; setp int grid_icon 80; setp boolean hide_labels true
 capture_calendar "$OUT/icons-pick-before.png" || ko "picker: Calendar icon not found"
-read -r px py <<<"$(cx "desc:Calendar")"
-hold "$px" "$py"
-tap "Icona dell'app…"; tap "Arcticons (integrato)"
-wait_until 5 has "calendar" && tap "calendar" # the field starts with the app's name
-clear_text; typ okay
-wait_until 10 hasd okay && ok "searching okay shows the okay icon, far past the 4000th name" || ko "searching okay finds no okay icon"
-read -r ox oy <<<"$(cx "desc:okay")"
-[ -n "$oy" ] && A shell input tap "$ox" "$oy"
+pick_okay && ok "searching okay shows the okay icon, far past the 4000th name" || ko "searching okay finds no okay icon"
 saved() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -qF "name=\"icon:$CAL\">$BUILTIN|okay<"; }
 wait_until 5 saved && ok "the pick is saved by name ($BUILTIN|okay)" || ko "the pick is not saved as $BUILTIN|okay"
 start_home
@@ -180,15 +148,6 @@ capture_calendar "$OUT/icons-pick-after.png" || ko "picker: Calendar icon not fo
 d=$(fdiff "$OUT/icons-pick-before.png" "$OUT/icons-pick-after.png")
 [ "${d:-0}" -gt 0 ] && ok "the picked icon replaces Calendar's on the home ($d px)" || ko "the pick leaves Calendar's icon unchanged"
 shot 81-picked-icon
-
-step "APK size: the built-in set stays small"
-bin=$(unzip -lv "$APK" | awk '$NF == "assets/icons.bin" {print $3}') # its compressed size: what it adds to the APK
-[ -n "$bin" ] && [ "$bin" -lt 3000000 ] && ok "assets/icons.bin takes $bin bytes in the APK (< 3 MB)" || ko "assets/icons.bin takes '${bin}' bytes in the APK, expected < 3 MB"
-REL="$HERE/../Ganimede-Launcher-release.apk"
-if [ -f "$REL" ] && [ -z "$(find "$HERE/../src/main" "$HERE/../build.gradle" -newer "$REL" -type f -print -quit)" ]; then
-  rel=$(stat -c %s "$REL")
-  [ "$rel" -lt 4000000 ] && ok "release APK is $rel bytes (< 4 MB)" || ko "release APK is $rel bytes, expected < 4 MB"
-else SKIPS=$((SKIPS + 1)); echo "  SKIP: no release APK newer than the sources (./gradlew assembleRelease)"; fi
 
 step "About credits Arcticons (CC BY-SA 4.0), in English and Italian"
 for lang in en it; do

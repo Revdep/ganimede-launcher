@@ -25,4 +25,46 @@ public class FavouritesTest {
         eq(List.of("e", "c"), Favourites.suggested(visible, List.of("a"), Set.of("d"), k -> uses.get(k)), "refused ones skipped");
         eq(List.of(), Favourites.suggested(visible, List.of(), Set.of(), k -> 2), "used fewer than 3 times: not suggested");
     }
+
+    public static void testTheHintNeedsAnEmptyColumnAndALoadedAppList() {
+        eq(true, Favourites.showHint(0, true), "nothing drawn, apps loaded: say how to fill it");
+        eq(false, Favourites.showHint(0, false), "the list is still loading: every favourite was dropped, not missing");
+        eq(false, Favourites.showHint(2, true), "something is drawn");
+    }
+
+    public static void testMigrationKeyChangesWithEveryInputItReads() {
+        java.util.Map<String, Object> p = new java.util.HashMap<>(java.util.Map.of("fav", "a", "grid", "{}", "dock", "d", "blocks", "[]",
+                "grid_cols", 4, "grid_rows", 5, "grid_pages", 1, "folder:1", "{\"apps\":[\"a\"]}"));
+        String k = Favourites.migrationKey(p);
+        for (String key : List.of("fav", "grid", "dock", "blocks", "grid_cols", "grid_rows", "grid_pages", "folder:1")) {
+            java.util.Map<String, Object> q = new java.util.HashMap<>(p);
+            q.put(key, key.startsWith("grid_") ? 9 : "changed");
+            eq(false, k.equals(Favourites.migrationKey(q)), key + " changes the key");
+        }
+        java.util.Map<String, Object> more = new java.util.HashMap<>(p);
+        more.put("folder:2", "{}");
+        eq(false, k.equals(Favourites.migrationKey(more)), "a new folder changes the key");
+    }
+
+    public static void testMigrationKeyIgnoresOtherPrefsAndOrder() {
+        java.util.Map<String, Object> p = new java.util.LinkedHashMap<>();
+        p.put("fav", "a"); p.put("accent", 1);
+        java.util.Map<String, Object> q = new java.util.LinkedHashMap<>();
+        q.put("accent", 2); q.put("fav", "a");
+        eq(Favourites.migrationKey(p), Favourites.migrationKey(q), "unrelated prefs do not redo the migration");
+    }
+
+    public static void testMoveRowsAreOfferedOnlyOnTheFavouritesList() {
+        eq(false, Favourites.canMoveUp(false, 2), "a favourite pressed in the alphabetical list: no Move up");
+        eq(false, Favourites.canMoveDown(false, 0, 3), "a favourite pressed in the alphabetical list: no Move down");
+        eq(true, Favourites.canMoveUp(true, 2), "on the favourites list, not first: Move up");
+        eq(true, Favourites.canMoveDown(true, 0, 3), "on the favourites list, not last: Move down");
+    }
+
+    public static void testTheFirstFavouriteCannotGoUpAndTheLastCannotGoDown() {
+        eq(false, Favourites.canMoveUp(true, 0), "first");
+        eq(false, Favourites.canMoveDown(true, 2, 3), "last");
+        eq(false, Favourites.canMoveUp(true, -1), "not a favourite at all");
+        eq(false, Favourites.canMoveDown(true, -1, 3), "not a favourite at all");
+    }
 }

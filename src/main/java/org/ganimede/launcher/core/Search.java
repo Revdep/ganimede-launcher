@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
@@ -119,6 +120,27 @@ public final class Search {
         return all ? found : Math.min(found, 5);
     }
 
+    /**
+     * The contacts the search keeps, in the order found (their count is what "Show all (n)" says). A contact with neither a
+     * number (phoneless) nor an email (mailed) is a messenger entry, not a second row; the provider also matches mid-word,
+     * so a name search keeps only those passing contactMatches on the name and the other entries. A number search skips both.
+     */
+    public static List<Long> keptContacts(List<Long> found, Set<Long> phoneless, Set<Long> mailed, List<String> names,
+                                          Map<Long, List<String>> others, String q) {
+        boolean byNumber = isNumberQuery(q);
+        List<Long> kept = new ArrayList<>();
+        for (int i = 0; i < found.size(); i++) {
+            long id = found.get(i);
+            if (phoneless.contains(id) && !mailed.contains(id)) continue;
+            if (!byNumber && !contactMatches(names.get(i), others.getOrDefault(id, List.of()), q)) continue;
+            kept.add(id);
+        }
+        return kept;
+    }
+
+    /** "Show all" holds only for the text it was tapped on: another text, or the search closed, shows the first few again. */
+    public static boolean showAllHolds(String tappedFor, String now) { return tappedFor.equals(now); }
+
     /** A search for a phone number: only digits, spaces, dashes and plus, at least 3 digits; anything else is a name. */
     public static boolean isNumberQuery(String query) {
         return query.matches("[0-9 +\\-]*") && digits(query).length() >= 3;
@@ -198,6 +220,39 @@ public final class Search {
             return names.get(a).compareToIgnoreCase(names.get(b));
         });
         return v;
+    }
+
+    /** One row of the drawer: a section letter, or a list folder, or the apps (indexes into the names) it holds. */
+    public record Row(String letter, String folder, List<Integer> apps) {}
+
+    /**
+     * The drawer's rows for the names in order: each section letter, the list folders filed under it (folderLetter: id →
+     * letter), then its apps, one per row, or in the classic grid cols to a row.
+     */
+    public static List<Row> drawerRows(List<String> labels, Map<String, String> folderLetter, boolean grid, int cols) {
+        List<Row> rows = new ArrayList<>();
+        String cur = null;
+        List<Integer> pending = new ArrayList<>();
+        for (int i = 0; i < labels.size(); i++) {
+            String l = letter(labels.get(i));
+            if (!l.equals(cur)) {
+                if (!pending.isEmpty()) { rows.add(new Row(null, null, pending)); pending = new ArrayList<>(); }
+                rows.add(new Row(cur = l, null, List.of()));
+                for (Map.Entry<String, String> f : folderLetter.entrySet()) if (f.getValue().equals(l)) rows.add(new Row(null, f.getKey(), List.of()));
+            }
+            pending.add(i);
+            if (pending.size() == (grid ? cols : 1)) { rows.add(new Row(null, null, pending)); pending = new ArrayList<>(); }
+        }
+        if (!pending.isEmpty()) rows.add(new Row(null, null, pending));
+        return rows;
+    }
+
+    /** QuickSearch: "<app name> <terms>" is {name, terms}; null when there is no second word yet. */
+    public static String[] quick(String q) {
+        int space = q.indexOf(' ');
+        if (space <= 0 || space >= q.length() - 1) return null;
+        String terms = q.substring(space + 1).trim();
+        return terms.isEmpty() ? null : new String[]{q.substring(0, space), terms};
     }
 
     /** Web search engines without Google: name, then the address the query is appended to. */

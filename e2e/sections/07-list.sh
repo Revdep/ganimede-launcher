@@ -42,6 +42,28 @@ if [ -n "$b1y" ] && [ "$last" != "Calendar" ]; then
 else ko "not enough favourites to reorder"; fi
 shot 28-reordered
 
+step "Long-press menu: Sposta su/giù only on a favourite, never in the alphabetical list"
+seed list
+open_drawer
+read -r dx dy <<<"$(cx Calendar)"
+hold "$dx" "$dy"
+if expect "Rimuovi dai preferiti"; then   # Calendar is a favourite too: the menu is open, and has no move rows however far it scrolls
+  scroll_find has "Sposta giù"
+  hasnt "Sposta giù" && ok "alphabetical list: no Sposta giù" || ko "alphabetical list: the menu offers Sposta giù"
+  hasnt "Sposta su" && ok "alphabetical list: no Sposta su" || ko "alphabetical list: the menu offers Sposta su"
+fi
+A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+seed list
+read -r fx fy <<<"$(cx Calendar)"
+hold "$fx" "$fy"
+if expect "Rimuovi dai preferiti"; then
+  scroll_find has "Sposta giù" && ok "favourite: the menu offers Sposta giù" || ko "favourite: no Sposta giù"
+  hasnt "Sposta su" && ok "first favourite: no Sposta su" || ko "first favourite: Sposta su offered"
+  tap "Sposta giù"
+  below() { read -r _ cy <<<"$(cx Calendar)"; read -r _ ky <<<"$(cx Clock)"; [ -n "$cy" ] && [ -n "$ky" ] && [ "$cy" -gt "$ky" ]; }
+  wait_until 5 below && ok "Sposta giù puts Calendar under Clock" || ko "Calendar did not move under Clock"
+fi
+
 SETTINGS=com.android.settings/com.android.settings.Settings
 make_settings_often_used_favourite() {
   A shell input swipe 540 1900 540 1900 1500
@@ -66,15 +88,30 @@ expect "Rimuovi dai preferiti" && tap "Rimuovi dai preferiti"
 wait_until 5 hasnt "Settings" && ok "removed favourite is neither a favourite nor a suggestion" \
   || ko "removed favourite came back as a suggestion"
 
-step "List suggestions: removing a favourite from Scegli i preferiti keeps it off the home"
-# the precondition the step above reached through the picker and three launches, written directly
-seed list boolean suggest true string fav "$SEED_FAV&#10;$SETTINGS" int "use:$SETTINGS" 3
-wait_until 5 has "Settings" || ko "Settings is not a favourite on the home"
-A shell input swipe 540 1900 540 1900 1500
-expect "Scegli i preferiti" && tap "Scegli i preferiti"
-tapn "Settings" 30; tap "Salva"
-wait_until 5 hasnt "Settings" && ok "unchecked favourite is neither a favourite nor a suggestion" \
-  || ko "unchecked favourite came back as a suggestion"
+step "List mode: a cold start never shows the \"no favourites\" hint while the apps load"
+seed list                                                  # favourites saved; the process starts cold with an empty app list
+A logcat -b main -c; A shell am force-stop $PK; A shell input keyevent KEYCODE_HOME
+loaded() { A logcat -d -b main -s Ganimede:I | grep -q 'apps loaded'; }
+wait_until 15 loaded && ok "the apps loaded" || ko "Ganimede never logged \"apps loaded\""
+# the app logs a line when it adds the hint: it must not come before the apps are loaded (no screen polling: the log is the proof)
+A logcat -d -b main -s Ganimede:I | sed '/apps loaded/q' | grep -q 'fav hint shown' \
+  && ko "the hint showed while the app list was still empty" || ok "no hint before the apps are loaded"
+expect "Calendar"
+
+step "Smart sort: an app opened from the drawer rises within its letter after coming back"
+seed list boolean smart_sort true
+cy() { bounds "$1" | awk '{print $2}'; }
+open_drawer; expect "Contacts"
+[ "$(cy Calendar)" -lt "$(cy Contacts)" ] && ok "alphabetical before any use" || ko "Calendar is not above Contacts at the start"
+tap "Contacts"; wait_until 10 hasnt "Cerca app"
+A shell input keyevent KEYCODE_HOME; wait_until 5 focus
+# the order rule is SearchTest.OrderIsLetterThenMostUsedThenName: here the launch is counted and the drawer redraws
+launch_counted() { prefs_read && grep -q 'name="use:[^"]*" value="1"' <<<"$PREFS_XML"; }
+wait_until 5 launch_counted && ok "a launch from the drawer is counted" || ko "the launch was not counted"
+# what the user sees: the drawer reopened shows the new order (one use is enough to go above an unused app)
+open_drawer; expect "Contacts"
+[ "$(cy Contacts)" -lt "$(cy Calendar)" ] && ok "the app opened once is first in its letter" || ko "Contacts did not rise after a launch"
+A shell input keyevent KEYCODE_BACK
 
 step "List mode: hidden alphabet keeps its touch column clear"
 alpha_offset=12
@@ -93,29 +130,92 @@ for handed in false true; do
   else ko "hidden alphabet, left-handed=$handed: Calendar favourite missing"; fi
 done
 
-step "Font: the home text follows the chosen font and its weight"
-frow() { local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$(bounds Calendar)"; fcrop "$((x2 - x1))x$((y2 - y1))+$x1+$y1" "$1"; } # the favourite's row, as drawn
-fcrop() { A exec-out screencap -p | magick png:- -crop "$1" +repage "$2"; } # fcrop geometry out.png
-setp boolean left_handed false boolean alpha_home true del alpha_offset string font sans-serif
-frow "$OUT/font-row-def.png"
-acrop="$(dp 58)x1100+$((W - $(dp 58)))+1000"; fcrop "$acrop" "$OUT/font-alpha-def.png"
-setp string font sans-serif-thin
-frow "$OUT/font-row-thin.png"; fcrop "$acrop" "$OUT/font-alpha-thin.png"
-setp string font monospace
-frow "$OUT/font-row-mono.png"; fcrop "$acrop" "$OUT/font-alpha-mono.png"
-# the text cursor and the clock's seconds blink: a few dozen pixels is noise, a font is hundreds
-r=$(fdiff "$OUT/font-row-def.png" "$OUT/font-row-mono.png"); [ "${r:-0}" -gt 300 ] && ok "monospace changes the favourite ($r px differ)" || ko "monospace left the favourite alone (${r:-0} px differ)"
-r=$(fdiff "$OUT/font-row-def.png" "$OUT/font-row-thin.png"); [ "${r:-0}" -gt 300 ] && ok "thin is not the default bold ($r px differ)" || ko "thin favourite looks like the default bold (${r:-0} px differ)"
-a=$(fdiff "$OUT/font-alpha-def.png" "$OUT/font-alpha-mono.png")
-[ "${a:-0}" -gt 300 ] && ok "the alphabet follows the font ($a px differ)" || ko "the alphabet ignores the font"
-A shell input swipe 540 1900 540 600 150; expect "Cerca app"; typ "Zz Prova Zz Prova"
-read -r sx1 sy1 sx2 sy2 <<<"$(bounds "Zz Prova Zz Prova")"; sgeo="$(dp 170)x$((sy2 - sy1))+$((sx1 + $(dp 18)))+$sy1" # the typed text only: the rows under it change with the font too
-fcrop "$sgeo" "$OUT/font-search-mono.png"
-setp string font sans-serif
-A shell input swipe 540 1900 540 600 150; expect "Cerca app"; typ "Zz Prova Zz Prova"
-fcrop "$sgeo" "$OUT/font-search-def.png"
+step "Font: every choice changes the home's drawing; Sottile and Maiuscoletto are chosen in Settings"
+# The user's path for each choice: Settings → Personalizza → Temi → the font, Back to the home. Its home is set against the
+# Default's, written right after (setp) in the same minute: the clock draws the time, a turning minute would change it too.
+# Date, label and alphabet don't follow the time: every two choices must draw them apart as well (issue 092: on a phone
+# whose system font replaces Roboto, choices fall back to the same font in silence).
+FONT_OPTS=("Leggero:sans-serif-light" "Sottile:sans-serif-thin" "Medio:sans-serif-medium" "Condensato:sans-serif-condensed"
+  "Con grazie:serif" "Monospaziato:monospace" "Informale:casual" "Corsivo:cursive" "Maiuscoletto:sans-serif-smallcaps")
+acrop="$(dp 58)x1100+$((W - $(dp 58)))+1000" # the alphabet's letters
+font_pick() { # font_pick label value: the choice made in Settings (the saved pref proves the right row was tapped), then Back home
+  FV=$2; picked() { [ "$(pref font)" = "$FV" ]; }
+  pg_settings && stap "Personalizza" && pill "Temi" && tap "Temi" && tapn "$1" 12 || { ko "$1: not found in Settings"; return 1; }
+  wait_until 5 picked || { ko "$1: tapped, font saved as “$(pref font)”, not $2"; return 1; }
+  local n; for n in 1 2 3 4; do A shell input keyevent KEYCODE_BACK; wait_until 3 focus && return 0; done
+  ko "$1: Back did not reach the home"; return 1
+}
+fcut() { [ -n "$6" ] && magick "$1.png" -crop "$(($5 - $3))x$(($6 - $4))+$3+$4" +repage "$1-$2.png"; } # fcut base part x1 y1 x2 y2
+fshot() { # fshot name: the home once still (two pictures alike under the status bar), cut into clock, date, label and alphabet
+  local p="$OUT/font-$1" n dt
+  rm -f "$p"*.png
+  for n in 1 2 3 4 5; do
+    A exec-out screencap -p > "$p.png"; A exec-out screencap -p > "$p-next.png"
+    [ "$(fdiff "$p.png" "$p-next.png" "${W}x$((H - $(dp 40)))+0+$(dp 40)")" = 0 ] && break
+  done
+  rm -f "$SCR"
+  fcut "$p" clock $(bounds "desc:Orologio, tocca per le sveglie")
+  dt=$(screen | grep -oE 'text="[^", ]{2,5}, [0-9]{1,2} [^" ]{2,6}"' | head -1 | cut -d'"' -f2) # "sab, 28 nov"
+  [ -n "$dt" ] && fcut "$p" date $(bounds "$dt")
+  fcut "$p" label $(bounds Calendar)
+  magick "$p.png" -crop "$acrop" +repage "$p-alpha.png"
+}
+# apart a.png b.png: drawn differently (another size counts: the text took another width); a missing picture is never apart
+apart() { [ -s "$1" ] && [ -s "$2" ] || return 1; [ "$(magick identify -format %wx%h "$1")" != "$(magick identify -format %wx%h "$2")" ] || differ "$1" "$2"; }
+fsearch() { # fsearch name: the typed search text, cut where the first one was (the rows under it change with the font too)
+  open_drawer; typ "Zz Prova Zz Prova"
+  if [ -z "$sgeo" ]; then read -r sx1 sy1 sx2 sy2 <<<"$(bounds "Zz Prova Zz Prova")"; [ -n "$sy2" ] && sgeo="$(dp 170)x$((sy2 - sy1))+$((sx1 + $(dp 18)))+$sy1"; fi
+  [ -n "$sgeo" ] && A exec-out screencap -p | magick png:- -crop "$sgeo" +repage "$OUT/font-search-$1.png"
+  close_search; wait_until 5 focus
+}
+early() { [ $((10#$(A shell date +%S | tr -d '\r'))) -lt 30 ]; } # the two pictures are ~15 s apart
+seed list
+sgeo=
+# Piramide: the choice → font/weight/width map is proved in core (FontsTest); here the UI path is walked once, for Sottile and
+# Maiuscoletto (the user's reports), the other choices set the pref and only show that the font draws (label differs from Default).
+FLOW=" Sottile Maiuscoletto "
+ref= # the Default home's drawing, for the way back
+for o in "${FONT_OPTS[@]}"; do
+  name=${o%%:*}; val=${o#*:}
+  [[ $FLOW == *" $name "* ]] && continue
+  for try in 1 2; do
+    setp string font "$val"
+    [ "$val" = monospace ] && fsearch mono
+    wait_until 35 early; m0=$(A shell date +%H%M); fshot "$val"
+    setp string font sans-serif; fshot "def-$val"; m1=$(A shell date +%H%M)
+    [ "$val" = monospace ] && fsearch def
+    [ "$m0" = "$m1" ] && break
+    echo "  WARN: the minute turned between $name and its Default ($m0 → $m1): $name again"
+  done
+  [ -n "$ref" ] || ref="$OUT/font-def-$val"
+  apart "$OUT/font-$val-label.png" "$OUT/font-def-$val-label.png" && ok "$name ($val): the label draws differently from Default" \
+    || ko "$name ($val) draws its label like Default"
+done
 s=$(fdiff "$OUT/font-search-def.png" "$OUT/font-search-mono.png")
-[ "${s:-0}" -gt 300 ] && ok "the search text follows the font ($s px differ)" || ko "the search text ignores the font"
+[ "${s:-0}" -gt 300 ] && ok "the search text follows the font ($s px differ)" || ko "the search text ignores the font (${s:-0} px differ)" # the cursor blinks: a few dozen px are noise
+for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, then Settings → Predefinito
+  name=${o%%:*}; val=${o#*:}
+  [[ $FLOW == *" $name "* ]] || continue
+  for try in 1 2; do
+    font_pick "$name" "$val" || continue 2
+    wait_until 35 early; m0=$(A shell date +%H%M); fshot "$val"
+    font_pick Predefinito sans-serif || continue 2
+    fshot "def-$val"; m1=$(A shell date +%H%M)
+    [ "$m0" = "$m1" ] && break
+    echo "  WARN: the minute turned between $name and its Default ($m0 → $m1): $name again"
+  done
+  same_as=
+  for part in clock date label alpha; do
+    [ $part = clock ] && [ "$m0" != "$m1" ] && { same_as="$same_as clock(minute turned)"; continue; }
+    apart "$OUT/font-$val-$part.png" "$OUT/font-def-$val-$part.png" || same_as="$same_as $part"
+  done
+  [ -z "$same_as" ] && ok "$name ($val): clock, date, label and alphabet all differ from Default" \
+    || ko "$name ($val) draws like Default:$same_as"
+  back=
+  for part in date label alpha; do apart "$OUT/font-def-$val-$part.png" "$ref-$part.png" && back="$back $part"; done
+  [ -s "$OUT/font-def-$val-label.png" ] && [ -z "$back" ] && ok "Predefinito in Settings brings the default home back (after $name)" \
+    || ko "after Predefinito the home is not the default one (after $name):${back:- no picture}"
+done
 
 step "Breezy weather broadcast: only its own action is read"
 seed list

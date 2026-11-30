@@ -34,6 +34,26 @@ public final class Gestures {
     }
 
     /**
+     * A touch that began in the strip opposite the alphabet, now moved (dx, dy): 1 = clearly sideways, the row under it
+     * keeps it; 2 = clearly vertical (the cross axis counts 1.5x), the alphabet takes it; 0 = not decided yet.
+     */
+    public static int edgeDrag(float dx, float dy, float slop) {
+        return startsDrag(dx, dy, slop) ? 1 : startsDrag(dy, dx * 1.5f, slop) ? 2 : 0;
+    }
+
+    /**
+     * Which way a vertical drag moves the classic drawer: 1 opens it from home (drawer on, not from the alphabet column),
+     * -1 closes it from the top of the list with an empty search, 0 leaves the touch to the screen. slop: already the
+     * drawer's own, doubled.
+     */
+    public static int drawerDrag(float dy, float dx, float slop, boolean inList, boolean drawerOn, boolean inColumn,
+            boolean fromTop, boolean searchEmpty) {
+        if (!startsDrag(dy, dx * 1.5f, slop)) return 0;
+        if (!inList && dy < 0 && drawerOn && !inColumn) return 1;
+        return inList && dy > 0 && fromTop && searchEmpty ? -1 : 0;
+    }
+
+    /**
      * After a long-press opened an icon's menu, the finger moved (dx, dy): from the slop on, in any direction, the menu
      * closes and the icon is picked up to be dragged; short of it, the press was held in place and the menu stays.
      */

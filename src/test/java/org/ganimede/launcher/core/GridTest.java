@@ -73,7 +73,7 @@ public class GridTest {
     public static void testPlaceAllFillsFreeCellsFromPageTwo() {
         // 2 cells per page, 1 page; "x" is temporarily hidden past it, "b" sits in a folder, "c" in the dock
         Map<Integer, String> g = cells(0, "f:1", 7, "x");
-        int pages = Grid.placeAll(g, 2, 1, List.of("c"), List.of("a", "b", "c", "x", "y"),
+        int pages = Grid.placeAll(g, 2, 1, List.of("c"), List.of("a", "b", "c", "x", "y"), List.of(),
                 e -> e.equals("f:1") ? List.of("b") : List.of());
         eq(cells(0, "f:1", 2, "a", 3, "y", 7, "x"), g,
                 "missing apps fill visible cells while hidden placement stays saved");
@@ -82,19 +82,30 @@ public class GridTest {
 
     public static void testPlaceAllSkipsTakenCellsAndKeepsMorePages() {
         Map<Integer, String> g = cells(2, "a", 4, "b");
-        eq(4, Grid.placeAll(g, 2, 4, List.of(), List.of("a", "b", "c"), e -> List.of()), "never fewer pages");
+        eq(4, Grid.placeAll(g, 2, 4, List.of(), List.of("a", "b", "c"), List.of(), e -> List.of()), "never fewer pages");
         eq(cells(2, "a", 3, "c", 4, "b"), g, "into the first free cell from page two");
+    }
+
+    public static void testPlaceAllLeavesReservedCellsFree() {
+        Map<Integer, String> g = cells(0, "f:1");
+        Grid.placeAll(g, 2, 1, List.of(), List.of("a", "b"), List.of(2), e -> List.of());
+        eq(cells(0, "f:1", 3, "a", 4, "b"), g, "a block covers cell 2: nothing is put there, nothing is left in it");
+    }
+
+    public static void testSortedByLabelIgnoresCase() {
+        Map<String, String> label = Map.of("k1", "Cherry", "k2", "banana", "k3", "apple");
+        eq(List.of("k3", "k2", "k1"), Grid.sortedByLabel(List.of("k1", "k2", "k3"), label::get), "a < b < C");
     }
 
     public static void testPlaceAllWithNothingMissingChangesNothing() {
         Map<Integer, String> g = cells(0, "a", 1, "b");
-        eq(0, Grid.placeAll(g, 2, 1, List.of(), List.of("a"), e -> List.of()), "nothing to place");
+        eq(0, Grid.placeAll(g, 2, 1, List.of(), List.of("a"), List.of(), e -> List.of()), "nothing to place");
         eq(cells(0, "a", 1, "b"), g, "untouched");
     }
 
     public static void testPlaceAllKeepsCellsHiddenByATemporarySmallerGrid() {
         Map<Integer, String> g = cells(0, "a", 9, "far");
-        eq(0, Grid.placeAll(g, 2, 1, List.of(), List.of("a", "far"), e -> List.of()), "nothing needs moving");
+        eq(0, Grid.placeAll(g, 2, 1, List.of(), List.of("a", "far"), List.of(), e -> List.of()), "nothing needs moving");
         eq(cells(0, "a", 9, "far"), g, "the hidden placement returns when the grid grows again");
     }
 
@@ -103,5 +114,92 @@ public class GridTest {
         eq("[5, 5, 5]", java.util.Arrays.toString(Grid.defaults(915, 412)), "landscape, same grid");
         eq("[4, 4, 4]", java.util.Arrays.toString(Grid.defaults(300, 500)), "smaller");
         eq("[3, 3, 3]", java.util.Arrays.toString(Grid.defaults(200, 300)), "tiny");
+    }
+
+    private static String[] dock(String... s) { return s; }
+
+    private static String show(Grid.Drop d) {
+        return d.kind + " " + d.cells + " " + java.util.Arrays.toString(d.dock);
+    }
+
+    public static void testDropOnAnEmptyCellOrSlotMoves() {
+        eq("MOVE {5=a} [, ]", show(Grid.drop(cells(0, "a"), dock("", ""), "g:0", "g:5", "a", "")), "grid to grid");
+        eq("MOVE {} [a, ]", show(Grid.drop(cells(0, "a"), dock("", ""), "g:0", "d:0", "a", "")), "grid to dock");
+        eq("MOVE {3=a} [, ]", show(Grid.drop(cells(), dock("a", ""), "d:0", "g:3", "a", "")), "dock to grid");
+        eq("MOVE {} [, a]", show(Grid.drop(cells(), dock("a", ""), "d:0", "d:1", "a", "")), "dock to dock");
+    }
+
+    public static void testDropOnItselfDoesNothing() {
+        eq("NONE {0=a} [, ]", show(Grid.drop(cells(0, "a"), dock("", ""), "g:0", "g:0", "a", "")), "own cell");
+        eq("NONE {} [a, ]", show(Grid.drop(cells(), dock("a", ""), "d:0", "d:0", "a", "")), "own slot");
+    }
+
+    public static void testDropOnAnotherAppMakesAFolder() {
+        Grid.Drop d = Grid.drop(cells(0, "a", 1, "b"), dock("", ""), "g:0", "g:1", "a", "b");
+        eq("NEW_FOLDER {1=a} [, ]", show(d), "the cell holds the dragged one until the folder exists");
+        d.fill("f:7");
+        eq("{1=f:7}", d.cells.toString(), "then the folder takes the cell");
+    }
+
+    public static void testDropOnADockedAppSwaps() {
+        eq("SWAP {0=b} [, a]", show(Grid.drop(cells(0, "a"), dock("", "b"), "g:0", "d:1", "a", "b")), "no folder in the dock");
+    }
+
+    public static void testDropAnAppOnAFolderJoinsIt() {
+        eq("JOIN_FOLDER {1=f:1} [, ]", show(Grid.drop(cells(0, "a", 1, "f:1"), dock("", ""), "g:0", "g:1", "a", "f:1")), "grid");
+        eq("JOIN_FOLDER {} [f:1, ]", show(Grid.drop(cells(0, "a"), dock("f:1", ""), "g:0", "d:0", "a", "f:1")), "dock folder too");
+    }
+
+    public static void testDropAFolderOnAnIconSwaps() {
+        eq("SWAP {0=a, 1=f:1} [, ]", show(Grid.drop(cells(0, "f:1", 1, "a"), dock("", ""), "g:0", "g:1", "f:1", "a")), "folder on app");
+        eq("SWAP {0=f:2, 1=f:1} [, ]", show(Grid.drop(cells(0, "f:1", 1, "f:2"), dock("", ""), "g:0", "g:1", "f:1", "f:2")), "folder on folder");
+        eq("SWAP {0=a} [f:1, ]", show(Grid.drop(cells(0, "f:1"), dock("a", ""), "g:0", "d:0", "f:1", "a")), "folder on a docked app");
+    }
+
+    public static void testDropOnRemoveTakesItOffTheHome() {
+        eq("REMOVE {} [, ]", show(Grid.drop(cells(0, "a"), dock("", ""), "g:0", "remove", "a", "")), "from the grid");
+        eq("REMOVE {} [, ]", show(Grid.drop(cells(), dock("a", ""), "d:0", "remove", "a", "")), "from the dock");
+    }
+
+    public static void testDropDoesNotChangeItsInputs() {
+        Map<Integer, String> c = cells(0, "a");
+        String[] d = dock("", "");
+        Grid.drop(c, d, "g:0", "g:5", "a", "");
+        eq("{0=a}", c.toString(), "cells");
+        eq("[, ]", java.util.Arrays.toString(d), "dock");
+    }
+
+    public static void testDockToggleTakesAnAppOutOrFillsTheFirstFreeSlot() {
+        eq("[a, ]", java.util.Arrays.toString(Grid.dockToggle(dock("a", "b"), "b")), "docked: taken out");
+        eq("[a, c]", java.util.Arrays.toString(Grid.dockToggle(dock("a", ""), "c")), "not docked: first free slot");
+        eq("[c, b]", java.util.Arrays.toString(Grid.dockToggle(dock("", "b"), "c")), "a free slot before a taken one");
+    }
+
+    public static void testDockToggleOnAFullDockChangesNothing() {
+        eq(null, Grid.dockToggle(dock("a", "b"), "c"), "the dock is full: no change");
+    }
+
+    public static void testDockToggleDoesNotChangeItsInput() {
+        String[] d = dock("a", "");
+        Grid.dockToggle(d, "c");
+        eq("[a, ]", java.util.Arrays.toString(d), "input");
+    }
+
+    public static void testRemoveEntryTakesItOffTheGridAndTheDock() {
+        Map<Integer, String> c = cells(0, "a", 3, "b", 7, "a");
+        java.util.List<String> d = new java.util.ArrayList<>(List.of("a", "", "b"));
+        Grid.removeEntry(c, d, "a");
+        eq("{3=b}", c.toString(), "grid");
+        eq("[, b]", d.toString(), "dock");
+    }
+
+    public static void testPageEmptyIsNeitherCellsNorBlocks() {
+        // 2 cells per page: page 1 holds "c" in cell 2, page 2 only the clock block
+        Map<Integer, String> g = cells(0, "a", 2, "c", 3, "");
+        List<Blocks.Item> clock = List.of(new Blocks.Item("clock", 2, 0, 0, 3, 2));
+        eq(false, Grid.pageEmpty(g, 2, 1, clock), "a cell makes the page hold something");
+        eq(false, Grid.pageEmpty(g, 2, 2, clock), "a block alone makes the page hold something");
+        eq(true, Grid.pageEmpty(g, 2, 3, clock), "no cell and no block: empty, goes without asking");
+        eq(true, Grid.pageEmpty(cells(3, ""), 2, 1, List.of()), "an empty-string cell is no entry");
     }
 }

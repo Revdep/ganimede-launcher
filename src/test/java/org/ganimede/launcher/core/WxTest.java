@@ -126,4 +126,20 @@ public class WxTest {
                 Wx.hoursAhead(new long[]{now - 7 * hour, now - 2 * hour, now - hour, now, now + hour}, now),
                 "data from eight, opened at three: seven and two hours ago are out, one hour ago stays");
     }
+
+    public static void testEventLabelIsTodayNowOrTheTimeOfDay() {
+        long now = at(5, 15), hour = 3_600_000L;
+        org.ganimede.launcher.Expect.eq("Today", Wx.eventWhen(true, now - 3 * hour, now), "all-day event of today");
+        org.ganimede.launcher.Expect.eq("Now", Wx.eventWhen(false, now - hour, now), "event already started");
+        org.ganimede.launcher.Expect.eq("Now", Wx.eventWhen(false, now, now), "event starting this instant");
+        org.ganimede.launcher.Expect.yes(Wx.eventWhen(false, now + hour, now) == null, "later today: the caller shows the time");
+    }
+
+    public static void testDayIndexSkipsPastAndBeyondTheForecast() {
+        org.ganimede.launcher.Expect.eq(0, Wx.dayIndex(0, 0, 5), "today");
+        org.ganimede.launcher.Expect.eq(3, Wx.dayIndex(2, 1, 5), "shifted by the age of the data");
+        org.ganimede.launcher.Expect.eq(-1, Wx.dayIndex(-1, 0, 5), "a day in the past");
+        org.ganimede.launcher.Expect.eq(-1, Wx.dayIndex(4, 1, 5), "index equal to the length");
+        org.ganimede.launcher.Expect.eq(4, Wx.dayIndex(3, 1, 5), "last day");
+    }
 }

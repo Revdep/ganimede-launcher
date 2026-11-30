@@ -2,6 +2,7 @@ package org.ganimede.launcher.core;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,7 @@ public final class Backup {
     private static final Map<String, String> TYPES = new HashMap<>();
 
     static {
-        int[][] r = {{3, 8}, {2, 10}, {0, 8}, {2, 8}, {32, 80}, {60, 150}, {1, Paging.MAX_PAGES}, {16, 160}, {16, 160}, {8, 40}, {25, 300}, {20, 300},
+        int[][] r = {{3, 8}, {2, 10}, {0, 8}, {2, 8}, {Bricks.ICON_MIN, Bricks.ICON_MAX}, {60, 150}, {1, Paging.MAX_PAGES}, {16, 160}, {16, 160}, {8, 40}, {25, 300}, {20, 300},
                 {0, 2000}, {5, 100}, {0, 95}, {0, 95}, {0, 100}, {-20, 40}, {-160, 160}, {4, 240}, {4, 240}, {4, 240}, {4, 420},
                 {4, 80}, {4, 80}, {4, 200}, {4, 200}, {0, 32}};
         String[] k = {"grid_cols", "grid_rows", "dock_count", "drawer_cols", "drawer_icon", "drawer_label_scale",
@@ -27,6 +28,7 @@ public final class Backup {
         for (int i = 0; i < k.length; i++) RANGES.put(k[i], r[i]);
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
+        RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         // The parts moved in Settings (Position): as far as its arrows and the preview let them go.
         for (String part : new String[]{"classic_grid", "classic_dock", "list_widget"})
             RANGES.put(part + "_x", new int[]{-400, 400});
@@ -36,7 +38,7 @@ public final class Backup {
         String[] t = {
             "fav", "s", "dock", "s", "drawer", "b", "widget_below", "b", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
             "clock_style", "s", "clock24", "b", "font", "s", "text_color", "s", "accent", "i", "icon_shape", "s", "themed_shape", "s",
-            FolderLook.BACKGROUND_KEY, "i", FolderLook.ALPHA_KEY, "i", FolderLook.COLUMNS_KEY, "i",
+            FolderLook.BACKGROUND_KEY, "i", FolderLook.ALPHA_KEY, "i", FolderLook.COLUMNS_KEY, "i", FolderLook.ICON_KEY, "i",
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "drawer_follow", "b", "drawer_labels", "b",
             "drawer_font", "s", "drawer_icon_shape", "s", "drawer_icon", "i", "drawer_label_scale", "i",
             "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
@@ -124,6 +126,63 @@ public final class Backup {
             if (!id.equals("clock") && !stackIds.contains(id))
                 try { free.add(Integer.parseInt(id)); } catch (NumberFormatException notAWidget) { }
         return free;
+    }
+
+    /** Only a Ganimede file of this format version or older may be restored. */
+    public static boolean accepts(String app, int version) { return "ganimede-launcher".equals(app) && version <= 1; }
+
+    /** A file value read as its tag says (what org.json would coerce); an unknown tag is text. Throws if raw is not that type. */
+    public static Object untag(String t, Object raw) {
+        switch (t) {
+            case "set": {
+                Set<String> s = new HashSet<>();
+                for (Object o : (List<?>) raw) s.add(String.valueOf(o));
+                return s;
+            }
+            case "b":
+                if (raw instanceof Boolean) return raw;
+                if ("true".equalsIgnoreCase(String.valueOf(raw))) return true;
+                if ("false".equalsIgnoreCase(String.valueOf(raw))) return false;
+                throw new IllegalArgumentException("not a switch: " + raw);
+            case "i": return (int) number(raw);
+            case "l": return (long) number(raw);
+            case "f": return (float) number(raw);
+            default: return String.valueOf(raw);
+        }
+    }
+
+    private static double number(Object raw) {
+        return raw instanceof Number ? ((Number) raw).doubleValue() : Double.parseDouble(String.valueOf(raw));
+    }
+
+    /** The tag a value is written with; text for anything else. */
+    public static String tag(Object v) {
+        return v instanceof Set ? "set" : v instanceof Boolean ? "b" : v instanceof Integer ? "i"
+                : v instanceof Long ? "l" : v instanceof Float ? "f" : "s";
+    }
+
+    /** At most one block (the clock) may come from a file. */
+    public static boolean blockCountFits(int count) { return count <= 1; }
+
+    /** The clock block of a file: exactly six fields, inside the largest grid. */
+    public static boolean clockBlockFits(String id, int fields, int page, int col, int row, int colSpan, int rowSpan) {
+        return fields == 6 && id.equals("clock") && page >= 0 && page < Paging.MAX_PAGES && col >= 0 && col < 10
+                && row >= 0 && row < 8 && colSpan > 0 && colSpan <= 10 && rowSpan > 0 && rowSpan <= 8;
+    }
+
+    /** A fab key's value as it may come back from a file: a link only with a travelling uri (else null). */
+    public static String fabLinkTravels(String key, String v) {
+        if (!key.startsWith("fab_") || !v.startsWith("link:")) return v;
+        String[] parts = v.substring(5).split("\\|", 2);
+        return parts.length == 2 && Safe.restorableLink(parts[1]) ? v : null;
+    }
+
+    /** The widget ids of this phone's folders (null: a broken folder, skipped; negative: not a widget). */
+    public static List<Integer> folderWidgets(List<int[]> folders) {
+        List<Integer> ids = new ArrayList<>();
+        for (int[] f : folders)
+            if (f != null) for (int id : f) if (id >= 0) ids.add(id);
+        return ids;
     }
 
     /** Written to a backup file: what a restore reads back, minus the old icon keys (read from an old file only). */

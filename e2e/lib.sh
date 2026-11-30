@@ -17,8 +17,15 @@ A() {
   case "$*" in "exec-out run-as $PK cat "*|"exec-out screencap "*|"exec-out uiautomator "*|"shell dumpsys "*|"shell settings get "*\
     |"logcat -d "*|"shell service check "*|"shell cmd role get-role-holders "*|"shell cmd package resolve-activity "*|"shell pm path "*|"shell getprop "*\
     |"shell wm size"|"shell wm density") ;; *) rm -f "$SCR";; esac
+  "$ADB" -s "$SERIAL" "$@" && return 0
+  # A device adb lost for a moment (run 46142791599, perms: offline 25 s after boot, every helper's retries spent in 0.14 s)
+  # is waited for and the command sent again; a command that failed on a live device keeps its own exit code.
+  # shortcut: a connection dropped after the command reached the device sends it twice; never seen, only "device offline" was
+  local r=$?; online && return $r
+  wait_until 60 online || return $r
   "$ADB" -s "$SERIAL" "$@"
 }
+online() { [ "$("$ADB" -s "$SERIAL" get-state 2>/dev/null | tr -d '\r')" = device ]; } # straight to adb: A calls it
 command -v magick >/dev/null && command -v compare >/dev/null || { echo "ImageMagick (magick, compare) is missing: the wallpaper and pixel checks need it." >&2; exit 2; }
 # The fixture app (e2e/fixture), built only when its APK is missing or older than its sources (CI builds it once, in the build job), then installed.
 fixture_install() {
@@ -145,7 +152,9 @@ ok() { echo "  PASS: $*"; PASS=$((PASS + 1)); }
 ko() { # the screen at the failure, and who is in front and which activity or process went (a stray Camera in front of Settings, run imp/5)
   echo "  FAIL: $*"; FAIL=$((FAIL + 1)); A exec-out screencap -p > "$OUT/fail-$FAIL.png"
   { A shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity|\* Task"
-    A logcat -d -b events | grep -E "am_finish_activity|am_proc_died|am_kill|am_anr|wm_task_moved|am_proc_start|am_create_activity" | tail -80; } > "$OUT/fail-$FAIL-activities.txt" 2>/dev/null
+    A logcat -d -b events | grep -E "am_finish_activity|am_proc_died|am_kill|am_anr|wm_task_moved|am_proc_start|am_create_activity" | tail -80
+    # when the home last (re)built its apps (a rebuild under a held press loses it) and touches Android dropped (run 46150412800, gestures: no menu, no cause in the log)
+    A logcat -d -v time -b main,system -s Ganimede:I InputDispatcher:I | tail -30; } > "$OUT/fail-$FAIL-activities.txt" 2>/dev/null
 }
 # One adb call straight to stdout (~2 s: uiautomator starts a VM and waits for 1 s of idle): a failed dump is no XML,
 # never the previous screen's file. A whole dump is kept in $SCR.
@@ -163,7 +172,7 @@ close_search() { A shell input keyevent KEYCODE_BACK; wait_until 5 eval '! kbd';
 # keyboard is still coming up arrive out of order ("cal" typed as "cla", run 46083578007, drawer), and Gboard reorders keys
 # with the keyboard up too ("pro pro" came out "por pro", run 46107202244, shard 9). A wrong field is emptied (what it held
 # before is lost then) and typed again, 3 tries, then a ko with the text found. The text is the precondition of the check
-# that follows, not a gesture to retry.
+# that follows, not a gesture to retry. A device that went offline (run 46121849360, shard 16) is waited for by A.
 field() { screen | grep -o '<node [^>]*class="android.widget.EditText"[^>]*focused="true"[^>]*>' | head -1 | sed -n 's/.* text="\([^"]*\)".*/\1/p'; }
 typ() { # %s is the space of "input text": a bare space cuts the text there
   local want="$1" before got n=0
@@ -290,6 +299,8 @@ near() { local d=$(($1 - $2)); [ ${d#-} -le "$3" ]; } # near a b tolerance
 # writes left the old prefs).
 # Written beside, then renamed: a home started mid-write never reads a half file. A force-stop during the app's own save
 # leaves ganimede.xml.bak, which Android restores over any new file (run 46081658363, menu): it goes.
+# A device that went offline (run 46142770825, icons-c: a work profile's first boot) is A's to wait for: adb says offline before
+# it reads stdin, so the command A sends again gets the whole file.
 put_prefs() {
   A shell "run-as $PK sh -c 'mkdir -p shared_prefs && cat > shared_prefs/e2e.tmp && rm -f shared_prefs/ganimede.xml.bak && mv shared_prefs/e2e.tmp shared_prefs/ganimede.xml'" < "$1" \
     || { ko "put_prefs: the prefs were not written"; return 1; }
@@ -316,7 +327,11 @@ edit_prefs() {
 setp() { # setp int|boolean|string|set|del key [value] [int|boolean|string|set|del key [value] ...]
   local f="$OUT/prefs.xml"
   A shell am force-stop $PK
-  A exec-out run-as $PK sh -c 'cat shared_prefs/ganimede.xml.bak 2>/dev/null || cat shared_prefs/ganimede.xml' > "$f" # the file Android would load
+  # the file Android would load: a save cut by the force-stop leaves the whole old file in .bak, which Android renames back
+  A shell "run-as $PK sh -c 'if [ -e shared_prefs/ganimede.xml.bak ]; then mv shared_prefs/ganimede.xml.bak shared_prefs/ganimede.xml; fi'"
+  # a read cut short (no </map>) edited and written back would leave the app no prefs at all: read again, never write it
+  wait_until 5 prefs_read || { ko "setp: the prefs were not read whole (${#PREFS_XML} bytes), not written"; start_home; return 1; }
+  printf '%s\n' "$PREFS_XML" > "$f"
   edit_prefs "$f" "$@"
   put_prefs "$f"
   start_home
@@ -334,7 +349,12 @@ start_home() {
   A shell cmd role get-role-holders android.app.role.HOME | grep -q "$PK" \
     || A shell cmd role add-role-holder android.app.role.HOME $PK >/dev/null 2>&1 # another launcher holding HOME would start a second task
   A shell cmd role get-role-holders android.app.role.HOME | grep -q "$PK" || { ko "Ganimede doesn't hold the HOME role"; return 1; }
-  A shell am force-stop $PK; A shell input keyevent KEYCODE_HOME; wait_until 10 focus && wait_until 10 drawn && wait_until 10 settled; }
+  A shell am force-stop $PK; A shell input keyevent KEYCODE_HOME; wait_until 10 focus && wait_until 10 drawn && wait_until 15 apps_in \
+    && wait_until 10 settled; }
+# The new process has its apps (Apps.load logs it on the main thread, right before it rebuilds the views): two equal dumps
+# before the load prove nothing, the clock is drawn without apps (run 46168505777, gestures: the long-press on the clock
+# right after the start opened no menu, fail-1.png shows the home with its apps drawn).
+apps_in() { local pid; pid=$(A shell pidof $PK | tr -d '\r'); [ -n "$pid" ] && A logcat -d -b main --pid="$pid" -s Ganimede:I | grep -qE 'apps (loaded|unchanged)'; }
 target48() { local b; b=$(bounds "$1"); [ -n "$b" ] || return 1; set -- $b; [ $(($3 - $1)) -ge $(($(dp 48) - 1)) ] && [ $(($4 - $2)) -ge $(($(dp 48) - 1)) ]; } # target48 text|desc:…: the node is at least 48 x 48 dp
 hasd() { screen | grep -q "content-desc=\"$1\""; }  # a node with this content-desc
 valid() { screen >/dev/null; [ -s "$SCR" ]; } # a screen read that worked: an absent node means nothing without one
@@ -352,6 +372,21 @@ timer() { A shell am start -a android.intent.action.SET_TIMER --ei android.inten
   --ez android.intent.extra.alarm.SKIP_UI true >/dev/null 2>&1; wait_until 10 timer_up; }
 timer_up() { A shell dumpsys notification | grep -q "pkg=com.google.android.deskclock.*Timers"; }
 listening() { A shell settings get secure enabled_notification_listeners | grep -q NotifService; } # Ganimede is a notification listener
+notif_bound() { A shell dumpsys notification | sed -n '/Live notification listeners/,/Snoozed notification listeners/p' | grep -q NotifService; } # Android has bound it
+# notif_on: notification access granted and the listener bound, the precondition of every step that reads notifications; call
+# it after the seed/setp that restarts the home, never before. The setting alone is not enough: run 46130905709 (popup, shard 0)
+# granted it, the bind started a process (am_proc_start NotifService) and the seed force-stopped it 28 ms later, then again
+# 0.6 s later; the listener stayed unbound for minutes, every "Notifiche" opened Settings (Notices.show without a connection),
+# and the unchecked waits let four steps run on it. Android binds again on a fresh grant: denied and granted a second time.
+notif_on() {
+  local n
+  for n in 1 2; do
+    A shell cmd notification allow_listener $PK/$PK.NotifService >/dev/null 2>&1
+    wait_until 10 notif_bound && return 0
+    [ $n = 1 ] && A shell cmd notification disallow_listener $PK/$PK.NotifService >/dev/null 2>&1 # only before the fresh grant: a failed run leaves the access granted
+  done
+  ko "Ganimede's notification listener was not bound after two grants (setting: $(A shell settings get secure enabled_notification_listeners | tr -d '\r'))"
+}
 bpref() { [ "$(pref "$1")" = "${2:-true}" ]; } # bpref key [true|false]: the stored boolean is that
 turned() { screen | grep -q '<hierarchy[^>]*rotation="[13]"'; } # the dump's root says the display is turned
 docked() { read -r _ y <<<"$(cx "desc:Calendar")"; [ -n "$y" ] && [ "$y" -gt $((H - $(dp 200))) ]; } # Calendar sits in the dock
@@ -526,6 +561,18 @@ htile() { # htile desc y: the tile of the sideways row at height y whole on the 
 tapd() { local xy; xy=$(reach "$@") && [ -n "$xy" ] && { set -- $xy; A shell input tap "$1" "$2"; }; }
 stored() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q "<string name=\"$1\">$2</string>"; }
 BUILTIN=builtin:arcticons
+# pick_okay: long-press Calendar on the home → Icona dell'app… → the built-in set → search "okay" (far past its 4000th name)
+# → tap it; false when the search shows no okay icon. Its pref is "icon:$CAL" = "$BUILTIN|okay".
+pick_okay() {
+  local px py ox oy
+  read -r px py <<<"$(cx "desc:Calendar")"; [ -n "$py" ] || return 1
+  hold "$px" "$py"
+  tap "Icona dell'app…"; tap "Arcticons (integrato)"
+  wait_until 5 has "calendar" && tap "calendar" # the field starts with the app's name
+  clear_text; typ okay
+  wait_until 10 hasd okay || return 1
+  read -r ox oy <<<"$(cx "desc:okay")"; [ -n "$oy" ] && A shell input tap "$ox" "$oy"
+}
 FIXTURE=$FIX # the fixture app: an old-style icon, a monochrome layer, a category, and an icon pack (18-icons-b and -c)
 icons_fixture() { # installs it for the section, uninstalled when the run ends
   fixture_install && ok "fixture app built and installed" || ko "fixture app not built or installed (./gradlew -Pe2e :fixture:assembleDebug)"

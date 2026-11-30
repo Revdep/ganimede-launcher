@@ -69,19 +69,18 @@ a11y_on
 for mode in list classic; do
   [ "$mode" = list ] && mode_it=Lista || mode_it=Classica
   A shell pm grant "$PK" android.permission.READ_CALENDAR >/dev/null
-  for style in dayofweek vertical horizontal; do
-    seed "$mode" string clock_style "$style" boolean agenda true
-    wait_until 5 clock_bounds >/dev/null
-    a11y list
-    a11y_date_action \
-      && ok "$mode_it $style: l'orologio espone un'azione accessibile per la data" \
-      || ko "$mode_it $style: nessuna azione accessibile per la data (solo: $(A logcat -d -s $A11Y_TAG:I | tr '\n' ' '))"
-    a11y label "$DATE_ACTION"
-    a11y_performed && wait_until 5 has "La tua agenda" \
-      && ok "$mode_it $style: l'azione accessibile della data apre «La tua agenda»" \
-      || ko "$mode_it $style: l'azione accessibile della data non apre «La tua agenda»"
-    A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-  done
+  style=dayofweek # the others draw the date the same way (ClockFitTest, ClockText)
+  seed "$mode" string clock_style "$style" boolean agenda true
+  wait_until 5 clock_bounds >/dev/null
+  a11y list
+  a11y_date_action \
+    && ok "$mode_it $style: l'orologio espone un'azione accessibile per la data" \
+    || ko "$mode_it $style: nessuna azione accessibile per la data (solo: $(A logcat -d -s $A11Y_TAG:I | tr '\n' ' '))"
+  a11y label "$DATE_ACTION"
+  a11y_performed && wait_until 5 has "La tua agenda" \
+    && ok "$mode_it $style: l'azione accessibile della data apre «La tua agenda»" \
+    || ko "$mode_it $style: l'azione accessibile della data non apre «La tua agenda»"
+  A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 
   seed "$mode" string clock_style basic
   wait_until 5 clock_bounds >/dev/null
@@ -159,7 +158,7 @@ for mode in list classic; do
     || ko "$mode_it: toccando la data non si apre «La tua agenda»"
   A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 
-  setp boolean agenda false
+  setp boolean agenda false # the wiring to Android: the date opens the calendar app (the rule itself: ClockTextTest)
   A shell am force-stop com.google.android.calendar; A logcat -b main -c
   read -r time_x date_x band_y <<<"$(dayofweek_points)"
   A shell input tap "$date_x" "$band_y"

@@ -286,6 +286,8 @@ final class ItSettings {
         it("Weather by Breezy Weather, sent from your own phone.", "Meteo di Breezy Weather, inviato dal tuo stesso telefono.");
         it("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled.",
                 "Icone integrate: Arcticons di Donnnno e collaboratori (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), convertite e ridisegnate in modo algoritmico.");
+        it("Built-in fonts: Roboto, Roboto Mono and Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org).",
+                "Caratteri integrati: Roboto, Roboto Mono e Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org).");
         // Home screen: per-mode positions, edges and sizes
         it("Home screen pages", "Pagine della schermata Home");
         it("Grid sizes start from a size that suits your screen. On the home screen, long-press an icon and drag it to any cell, onto another app to make a folder, into the dock, or to Remove at the top.",

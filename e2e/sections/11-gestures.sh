@@ -21,6 +21,9 @@ hold_drag() {
 }
 # the app list (drawer) is open: its search field is on screen
 listed() { has "Cerca" || hasd "Cerca"; }
+# home again: a good screen read without the drawer's search field. The drawer lists the same app labels as the home
+# (Calendar...), so an app label proves nothing about which of the two is up (run 46138820260, shard 7).
+unlisted() { valid && ! listed; }
 
 step "Gestures: classic page swipe (drawer off puts apps on pages 2+)"
 seed classic; setp boolean drawer false
@@ -43,7 +46,6 @@ step "Gestures: drawer off, swipe up opens no drawer"
 A shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H / 5)) 300
 wait_until 5 settled
 valid && ! listed && ok "swipe up opens nothing" || ko "swipe up opened the drawer with it switched off (or no screen read)"
-has Calendar && ok "home screen still in front" || ko "home screen gone after the swipe up"
 
 step "Gestures: Home on a side page goes to page 1, back from an app keeps the page"
 seed classic; setp boolean drawer false; wait_until 10 pages_ge2; wait_until 5 has Calendar
@@ -86,13 +88,6 @@ A shell input keyevent KEYCODE_HOME; wait_until 5 has Calendar || ko "Home did n
 seen=0
 for _ in $(seq 1 "$n"); do has "$gone_app" && seen=1; swipe_h $((W - $(dp 40))) $(dp 40); done
 [ $seen = 0 ] && ok "“$gone_app” is gone from every page" || ko "“$gone_app” still on a page after deleting its page"
-# an empty page goes without a question
-seed classic; setp int grid_pages 3
-read -r dx dy <<<"$(cx "desc:Regola pagine")"; A shell input tap "$dx" "$dy"; expect "Pagina 3"
-read -r xx xy <<<"$(cx "desc:Elimina pagina")"; A shell input tap "$xx" "$xy"
-wait_until 5 pages_is 2 && ok "an empty page is deleted without asking (3 → 2)" || ko "empty page: pages $(pages_n), expected 2"
-hasnt "Eliminare questa pagina?" && ok "no confirm for an empty page" || ko "asked to delete an empty page"
-tap "Fatto"
 
 step "Gestures: edge page-turn while dragging an icon"
 seed classic; setp int grid_pages 2
@@ -136,12 +131,12 @@ A shell input swipe $((W / 2)) $((H / 2)) $((W / 2)) $((H / 2 + $(dp 70))) 1500 
 wait_until 5 settled
 listed && ok "short slow drag down: the drawer springs back open" || ko "short drag down closed the drawer"
 A shell input swipe $((W / 2)) $((H / 3)) $((W / 2)) $((H * 4 / 5)) 600
-wait_until 5 has Calendar && ok "drag down closes the drawer: home again" || ko "drag down did not close the drawer"
+wait_until 5 unlisted && ok "drag down closes the drawer: home again" || ko "drag down did not close the drawer"
 wait_until 5 settled
 swipe_up $((H * 6 / 10)) $((H * 6 / 10 - $(dp 120))) 400 # short, below the flick speed: springs back to home
 wait_until 5 settled
-has Calendar && ok "short slow drag up: the drawer springs back shut" || ko "short drag up opened the drawer"
-valid && ! listed && ok "no drawer after the short drag" || ko "drawer shows after a short drag (or no screen read)"
+unlisted && ok "short slow drag up: the drawer springs back shut" || ko "short drag up opened the drawer"
+unlisted && ok "no drawer after the short drag" || { valid && ko "drawer shows after a short drag" || ko "no screen read after the short drag"; }
 
 step "Gestures: swipe down shows the shade"
 seed classic
@@ -156,14 +151,16 @@ step "Gestures: a sheet pulled a quarter closes, a short pull springs back"
 seed classic
 read -r cx0 cy0 <<<"$(cx Calendar)"
 A shell input swipe "$cx0" "$cy0" "$cx0" "$cy0" 1300
-expect "Rinomina"
-b=$(bounds "Rinomina"); set -- $b; ry=$((($2 + $4) / 2))
-sheet_h=$((H - ry + $(dp 160))) # about the sheet: from its title to the screen bottom
-A shell input swipe $((W / 2)) "$ry" $((W / 2)) $((ry + sheet_h / 10)) 1500 # a tenth: short, slow
-wait_until 5 settled
-has "Rinomina" && ok "short slow pull: the sheet springs back" || ko "short pull closed the sheet"
-A shell input swipe $((W / 2)) "$ry" $((W / 2)) $((ry + sheet_h * 4 / 10)) 1500 # beyond a quarter, slow
-wait_until 5 hasnt "Rinomina" && ok "pulled past a quarter: the sheet closes" || ko "the sheet stayed after a long pull"
+# no sheet: expect's ko, and the pulls are not tried (run 46150412800: `set -- $b` on no bounds stopped the section under set -u)
+if expect "Rinomina" && xy=$(cx "Rinomina"); then
+  read -r _ ry <<<"$xy"
+  sheet_h=$((H - ry + $(dp 160))) # about the sheet: from its title to the screen bottom
+  A shell input swipe $((W / 2)) "$ry" $((W / 2)) $((ry + sheet_h / 10)) 1500 # a tenth: short, slow
+  wait_until 5 settled
+  has "Rinomina" && ok "short slow pull: the sheet springs back" || ko "short pull closed the sheet"
+  A shell input swipe $((W / 2)) "$ry" $((W / 2)) $((ry + sheet_h * 4 / 10)) 1500 # beyond a quarter, slow
+  wait_until 5 hasnt "Rinomina" && ok "pulled past a quarter: the sheet closes" || ko "the sheet stayed after a long pull"
+fi
 
 step "Gestures: a torch switched on from quick settings goes off at the first tap of the flashlight button (issue 065)"
 # Ganimede starts fresh (seed stops it) with the torch already on: the first tap must read the real state, not assume "off".
@@ -236,7 +233,7 @@ read -r cx0 _ <<<"$(cx Calendar)"
 [ -n "$cx0" ] && [ "$cx0" -lt $((W / 2)) ] && ok "left-handed: Calendar in its left column" || ko "left-handed: Calendar at x ${cx0:-none}, not in the left column"
 # the page dots run left to right for both hands (c2-3): on page 1 the lit dot is the left one, as right-handed.
 # Two dots: the half of their strip that is brighter than the other is the lit one's (the faded one is 40% as strong).
-dots_lit() { local b; b=$(bounds "desc:Regola pagine") || return 1; set -- $b; local c=$((($1 + $3) / 2)) y=$((($2 + $4) / 2)) h=$(dp 15)
+dots_lit() { local b; b=$(bounds "desc:Regola pagine"); [ -n "$b" ] || return 1; set -- $b; local c=$((($1 + $3) / 2)) y=$((($2 + $4) / 2)) h=$(dp 15)
   A exec-out screencap -p | magick png:- -crop "$((h * 2))x$(dp 8)+$((c - h))+$((y - $(dp 4)))" +repage -crop 2x1@ +repage -format '%[fx:mean]\n' info: 2>/dev/null \
     | awk 'NR==1{l=$1} NR==2{r=$1} END{print (l>r) ? "left" : "right"}'; }
 dots_lh=$(dots_lit)

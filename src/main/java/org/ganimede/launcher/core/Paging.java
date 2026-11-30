@@ -35,5 +35,15 @@ public final class Paging {
         return Math.max(0, Math.min(pages - 1, current + side));
     }
 
+    /** Page one is the favourites page: it can't be moved, nor deleted, nor take another page's place. */
+    public static boolean editable(int page) {
+        return page != 0;
+    }
+
+    /** The page count after adding one, never past MAX_PAGES. */
+    public static int added(int pages) {
+        return Math.min(MAX_PAGES, pages + 1);
+    }
+
     private Paging() {}
 }
