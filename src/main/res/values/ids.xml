@@ -26,4 +26,9 @@
     <item type="id" name="widget_panel_look" />
     <item type="id" name="settings_tile" />
     <item type="id" name="settings_slider" />
+    <item type="id" name="widget_panel_cell" />
+    <item type="id" name="widget_panel_remove" />
+    <item type="id" name="widget_panel_handle" />
+    <item type="id" name="ask_positive" />
+    <item type="id" name="ask_negative" />
 </resources>

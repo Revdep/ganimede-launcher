@@ -89,4 +89,20 @@ public class WidgetPagesTest {
                 "the original capacity restores the original pages");
         eq(stack, WidgetPages.serialize(saved), "spill never changes the stored model");
     }
+
+    public static void testReleasingTheHandleSavesTheHeightOfThatWidgetOnly() {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.resize(WidgetPages.parse("1,2:90|3"), "1", 140);
+        eq("1:140,2:90|3", WidgetPages.serialize(pages), "the chosen height joins the stored widget");
+        eq("1,2:90|3", WidgetPages.serialize(WidgetPages.resize(pages, "1", 0)), "zero is the natural height again");
+        eq("1:140,2:90|3", WidgetPages.serialize(WidgetPages.resize(pages, "9", 50)), "an unknown widget changes nothing");
+    }
+
+    public static void testHandleHeightGoesInFourDpStepsAndStopsAtThePageBottom() {
+        eq(100, WidgetPages.handleHeight(101, 0, 300), "a step is 4 dp");
+        eq(104, WidgetPages.handleHeight(103, 0, 300), "the nearest step");
+        eq(220, WidgetPages.handleHeight(500, 80, 300), "the bottom of the page, below the other widgets, stops it");
+        eq(299, WidgetPages.handleHeight(500, 1, 300), "the bottom is a stop even off the 4 dp grid");
+        eq(4, WidgetPages.handleHeight(-50, 0, 300), "never smaller than one step");
+        eq(4, WidgetPages.handleHeight(100, 300, 300), "a full page still leaves one step");
+    }
 }
