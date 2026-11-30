@@ -16,6 +16,7 @@ import android.widget.TextView;
 
 import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.Gestures;
 
 /** Builds and owns the home screen's view tree and touch wiring. */
 final class HomeScreen {
@@ -23,7 +24,6 @@ final class HomeScreen {
     final SharedPreferences prefs;
     final Handler handler;
     final Ui ui;
-    final Widgets widgets;
     final Menus menus;
     final MediaRows media;
     final AppList list;
@@ -40,13 +40,12 @@ final class HomeScreen {
     Outlook outlook;
 
     HomeScreen(MainActivity activity, SharedPreferences prefs, Handler handler, Ui ui,
-               Widgets widgets, Menus menus, MediaRows media, AppList list,
+               Menus menus, MediaRows media, AppList list,
                QuickButton fab, DragDrop drag, FrameLayout root) {
         this.activity = activity;
         this.prefs = prefs;
         this.handler = handler;
         this.ui = ui;
-        this.widgets = widgets;
         this.menus = menus;
         this.media = media;
         this.list = list;
@@ -71,6 +70,7 @@ final class HomeScreen {
 
         // Home column, low on the screen so a thumb reaches everything.
         home = new LinearLayout(activity);
+        home.setId(R.id.home_screen);
         home.setOrientation(LinearLayout.VERTICAL);
         home.setGravity(Gravity.BOTTOM);
         home.setPaddingRelative(ui.dp(40), 0, ui.dp(72), ui.dp(64)); // start 40dp, end 72dp, bottom 64dp
@@ -90,10 +90,6 @@ final class HomeScreen {
                     && Math.hypot(e.getX() - down[0], e.getY() - down[1]) > slop) v.cancelLongPress();
             return false;
         });
-
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
-        wlp.bottomMargin = ui.dp(24);
-        home.addView(widgets.strip, wlp);
 
         clock = new ClockView(activity);
         home.addView(clock, new LinearLayout.LayoutParams(-1, -2));
@@ -160,6 +156,11 @@ final class HomeScreen {
         alpha.listener = activity::onLetter;
         alpha.onDoubleTap = activity::quickLock;
         root.addView(alpha, new FrameLayout.LayoutParams(-1, -1)); // full width: the wave can reach the screen centre
+        View alphabetColumn = new View(activity);
+        alphabetColumn.setId(R.id.home_alphabet);
+        FrameLayout.LayoutParams alphabetColumnLp = new FrameLayout.LayoutParams(ui.dp(org.ganimede.launcher.core.Gestures.ALPHABET_ZONE_DP), -1,
+                prefs.getBoolean("left_handed", false) ? Gravity.LEFT : Gravity.RIGHT);
+        root.addView(alphabetColumn, alphabetColumnLp);
         FrameLayout.LayoutParams dbl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         dbl.setMargins(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         root.addView(drag.bar, dbl);
@@ -180,7 +181,14 @@ final class HomeScreen {
 
             @Override
             public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
-                if (a == null || Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
+                if (a == null) return false;
+                boolean alphabetColumn = alpha.inColumn(a.getRawX());
+                boolean notificationRow = contains(root, R.id.home_notice_row, a.getRawX(), a.getRawY());
+                if (Gestures.opensWidgetPanel(vx, vy, activity.listMode, alphabetColumn, notificationRow)) {
+                    activity.showWidgets();
+                    return true;
+                }
+                if (Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
                 if (activity.listMode) { // in the app list: a flick down anywhere (not on the letters) goes home
                     if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())) activity.showHome();
                     return false;
@@ -195,5 +203,18 @@ final class HomeScreen {
             }
         });
         return root;
+    }
+
+    private static boolean contains(View view, int id, float x, float y) {
+        if (view.getId() == id) {
+            Rect bounds = new Rect();
+            return view.getGlobalVisibleRect(bounds) && bounds.contains((int) x, (int) y);
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                if (contains(group.getChildAt(i), id, x, y)) return true;
+        }
+        return false;
     }
 }

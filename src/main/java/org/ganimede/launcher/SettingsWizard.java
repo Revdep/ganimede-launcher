@@ -124,7 +124,7 @@ final class SettingsWizard {
                 else kit.para(c, kit.ui.tr("Leave it off for now and try it later in Settings → Ganimede button."), 14, kit.ui.pal().subText);
                 break;
             default: // w_done
-                hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for widgets, folders and settings. Long-press an app for its options."));
+                hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Swipe left on empty Home space for widgets. Long-press the home screen for folders and settings. Long-press an app for its options."));
                 c = kit.card();
                 kit.row(c, "gear", kit.ui.tr("Everything can be changed in Settings"), kit.ui.tr("Long-press the home screen → Ganimede settings"), null);
         }

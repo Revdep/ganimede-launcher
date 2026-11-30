@@ -108,6 +108,10 @@ final class Layout {
         saveWidgetPages(WidgetPages.add(widgetPages(), page, id));
     }
 
+    void addStackWidget(int page, String id, java.util.Map<String, Integer> naturalHeights, int capacity) {
+        saveWidgetPages(WidgetPages.add(widgetPages(), page, id, naturalHeights, capacity));
+    }
+
     void removeStackWidget(String id) {
         saveWidgetPages(WidgetPages.remove(widgetPages(), id));
     }

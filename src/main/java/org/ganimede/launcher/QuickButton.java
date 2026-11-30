@@ -38,6 +38,7 @@ final class QuickButton {
             Actions.run(ui.a, home, ui.prefs.getString(Actions.GESTURES[n], Actions.DEFAULTS[n]));
         };
         view = new TextView(ui.a);
+        view.setId(R.id.ganimede_button);
         view.setText("✳");
         view.setTypeface(ui.face);
         view.setTextSize(24);

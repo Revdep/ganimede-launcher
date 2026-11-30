@@ -11,10 +11,9 @@ import java.util.List;
 /** Where the parts moved in Settings (Position) sit: the same rules for the home screen and its preview. */
 final class Positions {
     /** The one List-mode order used by both the home and its preview. */
-    static void listBlocks(List<View[]> blocks, List<String> keys, boolean widgetBelow,
-                           View[] widget, View[] clock, View[] line, View[] apps) {
-        for (String key : Fit.listOrder(widgetBelow)) {
-            blocks.add(key.equals("list_widget_y") ? widget : key.equals("list_clock_y") ? clock : key.equals("list_line_y") ? line : apps);
+    static void listBlocks(List<View[]> blocks, List<String> keys, View[] clock, View[] line, View[] apps) {
+        for (String key : Fit.LIST_ORDER) {
+            blocks.add(key.equals("list_clock_y") ? clock : key.equals("list_line_y") ? line : apps);
             keys.add(key);
         }
     }
@@ -45,16 +44,6 @@ final class Positions {
         }
         Integer back = pinned >= 0 ? Fit.saveBack(fit[pinned], shift[pinned], density) : null;
         if (back != null) p.edit().putInt(ks.get(pinned), back).apply();
-    }
-
-    /** Sideways: keeps a part's drawing 4 dp inside the screen; a limited offset is saved back. */
-    static void fitSide(SharedPreferences p, View[] vs, int[] span, String key, int lo, int hi, float density) {
-        if (span == null) return;
-        int want = Math.round(p.getInt(key, 0) * density);
-        int got = Fit.span(span[0], span[1], want, lo, hi);
-        for (View v : vs) v.setTranslationX(got);
-        Integer back = Fit.saveBack(got, want, density);
-        if (back != null) p.edit().putInt(key, back).apply();
     }
 
     /**

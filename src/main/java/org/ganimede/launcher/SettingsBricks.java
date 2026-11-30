@@ -113,7 +113,6 @@ final class SettingsBricks {
         switch (b.id) {
             case "clock": clock(b); break;
             case "line": line(b); break;
-            case "widget": widget(b); break;
             case "apps": apps(b); break;
             default: alphabet(b);
         }
@@ -166,16 +165,6 @@ final class SettingsBricks {
         outlook(c);
         kit.toggle(c, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, null);
         perms.mediaPlayerToggle(c);
-    }
-
-    private void widget(Brick b) {
-        LinearLayout c = kit.card("Position and size");
-        if (!b.shown) kit.para(c, kit.ui.tr("No widgets yet. Long-press an empty part of the home screen and choose “Add widget”; then move and size them here."), 14, kit.ui.pal().subText);
-        position(c, b);
-        kit.slider(c, kit.ui.tr("Widget height (0 = automatic)"), b.ksize, b.smin, b.smax, b.sdef);
-        c = kit.card("Inside this brick");
-        kit.toggle(c, kit.ui.tr("Widgets below the clock"), kit.ui.tr("Off: the widget area sits above the clock"), "widget_below", false, kit::render);
-        kit.para(c, kit.ui.tr("Widgets, widget stacks and pop-up folders: long-press an empty part of the home screen."), 14, kit.ui.pal().subText);
     }
 
     private void apps(Brick b) {

@@ -75,6 +75,7 @@ final class Notices {
         Safe.Shown shown = text(sbn, apps.label(it), false, null);
         CharSequence title = shown.title(), body = shown.body();
         LinearLayout bubble = new LinearLayout(ui.a);
+        bubble.setId(R.id.home_notice_row);
         bubble.setOrientation(LinearLayout.VERTICAL);
         bubble.setPaddingRelative(ui.dp(12), ui.dp(7), ui.dp(12), ui.dp(8));
         GradientDrawable bg = new GradientDrawable();

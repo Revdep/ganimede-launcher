@@ -25,19 +25,17 @@ final class HomeLook {
     private final Activity activity;
     private final SharedPreferences prefs;
     private final Ui ui;
-    private final Widgets widgets;
     private final MediaRows media;
     private final AppList list;
     private final QuickButton fab;
     private final HomeScreen screen;
     private final BooleanSupplier listMode;
 
-    HomeLook(Activity activity, SharedPreferences prefs, Ui ui, Widgets widgets, MediaRows media,
+    HomeLook(Activity activity, SharedPreferences prefs, Ui ui, MediaRows media,
              AppList list, QuickButton fab, HomeScreen screen, BooleanSupplier listMode) {
         this.activity = activity;
         this.prefs = prefs;
         this.ui = ui;
-        this.widgets = widgets;
         this.media = media;
         this.list = list;
         this.fab = fab;
@@ -80,17 +78,9 @@ final class HomeLook {
         screen.root.setLayoutDirection(Ui.handDirection(prefs));
         View[] clockViews = {screen.clock};
         View[] lineViews = lineViews();
-        widgets.applyHeight(prefs.getInt("list_widget_h", 0));
         // Every part moves on its own, in steps set in Settings (Position): x/y in dp.
-        View strip = widgets.strip;
-        boolean below = prefs.getBoolean("widget_below", false); // the widget area above the clock and line
         for (View v : clockViews) move(v, 0, prefs.getInt("list_clock_y", 0));
         for (View v : lineViews) move(v, 0, prefs.getInt("list_line_y", 0));
-        move(strip, prefs.getInt("list_widget_x", 0), prefs.getInt("list_widget_y", 0));
-        if (below != screen.home.indexOfChild(strip) > screen.home.indexOfChild(screen.clock)) {
-            screen.home.removeView(strip);
-            screen.home.addView(strip, below ? screen.home.indexOfChild(media.music) + 1 : 0);
-        }
         // The clock, text line and app column keep their own distance from the edge (never under the
         // alphabet: the column stops before it), and the whole home can be lifted from the bottom.
         screen.home.setGravity(Gravity.BOTTOM);
@@ -101,8 +91,6 @@ final class HomeLook {
         for (View v : clockViews) { setStartMargin(v, ui.dp(clockX)); v.setTranslationX(0); }
         for (View v : lineViews) { setStartMargin(v, ui.dp(lineX)); v.setTranslationX(0); }
         ((View) screen.date.getParent()).setVisibility(View.VISIBLE);
-        // Widgets deliberately continue to line up with the clock, independently of the text line.
-        setStartMargin(strip, ui.dp(clockX));
         screen.clock.setVisibility(View.VISIBLE);
         setStartMargin(screen.favScroll, ui.dp(appsX));
         move(screen.favScroll, 0, prefs.getInt("list_apps_y", 0));
@@ -130,40 +118,21 @@ final class HomeLook {
         if (screen.home.getHeight() == 0 || listMode.getAsBoolean()) return;
         View[] clockViews = {screen.clock};
         View[] lineViews = lineViews();
-        boolean below = prefs.getBoolean("widget_below", false);
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, below, new View[]{widgets.strip}, clockViews, lineViews,
-                new View[]{screen.favScroll});
+        Positions.listBlocks(blocks, keys, clockViews, lineViews, new View[]{screen.favScroll});
         List<int[]> spans = new ArrayList<>();
-        for (View[] b : blocks) spans.add(span(b, true));
+        for (View[] b : blocks) spans.add(span(b));
         float density = activity.getResources().getDisplayMetrics().density;
         Positions.fitBlocks(prefs, blocks, keys, spans, ui.dp(4), screen.home.getHeight() - ui.dp(4), density); // same rules as the preview
-        // Sideways: the widgets stay 4 dp inside the screen too.
-        int right = screen.root.getWidth() - screen.root.getPaddingRight() - ui.dp(4);
-        side(new View[]{widgets.strip}, "list_widget_x", right, density);
-    }
-
-    private void side(View[] vs, String key, int right, float density) {
-        int[] sp = span(vs, false);
-        if (sp != null) Positions.fitSide(prefs, vs, new int[]{sp[0] + screen.home.getLeft(), sp[1] + screen.home.getLeft()}, key, ui.dp(4), right, density);
     }
 
     /** Where a group sits in the home column; null if none of it shows. */
-    private int[] span(View[] vs, boolean vertical) {
+    private int[] span(View[] vs) {
         int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE;
         for (View v : vs) {
             if (v.getVisibility() != View.VISIBLE || v.getHeight() == 0) continue;
-            if (vertical) {
-                a = Math.min(a, v.getTop()); b = Math.max(b, v.getBottom());
-                continue;
-            }
-            int l = v.getLeft(), r = v.getRight();
-            if (v == screen.clock) { // the view is as wide as the column; the drawing isn't
-                int w = Math.round(screen.clock.drawnWidth());
-                if (screen.clock.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) l = r - w; else r = l + w;
-            } else if (v == screen.eventLine || v == media.media || v == media.music) continue; // text rows that end where they end
-            a = Math.min(a, l); b = Math.max(b, r);
+            a = Math.min(a, v.getTop()); b = Math.max(b, v.getBottom());
         }
         return a == Integer.MAX_VALUE ? null : new int[]{a, b};
     }

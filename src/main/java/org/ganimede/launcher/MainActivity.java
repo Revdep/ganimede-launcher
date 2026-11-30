@@ -38,8 +38,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The home screen: widget stack, clock, date, weather, next event, media player, favourites with pop-up folders, the
- * quick button, and the A–Z list with smart search. It builds the
+ * The home screen: clock, date, weather, next event, media player, favourites with pop-up folders, the quick button,
+ * the widget panel, and the A–Z list with smart search. It builds the
  * screen and wires the parts together; each part lives in its own class.
  */
 public class MainActivity extends Activity implements Actions.Home {
@@ -55,6 +55,7 @@ public class MainActivity extends Activity implements Actions.Home {
     private Landing landing;
     private Entries entries;
     private Widgets widgets;
+    private WidgetPanel widgetPanel;
     private DragDrop drag;
     private Folders folders;
     private Menus menus;
@@ -136,6 +137,7 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override public void showNotifications() { notices.show(null); }
     @Override public void showAgenda() { screen.outlook.showAgenda(); }
     @Override public void showForecast() { screen.outlook.showForecast(); }
+    @Override public void showWidgets() { widgetPanel.show(); }
     @Override public void restyle() { refreshAll(); }
 
     // ---------------------------------------------------------------- building the screen
@@ -161,18 +163,19 @@ public class MainActivity extends Activity implements Actions.Home {
         notices = new Notices(ui, apps, root, launcher::launch);
         entries = new Entries(ui, apps, layout, launcher, notices, id -> folders.show(id), e -> menus.forEntry(e));
         widgets = new Widgets(this, ui, layout, handler, this::refreshAll);
+        widgetPanel = new WidgetPanel(ui, layout, widgets);
         icons = new IconPicker(ui, sheets, handler, entries::name, this::refreshAll, this::loadApps);
         drag = new DragDrop(ui, sheets, layout, apps, launcher, notices, handler, e -> menus.forFavourite(e),
                 this::refreshAll);
         folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
-        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, widgets, notices, this::refreshAll);
+        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode);
         fab = new QuickButton(ui, handler, this);
-        screen = new HomeScreen(this, prefs, handler, ui, widgets, menus, media, list, fab, drag, root);
+        screen = new HomeScreen(this, prefs, handler, ui, menus, media, list, fab, drag, root);
         View content = screen.build();
-        look = new HomeLook(this, prefs, ui, widgets, media, list, fab, screen, () -> listMode);
+        look = new HomeLook(this, prefs, ui, media, list, fab, screen, () -> listMode);
         setContentView(content);
         launcherApps.registerCallback(appsChanged, handler);
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
@@ -352,7 +355,7 @@ public class MainActivity extends Activity implements Actions.Home {
             screen.favBox.addView(hint);
         }
         screen.alpha.setLetters(Search.sections(visible.stream().map(apps::label).collect(java.util.stream.Collectors.toList())));
-        widgets.rebuild();
+        widgetPanel.refreshIfOpen();
         refreshLive();
         list.rebuild();
     }

@@ -283,8 +283,13 @@ final class Motion extends Dialog {
                 startX = e.getRawX();
                 startY = e.getRawY();
                 pulling = false;
-                fromHeader = header == null || (header.getGlobalVisibleRect(headerBounds)
-                        && headerBounds.contains((int) startX, (int) startY));
+                if (header == null) fromHeader = true;
+                else if (header.getGlobalVisibleRect(headerBounds))
+                    fromHeader = startY >= headerBounds.top && startY < headerBounds.bottom;
+                else {
+                    getGlobalVisibleRect(headerBounds); // a rebuilt carousel has a new header at the same top band
+                    fromHeader = startY >= headerBounds.top && startY < headerBounds.top + header.getHeight();
+                }
             } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && fromHeader && !pulling && !closing && !canScrollVertically(-1)
                     && e.getRawY() > startY && Gestures.startsDrag(e.getRawY() - startY, e.getRawX() - startX, slop)) {
                 pulling = true;
