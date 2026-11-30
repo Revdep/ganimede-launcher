@@ -145,7 +145,7 @@ final class SettingsLook {
         iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph",
                 v -> IconLook.of(v, l.container(), l.fill(), l.color()));
         kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow change the stroke only for Arcticons (built-in) icons; the others take the same colour and plate."),
-                13, SettingsKit.SUB);
+                13, kit.ui.pal().subText);
         EnumSet<IconLook.Row> rows = l.rows(IconSet.PACK.equals(p.getString("icon_pack", "")));
         if (rows.contains(IconLook.Row.PLATE)) {
             kit.sub(c, kit.ui.tr("Plate"));
@@ -276,8 +276,8 @@ final class SettingsLook {
             if (action.startsWith("sc:") || action.startsWith("link:")) glyph = "shortcut";
             kit.link(c, glyph, kit.ui.tr(Actions.GESTURE_NAMES[i]), Actions.name(kit.activity(), action), () -> chooseAction(g));
         }
-        kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, SettingsKit.SUB);
-        kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, kit.ui.pal().subText);
     }
 
     private void chooseAction(String gesture) {

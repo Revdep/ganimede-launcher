@@ -26,10 +26,13 @@ final class PreviewFrame {
     /** The same for the miniature's favourites (the mark named “Anteprima: preferiti”), in Settings, the resumed activity. */
     static int[] preview() {
         View w = Windows.activityWindow();
-        // While the apps load, the miniature shows the no-favourites hint instead of the rows: not a reading yet.
-        if (!Windows.all(w, v -> v instanceof android.widget.TextView && v.isShown()
-                && String.valueOf(((android.widget.TextView) v).getText()).startsWith("Tieni premuta un'app nell'elenco")).isEmpty()) return null;
-        int[] box = bounds(describedOne(w, "Anteprima della tua schermata Home")), m = bounds(describedOne(w, "Anteprima: preferiti"));
+        // While the apps load the miniature's favourites hold no rows (the mark then spans the whole empty panel): not a reading yet.
+        int[] mark = bounds(describedOne(w, "Anteprima: preferiti"));
+        // (the miniature is scaled: a view's own width and height are not its size on screen, only its top-left is)
+        if (Windows.all(w, v -> v instanceof android.widget.LinearLayout g && g.getOrientation() == android.widget.LinearLayout.HORIZONTAL
+                && g.getChildCount() > 0 && g.getHeight() > 0 && g.isShown() && Math.abs(bounds(g)[0] - mark[0]) <= 2
+                && bounds(g)[1] >= mark[1] - (mark[3] - mark[1]) && bounds(g)[1] < mark[3]).isEmpty()) return null; // a row starts at the mark's left, a little above it
+        int[] box = bounds(describedOne(w, "Anteprima della tua schermata Home")), m = mark;
         float dp = w.getResources().getDisplayMetrics().density, top = box[1] + 4 * dp, h = box[3] - 8 * dp - top;
         float width = h * w.getWidth() / w.getHeight();
         return thousandths(new float[]{(box[0] + box[2] - width) / 2, top, width, h}, m[0], m[1], m[2], m[3]);

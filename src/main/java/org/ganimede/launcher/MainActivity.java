@@ -78,6 +78,7 @@ public class MainActivity extends Activity implements Actions.Home {
         }
     };
     /** Settings written so far, and how many (and which dark/light mode and clock format) the screen was last built for: onResume rebuilds only if they differ. */
+    private Sheets sheets;
     private int prefChanges, builtAtChanges = -1, builtAtUiMode = -1;
     private boolean builtAt24;
     private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (p, key) -> {
@@ -153,7 +154,7 @@ public class MainActivity extends Activity implements Actions.Home {
         ui.read();
         layout = new Layout(this, prefs);
         apps = new Apps(this, prefs, launcherApps, handler);
-        Sheets sheets = new Sheets(ui);
+        sheets = new Sheets(ui);
         root = new FrameLayout(this);
         landing = new Landing(this, layout, handler);
         launcher = new Launcher(ui, apps, launcherApps, handler, () -> { if (listMode) showHome(); }, landing);
@@ -294,11 +295,15 @@ public class MainActivity extends Activity implements Actions.Home {
         if (screen != null && screen.alpha != null) screen.alpha.oppositeEdgeDrag = false;
     }
 
-    /** The system's day/night changed (the manifest handles uiMode): an open folder pop-up follows at once. */
+    /** The system's day/night changed (the manifest handles uiMode): open menus and the folder pop-up follow at once, other pop-ups close. */
     @Override
     public void onConfigurationChanged(android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
-        folders.reshowIfChanged();
+        if (builtAtUiMode != config.uiMode) { // the interface is drawn in the palette of the theme it was built for; a rotation keeps dialogs as they are
+            Motion.dismissThemed();
+            sheets.reshow();
+            refreshAll();
+        } else folders.reshowIfChanged();
     }
 
     private void applyLook() { look.apply(); }

@@ -5,6 +5,12 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.14.2] - 2026-11-30
+
+### Changed
+- Everything Ganimede draws as interface now follows the system theme, light by day and dark by night, with no switch: Settings, menus, dialogs, the notification sheet, the notification bubbles on the home, the drag bar and the folder pop-up's Automatic background. Open menus change with the theme; the home text colour stays your choice.
+- The folder background "Automatic" now follows the system theme, so the "Follow system theme" tile is gone; a folder that had it uses Automatic.
+
 ## [0.0.14.1] - 2026-11-30
 
 ### Added

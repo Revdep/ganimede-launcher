@@ -273,7 +273,7 @@ final class Outlook {
                 TextView h = popupText();
                 h.setTextSize(16);
                 h.setTypeface(Typeface.create(ui.face, Typeface.BOLD));
-                h.setTextColor(ui.accent);
+                h.setTextColor(ui.accentText());
                 h.setPaddingRelative(0, ui.dp(16), 0, ui.dp(4));
                 String wx = "";
                 int at = days == null ? -1 : Wx.dayIndex(off, shift, days.length());
@@ -315,10 +315,8 @@ final class Outlook {
                 .show();
     }
 
-    /** A text of the weather and agenda pop-ups, in the home's font. */
+    /** A text of the weather and agenda pop-ups, in the home's font and the dialog's text colour. */
     private TextView popupText() {
-        TextView t = new TextView(ui.a);
-        t.setTypeface(ui.face);
-        return t;
+        return ui.plain(14, false, ui.pal().text);
     }
 }

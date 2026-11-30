@@ -78,24 +78,24 @@ final class Notices {
         bubble.setOrientation(LinearLayout.VERTICAL);
         bubble.setPaddingRelative(ui.dp(12), ui.dp(7), ui.dp(12), ui.dp(8));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(ui.light() ? 0x40000000 : 0x26FFFFFF);
+        bg.setColor(ui.pal().card);
         bg.setCornerRadius(ui.dp(14));
         bg.setStroke(Math.max(1, ui.dp(1)), Colors.alpha(ui.accent, 0x55));
-        bubble.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, null));
+        bubble.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), bg, null));
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView who = ui.plain(13, true, ui.fg);
+        TextView who = ui.plain(13, true, ui.pal().text);
         who.setSingleLine(true);
         who.setEllipsize(TextUtils.TruncateAt.END);
         who.setText(title == null ? apps.label(it) : title);
         head.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView when = ui.plain(11, false, Colors.alpha(ui.fg, 0xAA));
+        TextView when = ui.plain(11, false, ui.pal().subText);
         when.setText((count > 1 ? "+" + (count - 1) + " · " : "") + ago(sbn.getPostTime()));
         when.setPaddingRelative(ui.dp(8), 0, 0, 0);
         head.addView(when);
         bubble.addView(head);
         if (body != null && body.length() > 0) {
-            TextView msg = ui.plain(13, false, Colors.alpha(ui.fg, 0xDD));
+            TextView msg = ui.plain(13, false, ui.pal().subText);
             msg.setMaxLines(2);
             msg.setEllipsize(TextUtils.TruncateAt.END);
             msg.setText(body);
@@ -216,17 +216,17 @@ final class Notices {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(16), ui.dp(20), ui.dp(16), ui.dp(12));
         GradientDrawable sheet = new GradientDrawable();
-        sheet.setColor(0xF2151221);
+        sheet.setColor(ui.pal().sheet);
         sheet.setCornerRadius(ui.dp(28));
         box.setBackground(sheet);
         Dialog[] dlg = new Dialog[1];
 
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = ui.plain(22, true, Colors.WHITE);
+        TextView title = ui.plain(22, true, ui.pal().text);
         title.setText(all.isEmpty() ? ui.tr("No notifications") : ui.tr("Notifications") + "  ·  " + all.size());
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView clear = ui.plain(15, true, Colors.onDark(ui.accent));
+        TextView clear = ui.plain(15, true, ui.accentText());
         if (!all.isEmpty()) {
             clear.setText(ui.tr("Clear all"));
             clear.setPaddingRelative(ui.dp(12), ui.dp(12), ui.dp(4), ui.dp(12));
@@ -253,10 +253,10 @@ final class Notices {
                 app.setPaddingRelative(ui.dp(4), ui.dp(18), 0, ui.dp(8));
                 if (it != null) {
                     ImageView ic = new ImageView(ui.a);
-                    ic.setImageDrawable(Icons.badged(ui.a, Icons.plain(it.icon, Colors.onDark(ui.accent)), it.info.getUser()));
+                    ic.setImageDrawable(Icons.badged(ui.a, Icons.plain(it.icon, ui.accentText()), it.info.getUser()));
                     app.addView(ic, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
                 }
-                TextView name = ui.plain(14, true, Colors.onDark(ui.accent));
+                TextView name = ui.plain(14, true, ui.accentText());
                 name.setText(appName.toUpperCase(T.locale(ui.a)));
                 name.setLetterSpacing(0.08f);
                 name.setPaddingRelative(ui.dp(10), 0, 0, 0);
@@ -271,24 +271,24 @@ final class Notices {
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setPaddingRelative(ui.dp(16), ui.dp(12), ui.dp(6), ui.dp(12));
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0x26FFFFFF);
+            bg.setColor(ui.pal().faint);
             bg.setCornerRadius(ui.dp(18));
-            card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, null));
+            card.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), bg, null));
             LinearLayout text = new LinearLayout(ui.a);
             text.setOrientation(LinearLayout.VERTICAL);
             LinearLayout top = new LinearLayout(ui.a);
-            TextView tt = ui.plain(16, true, Colors.WHITE);
+            TextView tt = ui.plain(16, true, ui.pal().text);
             tt.setSingleLine(true);
             tt.setEllipsize(TextUtils.TruncateAt.END);
             tt.setText(t == null ? "" : t);
             top.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView when = ui.plain(12, false, 0xAAFFFFFF);
+            TextView when = ui.plain(12, false, ui.pal().subText);
             when.setText(ago(s.getPostTime()));
             when.setPaddingRelative(ui.dp(8), ui.dp(2), 0, 0);
             top.addView(when);
             text.addView(top);
             if (body != null && body.length() > 0) {
-                TextView b = ui.plain(14, false, 0xDDFFFFFF);
+                TextView b = ui.plain(14, false, ui.pal().subText);
                 b.setText(body);
                 b.setPaddingRelative(0, ui.dp(4), 0, 0);
                 // The whole message, scrolling inside its own card when it's long (up to about eight lines tall).
@@ -302,7 +302,7 @@ final class Notices {
             passTouches(text, card);
             voice.addRows(s, text); // after passTouches: the players keep their own touches
             if (s.isClearable()) {
-                TextView x = ui.plain(18, false, 0xAAFFFFFF);
+                TextView x = ui.plain(18, false, ui.pal().subText);
                 x.setText("✕");
                 x.setGravity(Gravity.CENTER);
                 x.setContentDescription(ui.tr("Dismiss"));
@@ -324,7 +324,7 @@ final class Notices {
             lp.bottomMargin = ui.dp(8);
             group.addView(card, lp);
         }
-        dlg[0] = Motion.sheet(ui, box); // a full-width sheet from the bottom, like the other menus
+        dlg[0] = Motion.sheet(ui, box).themed(); // a full-width sheet from the bottom, like the other menus
         dlg[0].setOnDismissListener(x -> voice.stop());
         dlg[0].show();
     }
@@ -338,18 +338,18 @@ final class Notices {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16));
         GradientDrawable sheet = new GradientDrawable();
-        sheet.setColor(0xF7151221);
+        sheet.setColor(ui.pal().sheet);
         sheet.setCornerRadius(ui.dp(28));
         box.setBackground(sheet);
-        TextView app = ui.plain(13, true, Colors.onDark(ui.accent));
+        TextView app = ui.plain(13, true, ui.accentText());
         app.setText(appName.toUpperCase(T.locale(ui.a)) + "  ·  " + ago(s.getPostTime()));
         app.setLetterSpacing(0.08f);
         box.addView(app);
-        TextView t = ui.plain(19, true, Colors.WHITE);
+        TextView t = ui.plain(19, true, ui.pal().text);
         t.setText(title == null ? "" : title);
         t.setPaddingRelative(0, ui.dp(8), 0, ui.dp(8));
         box.addView(t);
-        TextView b = ui.plain(15, false, 0xEEFFFFFF);
+        TextView b = ui.plain(15, false, ui.pal().text);
         b.setText(body == null ? "" : body);
         b.setTextIsSelectable(true);
         b.setLineSpacing(0, 1.2f);
@@ -377,7 +377,7 @@ final class Notices {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
         lp.setMargins(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(24));
         box.setLayoutParams(lp);
-        d[0] = Motion.pop(ui, box, from); // grows out of the card, shrinks back into it
+        d[0] = Motion.pop(ui, box, from).themed(); // grows out of the card, shrinks back into it
         d[0].setOnDismissListener(x -> voice.stop());
         d[0].show();
     }
@@ -458,7 +458,7 @@ final class Notices {
         while (m.find()) found.add(m.group());
         List<String> seen = Safe.webLinks(found);
         for (String url : seen) {
-            int fg = Colors.onDark(ui.accent);
+            int fg = ui.accentText();
             TextView b = ui.plain(14, true, fg);
             Glyph g = new Glyph("link", fg);
             g.setBounds(0, 0, ui.dp(18), ui.dp(18));

@@ -79,7 +79,7 @@ final class IconPicker {
     private void grid(String entry, List<String> packs, String title) {
         LinearLayout box = new LinearLayout(ui.a);
         box.setOrientation(LinearLayout.VERTICAL);
-        EditText find = new EditText(ui.a);
+        EditText find = new EditText(ui.dialogContext());
         find.setHint(ui.tr("Search icons"));
         find.setSingleLine(true);
         // An app's own icons first; a folder's name rarely matches a drawable, so it starts with every icon.
@@ -109,7 +109,7 @@ final class IconPicker {
                 Drawable d = loaded.get(k);
                 if (d == null) {
                     d = IconPacks.named(ui.a, k);
-                    if (d != null) loaded.put(k, d = Icons.plain(d, Colors.lineIcon(ui.accent, Colors.WHITE))); // built-in ones on the dark dialog
+                    if (d != null) loaded.put(k, d = Icons.plain(d, Colors.lineIcon(ui.accent, ui.pal().text))); // built-in ones on the dialog
                 }
                 iv.setImageDrawable(d);
                 iv.setContentDescription(k.substring(k.indexOf('|') + 1).replace('_', ' '));

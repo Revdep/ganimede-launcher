@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
@@ -147,7 +148,7 @@ final class SettingsPreview extends FrameLayout {
             }
         });
         zoom.setClipToOutline(true);
-        frame.setStroke(Math.max(1, px(1.5f)), 0x77FFFFFF);
+        frame.setStroke(Math.max(1, px(1.5f)), UiPalette.of(Ui.night(getContext())).line);
         zoom.setForeground(frame);
         setHeight(screenH / 2);
         addView(zoom, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL));

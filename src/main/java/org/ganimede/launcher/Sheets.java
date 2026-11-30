@@ -32,7 +32,9 @@ final class Sheets {
 
     private final Ui ui;
     /** The last menu sheet opened: a long-press menu goes away when the finger starts dragging the icon instead. */
-    private Dialog last;
+    private Motion last;
+    private String shownTitle;
+    private List<Row> shownRows;
 
     Sheets(Ui ui) {
         this.ui = ui;
@@ -42,19 +44,31 @@ final class Sheets {
         if (last != null && last.isShowing()) last.dismiss();
     }
 
+    /** The system theme changed: an open menu is made again in the new one. */
+    void reshow() {
+        if (last != null && last.isShowing() && !last.closing()) {
+            String title = shownTitle;
+            List<Row> rows = shownRows;
+            last.dismiss();
+            show(title, rows);
+        }
+    }
+
     void show(String title, List<Row> rows) {
+        shownTitle = title;
+        shownRows = rows;
         Dialog[] dlg = new Dialog[1];
         LinearLayout box = new LinearLayout(ui.a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(16));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF5161322);
+        bg.setColor(ui.pal().sheet);
         float r = ui.dp(28);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         box.setBackground(bg);
         View grip = new View(ui.a);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x55FFFFFF);
+        g.setColor(ui.pal().handle);
         g.setCornerRadius(ui.dp(3));
         grip.setBackground(g);
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(ui.dp(40), ui.dp(5));
@@ -62,7 +76,7 @@ final class Sheets {
         gl.bottomMargin = ui.dp(10);
         box.addView(grip, gl);
         if (title != null) {
-            TextView t = ui.plain(20, true, Colors.WHITE);
+            TextView t = ui.plain(20, true, ui.pal().text);
             t.setText(title);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
@@ -71,7 +85,7 @@ final class Sheets {
         }
         for (Row row : rows) {
             if (row.action == null) { // section heading
-                TextView h = ui.plain(12, true, ui.accent);
+                TextView h = ui.plain(12, true, ui.accentText());
                 h.setText(row.label.toUpperCase(T.locale(ui.a)));
                 h.setLetterSpacing(0.1f);
                 h.setPaddingRelative(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(4));
@@ -85,11 +99,11 @@ final class Sheets {
             GradientDrawable press = new GradientDrawable();
             press.setColor(Colors.WHITE);
             press.setCornerRadius(ui.dp(16));
-            line.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, press));
-            TextView glyph = ui.plain(18, false, ui.accent);
+            line.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), null, press));
+            TextView glyph = ui.plain(18, false, ui.accentText());
             glyph.setGravity(Gravity.CENTER);
             if (Glyph.has(row.glyph)) { // line icons stand on their own, no circle behind them
-                glyph.setBackground(new InsetDrawable(new Glyph(row.glyph, ui.accent), ui.dp(7)));
+                glyph.setBackground(new InsetDrawable(new Glyph(row.glyph, ui.accentText()), ui.dp(7)));
             } else {
                 GradientDrawable dot = new GradientDrawable();
                 dot.setShape(GradientDrawable.OVAL);
@@ -98,14 +112,15 @@ final class Sheets {
                 glyph.setBackground(dot);
             }
             line.addView(glyph, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
-            TextView l = ui.plain(16, false, Colors.WHITE);
+            TextView l = ui.plain(16, false, ui.pal().text);
             l.setText(row.label);
             l.setPaddingRelative(ui.dp(16), 0, 0, 0);
             line.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
             line.setOnClickListener(v -> { dlg[0].dismiss(); row.action.run(); });
             box.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
-        last = dlg[0] = Motion.sheet(ui, box); // every bottom sheet can be pulled down to close
+        dlg[0] = last = Motion.sheet(ui, box); // every bottom sheet can be pulled down to close
+        dlg[0].setOnDismissListener(d -> { if (last == d) { shownTitle = null; shownRows = null; } });
         dlg[0].show();
     }
 }

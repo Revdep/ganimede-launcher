@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Safe;
@@ -64,8 +65,28 @@ final class Ui {
 
     /** The system's night mode is on. */
     boolean systemDark() {
-        return (a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+        return night(a);
+    }
+
+    static boolean night(Context c) {
+        return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** A context whose widgets (list rows, text fields) are drawn in the system theme, day or night, for the dialogs. */
+    Context dialogContext() {
+        return new android.view.ContextThemeWrapper(a, systemDark()
+                ? android.R.style.Theme_DeviceDefault : android.R.style.Theme_DeviceDefault_Light);
+    }
+
+    /** The interface colours (sheets, dialogs, Settings, bubbles) for the system theme now. */
+    UiPalette pal() {
+        return UiPalette.of(systemDark());
+    }
+
+    /** The accent as text on the interface's ground. */
+    int accentText() {
+        return systemDark() ? Colors.onDark(accent) : Colors.onLight(accent);
     }
 
     /** Light text on the wallpaper (the default), which gets a shadow; dark text gets none. */
@@ -165,9 +186,9 @@ final class Ui {
         void own(Dialog d);
     }
 
-    /** The settings' dialogs, in the system's dark style; an Owner screen is told of each one. */
+    /** The settings' dialogs, in the system's light or dark style; an Owner screen is told of each one. */
     static AlertDialog.Builder dialog(Context c) {
-        return new AlertDialog.Builder(c, android.R.style.Theme_DeviceDefault_Dialog_Alert) {
+        return new AlertDialog.Builder(c, night(c) ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert) {
             @Override
             public AlertDialog create() {
                 AlertDialog d = super.create();

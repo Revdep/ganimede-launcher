@@ -163,10 +163,18 @@ final class Windows {
         return last[0];
     }
 
-    /** Waits until the text is shown and at rest, then returns its centre on screen. */
+    /**
+     * Waits until the text is shown in the resumed activity's window (the home) and at rest, then returns its centre on
+     * screen. Not the topmost window's: Settings left by Home stays a root for some frames, and its preview draws the
+     * home's names (CI: “Tre” read there, the tap landed on the home's weather line and opened Settings again).
+     */
     static float[] centreOf(String text) throws InterruptedException {
-        until(() -> "“" + text + "” is not shown", () -> text(text) != null);
-        return centreAtRest(() -> text(text)); // a home still laying itself out after a launch moves its rows under a tap
+        Supplier<View> inActivity = () -> {
+            List<View> hits = texts(activityWindow(), text);
+            return hits.isEmpty() ? null : hits.get(0);
+        };
+        until(() -> "“" + text + "” is not shown", () -> inActivity.get() != null);
+        return centreAtRest(inActivity); // a home still laying itself out after a launch moves its rows under a tap
     }
 
     /** Checks the condition on the main thread once a frame until it holds; after 10 s fails with `failure`, read then. */

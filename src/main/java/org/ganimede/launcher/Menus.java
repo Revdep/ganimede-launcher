@@ -183,7 +183,7 @@ final class Menus {
     }
 
     private void rename(Item it) {
-        EditText input = new EditText(ui.a);
+        EditText input = new EditText(ui.dialogContext());
         input.setText(apps.label(it));
         input.setSelectAllOnFocus(true);
         ui.ask()

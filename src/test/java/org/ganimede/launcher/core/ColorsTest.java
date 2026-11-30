@@ -35,6 +35,13 @@ public class ColorsTest {
         yes(Colors.luminance(0xFF00FF00) > Colors.luminance(0xFF0000FF), "green looks brighter than blue");
     }
 
+    public static void testReadableOnMovesAwayFromTheGround() {
+        eq(0xFFB9A8F5, Colors.readableOn(0xFFB9A8F5, 0xFF161322), "already readable: stays");
+        yes(Colors.contrast(Colors.readableOn(0xFFB9A8F5, 0xFF999999), 0xFF999999) >= 4.5, "darkened on a mid-light ground");
+        yes(Colors.contrast(Colors.readableOn(0xFF3A2E6B, 0xFF666666), 0xFF666666) >= 4.5, "lightened on a mid-dark ground");
+        eq(0xFF808080, Colors.over(0x80FFFFFF, 0xFF000000), "half white over black");
+    }
+
     public static void testAccentOnDarkIsLiftedUntilReadable() {
         eq(0xFFB9A8F5, Colors.onDark(0xFFB9A8F5), "a light accent stays");
         yes(Colors.luminance(Colors.onDark(0xFF000000)) >= 0.4f, "black becomes readable on dark");

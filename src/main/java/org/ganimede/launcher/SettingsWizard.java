@@ -47,29 +47,29 @@ final class SettingsWizard {
         bar.setPadding(kit.ui.dp(8), kit.ui.dp(8), kit.ui.dp(8), kit.ui.dp(28));
         for (int k = 0; k < Page.STEPS.size(); k++) {
             View seg = new View(kit.activity());
-            seg.setBackground(kit.round(k <= i ? kit.ui.accent : 0x33FFFFFF, 3));
+            seg.setBackground(kit.round(k <= i ? kit.ui.accent : kit.ui.pal().line, 3));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, kit.ui.dp(5), 1);
             lp.setMarginEnd(kit.ui.dp(4));
             bar.addView(seg, lp);
         }
-        TextView count = kit.text((i + 1) + "/" + Page.STEPS.size(), 13, SettingsKit.SUB);
+        TextView count = kit.text((i + 1) + "/" + Page.STEPS.size(), 13, kit.ui.pal().subText);
         count.setPadding(kit.ui.dp(8), 0, 0, 0);
         bar.addView(count);
         kit.box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         boolean compact = page.preview; // the preview is above: keep the choices in view
         if (compact) bar.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(16));
         View icon = new View(kit.activity());
-        icon.setBackground(new Glyph(page.glyph, kit.ui.accent));
+        icon.setBackground(new Glyph(page.glyph, kit.ui.accentText()));
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(kit.ui.dp(52), kit.ui.dp(52));
         il.setMargins(kit.ui.dp(6), 0, 0, kit.ui.dp(18));
         if (!compact) kit.box.addView(icon, il);
-        TextView h = kit.text(title, compact ? 24 : 30, Colors.WHITE);
+        TextView h = kit.text(title, compact ? 24 : 30, kit.ui.pal().text);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(10));
         if (Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
         kit.box.addView(h);
-        TextView s = kit.text(text, 16, 0xFFCFC9DC);
+        TextView s = kit.text(text, 16, kit.ui.pal().subText);
         s.setLineSpacing(0, 1.25f);
         s.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(24));
         kit.box.addView(s);
@@ -88,7 +88,7 @@ final class SettingsWizard {
                 hero(page, kit.ui.tr("Make it your home"), kit.ui.tr("One quick permission. It opens a small window right here and brings you back."));
                 c = kit.card();
                 perms.homeRow(c, "Ganimede opens when you press Home");
-                kit.para(c, kit.ui.tr("You can skip this and allow it later in Settings."), 14, SettingsKit.SUB);
+                kit.para(c, kit.ui.tr("You can skip this and allow it later in Settings."), 14, kit.ui.pal().subText);
                 break;
             case W_CUSTOM:
                 hero(page, kit.ui.tr("Make it yours"), kit.ui.tr("Pick your apps, icons, font, clock and the Ganimede button now, or start with the default setup and change things later."));
@@ -121,7 +121,7 @@ final class SettingsWizard {
                 c = kit.card();
                 kit.toggle(c, kit.ui.tr("Use the Ganimede button"), null, "fab", false, kit::render);
                 if (kit.prefs().getBoolean("fab", false)) look.buttonGestures(c);
-                else kit.para(c, kit.ui.tr("Leave it off for now and try it later in Settings → Ganimede button."), 14, SettingsKit.SUB);
+                else kit.para(c, kit.ui.tr("Leave it off for now and try it later in Settings → Ganimede button."), 14, kit.ui.pal().subText);
                 break;
             default: // w_done
                 hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for widgets, folders and settings. Long-press an app for its options."));
@@ -142,7 +142,7 @@ final class SettingsWizard {
         List<ImageView> icons = new ArrayList<>();
         for (Apps.Item app : apps) {
             String key = app.key;
-            TextView check = kit.text("", 20, kit.ui.accent);
+            TextView check = kit.text("", 20, kit.ui.accentText());
             LinearLayout r = kit.row(c, null, app.label, null, () -> {
                 if (fav.contains(key)) fav.remove(key); else fav.add(key);
                 layout.saveFavourites(fav);
@@ -170,7 +170,7 @@ final class SettingsWizard {
     /** Shows a row as ticked or not: its check mark, and its state for TalkBack (the row holds the check). */
     private void tick(TextView check, boolean on) {
         check.setText(on ? "✓" : "");
-        check.setBackground(kit.round(on ? Colors.alpha(kit.ui.accent, 0x33) : 0x14FFFFFF, 8));
+        check.setBackground(kit.round(on ? Colors.alpha(kit.ui.accent, 0x33) : kit.ui.pal().faint, 8));
         SettingsKit.selectable((View) check.getParent(), on);
     }
 }

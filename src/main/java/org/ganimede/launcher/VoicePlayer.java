@@ -393,8 +393,8 @@ final class VoicePlayer {
         final Uri uri; // the notification's: the same whether the note is played from its kept copy or the chat app
         final ImageView button = new ImageView(ui.a);
         final SeekBar bar = new SeekBar(ui.a);
-        final TextView time = ui.plain(12, false, 0xCCFFFFFF);
-        final Glyph play = new Glyph("play", ui.accent), pause = new Glyph("pause", ui.accent);
+        final TextView time = ui.plain(12, false, ui.pal().subText);
+        final Glyph play = new Glyph("play", ui.accentText()), pause = new Glyph("pause", ui.accentText());
 
         Row(Uri uri, File kept) {
             super(ui.a);
@@ -411,7 +411,7 @@ final class VoicePlayer {
             ColorStateList accent = ColorStateList.valueOf(ui.accent);
             bar.setProgressTintList(accent);
             bar.setThumbTintList(accent);
-            bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x55FFFFFF));
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(ui.pal().line));
             bar.setPaddingRelative(ui.dp(8), 0, ui.dp(8), 0);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar b, int ms, boolean byUser) {

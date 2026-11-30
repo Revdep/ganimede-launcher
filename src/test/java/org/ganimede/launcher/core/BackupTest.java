@@ -73,7 +73,6 @@ public class BackupTest {
         yes(Backup.fits("folder_bg", 0) && Backup.fits("folder_bg", 0xFFE01010),
                 "automatic and explicit folder colours are integers");
         yes(!Backup.fits("folder_bg", "red"), "a folder colour is not text");
-        yes(Backup.fits("folder_bg", FolderLook.SYSTEM), "the follow-the-system background (issue 105) is restored as it was saved");
         yes(Backup.fits("folder_alpha", 0) && Backup.fits("folder_alpha", 100)
                 && !Backup.fits("folder_alpha", -1) && !Backup.fits("folder_alpha", 101),
                 "folder opacity is from zero to one hundred percent");

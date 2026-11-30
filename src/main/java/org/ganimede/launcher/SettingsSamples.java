@@ -42,7 +42,7 @@ final class SettingsSamples {
                 : new int[]{blend(acc, 0xFF15121F, 0.7f), 0xFF15121F});
         bg.setCornerRadius(kit.ui.dp(22));
         if (on) bg.setStroke(kit.ui.dp(3), dark ? Colors.INK : Colors.WHITE);
-        c.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, null));
+        c.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), bg, null));
         FrameLayout clockBox = new FrameLayout(kit.activity());
         clockBox.addView(miniClock((String) val(pr, "clock_style"), face, fg, acc, 0.26f),
                 new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL));
@@ -107,7 +107,7 @@ final class SettingsSamples {
     View swatch(int color) {
         View v = new View(kit.activity());
         GradientDrawable g = SettingsKit.oval(color);
-        g.setStroke(kit.ui.dp(1), 0x55FFFFFF);
+        g.setStroke(kit.ui.dp(1), kit.ui.pal().line);
         v.setBackground(g);
         v.setLayoutParams(new LinearLayout.LayoutParams(kit.ui.dp(36), kit.ui.dp(36)));
         return v;

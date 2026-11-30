@@ -130,14 +130,14 @@ final class SettingsBricks {
             String id = pill[0], title = pill[1];
             String name = kit.ui.tr(title);
             boolean on = id.equals(picked);
-            TextView chip = kit.text(name, 15, on ? Colors.WHITE : SettingsKit.SUB);
+            TextView chip = kit.text(name, 15, on ? kit.ui.pal().text : kit.ui.pal().subText);
             chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             chip.setGravity(Gravity.CENTER);
             chip.setMinHeight(kit.ui.dp(48));
             chip.setPadding(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
-            GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x44) : 0x1FFFFFFF, 24);
+            GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x44) : kit.ui.pal().faint, 24);
             if (on) g.setStroke(kit.ui.dp(2), kit.ui.accent);
-            chip.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null));
+            chip.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), g, null));
             SettingsKit.selectable(chip, on);
             chip.setOnClickListener(v -> { picked = id; kit.render(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -170,19 +170,19 @@ final class SettingsBricks {
 
     private void widget(Brick b) {
         LinearLayout c = kit.card("Position and size");
-        if (!b.shown) kit.para(c, kit.ui.tr("No widgets yet. Long-press an empty part of the home screen and choose “Add widget”; then move and size them here."), 14, SettingsKit.SUB);
+        if (!b.shown) kit.para(c, kit.ui.tr("No widgets yet. Long-press an empty part of the home screen and choose “Add widget”; then move and size them here."), 14, kit.ui.pal().subText);
         position(c, b);
         kit.slider(c, kit.ui.tr("Widget height (0 = automatic)"), b.ksize, b.smin, b.smax, b.sdef);
         c = kit.card("Inside this brick");
         kit.toggle(c, kit.ui.tr("Widgets below the clock"), kit.ui.tr("Off: the widget area sits above the clock"), "widget_below", false, kit::render);
-        kit.para(c, kit.ui.tr("Widgets, widget stacks and pop-up folders: long-press an empty part of the home screen."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Widgets, widget stacks and pop-up folders: long-press an empty part of the home screen."), 14, kit.ui.pal().subText);
     }
 
     private void apps(Brick b) {
         LinearLayout c = kit.card("Position and size");
         position(c, b);
         kit.slider(c, kit.ui.tr("Icon size"), b.ksize, b.smin, b.smax, b.sdef, b.sstep);
-        kit.para(c, kit.ui.tr("Apps move sideways up to the alphabet, never under it."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Apps move sideways up to the alphabet, never under it."), 14, kit.ui.pal().subText);
         c = kit.card("Inside this brick");
         kit.slider(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8);
         labels(c);
@@ -203,13 +203,13 @@ final class SettingsBricks {
         for (int i = 1; i < tints.length; i++) { tints[i] = accents[i - 1]; names[i] = kit.ui.tr(accentNames[i - 1]); }
         kit.tiles(c, tints.length, Choices.index(tints, kit.prefs().getInt("alpha_tint", 0)), names,
                 i -> i == 0 ? samples.aa(!kit.ui.light(), kit.ui.face) : samples.swatch(tints[i]), i -> kit.put("alpha_tint", tints[i]));
-        kit.para(c, kit.ui.tr("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back."), 14, kit.ui.pal().subText);
     }
 
     /** No brick picked: what belongs to the whole screen. */
     private void screen() {
         LinearLayout c = kit.card();
-        kit.para(c, kit.ui.tr("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it."), 14, kit.ui.pal().subText);
         c = kit.card("Whole screen");
         kit.slider(c, kit.ui.tr("Bottom edge: lift everything"), "home_bottom", 4, 420, 64);
         kit.link(c, "button", kit.ui.tr("Ganimede button"), kit.ui.tr("A round button in the bottom corner with its own pop-up"), () -> kit.open(Page.BUTTON));
@@ -252,8 +252,8 @@ final class SettingsBricks {
         r.setPadding(kit.ui.dp(20), kit.ui.dp(10), kit.ui.dp(12), kit.ui.dp(10));
         LinearLayout col = new LinearLayout(kit.activity());
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(kit.text(kit.ui.tr("Position"), 17, Colors.WHITE));
-        TextView value = kit.text("", 14, SettingsKit.SUB);
+        col.addView(kit.text(kit.ui.tr("Position"), 17, kit.ui.pal().text));
+        TextView value = kit.text("", 14, kit.ui.pal().subText);
         col.addView(value);
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         Runnable show = () -> value.setText(String.format(java.util.Locale.ROOT, "x %+d · y %+d dp", (b.x(kit.prefs()) - b.xdef) * right, b.y(kit.prefs())));

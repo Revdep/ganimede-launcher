@@ -64,13 +64,13 @@ final class SettingsPages {
     void home() {
         if (!perms.isHome()) {
             LinearLayout c = kit.card();
-            GradientDrawable warn = kit.round(SettingsKit.CARD, 24);
+            GradientDrawable warn = kit.round(kit.ui.pal().card, 24);
             warn.setStroke(kit.ui.dp(2), SettingsKit.BAD);
             c.setBackground(warn);
-            kit.para(c, "⚠  " + kit.ui.tr("Finish setting up"), 18, Colors.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
+            kit.para(c, "⚠  " + kit.ui.tr("Finish setting up"), 18, kit.ui.pal().text).setTypeface(Typeface.DEFAULT_BOLD);
             perms.homeRow(c, "Make Ganimede your home screen");
         }
-        TextView hint = kit.text(kit.ui.tr("Touch a part of the preview to adjust it"), 14, SettingsKit.SUB);
+        TextView hint = kit.text(kit.ui.tr("Touch a part of the preview to adjust it"), 14, kit.ui.pal().subText);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, 0, 0, kit.ui.dp(4));
         kit.box.addView(hint);
@@ -144,7 +144,7 @@ final class SettingsPages {
 
     void backup() {
         LinearLayout c = kit.card();
-        kit.para(c, kit.ui.tr("Saves favourites, pop-ups, names, hidden apps and every setting to a file you choose. Widgets and pinned shortcuts have to be added again after a restore. Keep the file private: it lists your apps."), 15, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Saves favourites, pop-ups, names, hidden apps and every setting to a file you choose. Widgets and pinned shortcuts have to be added again after a restore. Keep the file private: it lists your apps."), 15, kit.ui.pal().subText);
         c = kit.card();
         kit.row(c, "backup", kit.ui.tr("Create backup"), kit.ui.tr("Choose where to save the file"), () -> pick(backupFile(), REQ_SAVE));
         restoreRow(c);
@@ -303,17 +303,17 @@ final class SettingsPages {
     void language() {
         LinearLayout c = kit.card();
         kit.languages(c);
-        kit.para(c, kit.ui.tr("The whole launcher switches language right away."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("The whole launcher switches language right away."), 14, kit.ui.pal().subText);
     }
 
     void about() {
         LinearLayout c = kit.card();
-        kit.para(c, "Ganimede Launcher", 22, Colors.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-        kit.para(c, kit.ui.f("Version %s · GPL-3.0 licence", version()), 15, SettingsKit.SUB);
-        kit.para(c, kit.ui.tr("A free, minimalist home screen without Google: no ads, no tracking, no internet."), 15, Colors.WHITE);
-        kit.para(c, kit.ui.tr("Weather by Breezy Weather, sent from your own phone."), 15, SettingsKit.SUB);
-        kit.para(c, kit.ui.tr("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled."), 15, SettingsKit.SUB);
-        kit.para(c, kit.ui.tr("Built-in fonts: Roboto, Roboto Mono and Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org)."), 15, SettingsKit.SUB);
+        kit.para(c, "Ganimede Launcher", 22, kit.ui.pal().text).setTypeface(Typeface.DEFAULT_BOLD);
+        kit.para(c, kit.ui.f("Version %s · GPL-3.0 licence", version()), 15, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("A free, minimalist home screen without Google: no ads, no tracking, no internet."), 15, kit.ui.pal().text);
+        kit.para(c, kit.ui.tr("Weather by Breezy Weather, sent from your own phone."), 15, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled."), 15, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Built-in fonts: Roboto, Roboto Mono and Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org)."), 15, kit.ui.pal().subText);
         kit.row(c, "gear", kit.ui.tr("App info"), null, () -> Ui.appInfo(kit.activity()));
         kit.row(c, "arrow", kit.ui.tr("Run the setup wizard again"), null, restart);
     }
@@ -359,8 +359,8 @@ final class SettingsPages {
         }
 
         c = kit.card("How it works");
-        kit.para(c, kit.ui.tr("Ganimede never connects to the internet. The weather comes only from the Breezy Weather app on this phone, which passes it to Ganimede through Android's internal sharing every time it updates."), 15, SettingsKit.SUB);
-        kit.para(c, kit.ui.tr("To switch it on, in Breezy Weather open:\n1. Settings\n2. Widgets & notifications (or “Data sharing”)\n3. “Send Gadgetbridge data”\n4. Choose Ganimede\nThe names may be slightly different in your version of Breezy."), 15, Colors.WHITE);
+        kit.para(c, kit.ui.tr("Ganimede never connects to the internet. The weather comes only from the Breezy Weather app on this phone, which passes it to Ganimede through Android's internal sharing every time it updates."), 15, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("To switch it on, in Breezy Weather open:\n1. Settings\n2. Widgets & notifications (or “Data sharing”)\n3. “Send Gadgetbridge data”\n4. Choose Ganimede\nThe names may be slightly different in your version of Breezy."), 15, kit.ui.pal().text);
         Intent breezy = WeatherStore.breezy(kit.activity());
         if (breezy != null) kit.row(c, "cloud", kit.ui.tr("Open Breezy Weather"), null, () -> Ui.start(kit.activity(), breezy));
         else kit.row(c, "backup", kit.ui.tr("Get Breezy Weather"), kit.ui.tr("Free and open source. Opens the download page in your browser."),
@@ -392,7 +392,7 @@ final class SettingsPages {
         c = kit.card("Smart lists");
         kit.toggle(c, kit.ui.tr("Suggest often-used apps under favourites"), null, "suggest", false, null);
         kit.toggle(c, kit.ui.tr("Sort the app list by usage within each letter"), null, "smart_sort", false, null);
-        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, kit.ui.pal().subText);
     }
 
     void search() {
@@ -412,12 +412,12 @@ final class SettingsPages {
         String[] engines = new String[Search.ENGINES.length];
         for (int i = 0; i < engines.length; i++) engines[i] = Search.ENGINES[i][0];
         kit.radios(c, engines, Choices.index(engines, kit.prefs().getString("engine", "DuckDuckGo")), null, null, i -> kit.put("engine", engines[i]));
-        kit.para(c, kit.ui.tr("Web searches open in your browser. Ganimede itself never goes online."), 14, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Web searches open in your browser. Ganimede itself never goes online."), 14, kit.ui.pal().subText);
     }
 
     void shortcuts() {
         LinearLayout c = kit.card();
-        kit.para(c, kit.ui.tr("Your own shortcuts show up when you search. One can open a web page, call someone, write an email, show a place on the map or open any app link."), 15, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Your own shortcuts show up when you search. One can open a web page, call someone, write an email, show a place on the map or open any app link."), 15, kit.ui.pal().subText);
         JSONArray links = Sunflower.links(kit.activity());
         c = kit.card();
         for (int i = 0; i < links.length(); i++) {
@@ -426,10 +426,10 @@ final class SettingsPages {
             int k = i;
             TextView uri = kit.summary(o.optString("uri"));
             if (uri != null) uri.setSingleLine(true);
-            LinearLayout r = kit.row(c, "star", kit.ui.accent, kit.text(o.optString("name"), 17, Colors.WHITE), uri, () -> editShortcut(k, null, null));
-            r.addView(kit.text("✎", 20, SettingsKit.SUB));
+            LinearLayout r = kit.row(c, "star", kit.ui.accentText(), kit.text(o.optString("name"), 17, kit.ui.pal().text), uri, () -> editShortcut(k, null, null));
+            r.addView(kit.text("✎", 20, kit.ui.pal().subText));
         }
-        if (links.length() == 0) kit.para(c, kit.ui.tr("No shortcuts yet."), 15, SettingsKit.SUB);
+        if (links.length() == 0) kit.para(c, kit.ui.tr("No shortcuts yet."), 15, kit.ui.pal().subText);
         c = kit.card();
         kit.row(c, "plus", kit.ui.tr("Add a shortcut"), null, () -> editShortcut(-1, null, null));
     }
@@ -442,7 +442,7 @@ final class SettingsPages {
         String info = kit.ui.f("Calls, alarms, reminders and other urgent notifications always come through at once. %d notifications batched so far.",
                 kit.prefs().getInt("summary_count", 0));
         if (kit.prefs().getBoolean("summary", false)) info += "\n" + kit.ui.f("Next summary around %s.", kit.time(nextSummary()));
-        kit.para(c, info, 14, SettingsKit.SUB);
+        kit.para(c, info, 14, kit.ui.pal().subText);
         kit.toggle(c, kit.ui.tr("Deliver conversations right away"), null, "summary_skip_chats", true, null);
         kit.toggle(c, kit.ui.tr("Also summarize silent notifications"), null, "summary_silent", false, null);
         apps(c, "bell", kit.ui.tr("Apps to summarize"), "summary_apps", true);
@@ -472,8 +472,8 @@ final class SettingsPages {
         kit.perm(c, perms.lockAllowed(), kit.ui.tr("Accessibility (Quick Lock and button actions)"), kit.ui.tr("Turns the screen off with a double-tap"), perms::fixLock);
 
         c = kit.card("Privacy");
-        kit.para(c, kit.ui.tr("Ganimede never connects to the internet: it doesn't even have permission to. No accounts, no ads, no analytics. The weather comes from Breezy Weather on your phone, and backups stay where you save them."), 15, SettingsKit.SUB);
-        kit.para(c, kit.ui.tr("Voice notes in notifications are played by Ganimede, not by the chat app, so no “listened” receipt is sent. A copy of each note stays on this phone, out of backups, while its notification is shown or held for the summary, then it is deleted."), 15, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Ganimede never connects to the internet: it doesn't even have permission to. No accounts, no ads, no analytics. The weather comes from Breezy Weather on your phone, and backups stay where you save them."), 15, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Voice notes in notifications are played by Ganimede, not by the chat app, so no “listened” receipt is sent. A copy of each note stays on this phone, out of backups, while its notification is shown or held for the summary, then it is deleted."), 15, kit.ui.pal().subText);
         kit.row(c, "gear", kit.ui.tr("App info"), kit.ui.tr("Android's page for Ganimede: permissions and restricted settings"), () -> Ui.appInfo(kit.activity()));
     }
 
@@ -481,7 +481,7 @@ final class SettingsPages {
         Set<String> hidden = kit.prefs().getStringSet("hidden", Set.of());
         LinearLayout c = kit.card();
         if (hidden.isEmpty()) {
-            kit.para(c, kit.ui.tr("No hidden apps. Long-press an app and choose Hide. Hidden apps still show up when you search for them."), 15, SettingsKit.SUB);
+            kit.para(c, kit.ui.tr("No hidden apps. Long-press an app and choose Hide. Hidden apps still show up when you search for them."), 15, kit.ui.pal().subText);
             return;
         }
         for (String key : hidden) {

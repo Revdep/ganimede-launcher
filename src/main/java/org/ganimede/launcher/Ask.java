@@ -33,18 +33,18 @@ final class Ask {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(0, ui.dp(22), 0, ui.dp(8));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF5161322);
+        bg.setColor(ui.pal().sheet);
         bg.setCornerRadius(ui.dp(28));
         card.setBackground(bg);
         int w = Math.min(ui.a.getResources().getDisplayMetrics().widthPixels - ui.dp(48), ui.dp(420));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, -2, Gravity.CENTER);
         lp.topMargin = lp.bottomMargin = ui.dp(24);
         card.setLayoutParams(lp);
-        dlg = Motion.pop(ui, card, null);
+        dlg = Motion.pop(ui, card, null).themed();
     }
 
     Ask setTitle(CharSequence title) {
-        TextView t = ui.plain(20, true, Colors.WHITE);
+        TextView t = ui.plain(20, true, ui.pal().text);
         t.setText(title);
         t.setPadding(ui.dp(24), 0, ui.dp(24), ui.dp(12));
         card.addView(t);
@@ -52,7 +52,7 @@ final class Ask {
     }
 
     Ask setMessage(CharSequence message) {
-        TextView m = ui.plain(15, false, 0xDDFFFFFF);
+        TextView m = ui.plain(15, false, ui.pal().subText);
         m.setText(message);
         m.setLineSpacing(0, 1.2f);
         m.setPadding(ui.dp(24), 0, ui.dp(24), ui.dp(8));
@@ -83,8 +83,8 @@ final class Ask {
 
     /** A list that takes the room left between the title and the buttons, scrolling inside it. */
     private ListView list(CharSequence[] items, int row) {
-        ListView list = new ListView(ui.a);
-        list.setAdapter(new ArrayAdapter<>(ui.a, row, items));
+        ListView list = new ListView(ui.dialogContext());
+        list.setAdapter(new ArrayAdapter<>(ui.dialogContext(), row, items));
         list.setDivider(null);
         list.setPadding(ui.dp(8), 0, ui.dp(8), 0);
         list.setClipToPadding(false);
@@ -105,7 +105,7 @@ final class Ask {
     }
 
     private Ask button(int slot, CharSequence text, DialogInterface.OnClickListener l, int which) {
-        TextView b = ui.plain(15, true, ui.accent);
+        TextView b = ui.plain(15, true, ui.accentText());
         b.setText(text);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(ui.dp(48));
@@ -113,7 +113,7 @@ final class Ask {
         GradientDrawable press = new GradientDrawable();
         press.setColor(Colors.WHITE);
         press.setCornerRadius(ui.dp(24));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, press));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), null, press));
         b.setOnClickListener(v -> { if (l != null) l.onClick(dlg, which); dlg.dismiss(); });
         buttons[slot] = b;
         return this;

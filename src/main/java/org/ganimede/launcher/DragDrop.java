@@ -63,11 +63,11 @@ final class DragDrop {
         bar.setVisibility(View.GONE);
         String[][] targets = {{"remove", "close", "Remove"}, {"uninstall", "trash", "Uninstall"}};
         for (String[] t : targets) {
-            TextView b = ui.plain(15, true, Colors.WHITE);
+            TextView b = ui.plain(15, true, ui.pal().text);
             b.setTag(t[0]);
             b.setText(ui.tr(t[2]));
             b.setGravity(Gravity.CENTER);
-            Glyph gl = new Glyph(t[1], Colors.WHITE);
+            Glyph gl = new Glyph(t[1], ui.pal().text);
             gl.setBounds(0, 0, ui.dp(22), ui.dp(22));
             b.setCompoundDrawablesRelative(gl, null, null, null);
             b.setCompoundDrawablePadding(ui.dp(8));
@@ -88,7 +88,7 @@ final class DragDrop {
             bar.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         }
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xCC120F1C);
+        bg.setColor(ui.pal().sheet);
         bg.setCornerRadius(ui.dp(24));
         bar.setBackground(bg);
         return bar;
@@ -98,8 +98,8 @@ final class DragDrop {
     Drawable outline(boolean hot) {
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(ui.dp(18));
-        g.setColor(hot ? Colors.alpha(ui.accent, 0x40) : 0x14FFFFFF);
-        g.setStroke(Math.max(1, ui.dp(1)), hot ? ui.accent : 0x33FFFFFF);
+        g.setColor(hot ? Colors.alpha(ui.accent, 0x40) : ui.pal().faint);
+        g.setStroke(Math.max(1, ui.dp(1)), hot ? ui.accent : ui.pal().line);
         return new InsetDrawable(g, ui.dp(4));
     }
 

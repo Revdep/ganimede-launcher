@@ -1,63 +1,61 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
 
 public class FolderLookTest {
     public static void testFolderValuesWinAndMissingValuesUseDefaults() {
-        eq(new FolderLook(0xCC112233, 4, Colors.on(0xFF112233)), FolderLook.resolve(0xFF112233, null, 4, 0xFF445566, 80, 2, true, false),
+        eq(new FolderLook(0xCC112233, 4, Colors.on(0xFF112233)), FolderLook.resolve(0xFF112233, null, 4, 0xFF445566, 80, 2, true),
                 "folder colour and columns win while missing opacity uses its default");
-        eq(new FolderLook(0x66445566, 2, Colors.on(0xFF445566)), FolderLook.resolve(null, 40, null, 0xFF445566, 80, 2, true, false),
+        eq(new FolderLook(0x66445566, 2, Colors.on(0xFF445566)), FolderLook.resolve(null, 40, null, 0xFF445566, 80, 2, true),
                 "folder opacity wins while missing colour and columns use their defaults");
     }
 
-    public static void testZeroDefaultColourUsesTheAutomaticLightOrDarkCard() {
-        eq(new FolderLook(0xFF201A33, 3, Colors.WHITE), FolderLook.resolve(null, null, null, 0, 100, 3, true, false),
-                "light text gets today's dark automatic card");
-        eq(new FolderLook(0xFFFFF8F0, 3, Colors.INK), FolderLook.resolve(null, null, null, 0, 100, 3, false, false),
-                "dark text gets today's light automatic card");
-    }
-
-    public static void testUntouchedFolderKeepsLegacyDarkCardWithLightText() {
+    public static void testUntouchedFolderKeepsLegacyDarkCardInADarkSystem() {
         eq(new FolderLook(0xF0201A33, FolderLook.DEFAULT_COLUMNS, Colors.WHITE),
                 FolderLook.resolve(null, null, null, FolderLook.DEFAULT_BACKGROUND, FolderLook.defaultAlpha(true),
-                        FolderLook.DEFAULT_COLUMNS, true, false),
-                "an untouched folder with light text keeps its exact old background");
+                        FolderLook.DEFAULT_COLUMNS, true),
+                "an untouched folder in a dark system keeps its exact old background");
     }
 
-    public static void testUntouchedFolderKeepsLegacyLightCardWithDarkText() {
+    public static void testUntouchedFolderKeepsLegacyLightCardInALightSystem() {
         eq(new FolderLook(0xF5FFF8F0, FolderLook.DEFAULT_COLUMNS, Colors.INK),
                 FolderLook.resolve(null, null, null, FolderLook.DEFAULT_BACKGROUND, FolderLook.defaultAlpha(false),
-                        FolderLook.DEFAULT_COLUMNS, false, false),
-                "an untouched folder with dark text keeps its exact old background");
+                        FolderLook.DEFAULT_COLUMNS, false),
+                "an untouched folder in a light system keeps its exact old background");
+    }
+
+    public static void testAutomaticFollowsTheSystemThemeAndOldSystemValueReadsAsAutomatic() {
+        for (int automatic : new int[]{0, 1}) { // 1: the "follow system" value of issue 105, now Automatic
+            eq(new FolderLook(0xFF201A33, 1, Colors.WHITE), FolderLook.resolve(automatic, null, null, 0, 100, 1, true), "dark system: the dark card");
+            eq(new FolderLook(0xFFFFF8F0, 1, Colors.INK), FolderLook.resolve(automatic, null, null, 0, 100, 1, false), "light system: the light card");
+        }
+    }
+
+    public static void testStoredAutomaticValuesAreOneRule() {
+        yes(FolderLook.automatic(0), "a stored 0 is Automatic");
+        yes(FolderLook.automatic(1), "a stored 1 (the old follow-system value) is Automatic: the tile and the pop-up agree");
+        yes(!FolderLook.automatic(0xFF112233), "an opaque colour is not Automatic");
+        yes(!FolderLook.automatic(0x01112233), "a colour with any alpha is not Automatic");
     }
 
     public static void testOpacityIsAppliedToTheResolvedColour() {
-        eq(new FolderLook(0x66123456, 2, Colors.on(0xAA123456)), FolderLook.resolve(null, 40, null, 0xAA123456, 80, 2, true, false),
+        eq(new FolderLook(0x66123456, 2, Colors.on(0xAA123456)), FolderLook.resolve(null, 40, null, 0xAA123456, 80, 2, true),
                 "40 percent replaces the colour's old alpha");
-        eq(new FolderLook(0x00123456, 2, Colors.on(0xFF123456)), FolderLook.resolve(null, 0, null, 0xFF123456, 80, 2, true, false),
+        eq(new FolderLook(0x00123456, 2, Colors.on(0xFF123456)), FolderLook.resolve(null, 0, null, 0xFF123456, 80, 2, true),
                 "zero percent is transparent");
     }
 
     public static void testColumnsAreClampedFromOneToFive() {
-        eq(1, FolderLook.resolve(null, null, 0, 0, 95, 3, true, false).columns(), "a folder cannot have fewer than one column");
-        eq(5, FolderLook.resolve(null, null, 6, 0, 95, 3, true, false).columns(), "a folder cannot have more than five columns");
-        eq(1, FolderLook.resolve(null, null, null, 0, 95, -2, true, false).columns(), "the default is clamped at the lower edge too");
-        eq(5, FolderLook.resolve(null, null, null, 0, 95, 8, true, false).columns(), "the default is clamped at the upper edge too");
+        eq(1, FolderLook.resolve(null, null, 0, 0, 95, 3, true).columns(), "a folder cannot have fewer than one column");
+        eq(5, FolderLook.resolve(null, null, 6, 0, 95, 3, true).columns(), "a folder cannot have more than five columns");
+        eq(1, FolderLook.resolve(null, null, null, 0, 95, -2, true).columns(), "the default is clamped at the lower edge too");
+        eq(5, FolderLook.resolve(null, null, null, 0, 95, 8, true).columns(), "the default is clamped at the upper edge too");
     }
 
     public static void testWhiteBackgroundGetsDarkText() {
-        eq(Colors.INK, FolderLook.resolve(0xFFF0F0F0, null, null, 0, 100, 1, true, false).text(),
+        eq(Colors.INK, FolderLook.resolve(0xFFF0F0F0, null, null, 0, 100, 1, true).text(),
                 "a light folder background gets dark text even when the home text is light");
-    }
-
-    public static void testDarkAutomaticCardGetsLightText() {
-        eq(Colors.WHITE, FolderLook.resolve(null, null, null, 0, 100, 1, true, false).text(),
-                "the dark automatic card (light home text) gets light text");
-    }
-
-    public static void testLightAutomaticCardGetsDarkText() {
-        eq(Colors.INK, FolderLook.resolve(null, null, null, 0, 100, 1, false, false).text(),
-                "the light automatic card (dark home text) gets dark text");
     }
 
     // popupWidth(columns, cell, padding, screenMax) = min(columns * cell + 2 * padding, screenMax), all in px
@@ -111,7 +109,7 @@ public class FolderLookTest {
 
     // issue 104 (a guard, green today: the rule that makes black work)
     public static void testBlackBackgroundGetsLightText() {
-        eq(new FolderLook(0xFF000000, 1, Colors.WHITE), FolderLook.resolve(0xFF000000, null, null, 0, 100, 1, false, false),
+        eq(new FolderLook(0xFF000000, 1, Colors.WHITE), FolderLook.resolve(0xFF000000, null, null, 0, 100, 1, false),
                 "a black folder background (luminance 0) gets light text at 100 percent");
     }
 
@@ -122,28 +120,6 @@ public class FolderLookTest {
         eq(0xFF000000, FolderLook.palette(accents)[3], "the extra colour is opaque black, last");
         eq(0xFF222222, FolderLook.palette(accents)[1], "the theme's colours keep their order");
         eq(3, accents.length, "the theme's own array is not touched");
-    }
-
-    // issue 105 (red; needs resolve(..., lightText, systemDark) and FolderLook.SYSTEM)
-    public static void testSystemThemeFollowsSystemNotTextColour() {
-        eq(new FolderLook(0xFF201A33, 1, Colors.WHITE), FolderLook.resolve(FolderLook.SYSTEM, null, null, 0, 100, 1, false, true),
-                "system dark gives the dark card even with dark text chosen");
-        eq(new FolderLook(0xFFFFF8F0, 1, Colors.INK), FolderLook.resolve(FolderLook.SYSTEM, null, null, 0, 100, 1, true, false),
-                "system light gives the light card even with light text chosen");
-    }
-
-    public static void testAutomaticStillFollowsTextColour() {
-        eq(new FolderLook(0xFF201A33, 1, Colors.WHITE), FolderLook.resolve(0, null, null, 0, 100, 1, true, false),
-                "Automatic with light text is the dark card whatever the system theme");
-        eq(new FolderLook(0xFFFFF8F0, 1, Colors.INK), FolderLook.resolve(0, null, null, 0, 100, 1, false, true),
-                "Automatic with dark text is the light card whatever the system theme");
-    }
-
-    // issue 106 (red; needs FolderLook.labelSp)
-    public static void testLabelSizeDoesNotDependOnColumns() {
-        eq(19, FolderLook.labelSp(1), "one column keeps today's 19 sp");
-        eq(19, FolderLook.labelSp(2), "two columns use the same size");
-        eq(19, FolderLook.labelSp(5), "five columns use the same size");
     }
 
     // issue 106 (a guard, green today): the cell stays 72 dp at a 40 dp icon and fits the pop-up

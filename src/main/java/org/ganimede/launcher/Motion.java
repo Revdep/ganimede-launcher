@@ -48,6 +48,8 @@ final class Motion extends Dialog {
     private float p, start, drop;
     private ValueAnimator run;
     private boolean opened, closing, placed;
+    /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
+    private boolean themed;
 
     /** A card that grows out of `from` (null: what was last touched), centred unless it brings its own layout. */
     static Motion pop(Ui ui, View card, View from) {
@@ -100,9 +102,12 @@ final class Motion extends Dialog {
 
     @Override
     public void show() {
+        View decor = ui.a.getWindow().getDecorView();
+        // The keyboard of the screen under it (the search) goes first: left to the system's hide on this window's focus, the
+        // IME's Back callback moves onto this window while it hides and swallows a Back that should close it
+        ui.a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(decor.getWindowToken(), 0);
         super.show();
         OPEN.add(this);
-        View decor = ui.a.getWindow().getDecorView();
         pointX = ui.touchX;
         pointY = ui.touchY;
         if (from == null && pointX >= 0) from = hit(decor, (int) pointX, (int) pointY);
@@ -163,6 +168,17 @@ final class Motion extends Dialog {
         if (sheet) card.setTranslationY(Morph.drop(p, drop));
         else card.setAlpha(Morph.alpha(p));
         dim.setAlpha(Math.round(DIM * p));
+    }
+
+    /** Marks this pop-up or sheet as one that closes when the system theme changes (dismissThemed). */
+    Motion themed() {
+        themed = true;
+        return this;
+    }
+
+    /** The system theme changed: closes every pop-up and sheet drawn in the old one and not rebuilt. */
+    static void dismissThemed() {
+        for (Motion m : new ArrayList<>(OPEN)) if (m.themed) m.dismiss();
     }
 
     /** Closes every pop-up and sheet open (each with its close animation). */

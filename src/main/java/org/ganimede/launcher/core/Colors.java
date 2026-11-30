@@ -25,6 +25,29 @@ public final class Colors {
         return c;
     }
 
+    /** An accent as text on a light sheet: mixed toward black until it reads at 4.6:1 (the sheet is 0xF6F2FB or lighter). */
+    public static int onLight(int c) {
+        return readableOn(c, 0xFFF6F2FB);
+    }
+
+    /** A colour as text on an opaque ground: mixed toward black (light ground) or white (dark ground) until it reads at 4.6:1. */
+    public static int readableOn(int c, int ground) {
+        boolean darken = contrast(0xFF000000, ground) > contrast(WHITE, ground);
+        while (contrast(c, ground) < 4.6 && (c & 0xFFFFFF) != (darken ? 0 : 0xFFFFFF)) {
+            int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            c = darken ? 0xFF000000 | r * 3 / 4 << 16 | g * 3 / 4 << 8 | b * 3 / 4
+                    : 0xFF000000 | Math.min(255, r + (255 - r) / 4 + 1) << 16 | Math.min(255, g + (255 - g) / 4 + 1) << 8 | Math.min(255, b + (255 - b) / 4 + 1);
+        }
+        return c;
+    }
+
+    /** c (ARGB) drawn over the opaque colour under. */
+    public static int over(int c, int under) {
+        int a = c >>> 24, out = 0xFF000000;
+        for (int s = 16; s >= 0; s -= 8) out |= ((((c >> s) & 255) * a + ((under >> s) & 255) * (255 - a)) / 255) << s;
+        return out;
+    }
+
     /** WCAG contrast ratio of two opaque colours, 1 (none) to 21 (black on white). */
     public static double contrast(int a, int b) {
         double la = relativeLuminance(a), lb = relativeLuminance(b);

@@ -30,6 +30,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -92,15 +93,18 @@ public final class FolderLookFlow {
             + "\"com.google.android.contacts/com.android.contacts.activities.PeopleActivity\"";
     private static final String RESET = "Dimensione icone: Dimensione di default", ASK = "Vuoi impostare la dimensione di default?";
     private static final int LAVENDER = 0xFFB9A8F5, SKY = 0xFF8AB4F8;
-    private static final int SYSTEM = 1; // the sentinel proposed in issue 105 (FolderLook.SYSTEM); the fix may rename it, then this follows
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private final Finger finger = new Finger();
     private final Home home = new Home(finger);
     private final float dp = InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getDisplayMetrics().density;
 
+    @After
+    public void systemThemeBackToAuto() { Shell.run("cmd uimode night auto"); }
+
     @Test
     public void defaultsThenOneFolderLookThenChangedDefaults() throws Exception {
+        Shell.run("cmd uimode night yes"); // Automatic follows the system theme: pin it dark
         ganimede.seed().putString("fav", "f:look\nf:other")
                 .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}")
                 .putString("folder:other", "{\"name\":\"Altra\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit();
@@ -183,28 +187,6 @@ public final class FolderLookFlow {
         open("Tre");
         assertEquals("Tre's background pixel, expected opaque black", "#000000", hex(titlePixel("Tre")));
         close();
-    }
-
-    /** Issue 105: "Segui il tema di sistema" follows the system's night mode, live. */
-    @Test
-    public void systemThemeBackground() throws Exception {
-        ganimede.seed().putString("fav", "f:look").putInt("folder_alpha", 100)
-                .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit();
-        ganimede.launchHome();
-        try {
-            Shell.run("cmd uimode night yes");
-            folderSettings();
-            Tap.described("Segui il tema di sistema");
-            ganimede.awaitPref("folder_bg", SYSTEM);
-            ganimede.pressHome();
-            open("Tre");
-            assertEquals("night: Tre's background pixel", "#201A33", hex(titlePixel("Tre")));
-            Shell.run("cmd uimode night no"); // while the pop-up is open, without restarting Ganimede
-            Shell.until(() -> "day: the open pop-up stayed dark", () -> hex(titlePixel("Tre")).equals("#FFF8F0")); // off the main thread: titlePixel reads it
-            close();
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
     }
 
     /** Issue 106: a label is as big at two columns as at one, and a long one wraps to two lines then ends in an ellipsis. */

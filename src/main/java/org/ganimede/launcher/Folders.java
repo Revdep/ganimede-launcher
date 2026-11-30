@@ -4,6 +4,7 @@ import org.ganimede.launcher.core.IconSet;
 import static org.ganimede.launcher.Sheets.item;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.FolderOrder;
 
@@ -129,7 +130,7 @@ final class Folders {
      * firstItem: an app or shortcut to put in.
      */
     void create(String firstItem) {
-        EditText input = new EditText(ui.a);
+        EditText input = new EditText(ui.dialogContext());
         input.setHint(ui.tr("Folder name"));
         input.setSingleLine(true);
         ui.ask()
@@ -176,7 +177,7 @@ final class Folders {
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose("f:" + id)));
         rows.add(item("gear", ui.tr("Customize folder"), () -> customize(id)));
         rows.add(item("edit", ui.tr("Rename"), () -> {
-            EditText input = new EditText(ui.a);
+            EditText input = new EditText(ui.dialogContext());
             input.setText(layout.folder(id).optString("name"));
             input.setSingleLine(true);
             ui.ask().setTitle(ui.tr("Rename")).setView(input)
@@ -314,7 +315,7 @@ final class Folders {
 
     private FolderLook look(JSONObject f) {
         int[] d = FolderControls.defaults(ui.prefs, ui.light());
-        return FolderLook.resolve(number(f, BG), number(f, ALPHA), number(f, COLUMNS), d[0], d[1], d[2], ui.light(), ui.systemDark());
+        return FolderLook.resolve(number(f, BG), number(f, ALPHA), number(f, COLUMNS), d[0], d[1], d[2], ui.systemDark());
     }
 
     /** What a pop-up holds: the title, the widgets, the apps ({@code icon} dp icons) and "Edit pop-up". Sets popupDrag; hasWidgets[0] says if a widget is in. */
@@ -380,7 +381,7 @@ final class Folders {
         }
         TextView edit = ui.text(13, true);
         edit.setText(ui.tr("✎ Edit pop-up"));
-        edit.setTextColor(ui.accent);
+        edit.setTextColor(look.text() == Colors.WHITE ? Colors.onDark(ui.accent) : Colors.onLight(ui.accent)); // the accent, readable on this pop-up
         edit.setMinHeight(ui.dp(48)); // a touch target
         edit.setGravity(Gravity.CENTER_VERTICAL);
         edit.setOnClickListener(v -> { dlg[0].dismiss(); menu(id); });
@@ -392,7 +393,7 @@ final class Folders {
     /** One entry of a pop-up: a tap closes the pop-up and opens it (an app or a shortcut alike). */
     private View folderEntry(String id, String key, int columns, int icon, Dialog[] dlg, FolderDrag drag) {
         if (!key.startsWith("s:") && apps.find(key) == null) return null;
-        View v = columns > 1 ? entries.cell(key, icon, FolderLook.labelSp(columns), GAP_DP) : entries.row(key, icon);
+        View v = columns > 1 ? entries.cell(key, icon, FolderLook.LABEL_SP, GAP_DP) : entries.row(key, icon);
         v.setOnClickListener(x -> { dlg[0].dismiss(); entries.open(key, x); });
         drag.add(v, key);
         return v;

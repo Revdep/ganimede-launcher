@@ -31,7 +31,7 @@ import java.util.function.IntFunction;
 
 /** The widgets every settings page is built from, added to the page being built; the look comes from ui, read per page. */
 final class SettingsKit {
-    static final int CARD = 0xCC1E1A2E, GOOD = 0xFF9FD3C7, BAD = 0xFFF28B82, SUB = 0xB3FFFFFF;
+    static final int GOOD = 0xFF9FD3C7, BAD = 0xFFF28B82;
 
     private final Activity a;
     private final SharedPreferences p;
@@ -102,13 +102,13 @@ final class SettingsKit {
 
     /** A round 48 dp button showing a line icon (e.g. an arrow), or the mark itself when there's no such icon. */
     FrameLayout glyphButton(String glyph, float rotation, String description) {
-        TextView icon = text(Glyph.has(glyph) ? "" : glyph, 26, ui.accent);
+        TextView icon = text(Glyph.has(glyph) ? "" : glyph, 26, ui.accentText());
         icon.setGravity(Gravity.CENTER);
-        if (Glyph.has(glyph)) icon.setBackground(new InsetDrawable(new Glyph(glyph, ui.accent), ui.dp(9)));
+        if (Glyph.has(glyph)) icon.setBackground(new InsetDrawable(new Glyph(glyph, ui.accentText()), ui.dp(9)));
         icon.setRotation(rotation);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout touch = new FrameLayout(a); // the icon itself takes no touches, so a hold reaches the button around it
-        touch.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, oval(Colors.WHITE)));
+        touch.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), null, oval(Colors.WHITE)));
         touch.addView(icon, new FrameLayout.LayoutParams(ui.dp(40), ui.dp(40), Gravity.CENTER));
         touch.setContentDescription(description);
         touch.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
@@ -169,8 +169,8 @@ final class SettingsKit {
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
-        head.addView(text(title, 17, Colors.WHITE), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = text(String.valueOf(current), 15, ui.accent);
+        head.addView(text(title, 17, ui.pal().text), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = text(String.valueOf(current), 15, ui.accentText());
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
@@ -228,9 +228,9 @@ final class SettingsKit {
         return g;
     }
 
-    /** Small-caps section label in the accent colour. */
+    /** Small-caps section label in the accent colour, readable on the veil over any wallpaper. */
     void label(String en) {
-        TextView t = text(ui.tr(en).toUpperCase(T.locale(a)), 13, ui.accent);
+        TextView t = text(ui.tr(en).toUpperCase(T.locale(a)), 13, Colors.readableOn(ui.accent, ui.pal().scrimWorst));
         t.setLetterSpacing(0.12f);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(ui.dp(8), ui.dp(16), ui.dp(8), ui.dp(8));
@@ -246,7 +246,7 @@ final class SettingsKit {
     LinearLayout card() {
         LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(round(CARD, 24));
+        c.setBackground(round(ui.pal().card, 24));
         c.setClipToOutline(true);
         c.setPadding(0, ui.dp(6), 0, ui.dp(6));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -265,20 +265,20 @@ final class SettingsKit {
 
     /** A heading inside a card. */
     void sub(LinearLayout card, String s) {
-        TextView t = text(s, 15, Colors.WHITE);
+        TextView t = text(s, 15, ui.pal().text);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(6));
         card.addView(t);
     }
 
     LinearLayout row(LinearLayout card, String glyph, String title, String summary, Runnable click) {
-        return row(card, glyph, ui.accent, text(title, 17, Colors.WHITE), summary(summary), click);
+        return row(card, glyph, ui.accentText(), text(title, 17, ui.pal().text), summary(summary), click);
     }
 
     /** The line under a row's title, or null when there is nothing to say. */
     TextView summary(String s) {
         if (s == null || s.isEmpty()) return null;
-        TextView t = text(s, 14, SUB);
+        TextView t = text(s, 14, ui.pal().subText);
         t.setPadding(0, ui.dp(2), 0, 0);
         return t;
     }
@@ -308,7 +308,7 @@ final class SettingsKit {
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         r.setContentDescription(summary == null ? title.getText() : title.getText() + ". " + summary.getText());
         if (click != null) {
-            r.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, new ColorDrawable(Colors.WHITE)));
+            r.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
             r.setOnClickListener(v -> click.run());
         }
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
@@ -317,7 +317,7 @@ final class SettingsKit {
 
     /** A row that leads to another screen: the same, with a › at its end. */
     void link(LinearLayout card, String glyph, String title, String summary, Runnable click) {
-        row(card, glyph, title, summary, click).addView(text("›", 26, SUB));
+        row(card, glyph, title, summary, click).addView(text("›", 26, ui.pal().subText));
     }
 
     /** A row with a switch on the right; the whole row toggles. */
@@ -328,8 +328,8 @@ final class SettingsKit {
         sw.setFocusable(false);
         sw.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new ColorStateList(states, new int[]{ui.accent, 0xFFCFCBD8}));
-        sw.setTrackTintList(new ColorStateList(states, new int[]{Colors.alpha(ui.accent, 0x88), 0x55FFFFFF}));
+        sw.setThumbTintList(new ColorStateList(states, new int[]{ui.accent, ui.pal().thumb}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{Colors.alpha(ui.accent, 0x88), ui.pal().line}));
         LinearLayout r = row(card, null, title, summary, () -> {
             sw.setChecked(!sw.isChecked());
             p.edit().putBoolean(key, sw.isChecked()).apply();
@@ -353,13 +353,13 @@ final class SettingsKit {
     void radios(LinearLayout card, String[] names, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
         for (int i = 0; i < names.length; i++) {
             int k = i;
-            TextView name = text(names[i], 17, Colors.WHITE), sub = summary(subs == null ? null : subs[i]);
+            TextView name = text(names[i], 17, ui.pal().text), sub = summary(subs == null ? null : subs[i]);
             if (faces != null) {
                 name.setTypeface(faces[i]);
                 if (sub != null) sub.setTypeface(faces[i]);
             }
             LinearLayout r = row(card, null, 0, name, sub, () -> pick.accept(k));
-            TextView check = text("✓", 20, ui.accent);
+            TextView check = text("✓", 20, ui.accentText());
             check.setVisibility(i == sel ? View.VISIBLE : View.INVISIBLE);
             r.addView(check);
             selectable(r, i == sel);
@@ -387,12 +387,12 @@ final class SettingsKit {
             tile.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(8));
             tile.setMinimumWidth(ui.dp(84));
             tile.setMinimumHeight(ui.dp(48));
-            GradientDrawable g = round(i == sel ? Colors.alpha(ui.accent, 0x33) : 0x14FFFFFF, 18);
+            GradientDrawable g = round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
             if (i == sel) g.setStroke(ui.dp(2), ui.accent);
-            tile.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null));
+            tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
             View v = content == null ? null : content.apply(i);
             if (v != null) tile.addView(v);
-            TextView name = text((i == sel ? "✓ " : "") + names[i], 13, i == sel ? Colors.WHITE : SUB);
+            TextView name = text((i == sel ? "✓ " : "") + names[i], 13, i == sel ? ui.pal().text : ui.pal().subText);
             name.setGravity(Gravity.CENTER);
             // WRAP_CONTENT up to a cap, like any label: the tile grows to fit it, two rows at most (issue 088). addView(name) alone would
             // give a vertical LinearLayout's default MATCH_PARENT width, so the label was laid out at the tile's width, not its own.
@@ -431,7 +431,7 @@ final class SettingsKit {
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
     void perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
-        LinearLayout r = row(card, ok ? "✓" : "!", ok ? GOOD : BAD, text(title, 17, Colors.WHITE), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
+        LinearLayout r = row(card, ok ? "✓" : "!", ui.systemDark() ? (ok ? GOOD : BAD) : Colors.onLight(ok ? GOOD : BAD), text(title, 17, ui.pal().text), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
         if (!ok) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
             pl.setMarginStart(ui.dp(12));
@@ -442,7 +442,7 @@ final class SettingsKit {
     TextView pill(String s, Runnable click) {
         // Tonal button, like the rest of the cards: tinted fill and accent text, no loud solid block.
         // A small capsule: compact medium text, soft fill, no outline; still a 48dp touch target around it.
-        TextView b = text(s, 13, ui.accent);
+        TextView b = text(s, 13, ui.accentText());
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setLetterSpacing(0.04f);
         b.setIncludeFontPadding(false);

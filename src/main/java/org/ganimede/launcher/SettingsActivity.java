@@ -31,7 +31,6 @@ import java.util.Map;
  * page in this same activity (Back goes up one level). Built in code; every text goes through T (Italian in ItSettings).
  */
 public class SettingsActivity extends Activity implements Ui.Owner {
-    private static final int SCRIM = 0x99000000;
 
     private SettingsKit kit;
     private SettingsPerms perms;
@@ -68,22 +67,23 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         if (kept != null) pages.adopt(kept.job); // a file job the screen before this one started
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | (Ui.night(this) ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = topBar = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setBackgroundColor(SCRIM);
+        top.setBackgroundColor(kit.ui.pal().scrim);
         back = new TextView(this);
         back.setText("←");
         back.setTextSize(24);
-        back.setTextColor(Colors.WHITE);
+        back.setTextColor(kit.ui.pal().text);
         back.setGravity(Gravity.CENTER);
-        back.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, SettingsKit.oval(Colors.WHITE)));
+        back.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), null, SettingsKit.oval(Colors.WHITE)));
         back.setOnClickListener(v -> onBackPressed());
         top.addView(back, new LinearLayout.LayoutParams(kit.ui.dp(48), kit.ui.dp(48)));
-        title = kit.text("", 28, Colors.WHITE);
+        title = kit.text("", 28, kit.ui.pal().text);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setPadding(kit.ui.dp(8), 0, 0, 0);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
@@ -94,11 +94,11 @@ public class SettingsActivity extends Activity implements Ui.Owner {
 
         slot = new FrameLayout(this); // the preview sits here, over the bare wallpaper
         root.addView(slot, new LinearLayout.LayoutParams(-1, -2));
-        kit.pinned.setBackgroundColor(SCRIM); // stays in view under the preview while the page scrolls
+        kit.pinned.setBackgroundColor(kit.ui.pal().scrim); // stays in view under the preview while the page scrolls
         root.addView(kit.pinned, new LinearLayout.LayoutParams(-1, -2));
 
         sv = new ScrollView(this);
-        sv.setBackgroundColor(SCRIM);
+        sv.setBackgroundColor(kit.ui.pal().scrim);
         sv.setClipToPadding(false);
         kit.box.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kit.box);
@@ -107,8 +107,8 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         // Setup wizard: a fixed bar with Back and a big Next.
         wizBar = new LinearLayout(this);
         wizBar.setGravity(Gravity.CENTER_VERTICAL);
-        wizBar.setBackgroundColor(0xFA0E0B18);
-        wizPrev = kit.text("", 16, SettingsKit.SUB);
+        wizBar.setBackgroundColor(kit.ui.pal().sheet);
+        wizPrev = kit.text("", 16, kit.ui.pal().subText);
         wizPrev.setGravity(Gravity.CENTER);
         wizPrev.setMinWidth(kit.ui.dp(88));
         wizPrev.setMinHeight(kit.ui.dp(48));
@@ -263,10 +263,10 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         wizPrev.setVisibility(canBack ? View.VISIBLE : View.INVISIBLE); // keeps its place, not reachable by focus
         wizNext.setText(kit.ui.tr(page == Page.W_DONE ? "Start" : "Next"));
         wizNext.setTextColor(Colors.on(kit.ui.accent));
-        wizNext.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), kit.round(kit.ui.accent, 26), null));
+        wizNext.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.round(kit.ui.accent, 26), null));
         // The wizard is a full-screen flow of its own: no settings header, a deep scrim so text reads on any wallpaper.
         topBar.setVisibility(wiz ? View.GONE : View.VISIBLE);
-        sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xF00E0B18, 0xFA0E0B18}) : new ColorDrawable(SCRIM));
+        sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Colors.alpha(kit.ui.pal().sheet, 0xF0), kit.ui.pal().sheet}) : new ColorDrawable(kit.ui.pal().scrim));
         int side = kit.ui.dp(wiz ? 20 : 16), top = kit.ui.dp(!wiz ? 12 : page.preview ? 16 : 20);
         kit.box.setPadding(side, top, side, kit.ui.dp(24));
         padBottom();

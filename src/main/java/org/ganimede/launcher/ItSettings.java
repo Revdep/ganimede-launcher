@@ -76,7 +76,6 @@ final class ItSettings {
         it("Folders", "Cartelle");
         it("Background colour", "Colore dello sfondo");
         it("Automatic", "Automatico");
-        it("Follow system theme", "Segui il tema di sistema");
         it("Background opacity (%)", "Opacità dello sfondo (%)");
         it("Columns", "Colonne");
         it("Overlap", "Sovrapposto");
