@@ -8,7 +8,10 @@ import static androidx.test.espresso.action.ViewActions.swipeRight;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withParentIndex;
+import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -23,6 +26,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Process;
 import android.view.View;
 import android.view.ViewGroup;
@@ -179,6 +183,54 @@ public final class WidgetPanelFlow {
         checkWidgetsAreWhole(ids.size());
         assertEquals("widgets did not return to their original display pages", portraitPages, widgetPages());
         assertEquals("returning to the original configuration rewrote stack", stack, ganimede.prefs().getString("stack", null));
+    }
+
+    @Test
+    public void gearOpensLookWithoutColumnsAndColourAndOpacityRestyleThePanelAndAreSaved() throws Exception {
+        ganimede.seed().putString("fav", "").commit();
+        launchHome();
+        openFromEmptyHome();
+
+        onView(withId(R.id.widget_panel_settings)).perform(click());
+        onView(withId(R.id.widget_panel_look)).check((look, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("only the opacity slider: no columns", 1, descendantsWithId(look, R.id.settings_slider).size());
+        });
+        onView(tile(0)).check((first, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the first tile (Automatic) is not the chosen one", lastLabel(first).startsWith("\u2713"));
+        });
+        int before = pageBackground();
+
+        onView(tile(1)).perform(click());
+        int picked = ganimede.prefs().getInt("panel_bg", 0);
+        assertNotEquals("the colour was not saved", 0, picked >>> 24);
+        assertEquals("the panel did not take the colour", picked & 0xFFFFFF, pageBackground() & 0xFFFFFF);
+        assertNotEquals(before & 0xFFFFFF, pageBackground() & 0xFFFFFF);
+
+        onView(allOf(withId(R.id.settings_slider), isDescendantOfA(withId(R.id.widget_panel_look))))
+                .perform(new GeneralSwipeAction(Swipe.FAST, GeneralLocation.CENTER_RIGHT, GeneralLocation.CENTER_LEFT, Press.FINGER));
+        int alpha = ganimede.prefs().getInt("panel_alpha", -1);
+        assertTrue("the opacity was not saved lower: " + alpha, alpha >= 0 && alpha < 90);
+        assertEquals("the panel did not take the opacity", Math.round(alpha * 2.55f), pageBackground() >>> 24);
+    }
+
+    private static org.hamcrest.Matcher<View> tile(int index) {
+        return allOf(withId(R.id.settings_tile), withParentIndex(index), isDescendantOfA(withId(R.id.widget_panel_look)));
+    }
+
+    private static String lastLabel(View tile) {
+        ViewGroup group = (ViewGroup) tile;
+        return ((TextView) group.getChildAt(group.getChildCount() - 1)).getText().toString();
+    }
+
+    private static int pageBackground() {
+        int[] color = new int[1];
+        onView(withId(R.id.widget_panel_carousel)).check((carousel, missing) -> {
+            if (missing != null) throw missing;
+            color[0] = ((GradientDrawable) pages(carousel).get(0).getBackground()).getColor().getDefaultColor();
+        });
+        return color[0];
     }
 
     private void notificationRowDoesNotOpenPanel(boolean leftHanded) throws Exception {
