@@ -1,5 +1,10 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
+import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
+import static org.hamcrest.Matchers.is;
+
 import android.view.View;
 import android.view.ViewTreeObserver;
 
@@ -32,7 +37,7 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
         try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource(name, view, condition)) {
             IdlingRegistry.getInstance().register(idle);
             try {
-                androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.isRoot())
+                if (!idle.isIdleNow()) onView(isRoot()).inRoot(withDecorView(is(view.getRootView())))
                         .check((root, missing) -> { if (missing != null) throw missing; });
             } finally {
                 IdlingRegistry.getInstance().unregister(idle);

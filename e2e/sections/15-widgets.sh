@@ -8,7 +8,7 @@ seed
 A shell appwidget grantbind --package $PK
 before=$(hostviews)
 [ "$before" = 0 ] && ok "the Home has no widget strip" || ko "the Home already contains $before widget host views"
-A shell input swipe $((W - 120)) 1900 180 1900 300
+A shell input swipe $((W / 2)) 1900 180 1900 300
 expect "Widget"
 read -r addx addy <<<"$(cx "desc:Aggiungi widget")"
 ints "$addx" "$addy" && A shell input tap "$addx" "$addy" || ko "the panel has no Aggiungi widget button"

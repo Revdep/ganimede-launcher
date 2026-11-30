@@ -31,6 +31,11 @@ import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.action.GeneralLocation;
+import androidx.test.espresso.action.GeneralSwipeAction;
+import androidx.test.espresso.action.Press;
+import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -53,6 +58,9 @@ import java.util.Map;
 public final class WidgetPanelFlow {
     private static final String FIXTURE = "org.ganimede.fixture";
     private static final String LISTENER = GanimedeRule.PKG + "/" + GanimedeRule.PKG + ".NotifService";
+    // Espresso's swipeLeft starts at 90%, inside the alphabet column this flow must deliberately avoid.
+    private static final ViewAction SWIPE_LEFT_FROM_EMPTY_HOME = new GeneralSwipeAction(
+            Swipe.FAST, GeneralLocation.CENTER, GeneralLocation.CENTER_LEFT, Press.FINGER);
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -189,7 +197,7 @@ public final class WidgetPanelFlow {
     }
 
     private View openFromEmptyHome() {
-        onView(withId(R.id.home_screen)).perform(swipeLeft());
+        onView(withId(R.id.home_screen)).perform(SWIPE_LEFT_FROM_EMPTY_HOME);
         return awaitPanel();
     }
 

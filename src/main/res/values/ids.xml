@@ -6,9 +6,6 @@
     <item type="id" name="action_open_date" />
     <item type="id" name="action_move_earlier" />
     <item type="id" name="action_move_later" />
-    <item type="id" name="motion_test_panel" />
-    <item type="id" name="motion_test_header" />
-    <item type="id" name="motion_test_content" />
     <item type="id" name="home_screen" />
     <item type="id" name="home_alphabet" />
     <item type="id" name="home_notice_row" />

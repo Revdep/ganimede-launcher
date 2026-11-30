@@ -41,6 +41,9 @@ import org.junit.runner.RunWith;
 @SdkSuppress(minSdkVersion = 30) // WindowInsets.Type
 public final class MotionSideFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
+    private final int panelId = View.generateViewId();
+    private final int headerId = View.generateViewId();
+    private final int contentId = View.generateViewId();
 
     @Test
     public void sidePanelGeometryAndWaysToClose() throws Exception {
@@ -57,14 +60,14 @@ public final class MotionSideFlow {
             awaitDetached(outside.panel);
 
             Shown pull = open();
-            onView(withId(R.id.motion_test_content)).perform(swipeDown());
-            onView(withId(R.id.motion_test_panel)).check((view, missing) -> {
+            onView(withId(contentId)).perform(swipeDown());
+            onView(withId(panelId)).check((view, missing) -> {
                 if (missing != null) throw missing;
                 assertTrue("the side panel content is not displayed", isDisplayed().matches(view));
                 assertFalse("a swipe outside the header started closing the side panel", pull.motion.closing());
             });
 
-            onView(withId(R.id.motion_test_header)).perform(swipeDown());
+            onView(withId(headerId)).perform(swipeDown());
             awaitDetached(pull.panel);
         }
     }
@@ -76,17 +79,17 @@ public final class MotionSideFlow {
                     .iterator().next();
             Ui ui = new Ui(activity, ganimede.prefs());
             LinearLayout panel = new LinearLayout(activity);
-            panel.setId(R.id.motion_test_panel);
+            panel.setId(panelId);
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setBackgroundColor(Color.rgb(32, 26, 51));
             panel.setLayoutParams(new FrameLayout.LayoutParams(activity.getWindow().getDecorView().getWidth() / 3, -1));
 
             TextView header = new TextView(activity);
-            header.setId(R.id.motion_test_header);
+            header.setId(headerId);
             header.setGravity(Gravity.CENTER);
             panel.addView(header, new LinearLayout.LayoutParams(-1, ui.dp(96)));
             FrameLayout content = new FrameLayout(activity);
-            content.setId(R.id.motion_test_content);
+            content.setId(contentId);
             panel.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
 
             int[] first = {-1, -1, -1, -1};
@@ -102,12 +105,12 @@ public final class MotionSideFlow {
             result[0] = new Shown(motion, panel, first);
         });
         await(result[0].panel, "Motion.side opening", MotionSideFlow::atRightEdge);
-        onView(withId(R.id.motion_test_panel)).check(matches(isDisplayed()));
+        onView(withId(panelId)).check(matches(isDisplayed()));
         return result[0];
     }
 
-    private static void assertGeometry(Shown shown) {
-        onView(withId(R.id.motion_test_panel)).check((view, missing) -> {
+    private void assertGeometry(Shown shown) {
+        onView(withId(panelId)).check((view, missing) -> {
             if (missing != null) throw missing;
             Rect panel = bounds(view);
             View root = view.getRootView();
@@ -128,9 +131,9 @@ public final class MotionSideFlow {
                 && bounds.right == panel.getRootView().getWidth();
     }
 
-    private static void awaitDetached(View panel) {
+    private void awaitDetached(View panel) {
         await(panel, "Motion.side closing", view -> !view.isAttachedToWindow());
-        onView(withId(R.id.motion_test_panel)).check(doesNotExist());
+        onView(withId(panelId)).check(doesNotExist());
     }
 
     private static void await(View view, String name, java.util.function.Predicate<View> condition) {
