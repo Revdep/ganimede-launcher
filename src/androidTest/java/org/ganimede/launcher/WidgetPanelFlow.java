@@ -190,6 +190,7 @@ public final class WidgetPanelFlow {
         ganimede.seed().putString("fav", "").commit();
         launchHome();
         openFromEmptyHome();
+        View carousel = capture(R.id.widget_panel_carousel); // the pop-up is its own window: Espresso's default root moves to it
 
         onView(withId(R.id.widget_panel_settings)).perform(click());
         onView(withId(R.id.widget_panel_look)).check((look, missing) -> {
@@ -200,19 +201,19 @@ public final class WidgetPanelFlow {
             if (missing != null) throw missing;
             assertTrue("the first tile (Automatic) is not the chosen one", lastLabel(first).startsWith("\u2713"));
         });
-        int before = pageBackground();
+        int before = pageBackground(carousel);
 
         onView(tile(1)).perform(click());
         int picked = ganimede.prefs().getInt("panel_bg", 0);
         assertNotEquals("the colour was not saved", 0, picked >>> 24);
-        assertEquals("the panel did not take the colour", picked & 0xFFFFFF, pageBackground() & 0xFFFFFF);
-        assertNotEquals(before & 0xFFFFFF, pageBackground() & 0xFFFFFF);
+        assertEquals("the panel did not take the colour", picked & 0xFFFFFF, pageBackground(carousel) & 0xFFFFFF);
+        assertNotEquals(before & 0xFFFFFF, pageBackground(carousel) & 0xFFFFFF);
 
         onView(allOf(withId(R.id.settings_slider), isDescendantOfA(withId(R.id.widget_panel_look))))
                 .perform(new GeneralSwipeAction(Swipe.FAST, GeneralLocation.CENTER_RIGHT, GeneralLocation.CENTER_LEFT, Press.FINGER));
         int alpha = ganimede.prefs().getInt("panel_alpha", -1);
         assertTrue("the opacity was not saved lower: " + alpha, alpha >= 0 && alpha < 90);
-        assertEquals("the panel did not take the opacity", Math.round(alpha * 2.55f), pageBackground() >>> 24);
+        assertEquals("the panel did not take the opacity", Math.round(alpha * 2.55f), pageBackground(carousel) >>> 24);
     }
 
     private static org.hamcrest.Matcher<View> tile(int index) {
@@ -224,12 +225,10 @@ public final class WidgetPanelFlow {
         return ((TextView) group.getChildAt(group.getChildCount() - 1)).getText().toString();
     }
 
-    private static int pageBackground() {
+    private static int pageBackground(View carousel) {
         int[] color = new int[1];
-        onView(withId(R.id.widget_panel_carousel)).check((carousel, missing) -> {
-            if (missing != null) throw missing;
-            color[0] = ((GradientDrawable) pages(carousel).get(0).getBackground()).getColor().getDefaultColor();
-        });
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                color[0] = ((GradientDrawable) pages(carousel).get(0).getBackground()).getColor().getDefaultColor());
         return color[0];
     }
 
