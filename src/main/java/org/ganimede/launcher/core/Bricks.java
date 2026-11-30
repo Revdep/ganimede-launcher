@@ -2,8 +2,8 @@ package org.ganimede.launcher.core;
 
 /** The parts of the home screen that Settings moves and sizes: their limits, and the arithmetic of the arrows. */
 public final class Bricks {
-    /** What x counts from: a free shift, or a distance from the screen's start or end edge (mirrored in left-hand use). */
-    public static final int FREE = 0, START = 1, END = 2;
+    /** What x counts from: a distance from the screen's start or end edge (mirrored in left-hand use). */
+    public static final int START = 1, END = 2;
     /** The pill (and selection) that stands for the whole screen rather than one brick. */
     public static final String SCREEN = "screen";
     /** dp per arrow press. */
@@ -35,7 +35,6 @@ public final class Bricks {
         return new Spec[]{
                 new Spec("clock", "Clock", "clock_offset", START, "list_clock_y", 600, "list_clock_size", 40, 160, 100, 5, "%", -1),
                 new Spec("line", "Date and weather", "line_offset", START, "list_line_y", 600, null, 0, 0, 0, 0, null, 0),
-                new Spec("widget", "Widgets", "list_widget_x", FREE, "list_widget_y", 600, "list_widget_h", 0, 480, 0, 4, " dp", -1),
                 new Spec("apps", "Apps", "apps_offset", START, "list_apps_y", 600, "icon_size", ICON_MIN, ICON_MAX, IconLook.DEFAULT_SIZE, STEP, " dp", -1),
                 new Spec("alpha", "Alphabet", "alpha_offset", END, "alpha_y", 160, "alpha_size", 12, 24, 16, 1, " sp", 1)};
     }
@@ -53,7 +52,7 @@ public final class Bricks {
     /** How far one unit of x moves the brick to the right on screen: 1 or -1. */
     public static int right(Spec s, boolean leftHanded) {
         int d = s.edge() == END ? -1 : 1;
-        return s.edge() != FREE && leftHanded ? -d : d;
+        return leftHanded ? -d : d;
     }
 
     /** The x that counts: an old apps_offset inside the gesture strip is read as the strip's width. */
@@ -91,9 +90,6 @@ public final class Bricks {
     /** The alphabet stays centred on the screen's height: a pull on its knob grows it both ways. */
     public static boolean centred(Spec s) { return s.id().equals("alpha"); }
 
-    /** The widget area's size is a height in dp; the other sizes scale the whole brick. */
-    public static boolean sizedInDp(Spec s) { return "list_widget_h".equals(s.ksize()); }
-
     /**
      * A drag of the brick in the preview, all in dp. x0, y0: its settings when the drag began; right: {@link #right};
      * lead: the edge that moves (left, or right for a stretching brick in mirrored use), width its width, top and height
@@ -115,7 +111,7 @@ public final class Bricks {
     public static int size(Spec s, int size0, float h, float pull) {
         if (centred(s)) pull *= 2;
         h = Math.max(1, h);
-        int v = sizedInDp(s) ? Math.max(60, Math.round(h + pull)) : Math.round(Math.max(1, size0) * (h + pull) / h);
+        int v = Math.round(Math.max(1, size0) * (h + pull) / h);
         return clampSize(s, Snap.grid(v, s.sstep()));
     }
 

@@ -58,6 +58,13 @@ public final class Gestures {
         return Math.min(x, width - x) <= reach;
     }
 
+    /** A left fling on otherwise unused Home space opens the widget panel. */
+    public static boolean opensWidgetPanel(float vx, float vy, boolean listMode,
+                                           boolean alphabetColumn, boolean notificationRow) {
+        return vx < 0 && Math.abs(vx) > Math.abs(vy) * 1.5f
+                && !listMode && !alphabetColumn && !notificationRow;
+    }
+
     /** Whether x is in the zone opposite the alphabet. */
     public static boolean inOppositeEdgeGap(float x, float width, float density, boolean alphabetOnLeft) {
         float zone = ALPHABET_ZONE_DP * density;

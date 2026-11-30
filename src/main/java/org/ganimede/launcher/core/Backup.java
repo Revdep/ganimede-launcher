@@ -30,7 +30,7 @@ public final class Backup {
         }
         RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         String[] t = {
-            "fav", "s", "widget_below", "b", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
+            "fav", "s", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
             "clock_style", "s", "clock24", "b", "font", "s", "text_color", "s", "accent", "i", "icon_shape", "s", "themed_shape", "s",
             FolderLook.BACKGROUND_KEY, "i", FolderLook.ALPHA_KEY, "i", FolderLook.COLUMNS_KEY, "i", FolderLook.ICON_KEY, "i",
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
@@ -45,8 +45,7 @@ public final class Backup {
             "quick_lock", "b", "haptics", "b", "notif_preview", "b", "summary", "b", "summary_skip_chats", "b", "summary_silent", "b",
             "summary_apps", "set", "breaker_min", "i", "breaker_apps", "set", "lang", "s", "onboarded", "b",
             "alpha_y", "i", "last_moved", "s", "list_apps_h", "i",
-            "list_clock_y", "i", "list_line_y", "i", "list_widget_x", "i",
-            "list_widget_y", "i", "list_apps_y", "i", "list_clock_size", "i", "list_widget_h", "i", "fav_gap", "i"};
+            "list_clock_y", "i", "list_line_y", "i", "list_apps_y", "i", "list_clock_size", "i", "fav_gap", "i"};
         for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
     }
 

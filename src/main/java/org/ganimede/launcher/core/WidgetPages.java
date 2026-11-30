@@ -66,6 +66,31 @@ public final class WidgetPages {
         return out;
     }
 
+    /**
+     * Adds a natural-height widget to the requested saved page when it fits. Otherwise a saved page containing only
+     * that widget is inserted immediately afterwards. A page no longer present becomes the new last page.
+     */
+    public static List<List<Widget>> add(List<List<Widget>> pages, int page, String id,
+                                         Map<String, Integer> naturalHeights, int capacity) {
+        List<List<Widget>> out = copy(pages);
+        if (page < 0 || id == null || id.trim().isEmpty()) return out;
+        Widget widget = new Widget(id.trim(), 0);
+        if (out.isEmpty() || page >= out.size()) {
+            out.add(new ArrayList<>(List.of(widget)));
+            return out;
+        }
+        long used = 0;
+        for (Widget present : out.get(page)) {
+            Integer natural = naturalHeights == null ? null : naturalHeights.get(present.id);
+            used += present.height > 0 ? present.height : Math.max(0, natural == null ? 0 : natural);
+        }
+        Integer natural = naturalHeights == null ? null : naturalHeights.get(widget.id);
+        int height = Math.max(0, natural == null ? 0 : natural);
+        if (capacity > 0 && used + height <= capacity) out.get(page).add(widget);
+        else out.add(page + 1, new ArrayList<>(List.of(widget)));
+        return out;
+    }
+
     /** Removes a widget and any page left empty by the removal. */
     public static List<List<Widget>> remove(List<List<Widget>> pages, String id) {
         List<List<Widget>> out = copy(pages);
