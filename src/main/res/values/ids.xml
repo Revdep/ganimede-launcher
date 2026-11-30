@@ -6,4 +6,24 @@
     <item type="id" name="action_open_date" />
     <item type="id" name="action_move_earlier" />
     <item type="id" name="action_move_later" />
+    <item type="id" name="motion_test_panel" />
+    <item type="id" name="motion_test_header" />
+    <item type="id" name="motion_test_content" />
+    <item type="id" name="home_screen" />
+    <item type="id" name="home_alphabet" />
+    <item type="id" name="home_notice_row" />
+    <item type="id" name="ganimede_button" />
+    <item type="id" name="widget_panel" />
+    <item type="id" name="widget_panel_carousel" />
+    <item type="id" name="widget_panel_dismiss_page" />
+    <item type="id" name="widget_panel_page" />
+    <item type="id" name="widget_panel_header" />
+    <item type="id" name="widget_panel_title" />
+    <item type="id" name="widget_panel_content" />
+    <item type="id" name="widget_panel_bar" />
+    <item type="id" name="widget_panel_dots" />
+    <item type="id" name="widget_panel_dot" />
+    <item type="id" name="widget_panel_add" />
+    <item type="id" name="widget_panel_settings" />
+    <item type="id" name="widget_panel_widget" />
 </resources>
