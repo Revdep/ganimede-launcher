@@ -241,7 +241,7 @@ public class MainActivity extends Activity implements Actions.Home {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); }
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); ui.touchOnSwipeRow = false; }
         if (dispatchOppositeAlphabetEdge(e)) return true;
         screen.gestures.onTouchEvent(e);
         return super.dispatchTouchEvent(e);

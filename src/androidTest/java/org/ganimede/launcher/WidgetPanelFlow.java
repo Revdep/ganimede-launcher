@@ -7,6 +7,7 @@ import static androidx.test.espresso.action.ViewActions.swipeLeft;
 import static androidx.test.espresso.action.ViewActions.swipeRight;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -45,6 +46,7 @@ import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
+import org.ganimede.launcher.core.Gestures;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -106,7 +108,7 @@ public final class WidgetPanelFlow {
         ganimede.seed().putString("fav", "").commit();
         launchHome();
 
-        onView(withId(R.id.home_alphabet)).perform(swipeLeft());
+        onView(withId(R.id.home_alphabet)).perform(swipeLeftInAlphabetColumn());
         onView(withId(R.id.widget_panel)).check(doesNotExist());
     }
 
@@ -157,7 +159,7 @@ public final class WidgetPanelFlow {
     public void rotationAndLargerFontSpillWholeWidgetsWithoutChangingTheSavedStack() throws Exception {
         List<Integer> ids = realStopwatchWidgets(8);
         String stack = saved(ids);
-        ganimede.seed().putString("fav", "").putString("stack", stack).commit();
+        ganimede.seed().putString("fav", "").putString("stack", stack).putBoolean("rotate", true).commit(); // the Home stays portrait unless the user allows rotation
         launchHome();
 
         View panel = openFromEmptyHome();
@@ -243,8 +245,29 @@ public final class WidgetPanelFlow {
         View home = capture(R.id.home_screen);
         ViewConditionIdlingResource.await("fixture notification row", home,
                 view -> view.findViewById(R.id.home_notice_row) != null);
-        onView(withId(R.id.home_notice_row)).perform(swipeLeft());
+        onView(withId(R.id.home_notice_row)).perform(swipeLeftOnTheRowText());
         onView(withId(R.id.widget_panel)).check(doesNotExist());
+    }
+
+    /** The alphabet view spans the screen; its letters sit in the zone the app computes from Gestures.ALPHABET_ZONE_DP (right-handed here). */
+    private static ViewAction swipeLeftInAlphabetColumn() {
+        float zone = Gestures.ALPHABET_ZONE_DP;
+        return new GeneralSwipeAction(Swipe.FAST,
+                view -> { int[] at = new int[2]; view.getLocationOnScreen(at);
+                    return new float[]{at[0] + view.getWidth() - zone / 2 * view.getResources().getDisplayMetrics().density, at[1] + view.getHeight() / 2f}; },
+                view -> { int[] at = new int[2]; view.getLocationOnScreen(at);
+                    return new float[]{at[0] + view.getWidth() / 2f, at[1] + view.getHeight() / 2f}; },
+                Press.FINGER);
+    }
+
+    /** Along the upper part of the row, above its voice/reply controls, which take their own touches. */
+    private static ViewAction swipeLeftOnTheRowText() {
+        return new GeneralSwipeAction(Swipe.FAST,
+                view -> { int[] at = new int[2]; view.getLocationOnScreen(at);
+                    return new float[]{at[0] + view.getWidth() * 0.9f, at[1] + view.getHeight() * 0.2f}; },
+                view -> { int[] at = new int[2]; view.getLocationOnScreen(at);
+                    return new float[]{at[0] + view.getWidth() * 0.1f, at[1] + view.getHeight() * 0.2f}; },
+                Press.FINGER);
     }
 
     private View openFromEmptyHome() {
@@ -258,7 +281,12 @@ public final class WidgetPanelFlow {
     }
 
     private static View awaitPanel() {
-        View panel = capture(R.id.widget_panel);
+        View[] shown = new View[1];
+        onView(withId(R.id.widget_panel)).inRoot(isDialog()).check((view, missing) -> { // Espresso waits for the dialog's window to exist
+            if (missing != null) throw missing;
+            shown[0] = view;
+        });
+        View panel = shown[0];
         ViewConditionIdlingResource.await("widget panel opening", panel, WidgetPanelFlow::atRightEdge);
         onView(withId(R.id.widget_panel)).check(matches(isDisplayed()));
         return panel;

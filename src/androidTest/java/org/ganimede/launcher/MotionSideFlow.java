@@ -26,6 +26,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.action.Swipe;
+import androidx.test.espresso.action.Press;
+import androidx.test.espresso.action.GeneralSwipeAction;
+import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -67,9 +72,18 @@ public final class MotionSideFlow {
                 assertFalse("a swipe outside the header started closing the side panel", pull.motion.closing());
             });
 
-            onView(withId(headerId)).perform(swipeDown());
+            onView(withId(headerId)).perform(dragDownFromHeader());
             awaitDetached(pull.panel);
         }
+    }
+
+    /** A drag that starts in the header and goes on down the screen: past a quarter of the panel the pull closes it, whatever the speed. */
+    private static ViewAction dragDownFromHeader() {
+        return new GeneralSwipeAction(Swipe.FAST, GeneralLocation.CENTER, view -> {
+            int[] at = new int[2];
+            view.getLocationOnScreen(at);
+            return new float[]{at[0] + view.getWidth() / 2f, view.getRootView().getHeight() * 0.7f};
+        }, Press.FINGER);
     }
 
     private Shown open() {
@@ -105,7 +119,7 @@ public final class MotionSideFlow {
             result[0] = new Shown(motion, panel, first);
         });
         await(result[0].panel, "Motion.side opening", MotionSideFlow::atRightEdge);
-        onView(withId(panelId)).check(matches(isDisplayed()));
+        onView(withId(panelId)).inRoot(isDialog()).check(matches(isDisplayed())); // Espresso waits for the dialog window to exist
         return result[0];
     }
 

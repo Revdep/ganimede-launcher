@@ -130,6 +130,7 @@ final class Notices {
             if (mirrored) dx = -dx;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    ui.touchOnSwipeRow = true;
                     down[0] = e.getRawX();
                     down[1] = e.getRawY();
                     fired[0] = false;
