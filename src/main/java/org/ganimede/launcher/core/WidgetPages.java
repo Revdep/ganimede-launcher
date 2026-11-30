@@ -6,6 +6,8 @@ import java.util.Map;
 
 /** The widget pages stored in {@code stack}; height 0 means the provider's natural height. */
 public final class WidgetPages {
+    public static final int HANDLE_STEP_DP = 4;
+
     public static final class Widget {
         public final String id;
         public final int height;
@@ -115,6 +117,20 @@ public final class WidgetPages {
             }
         }
         return out;
+    }
+
+    /** Gives a widget the height chosen with its handle; 0 returns it to its natural height. */
+    public static List<List<Widget>> resize(List<List<Widget>> pages, String id, int height) {
+        List<List<Widget>> out = copy(pages);
+        for (List<Widget> page : out) for (int at = 0; at < page.size(); at++) if (page.get(at).id.equals(id))
+            page.set(at, new Widget(id, Math.max(0, height)));
+        return out;
+    }
+
+    /** The handle's height: the finger's {@code requested} dp on a 4 dp step, one step at least, and no lower than the page bottom. */
+    public static int handleHeight(int requested, int others, int capacity) {
+        int bottom = Math.max(HANDLE_STEP_DP, capacity - others);
+        return Math.min(bottom, Math.max(HANDLE_STEP_DP, Snap.grid(requested, HANDLE_STEP_DP)));
     }
 
     /**
