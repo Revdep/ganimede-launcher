@@ -9,16 +9,15 @@ import android.util.Log;
 
 /** Receives Breezy Weather's shared weather (enable "Ganimede" in Breezy's Gadgetbridge data sharing). */
 public class BreezyReceiver extends BroadcastReceiver {
+    private static final String ACTION = "nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER";
     private static final Object IMPORT_LOCK = new Object();
     private static Import next;
     private static boolean importing;
 
     private static final class Import {
-        final Context context;
         final String json;
         final PendingResult pending;
-        Import(Context context, String json, PendingResult pending) {
-            this.context = context;
+        Import(String json, PendingResult pending) {
             this.json = json;
             this.pending = pending;
         }
@@ -26,7 +25,9 @@ public class BreezyReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context c, Intent i) {
-        // Trade-off: this display-only broadcast is spoofable when Android does not report its sender.
+        if (!ACTION.equals(i.getAction())) return;
+        // Trade-off: the sender is checked only when Android reports it (API 34+ and a known sender); otherwise this
+        // display-only broadcast can be spoofed, and only the action and size are checked.
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             String from = getSentFromPackage();
             if (from != null && !Wx.isBreezy(from)) return;
@@ -41,16 +42,17 @@ public class BreezyReceiver extends BroadcastReceiver {
         Import dropped;
         synchronized (IMPORT_LOCK) {
             dropped = next;
-            next = new Import(c.getApplicationContext(), json, goAsync());
+            next = new Import(json, goAsync());
             if (!importing) {
                 importing = true;
-                new Thread(BreezyReceiver::importWeather, "weather-import").start();
+                Context app = c.getApplicationContext();
+                new Thread(() -> importWeather(app), "weather-import").start();
             }
         }
         if (dropped != null) dropped.pending.finish(); // only the newest queued reading matters
     }
 
-    private static void importWeather() {
+    private static void importWeather(Context context) {
         while (true) {
             Import work;
             synchronized (IMPORT_LOCK) {
@@ -59,7 +61,7 @@ public class BreezyReceiver extends BroadcastReceiver {
                 if (work == null) { importing = false; return; }
             }
             try {
-                WeatherStore.saveBreezy(work.context, work.json);
+                WeatherStore.saveBreezy(context, work.json);
             } catch (Exception | StackOverflowError e) { // deeply nested JSON overflows the parser's stack
                 Log.w("Ganimede", "Ignoring unreadable weather: " + e.getClass().getSimpleName()); // never log the payload
             } finally {

@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.HomeColumn;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
@@ -68,6 +69,7 @@ final class HomeLook {
             if (ui.light()) t.setShadowLayer(ui.dp(5), 0, ui.dp(1), 0x66000000); else t.setShadowLayer(0, 0, 0, 0);
         }
         list.search.setTextColor(fg);
+        list.search.setTypeface(ui.face);
         list.search.setHint(ui.tr("Search apps, contacts, shortcuts…")); // follows a language change at once
         list.search.setHintTextColor(Colors.alpha(fg, 0xAA));
         screen.alpha.accent = ui.accent;
@@ -76,14 +78,15 @@ final class HomeLook {
         screen.alpha.setVisibility(View.VISIBLE);
         screen.alpha.showLetters = listMode.getAsBoolean() || prefs.getBoolean("alpha_home", true);
         int tint = prefs.getInt("alpha_tint", 0);
+        screen.alpha.setFace(Typeface.create(ui.face, Typeface.BOLD));
         screen.alpha.color = tint == 0 ? fg : tint;
         screen.alpha.sizeSp = prefs.getInt("alpha_size", 16);
         screen.alpha.offsetDp = prefs.getInt("alpha_offset", 0);
         screen.alpha.requestLayout();
         screen.alpha.invalidate();
-        // Left-hand use: the whole screen mirrored (alphabet on the left, everything aligned right).
-        screen.root.setLayoutDirection(prefs.getBoolean("left_handed", false) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         boolean cl = layout.classic();
+        // Left-hand use (List only): the whole screen mirrored (alphabet on the left, everything aligned right).
+        screen.root.setLayoutDirection(Ui.handDirection(prefs, cl));
         View[] clockViews = {screen.clock};
         View[] lineViews = lineViews();
         widgets.applyHeight(prefs.getInt("list_widget_h", 0));
@@ -116,10 +119,10 @@ final class HomeLook {
             // List: the clock, text line and app column keep their own distance from the edge (never under the
             // alphabet: the column stops before it), and the whole home can be lifted from the bottom.
             screen.home.setGravity(Gravity.BOTTOM);
-            int edge = Gestures.alphabetEndPaddingDp(prefs.getInt("alpha_offset", 0));
-            screen.home.setPaddingRelative(0, 0, ui.dp(edge), ui.dp(prefs.getInt("home_bottom", 64)));
-            int clockX = prefs.getInt("clock_offset", 40), lineX = prefs.getInt("line_offset", 40);
-            int appsX = Gestures.effectiveAppsOffsetDp(prefs.getInt("apps_offset", 40));
+            int[] col = HomeColumn.list(prefs.getInt("alpha_offset", 0), prefs.getInt("home_bottom", 64),
+                    prefs.getInt("clock_offset", 40), prefs.getInt("line_offset", 40), prefs.getInt("apps_offset", 40));
+            screen.home.setPaddingRelative(0, 0, ui.dp(col[0]), ui.dp(col[1]));
+            int clockX = col[2], lineX = col[3], appsX = col[4];
             for (View v : clockViews) { setStartMargin(v, ui.dp(clockX)); v.setTranslationX(0); }
             for (View v : lineViews) { setStartMargin(v, ui.dp(lineX)); v.setTranslationX(0); }
             ((View) screen.date.getParent()).setVisibility(View.VISIBLE);

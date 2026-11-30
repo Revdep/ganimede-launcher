@@ -1,6 +1,6 @@
 # Ganimede Launcher
 
-**Versione 0.0.10 · beta**
+**Versione 0.0.11 · beta**
 
 Un launcher Android libero, senza Google e completamente offline. Ha due modi di mostrare la Home, che condividono
 tutto il resto: **Lista** (orologio, preferiti in colonna, alfabeto a onda sul bordo) e **Classica** (griglia a pagine,
@@ -49,6 +49,24 @@ Serve l'SDK Android (compileSdk 35) e Java 17:
 
 I test del nucleo (`coreTest`) girano prima di ogni build. Gli APK finiscono nella cartella principale; senza
 `keystore.properties` la release è firmata con la chiave di debug.
+
+## Icone integrate
+
+`src/main/assets/icons.bin` contiene le icone di [Arcticons](https://github.com/Arcticons-Team/Arcticons)
+(Donnnno e collaboratori, licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), vedi
+[LICENSE-ARCTICONS](LICENSE-ARCTICONS)), convertite da
+`tools/icons/pack.py` dal commit `da2fa5694ccfea800a9b88f556131a20908e95c1`. Per rigenerarle, da un clone di
+Arcticons a quel commit:
+
+```
+python3 -I tools/icons/pack.py <Arcticons> src/main/assets/icons.bin <android-app-categories>
+python3 -I tools/icons/test_pack.py
+```
+
+Lo stesso file contiene le categorie delle app (un glifo per le app senza icona Arcticons): la tabella curata
+`tools/icons/categories/curated.tsv` e il file di
+[heysupratim/android-app-categories](https://github.com/heysupratim/android-app-categories) al commit
+`05ba4fb166ae3e5dd66ee50645ac8a6186259216` (pubblico dominio, [Unlicense](https://unlicense.org/); dati del 2017).
 
 ## Licenza
 

@@ -14,6 +14,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -35,13 +36,16 @@ import java.util.function.Consumer;
 
 /** The settings home, and the pages that only list switches and choices: weather, search, wellbeing, backup and the like. */
 final class SettingsPages {
-    private static final int REQ_SAVE = 21, REQ_LOAD = 22;
+    private static final int REQ_SAVE = 21, REQ_LOAD = 22, REQ_ICON = 25;
     private final SettingsKit kit;
     private final SettingsPerms perms;
     private final Runnable restart;
     private final Runnable restored; // what a successful restore does on the page showing now
     private final SettingsBackup backup;
-    private FileJob job; // the backup or restore this page shows the end of, while it runs
+    private Uri confirming; // the file the open "Restore backup?" asks about
+    private FileJob job; // the backup, restore or icon import this page shows the end of, while it runs
+    private int formIndex; // the open shortcut form: the shortcut it edits (-1: a new one) and its fields, else formName null
+    private EditText formName, formLink;
 
     /** restart: runs the setup wizard again, from its first step. */
     SettingsPages(SettingsKit kit, SettingsPerms perms, Runnable restart, Runnable restored) {
@@ -149,7 +153,12 @@ final class SettingsPages {
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_LOAD));
     }
 
-    /** The file chosen for a backup (REQ_SAVE) or a restore (REQ_LOAD). */
+    /** The Ganimede button's own icon: an image the person picks, imported like a backup, one file job at a time. */
+    void pickButtonIcon() {
+        pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_ICON);
+    }
+
+    /** The file chosen for a backup (REQ_SAVE), a restore (REQ_LOAD) or the button's icon (REQ_ICON). */
     void fileResult(int req, int res, Intent data) {
         if (res != Activity.RESULT_OK || data == null || data.getData() == null) return;
         Uri u = data.getData();
@@ -157,19 +166,46 @@ final class SettingsPages {
         if (req == REQ_SAVE) {
             fileJob(() -> { b.save(u); return null; }, "Backup created", "Could not write the backup", null);
         } else if (req == REQ_LOAD) {
-            Ui.dialog(kit.activity())
-                    .setTitle(kit.ui.tr("Restore backup?"))
-                    .setMessage(kit.ui.tr("This replaces your current setup and can't be undone."))
-                    .setPositiveButton(kit.ui.tr("Restore"), (d, w) -> fileJob(() -> { b.restore(u); return null; },
-                            "Backup restored", "That file isn't a Ganimede backup", p -> p.restored.run()))
-                    .setNegativeButton(kit.ui.tr("Cancel"), null).show();
+            confirmRestore(u);
+        } else if (req == REQ_ICON) {
+            buttonIcon(u);
         }
     }
 
-    /** A backup or restore still running, for the screen Android builds in place of this one (rotation); null if none. */
+    /** The restore confirmation; the file it asks about is kept in confirming so a rebuilt screen can ask again. */
+    private void confirmRestore(Uri u) {
+        SettingsBackup b = backup;
+        confirming = u;
+        Ui.dialog(kit.activity())
+                .setTitle(kit.ui.tr("Restore backup?"))
+                .setMessage(kit.ui.tr("This replaces your current setup and can't be undone."))
+                .setPositiveButton(kit.ui.tr("Restore"), (d, w) -> {
+                    confirming = null;
+                    fileJob(() -> { b.restore(u); return null; }, "Backup restored", "That file isn't a Ganimede backup", p -> p.restored.run());
+                })
+                .setNegativeButton(kit.ui.tr("Cancel"), (d, w) -> confirming = null)
+                .setOnCancelListener(d -> confirming = null).show();
+    }
+
+    /** What a dialog open now needs to be asked again on a rebuilt screen (rotation): the restore's file, the shortcut form as typed. */
+    void save(Bundle out) {
+        if (confirming != null) out.putString("restore", confirming.toString());
+        if (formName == null) return;
+        out.putInt("form", formIndex);
+        out.putString("form_name", formName.getText().toString());
+        out.putString("form_link", formLink.getText().toString());
+    }
+
+    /** Opens again what save kept. */
+    void reopen(Bundle in) {
+        if (in.getString("restore") != null) confirmRestore(Uri.parse(in.getString("restore")));
+        if (in.containsKey("form")) editShortcut(in.getInt("form"), in.getString("form_name"), in.getString("form_link"));
+    }
+
+    /** A file job still running, for the screen Android builds in place of this one (rotation); null if none. */
     Object running() { return job; }
 
-    /** Takes over the backup or restore of the screen this one replaces: its end now shows on this page. */
+    /** Takes over the file job of the screen this one replaces: its end now shows on this page. */
     void adopt(Object retained) {
         if (retained instanceof FileJob j) (job = j).owner = this;
     }
@@ -180,7 +216,7 @@ final class SettingsPages {
     }
 
     /** A picked image becomes the button's private icon; the page shows the result (or the refusal) when it ends. */
-    void buttonIcon(Uri uri) {
+    private void buttonIcon(Uri uri) {
         Context app = kit.activity().getApplicationContext();
         fileJob(() -> {
             ButtonIcon.save(app, uri);
@@ -246,6 +282,7 @@ final class SettingsPages {
         kit.para(c, kit.ui.f("Version %s · GPL-3.0 licence", version()), 15, SettingsKit.SUB);
         kit.para(c, kit.ui.tr("A free, minimalist home screen without Google: no ads, no tracking, no internet."), 15, Colors.WHITE);
         kit.para(c, kit.ui.tr("Weather by Breezy Weather, sent from your own phone."), 15, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled."), 15, SettingsKit.SUB);
         kit.row(c, "gear", kit.ui.tr("App info"), null, () -> Ui.appInfo(kit.activity()));
         kit.row(c, "arrow", kit.ui.tr("Run the setup wizard again"), null, restart);
     }
@@ -265,7 +302,7 @@ final class SettingsPages {
 
     private void pick(Intent i, int req) {
         if (job != null) { // one at a time: a backup and a restore read and replace the same settings
-            kit.ui.toast(kit.ui.tr("Wait until the backup or restore under way has finished"));
+            kit.ui.toast(kit.ui.tr("Wait until the file operation under way has finished"));
             return;
         }
         try {
@@ -355,12 +392,12 @@ final class SettingsPages {
             int k = i;
             TextView uri = kit.summary(o.optString("uri"));
             if (uri != null) uri.setSingleLine(true);
-            LinearLayout r = kit.row(c, "star", kit.ui.accent, kit.text(o.optString("name"), 17, Colors.WHITE), uri, () -> editShortcut(k));
+            LinearLayout r = kit.row(c, "star", kit.ui.accent, kit.text(o.optString("name"), 17, Colors.WHITE), uri, () -> editShortcut(k, null, null));
             r.addView(kit.text("✎", 20, SettingsKit.SUB));
         }
         if (links.length() == 0) kit.para(c, kit.ui.tr("No shortcuts yet."), 15, SettingsKit.SUB);
         c = kit.card();
-        kit.row(c, "plus", kit.ui.tr("Add a shortcut"), null, () -> editShortcut(-1));
+        kit.row(c, "plus", kit.ui.tr("Add a shortcut"), null, () -> editShortcut(-1, null, null));
     }
 
     void wellbeing() {
@@ -402,6 +439,7 @@ final class SettingsPages {
 
         c = kit.card("Privacy");
         kit.para(c, kit.ui.tr("Ganimede never connects to the internet: it doesn't even have permission to. No accounts, no ads, no analytics. The weather comes from Breezy Weather on your phone, and backups stay where you save them."), 15, SettingsKit.SUB);
+        kit.para(c, kit.ui.tr("Voice notes in notifications are played by Ganimede, not by the chat app, so no “listened” receipt is sent. A copy of each note stays on this phone, out of backups, while its notification is shown or held for the summary, then it is deleted."), 15, SettingsKit.SUB);
         kit.row(c, "gear", kit.ui.tr("App info"), kit.ui.tr("Android's page for Ganimede: permissions and restricted settings"), () -> Ui.appInfo(kit.activity()));
     }
 
@@ -450,8 +488,7 @@ final class SettingsPages {
     /** A row that opens a multi-choice of installed apps; stores component keys, or package names when byPackage. */
     private void apps(LinearLayout card, String glyph, String label, String key, boolean byPackage) {
         Set<String> chosen = kit.prefs().getStringSet(key, Set.of());
-        kit.row(card, glyph, label, chosen.isEmpty() ? kit.ui.tr("None chosen") : kit.ui.f("%d chosen", chosen.size()), () -> {
-            List<Apps.Item> l = Apps.named(kit.activity());
+        kit.row(card, glyph, label, chosen.isEmpty() ? kit.ui.tr("None chosen") : kit.ui.f("%d chosen", chosen.size()), () -> Apps.named(kit.activity(), l -> {
             String[] names = new String[l.size()], keys = new String[l.size()];
             boolean[] on = new boolean[l.size()];
             for (int i = 0; i < names.length; i++) {
@@ -469,13 +506,14 @@ final class SettingsPages {
                             perms.ask(Manifest.permission.POST_NOTIFICATIONS);
                         kit.render();
                     }).setNegativeButton(kit.ui.tr("Cancel"), null).show();
-        });
+        }));
     }
 
-    /** Add (index -1) or edit a custom shortcut: a name and any link Android can open. */
-    private void editShortcut(int index) {
+    /** Add (at -1) or edit a custom shortcut: a name and any link Android can open; typed name and link, if not null, fill the form. */
+    private void editShortcut(int at, String typedName, String typedLink) {
         JSONArray links = Sunflower.links(kit.activity());
-        JSONObject old = index >= 0 ? links.optJSONObject(index) : null;
+        JSONObject old = at >= 0 ? links.optJSONObject(at) : null;
+        int index = old != null ? at : -1; // a shortcut gone meanwhile: the form adds it again
         LinearLayout form = new LinearLayout(kit.activity());
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(kit.ui.dp(24), kit.ui.dp(8), kit.ui.dp(24), 0);
@@ -488,6 +526,7 @@ final class SettingsPages {
         link.setHint(kit.ui.tr("Link"));
         link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         if (old != null) { name.setText(old.optString("name")); link.setText(old.optString("uri")); }
+        if (typedName != null) { name.setText(typedName); link.setText(typedLink); }
         TextView examples = new TextView(kit.activity());
         examples.setTextSize(13);
         examples.setAlpha(0.75f);
@@ -507,6 +546,10 @@ final class SettingsPages {
             kit.render();
         });
         AlertDialog dialog = b.create();
+        formIndex = index;
+        formName = name;
+        formLink = link;
+        dialog.setOnDismissListener(d -> formName = null);
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String n = name.getText().toString().trim(), u = link.getText().toString().trim();
             if (u.matches("[^\\s:/]+\\.[^\\s:]+(/\\S*)?")) u = "https://" + u; // "example.org" means a web page

@@ -1,9 +1,11 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Grid;
 import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.Blocks;
 import org.ganimede.launcher.core.DrawerSettings;
+import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Suggestions;
 
 import android.content.Context;
@@ -59,6 +61,9 @@ final class Layout {
         return prefs.getInt(drawerKey(homeKey), prefs.getInt(homeKey, def));
     }
 
+    /** The icon settings of the app pages: the drawer's own, each falling back to the home's. */
+    IconLook drawerIconLook() { return IconLook.read(k -> drawerString(k, null)); }
+
     String drawerString(String homeKey, String def) {
         return prefs.getString(drawerKey(homeKey), prefs.getString(homeKey, def));
     }
@@ -105,6 +110,12 @@ final class Layout {
 
     List<String> favourites() {
         return lines("fav");
+    }
+
+    /** Whether a favourite or grid entry still exists: a folder that is kept, a shortcut, or an app {@code app} knows. */
+    boolean entryExists(String entry, java.util.function.Predicate<String> app) {
+        if (entry.startsWith("f:")) return hasFolder(entry.substring(2));
+        return entry.startsWith("s:") || app.test(entry);
     }
 
     List<String> saveFavourites(List<String> f) {
@@ -331,7 +342,7 @@ final class Layout {
         g.values().removeIf(entry::equals);
         List<String> dock = dock();
         dock.removeIf(entry::equals);
-        prefs.edit().remove("folder:" + id).putString("fav", String.join("\n", fav))
+        prefs.edit().remove("folder:" + id).remove(IconSet.pickedKey(entry)).putString("fav", String.join("\n", fav))
                 .putString("grid", gridJson(g).toString()).putString("dock", String.join("\n", dock)).apply();
     }
 

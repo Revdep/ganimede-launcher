@@ -17,13 +17,18 @@ public class BackupTest {
         eq("s", Backup.typeOf("rn:com.a/.Main"), "a renamed app");
         eq("s", Backup.typeOf("icon:f:12"), "a picked icon");
         eq("s", Backup.typeOf("folder:12"), "a folder");
-        eq("i", Backup.typeOf("use:com.a/.Main"), "a launch count");
         eq("s", Backup.typeOf("blocks"), "portable block geometry");
         eq("s", Backup.typeOf("themed_shape"), "the tinted icon plate travels with the theme");
         eq("b", Backup.typeOf("drawer_follow"), "drawer follows home");
         eq("s", Backup.typeOf("drawer_font"), "independent drawer font");
         eq("i", Backup.typeOf("drawer_icon"), "independent drawer icon size");
-        eq("s", Backup.typeOf("drawer_icon_shape"), "independent drawer icon shape");
+        eq("s", Backup.typeOf("drawer_icon_shape"), "an old backup's drawer icon shape still comes back");
+        eq("s", Backup.typeOf("icon_shape"), "an old backup's icon shape still comes back");
+        for (String k : new String[]{"icon_glyph", "icon_container", "icon_fill", "icon_color"}) {
+            eq("s", Backup.typeOf(k), k + " travels with the backup");
+            eq("s", Backup.typeOf("drawer_" + k), "drawer_" + k + " travels with the backup");
+        }
+        for (String k : IconLook.LEGACY) yes(Backup.restorable(k) && !Backup.travels(k), k + " is read from an old backup, never written to a new one");
         eq("i", Backup.typeOf("drawer_label_scale"), "independent drawer label size");
         eq("i", Backup.typeOf("folder_bg"), "default folder background colour");
         eq("i", Backup.typeOf("folder_alpha"), "default folder background opacity");
@@ -88,9 +93,9 @@ public class BackupTest {
                 "a folder has from one to five columns");
     }
 
-    public static void testLaunchCountsStayInTheirRange() {
-        yes(Backup.fits("use:com.a/.Main", 0) && Backup.fits("use:com.a/.Main", 1_000_000), "the edges");
-        yes(!Backup.fits("use:com.a/.Main", -1) && !Backup.fits("use:com.a/.Main", 1_000_001), "past the edges");
+    public static void testLaunchCountsStayOnThePhone() {
+        yes(!Backup.travels("use:com.a/.Main") && !Backup.restorable("use:com.a/.Main"), "how often each app is opened never leaves the phone");
+        yes(Backup.kept(java.util.Map.of("use:com.a/.Main", 7)).get("use:com.a/.Main").equals(7), "a restore keeps this phone's own counts");
     }
 
     public static void testLayoutNumbersStayInTheRangesSettingsOffer() {
@@ -114,6 +119,12 @@ public class BackupTest {
     public static void testTextIsAtMost64KB() {
         yes(Backup.fits("fav", "x".repeat(64 * 1024)), "the limit");
         yes(!Backup.fits("fav", "x".repeat(64 * 1024 + 1)) && !Backup.fits("rn:a/.B", "x".repeat(70_000)), "past it");
+    }
+
+    public static void testIconModelKeepsListedValues() {
+        yes(!Backup.fits("icon_glyph", "cutout"), "Cutout was removed: a theme from someone else can't bring it");
+        yes(Backup.fits("icon_container", "circle") && Backup.fits("icon_fill", "soft") && Backup.fits("icon_color", "text"), "listed values");
+        yes(!Backup.fits("icon_color", "soft") && !Backup.fits("drawer_icon_container", "hexagon"), "unlisted values");
     }
 
     public static void testModeIsListOrClassic() {
@@ -191,10 +202,31 @@ public class BackupTest {
                 "a package and a drawable name, nothing else");
     }
 
+    /** Issue 081: an icon picked from the built-in set ("builtin:arcticons|name") travels in the backup like any other. */
+    public static void testBuiltinIconPickRestored() {
+        yes(Backup.fits("icon:f:12", "builtin:arcticons|okay"), "built-in set|name");
+        yes(!Backup.fits("icon:f:12", "builtin:other|okay") && !Backup.fits("icon:f:12", "builtin:arcticons|a b"),
+                "only the built-in set's own id, and a plain name");
+    }
+
     public static void testOnlyRestorableSettingsAreWritten() {
         yes(!Backup.travels("asked:android.permission.X") && !Backup.travels("pending_widget_1") && !Backup.travels("icon_pack_loaded")
                 && !Backup.travels("return_to_settings") && !Backup.travels("summary_last") && !Backup.travels("summary_count"),
                 "this phone's bookkeeping stays home");
-        yes(Backup.travels("fab_y") && Backup.travels("use:com.a/.Main"), "settings and launch counts travel");
+        yes(Backup.travels("fab_y"), "settings travel");
+    }
+
+    /** Every name of the real built-in set restores as a picked icon: a name outside \w would be dropped from a backup. */
+    public static void testEveryBuiltInIconNameRestores() {
+        for (String n : IconSetTest.load("src/main/assets/icons.bin").names())
+            yes(Backup.fits("icon:f:12", "builtin:arcticons|" + n), "built-in icon name: " + n);
+    }
+
+    /** Issue 087: "Category icons" is a switch that travels with the backup. */
+    public static void testCategoryIconsSwitchTravels() {
+        eq("b", Backup.typeOf("icon_category"), "a switch");
+        yes(Backup.travels("icon_category") && Backup.fits("icon_category", false) && !Backup.fits("icon_category", "x"),
+                "false restores, a non-boolean is dropped");
+        yes(Preferences.UNDO_KEYS.contains("icon_category"), "Customize's Undo takes it back like icon_pack");
     }
 }

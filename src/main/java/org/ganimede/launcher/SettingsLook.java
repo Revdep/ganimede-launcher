@@ -2,6 +2,9 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.IconLook;
+import org.ganimede.launcher.core.IconSet;
+import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Safe;
 
 import android.content.ClipData;
@@ -28,6 +31,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /** The look: themes, clock, font, colours, icons and the Ganimede button, with the choosers the wizard and bricks reuse. */
 final class SettingsLook {
@@ -38,22 +42,24 @@ final class SettingsLook {
     private static final int[] ACCENTS = {Colors.ACCENT, 0xFF8AB4F8, 0xFF9FD3C7, 0xFFA8D672, 0xFFF6C177, 0xFFF28B82, 0xFFE01010, 0xFFF0F0F0};
     private static final String[] ACCENT_NAMES = {"Lavender", "Sky", "Mint", "Leaf", "Amber", "Coral", "Red", "White"};
     private static final int[] BUTTON_ICONS = {0, R.drawable.ganimede_gray, R.drawable.ganimede_colour, 0}; // 0: star, own image
-    /** Settings that make up a theme (shared with "copy theme"). */
-    private static final String[] THEME_KEYS = {"clock_style", "font", "text_color", "accent", "icon_shape", "themed_shape", "icon_size",
-            "hide_labels", "show_battery", "show_date", "alpha_home", "fab", "dim", "dim_home", "hide_status_bar",
-            FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY};
     /** Theme presets: name, description, then setting/value pairs. */
     private static final Object[][] PRESETS = {
             {"Lavender wave", "Overlapping clock, round tinted icons", "clock_style", "overlap", "font", "sans-serif",
-                    "text_color", "light", "accent", Colors.ACCENT, "icon_shape", "theme", "themed_shape", "circle",
+                    "text_color", "light", "accent", Colors.ACCENT,
+                    "icon_glyph", "line", "icon_container", "circle", "icon_fill", "solid", "icon_color", "accent",
                     "hide_labels", false, "alpha_home", true, "fab", false},
             {"Night rain", "Weekday clock, white icons, no labels", "clock_style", "dayofweek", "font", "sans-serif-light",
-                    "text_color", "light", "accent", 0xFFF0F0F0, "icon_shape", "mono", "hide_labels", true, "alpha_home", false, "fab", false},
+                    "text_color", "light", "accent", 0xFFF0F0F0,
+                    "icon_glyph", "line", "icon_container", "none", "icon_fill", "solid", "icon_color", "text",
+                    "hide_labels", true, "alpha_home", false, "fab", false},
             {"Sakura", "Simple clock, red dots, Ganimede button", "clock_style", "basic", "font", "casual",
-                    "text_color", "dark", "accent", 0xFFE01010, "icon_shape", "dot", "hide_labels", false, "alpha_home", false, "fab", true,
-                    "show_battery", true},
+                    "text_color", "dark", "accent", 0xFFE01010,
+                    "icon_glyph", "dot", "icon_container", "none", "icon_fill", "solid", "icon_color", "accent",
+                    "hide_labels", false, "alpha_home", false, "fab", true, "show_battery", true},
             {"Misty forest", "Tall vertical clock, square icons", "clock_style", "vertical", "font", "sans-serif-condensed",
-                    "text_color", "light", "accent", 0xFF9FD3C7, "icon_shape", "square", "hide_labels", false, "alpha_home", false, "fab", false}};
+                    "text_color", "light", "accent", 0xFF9FD3C7,
+                    "icon_glyph", "original", "icon_container", "square", "icon_fill", "solid", "icon_color", "accent",
+                    "hide_labels", false, "alpha_home", false, "fab", false}};
 
     private final SettingsKit kit;
     private final SettingsPerms perms;
@@ -111,6 +117,7 @@ final class SettingsLook {
 
         c = kit.card("Icons");
         iconChoices(c);
+        categoryIcons(c);
         boolean classic = new Layout(kit.activity(), kit.prefs()).classic();
         // One slider for the icons of the chosen mode: the preview follows the finger.
         kit.slider(c, kit.ui.tr("Icon size"), classic ? "grid_icon" : "icon_size", 32, 80, classic ? 48 : 54);
@@ -124,24 +131,23 @@ final class SettingsLook {
                 () -> Ui.start(kit.activity(), Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), kit.ui.tr("Wallpaper"))));
     }
 
-    /** List or classic, as two tappable miniatures of the real home screen. */
+    /** List or classic, as two tappable miniatures of the real home screen. A tap marks its card; the miniatures stay. */
     void modeChooser(LinearLayout c) {
         LinearLayout pair = new LinearLayout(kit.activity());
         pair.setPadding(kit.ui.dp(12), kit.ui.dp(8), kit.ui.dp(12), kit.ui.dp(12));
         String mode = kit.prefs().getString("mode", "list");
         String[][] modes = {{"list", "List", "Favourites and an A–Z list, like a minimalist launcher"},
                 {"classic", "Classic", "A grid of icons, a dock and an app drawer"}};
-        for (String[] m : modes) {
+        TextView[] names = new TextView[modes.length];
+        for (int i = 0; i < modes.length; i++) {
+            String[] m = modes[i];
+            int at = i;
             LinearLayout cardBox = new LinearLayout(kit.activity());
             cardBox.setOrientation(LinearLayout.VERTICAL);
             cardBox.setGravity(Gravity.CENTER_HORIZONTAL);
             cardBox.setPadding(kit.ui.dp(8), kit.ui.dp(10), kit.ui.dp(8), kit.ui.dp(10));
-            boolean on = m[0].equals(mode);
-            GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x33) : 0x14FFFFFF, 20);
-            if (on) g.setStroke(kit.ui.dp(2), kit.ui.accent);
-            cardBox.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null));
             cardBox.addView(new SettingsPreview(kit.activity(), kit.ui.dp(230), m[0]), new LinearLayout.LayoutParams(-2, -2));
-            TextView name = kit.text((on ? "✓ " : "") + kit.ui.tr(m[1]), 16, Colors.WHITE);
+            TextView name = names[i] = kit.text("", 16, Colors.WHITE);
             name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             name.setPadding(0, kit.ui.dp(8), 0, kit.ui.dp(2));
             cardBox.addView(name);
@@ -149,13 +155,26 @@ final class SettingsLook {
             d.setGravity(Gravity.CENTER);
             cardBox.addView(d);
             cardBox.setContentDescription(kit.ui.tr(m[1]));
-            SettingsKit.selectable(cardBox, on);
-            cardBox.setOnClickListener(v -> kit.put("mode", m[0]));
+            markMode(name, m[1], m[0].equals(mode));
+            cardBox.setOnClickListener(v -> {
+                kit.save("mode", m[0]);
+                for (int j = 0; j < modes.length; j++) markMode(names[j], modes[j][1], j == at);
+            });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1); // both cards as tall as the taller
             lp.setMargins(kit.ui.dp(4), 0, kit.ui.dp(4), 0);
             pair.addView(cardBox, lp);
         }
         c.addView(pair, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** A mode's card as chosen or not: its outline, the ✓ before its name, and its state for TalkBack. */
+    private void markMode(TextView name, String title, boolean on) {
+        View card = (View) name.getParent();
+        GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x33) : 0x14FFFFFF, 20);
+        if (on) g.setStroke(kit.ui.dp(2), kit.ui.accent);
+        card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null));
+        name.setText((on ? "✓ " : "") + kit.ui.tr(title));
+        SettingsKit.selectable(card, on);
     }
 
     // ---- pieces shared by the settings pages and the setup wizard
@@ -174,7 +193,7 @@ final class SettingsLook {
         Typeface[] faces = new Typeface[FONTS.length];
         String[] samples = new String[FONTS.length];
         for (int i = 0; i < FONTS.length; i++) {
-            faces[i] = Typeface.create(FONTS[i], Typeface.NORMAL);
+            faces[i] = Ui.font(FONTS[i]);
             samples[i] = "12:30 · Aa Bb Cc 123";
         }
         String selected = kit.prefs().getString(key, kit.prefs().getString("font", "sans-serif"));
@@ -183,33 +202,55 @@ final class SettingsLook {
     }
 
     void iconChoices(LinearLayout c) {
-        iconChoices(c, "icon_shape");
+        iconChoices(c, UnaryOperator.identity());
     }
 
-    void iconChoices(LinearLayout c, String key) {
+    /** The icon model's four rows; {@code key} maps a home key to the one saved (the drawer's own on the app pages). */
+    void iconChoices(LinearLayout c, UnaryOperator<String> key) {
+        SharedPreferences p = kit.prefs();
+        IconLook l = IconLook.read(k -> p.getString(key.apply(k), p.getString(k, null)));
         kit.sub(c, kit.ui.tr("Icon style"));
-        String selected = kit.prefs().getString(key, kit.prefs().getString("icon_shape", Icons.DEFAULT_SHAPE));
-        kit.tiles(c, Icons.SHAPES.length, Math.max(0, SettingsKit.indexOf(Icons.SHAPES, selected)), kit.tr(Icons.SHAPE_NAMES),
-                i -> samples.sampleIcon(Icons.SHAPES[i], 44, kit.ui.fg, kit.ui.accent), i -> kit.put(key, Icons.SHAPES[i]));
-        if (selected.equals("theme")) {
-            kit.sub(c, kit.ui.tr("Tinted plate"));
-            kit.tiles(c, Icons.THEMED_SHAPES.length, Math.max(0, SettingsKit.indexOf(Icons.THEMED_SHAPES,
-                            kit.prefs().getString("themed_shape", Icons.DEFAULT_THEMED_SHAPE))), kit.tr(Icons.THEMED_SHAPE_NAMES),
-                    i -> samples.sampleIcon("theme", Icons.THEMED_SHAPES[i], 44, kit.ui.fg, kit.ui.accent),
-                    i -> kit.put("themed_shape", Icons.THEMED_SHAPES[i]));
+        iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph", key,
+                v -> IconLook.of(v, l.container(), l.fill(), l.color()));
+        kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow change the stroke only for Arcticons (built-in) icons; the others take the same colour and plate."),
+                13, SettingsKit.SUB);
+        if (!l.glyph().equals("dot")) { // Dots replace the icon: no plate
+            kit.sub(c, kit.ui.tr("Plate"));
+            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container", key,
+                    v -> IconLook.of(l.glyph(), v, l.fill(), l.color()));
         }
+        if (!l.tinted(IconSet.PACK.equals(p.getString("icon_pack", "")))) return; // the apps' own colours: no fill, no colour
+        if (l.plated()) {
+            kit.sub(c, kit.ui.tr("Fill"));
+            iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill", key,
+                    v -> IconLook.of(l.glyph(), l.container(), v, l.color()));
+        }
+        kit.sub(c, kit.ui.tr("Colour"));
+        iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color", key,
+                v -> IconLook.of(l.glyph(), l.container(), l.fill(), v));
+    }
+
+    /** One row of tiles, each showing the sample icon with that value; TalkBack hears "group: choice" (rows share names). */
+    private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String homeKey,
+                         UnaryOperator<String> key, java.util.function.Function<String, IconLook> with) {
+        kit.tiles(c, values.length, Math.max(0, SettingsKit.indexOf(values, selected)), kit.tr(names), described(group, names),
+                i -> samples.sampleIcon(with.apply(values[i]), 44, kit.ui.fg, kit.ui.accent),
+                i -> kit.put(key.apply(homeKey), values[i]));
+    }
+
+    /** "Category icons" (issue 087): only the built-in set has glyphs to use. */
+    void categoryIcons(LinearLayout c) {
+        if (IconSet.PACK.equals(kit.prefs().getString("icon_pack", "")))
+            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), Icons.CATEGORY_KEY, true, kit::render);
     }
 
     void iconPacks(LinearLayout c) {
-        Map<String, String> packs = Icons.packs(kit.activity());
-        if (packs.isEmpty()) {
-            kit.para(c, kit.ui.tr("No icon packs installed. Install one (for example from F-Droid) and it shows up here."), 15, SettingsKit.SUB);
-            return;
-        }
         List<String> ids = new ArrayList<>(), names = new ArrayList<>();
         ids.add("");
         names.add(kit.ui.tr("None (apps' own icons)"));
-        for (Map.Entry<String, String> e : packs.entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
+        ids.add(IconSet.PACK);
+        names.add(kit.ui.tr("Arcticons (built-in)"));
+        for (Map.Entry<String, String> e : Icons.packs(kit.activity()).entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
         kit.radios(c, names.toArray(new String[0]), Math.max(0, ids.indexOf(kit.prefs().getString("icon_pack", ""))), null, null,
                 i -> kit.put("icon_pack", ids.get(i)));
     }
@@ -281,11 +322,12 @@ final class SettingsLook {
     }
 
     private void pickApp(java.util.function.Consumer<Apps.Item> then) {
-        List<Apps.Item> l = Apps.named(kit.activity());
-        String[] names = new String[l.size()];
-        for (int i = 0; i < names.length; i++) names[i] = l.get(i).label;
-        Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Open an app…"))
-                .setItems(names, (d, w) -> then.accept(l.get(w))).show();
+        Apps.named(kit.activity(), l -> {
+            String[] names = new String[l.size()];
+            for (int i = 0; i < names.length; i++) names[i] = l.get(i).label;
+            Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Open an app…"))
+                    .setItems(names, (d, w) -> then.accept(l.get(w))).show();
+        });
     }
 
     private void pickShortcut(String gesture, Apps.Item app) {
@@ -342,7 +384,7 @@ final class SettingsLook {
         try {
             JSONObject o = new JSONObject().put("ganimede_theme", 1);
             Map<String, ?> all = kit.prefs().getAll();
-            for (String k : THEME_KEYS) if (all.containsKey(k)) o.put(k, all.get(k));
+            for (String k : Preferences.THEME_KEYS) if (all.containsKey(k)) o.put(k, all.get(k));
             kit.activity().getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Ganimede theme", o.toString()));
             kit.ui.toast(kit.ui.tr("Theme copied: paste it in a message to share it"));
         } catch (Exception e) {
@@ -355,13 +397,18 @@ final class SettingsLook {
             ClipData c = kit.activity().getSystemService(ClipboardManager.class).getPrimaryClip();
             JSONObject o = new JSONObject(String.valueOf(c.getItemAt(0).coerceToText(kit.activity())));
             if (o.optInt("ganimede_theme") != 1) throw new Exception();
-            List<Object> kv = new ArrayList<>();
-            for (String k : THEME_KEYS) {
+            Map<String, Object> theme = new java.util.HashMap<>();
+            List<String> keys = new ArrayList<>(List.of(Preferences.THEME_KEYS));
+            keys.addAll(List.of("icon_shape", "themed_shape")); // a theme copied before the icon model: translated below
+            for (String k : keys) {
                 if (!o.has(k)) continue;
                 Object v = o.get(k);
                 // A theme comes from other people: only values of the right type and size are taken.
-                if ((v instanceof Boolean || v instanceof Integer || v instanceof String) && SettingsBackup.fits(k, v)) { kv.add(k); kv.add(v); }
+                if ((v instanceof Boolean || v instanceof Integer || v instanceof String) && SettingsBackup.fits(k, v)) theme.put(k, v);
             }
+            theme.putAll(IconLook.migrate(theme));
+            List<Object> kv = new ArrayList<>();
+            for (Map.Entry<String, Object> e : theme.entrySet()) { kv.add(e.getKey()); kv.add(e.getValue()); }
             preset(kv.toArray(), 0);
         } catch (Exception | StackOverflowError e) { // deeply nested JSON overflows the parser's stack
             kit.ui.toast(kit.ui.tr("The clipboard doesn't hold a Ganimede theme"));

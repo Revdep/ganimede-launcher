@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.History;
+import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.os.SystemClock;
@@ -25,18 +26,7 @@ import java.util.Set;
  * The Customize page: its pills select the whole screen, one home brick, the theme, the clock or the drawer.
  */
 final class SettingsBricks {
-    /** The settings this page changes: what its Undo takes back. */
-    private static final Set<String> KEYS = Set.of("mode", "last_moved",
-            "clock_offset", "list_clock_y", "list_clock_size", "line_offset", "list_line_y", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
-            "event_preview", "media_player", "list_widget_x", "list_widget_y", "list_widget_h", "widget_below",
-            "apps_offset", "list_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
-            "alpha_home", "alpha_offset", "alpha_y", "alpha_size", "alpha_tint", "home_bottom", "left_handed", "fab",
-            "classic_grid_x", "classic_grid_y", "classic_dock_x", "classic_dock_y", "classic_pad_l", "classic_pad_r",
-            "classic_pad_t", "classic_pad_b", "grid_cols", "grid_rows", "grid_pages", "grid_icon", "blocks", "grid", "dock",
-            "dock_count", "dock_alpha", "drawer", "drawer_cols", "drawer_labels", "hide_status_bar", "rotate", "dim", "dim_home",
-            "font", "text_color", "accent", "icon_shape", "icon_pack", FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY,
-            FolderLook.COLUMNS_KEY, "drawer_follow", "drawer_icon",
-            "drawer_label_scale", "drawer_font", "drawer_icon_shape");
+    private static final Set<String> KEYS = Preferences.UNDO_KEYS;
     private static final int STEP = 4; // dp per arrow press
 
     private final SettingsKit kit;
@@ -68,6 +58,12 @@ final class SettingsBricks {
     void stop() {
         kit.prefs().unregisterOnSharedPreferenceChangeListener(watch);
     }
+
+    /** The undo steps, for the screen Android builds in place of this one (rotation); null while the page is closed. */
+    History<Map<String, Object>> history() { return history; }
+
+    /** Takes over the undo steps of the screen this one replaces. */
+    void adopt(History<Map<String, Object>> steps) { history = steps; }
 
     /** Undo covers what is done on this page, from the moment it opens. */
     void track(boolean open) {
@@ -158,9 +154,9 @@ final class SettingsBricks {
             TextView chip = kit.text(name, 15, on ? Colors.WHITE : SettingsKit.SUB);
             chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(kit.ui.dp(40));
+            chip.setMinHeight(kit.ui.dp(48));
             chip.setPadding(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
-            GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x44) : 0x1FFFFFFF, 20);
+            GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x44) : 0x1FFFFFFF, 24);
             if (on) g.setStroke(kit.ui.dp(2), kit.ui.accent);
             chip.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null));
             SettingsKit.selectable(chip, on);
@@ -268,7 +264,7 @@ final class SettingsBricks {
         if (classic) outlook(c);
         else kit.slider(c, kit.ui.tr("Bottom edge: lift everything"), "home_bottom", 4, 420, 64);
         kit.link(c, "button", kit.ui.tr("Ganimede button"), kit.ui.tr("A round button in the bottom corner with its own pop-up"), () -> kit.open(Page.BUTTON));
-        kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
+        kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("List: alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
         kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);
         if (classic) {
@@ -328,7 +324,7 @@ final class SettingsBricks {
         gridPicker(kit.card("Grid"));
         if (layout.drawerFollowsHome()) return;
         LinearLayout c = kit.card("Icons");
-        look.iconChoices(c, layout.drawerKey("icon_shape"));
+        look.iconChoices(c, layout::drawerKey);
         kit.slider(c, kit.ui.tr("Icon size"), layout.drawerKey("grid_icon"), 32, 80, kit.prefs().getInt("grid_icon", 48));
         kit.toggle(c, kit.ui.tr("App names in the app drawer"), null, "drawer_labels",
                 !kit.prefs().getBoolean("hide_labels", false), kit::render);

@@ -7,8 +7,8 @@ android {
         applicationId 'org.ganimede.launcher'
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName '0.0.10'
+        versionCode 5
+        versionName '0.0.11'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -50,6 +50,7 @@ android {
     lint {
         checkReleaseBuilds false // its tools aren't available offline
         baseline file("lint-baseline.xml") // known issues; anything new fails
+        error += 'ClickableViewAccessibility' // a warning by default: new ones would pass the build unseen
     }
 }
 
