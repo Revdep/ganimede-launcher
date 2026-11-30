@@ -1,8 +1,6 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Safe;
-import org.ganimede.launcher.core.WidgetTarget;
-
 import android.app.Activity;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
@@ -47,7 +45,7 @@ public class PinActivity extends Activity {
         SharedPreferences p = Prefs.of(this);
         try {
             if (req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) askShortcut(p, req);
-            else askWidget(p, req);
+            else askWidget(req);
         } catch (RuntimeException bad) { // another app's request we can't read: nothing is added
             finish();
         }
@@ -105,16 +103,10 @@ public class PinActivity extends Activity {
     }
 
     /** A widget offered by an app follows the same bind and placement rules as one chosen on the home screen. */
-    private void askWidget(SharedPreferences p, LauncherApps.PinItemRequest req) {
+    private void askWidget(LauncherApps.PinItemRequest req) {
         AppWidgetProviderInfo info = req.getAppWidgetProviderInfo(this);
         String app = info == null ? null : appLabel(info.provider.getPackageName(), info.getProfile());
         if (app == null) { finish(); return; }
-        Layout layout = new Layout(this, p);
-        if (!WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
-            Ui.toast(this, T.t(this, "Widget stack full: remove a widget first"), Toast.LENGTH_LONG);
-            finish();
-            return;
-        }
         // Ask first, as for a shortcut: an app can't put a widget on the home screen by itself.
         Ui.dialog(this)
                 .setTitle(T.f(this, "Add “%s”", Safe.printable(info.loadLabel(getPackageManager()), 64) + " · " + app))
@@ -161,17 +153,12 @@ public class PinActivity extends Activity {
         if (req == null || !req.isValid()) { abandonWidget(); return; }
         SharedPreferences p = Prefs.of(this);
         Layout layout = new Layout(this, p);
-        if (!WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
-            Ui.toast(this, T.t(this, "Widget stack full: remove a widget first"), Toast.LENGTH_LONG);
-            abandonWidget();
-            return;
-        }
         Bundle extras = new Bundle();
         extras.putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidget);
         try {
             if (!req.accept(extras)) { abandonWidget(); return; }
         } catch (RuntimeException expired) { abandonWidget(); return; }
-        if (!layout.addStackWidget(String.valueOf(pendingWidget))) { abandonWidget(); return; }
+        layout.addStackWidget(0, String.valueOf(pendingWidget));
         pendingWidget = -1;
         Ui.toast(this, T.t(this, "Added"), Toast.LENGTH_SHORT);
         finish();

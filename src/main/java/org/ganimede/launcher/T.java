@@ -125,7 +125,6 @@ final class T {
         it("This pop-up is empty. Add apps or a widget below.", "Questo pop-up è vuoto. Aggiungi app o un widget qui sotto.");
         it("✎ Edit pop-up", "✎ Modifica pop-up");
         it("Position %1$d of %2$d", "Posizione %1$d di %2$d");
-        it("Widget stack full: remove a widget first", "Pila di widget piena: togli prima un widget");
         it("Remove widget", "Rimuovi widget");
         it("Missing widget", "Widget mancante");
         // Notifications pop-up

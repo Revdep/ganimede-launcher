@@ -4,7 +4,7 @@ import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Suggestions;
-import org.ganimede.launcher.core.WidgetTarget;
+import org.ganimede.launcher.core.WidgetPages;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -97,16 +97,23 @@ final class Layout {
     }
 
     List<String> widgetStack() {
-        String s = prefs.getString("stack", "");
-        return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split(",")));
+        return WidgetPages.ids(widgetPages());
     }
 
-    boolean addStackWidget(String id) {
-        List<String> stack = widgetStack();
-        if (!WidgetTarget.stackHasRoom(stack.size())) return false;
-        stack.add(id);
-        prefs.edit().putString("stack", String.join(",", stack)).apply();
-        return true;
+    List<List<WidgetPages.Widget>> widgetPages() {
+        return WidgetPages.parse(prefs.getString("stack", ""));
+    }
+
+    void addStackWidget(int page, String id) {
+        saveWidgetPages(WidgetPages.add(widgetPages(), page, id));
+    }
+
+    void removeStackWidget(String id) {
+        saveWidgetPages(WidgetPages.remove(widgetPages(), id));
+    }
+
+    private void saveWidgetPages(List<List<WidgetPages.Widget>> pages) {
+        prefs.edit().putString("stack", WidgetPages.serialize(pages)).apply();
     }
 
     // ---- pop-up folders: "folder:<id>" → {"name", "where", "apps": [...], "widgets": [...]}

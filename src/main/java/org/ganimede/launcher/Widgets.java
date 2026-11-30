@@ -1,6 +1,6 @@
 package org.ganimede.launcher;
 
-import org.ganimede.launcher.core.WidgetTarget;
+import org.ganimede.launcher.core.WidgetPages;
 import android.app.Activity;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
@@ -251,13 +251,9 @@ final class Widgets {
         pending = -1;
         target = ui.prefs.getString("pending_widget_for", target);
         ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
-        WidgetTarget to = WidgetTarget.parse(target);
-        if (to.kind == WidgetTarget.Kind.STACK) {
-            if (!layout.addStackWidget(String.valueOf(id))) {
-                host.deleteAppWidgetId(id);
-                ui.toast(ui.tr("Widget stack full: remove a widget first"));
-                return;
-            }
+        int page = WidgetPages.pageOf(target);
+        if (page >= 0) {
+            layout.addStackWidget(page, String.valueOf(id));
         } else {
             JSONObject f = layout.folder(target);
             List<String> w = Layout.strings(f.optJSONArray("widgets"));
@@ -282,7 +278,7 @@ final class Widgets {
         ui.ask().setTitle(ui.tr("Remove widget"))
                 .setItems(names, (d, w) -> {
                     String removed = s.remove(w);
-                    ui.prefs.edit().putString("stack", String.join(",", s)).apply();
+                    layout.removeStackWidget(removed);
                     delete(removed);
                     refresh.run();
                 }).show();
