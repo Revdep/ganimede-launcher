@@ -155,7 +155,7 @@ public final class WidgetPanelFlow {
     public void rotationAndLargerFontSpillWholeWidgetsWithoutChangingTheSavedStack() throws Exception {
         List<Integer> ids = realStopwatchWidgets(8);
         String stack = saved(ids);
-        ganimede.seed().putString("fav", "").putString("stack", stack).commit();
+        ganimede.seed().putString("fav", "").putString("stack", stack).putBoolean("rotate", true).commit(); // the Home stays portrait unless the user allows rotation
         launchHome();
 
         View panel = openFromEmptyHome();
