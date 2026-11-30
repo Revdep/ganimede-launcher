@@ -4,7 +4,7 @@ import static org.ganimede.launcher.Expect.eq;
 
 /** Parts moved in Settings stay on the screen and off each other. */
 public class FitTest {
-    public static void testStackAndSpan() {
+    public static void testStack() {
         // Moved parts: kept 4 from the edges (0..100) and never on top of each other.
         int[] s = Fit.stack(new int[]{10, 40}, new int[]{30, 60}, new int[]{0, -25}, 4, 96, -1);
         eq(new int[]{0, -10}, s, "stack"); // the lower part stops right under the upper one
@@ -18,9 +18,6 @@ public class FitTest {
         eq(new int[]{-6, -16}, s, "stack"); // ...until the upper one reaches the top edge
         s = Fit.stack(new int[]{10, 40}, new int[]{30, 60}, new int[]{30, 0}, 4, 96, 0);
         eq(new int[]{30, 20}, s, "stack"); // the moved upper part pushes the lower one down
-        eq(-4, Fit.span(8, 50, -20, 4, 96), "span above the top");
-        eq(46, Fit.span(8, 50, 60, 4, 96), "span below the bottom");
-        eq(4, Fit.span(0, 200, 0, 4, 96), "span taller than the screen");
     }
 
     public static void testStackBoundaries() {
@@ -65,7 +62,7 @@ public class FitTest {
     }
 
     public static void testListOrder() {
-        eq(new String[]{"list_widget_y", "list_clock_y", "list_line_y", "list_apps_y"}, Fit.listOrder(false), "widget above the clock");
-        eq(new String[]{"list_clock_y", "list_line_y", "list_widget_y", "list_apps_y"}, Fit.listOrder(true), "widget below the line");
+        eq(java.util.List.of("list_clock_y", "list_line_y", "list_apps_y"), Fit.LIST_ORDER,
+                "the three remaining List blocks have one fixed order");
     }
 }
