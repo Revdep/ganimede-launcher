@@ -5,6 +5,7 @@
     <item type="id" name="settings_action_widgets" />
     <item type="id" name="settings_customize" />
     <item type="id" name="settings_calendar" />
+    <item type="id" name="settings_hint" />
     <item type="id" name="folder_hint" />
     <item type="id" name="settings_folders" />
     <item type="id" name="settings_brick_clock" />
