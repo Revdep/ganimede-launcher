@@ -28,4 +28,17 @@ public class SnapTest {
         eq(new int[]{102, 102}, Snap.magnet(100, 50, new int[]{95, 102}, 6), "two lines in reach of the start");
         eq(new int[]{51, 101}, Snap.magnet(50, 50, new int[]{45, 101}, 6), "the end is nearer its line than the start");
     }
+
+    /** Velocity is positive toward later pages, as HorizontalScrollView.fling gives it. */
+    public static void testAFlingGoesOnePageInItsDirectionAndASlowReleaseRestsOnTheNearestPage() {
+        int[] starts = {0, 300, 1000, 1700};
+        eq(1, Snap.page(starts, 320, 50, 400), "a slow release rests on the nearest page");
+        eq(0, Snap.page(starts, 100, -50, 400), "a slow release near the first start closes the panel");
+        eq(2, Snap.page(starts, 320, 900, 400), "a fling toward later pages goes past the nearest one");
+        eq(0, Snap.page(starts, 280, -900, 400), "a flick back on the first widget page closes the panel");
+        eq(1, Snap.page(starts, 700, -900, 400), "a flick back goes one page before the nearest (1000)");
+        eq(3, Snap.page(starts, 1690, 900, 400), "no page after the last");
+        eq(0, Snap.page(starts, 10, -900, 400), "no page before the first");
+        eq(1, Snap.page(starts, 320, 400, 400), "exactly the minimum speed is not a fling");
+    }
 }

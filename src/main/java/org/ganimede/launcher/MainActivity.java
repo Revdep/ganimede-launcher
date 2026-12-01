@@ -38,8 +38,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The home screen: widget stack, clock, date, weather, next event, media player, favourites with pop-up folders, the
- * quick button, and the A–Z list with smart search. It builds the
+ * The home screen: clock, date, weather, next event, media player, favourites with pop-up folders, the quick button,
+ * the widget panel, and the A–Z list with smart search. It builds the
  * screen and wires the parts together; each part lives in its own class.
  */
 public class MainActivity extends Activity implements Actions.Home {
@@ -55,6 +55,7 @@ public class MainActivity extends Activity implements Actions.Home {
     private Landing landing;
     private Entries entries;
     private Widgets widgets;
+    private WidgetPanel widgetPanel;
     private DragDrop drag;
     private Folders folders;
     private Menus menus;
@@ -136,6 +137,7 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override public void showNotifications() { notices.show(null); }
     @Override public void showAgenda() { screen.outlook.showAgenda(); }
     @Override public void showForecast() { screen.outlook.showForecast(); }
+    @Override public void showWidgets() { widgetPanel.show(); }
     @Override public void restyle() { refreshAll(); }
 
     // ---------------------------------------------------------------- building the screen
@@ -166,13 +168,14 @@ public class MainActivity extends Activity implements Actions.Home {
                 this::refreshAll);
         folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
-        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, widgets, notices, this::refreshAll);
+        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode);
         fab = new QuickButton(ui, handler, this);
-        screen = new HomeScreen(this, prefs, handler, ui, widgets, menus, media, list, fab, drag, root);
+        widgetPanel = new WidgetPanel(ui, layout, widgets, fab);
+        screen = new HomeScreen(this, prefs, handler, ui, menus, media, list, fab, drag, root);
         View content = screen.build();
-        look = new HomeLook(this, prefs, ui, widgets, media, list, fab, screen, () -> listMode);
+        look = new HomeLook(this, prefs, ui, media, list, fab, screen, () -> listMode);
         setContentView(content);
         launcherApps.registerCallback(appsChanged, handler);
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
@@ -189,6 +192,7 @@ public class MainActivity extends Activity implements Actions.Home {
             list.search.setText(b.getString("query", ""));
             showList(false);
         }
+        widgetPanel.restoreState(b);
         // First run: the setup wizard (it marks itself done at its end, or when the defaults are chosen).
         if (!prefs.getBoolean("onboarded", false))
             startActivity(new Intent(this, SettingsActivity.class).putExtra("wizard", true));
@@ -199,11 +203,13 @@ public class MainActivity extends Activity implements Actions.Home {
         super.onSaveInstanceState(out);
         out.putBoolean("list", listMode);
         out.putString("query", list.search.getText().toString());
+        widgetPanel.saveState(out);
     }
 
     @Override
     protected void onDestroy() {
         clearAlphabetEdgeDrag();
+        widgetPanel.destroy();
         icons.close();
         launcherApps.unregisterCallback(appsChanged);
         unregister(profiles);
@@ -238,9 +244,15 @@ public class MainActivity extends Activity implements Actions.Home {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); }
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); ui.touchHasGesture = false; }
         if (dispatchOppositeAlphabetEdge(e)) return true;
-        screen.gestures.onTouchEvent(e);
+        if (screen.gestures.onTouchEvent(e)) {
+            MotionEvent cancel = MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            return true;
+        }
         return super.dispatchTouchEvent(e);
     }
 
@@ -303,7 +315,10 @@ public class MainActivity extends Activity implements Actions.Home {
             Motion.dismissThemed();
             sheets.reshow();
             refreshAll();
-        } else folders.reshowIfChanged();
+        } else {
+            folders.reshowIfChanged();
+            widgetPanel.refreshIfOpen();
+        }
     }
 
     private void applyLook() { look.apply(); }
@@ -352,7 +367,7 @@ public class MainActivity extends Activity implements Actions.Home {
             screen.favBox.addView(hint);
         }
         screen.alpha.setLetters(Search.sections(visible.stream().map(apps::label).collect(java.util.stream.Collectors.toList())));
-        widgets.rebuild();
+        widgetPanel.refreshIfOpen();
         refreshLive();
         list.rebuild();
     }
@@ -468,7 +483,8 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        widgets.onResult(req, res);
+        if (req == Widgets.REQ_RECONFIGURE) widgetPanel.refreshIfOpen(); // OK and Cancel keep the same bound id.
+        else widgets.onResult(req, res);
     }
 
     /** Request code of the notification permission asked for when a break reminder is switched on. */

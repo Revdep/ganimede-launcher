@@ -43,7 +43,7 @@ step "Backup: export writes a file to Downloads"
 export_backup
 json=$(A shell cat $BK)
 echo "$json" | grep -q '"app": "ganimede-launcher"' && ok "the file says it is a Ganimede backup" || ko "no app marker in the file"
-# stack/wx staying off the file and folders travelling: BackupTest.testListWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced
+# stack/wx staying off the file and folders travelling: BackupTest.testPanelWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced
 echo "$json" | tr -d ' \n' | grep -q '"fav_gap":{"t":"i","v":12}' && ok "the file holds fav_gap = 12" || ko "fav_gap missing from the file"
 [[ $json == *'\"bg\":-2093040'* && $json == *'\"alpha\":73'* && $json == *'\"cols\":4'* ]] \
   && ok "the file holds the folder's exact bg, alpha and cols overrides" || ko "folder look missing from the file"

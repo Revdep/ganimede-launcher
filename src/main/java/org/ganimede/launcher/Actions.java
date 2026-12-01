@@ -41,6 +41,7 @@ final class Actions {
     static final String[][] BUILT_IN = {
             {"none", "Nothing", "close"},
             {"popup", "Open the button's pop-up", "grid"},
+            {"widgets", "Widgets", "widget"},
             {"search", "Search", "search"},
             {"ganimede_notifs", "Notifications (Ganimede)", "bell"},
             {"shade", "Notification shade", "down"},
@@ -69,6 +70,7 @@ final class Actions {
         void showNotifications();
         void showAgenda();
         void showForecast();
+        void showWidgets();
         void restyle();
     }
 
@@ -95,6 +97,7 @@ final class Actions {
             switch (action) {
                 case "none": return;
                 case "popup": home.showFolder("button"); return;
+                case "widgets": home.showWidgets(); return;
                 case "search": home.showList(true); return;
                 case "ganimede_notifs": home.showNotifications(); return;
                 case "agenda": home.showAgenda(); return;

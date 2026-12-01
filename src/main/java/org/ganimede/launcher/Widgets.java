@@ -1,21 +1,32 @@
 package org.ganimede.launcher;
 
-import org.ganimede.launcher.core.WidgetTarget;
+import org.ganimede.launcher.core.WidgetPages;
+import org.ganimede.launcher.core.WidgetSize;
+import org.ganimede.launcher.core.PanelFrame;
 import android.app.Activity;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Bundle;
 import android.os.UserHandle;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.HorizontalScrollView;
+import android.view.Gravity;
+import android.view.WindowInsets;
+import android.util.SizeF;
+import android.widget.ArrayAdapter;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.LinearLayout;
 
 import org.json.JSONArray;
@@ -26,10 +37,14 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
-/** The widget stack on the home screen (swipe between them) and the widgets inside pop-up folders. */
+/** App-widget hosting, picking and binding for the widget panel and pop-up folders. */
 final class Widgets {
+    static final int REQ_RECONFIGURE = 14;
     private static final int REQ_BIND = 11, REQ_CONF = 12;
+    private static final Executor UPDATES = Executors.newSingleThreadExecutor();
 
     private final Activity a;
     private final Ui ui;
@@ -38,13 +53,10 @@ final class Widgets {
     private final Handler handler;
     private final AppWidgetHost host;
     private final AppWidgetManager awm;
-    /** The home's widget strip, one widget per page. */
-    final HorizontalScrollView strip;
-    private final LinearLayout row;
     private String target = "stack";
     private int pending = -1;
-    /** The widget list and sizes the row was last built for: a widget host view is costly, so it's only rebuilt on a change. */
-    private String built = "";
+    private int panelCapacity;
+    private String addedPanelWidget;
     /** One live host view per id: a rebuild moves these views instead of recreating their remote UI. */
     private final Map<String, AppWidgetHostView> views = new HashMap<>();
 
@@ -54,24 +66,14 @@ final class Widgets {
         this.layout = layout;
         this.refresh = refresh;
         this.handler = handler;
-        host = new AppWidgetHost(a, 1024);
-        awm = AppWidgetManager.getInstance(a);
-        strip = new HorizontalScrollView(a);
-        strip.setHorizontalScrollBarEnabled(false);
-        row = new LinearLayout(a);
-        strip.addView(row);
-        strip.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol && r > l) v.post(() -> { built = ""; rebuild(); });
-        });
-        //noinspection ClickableViewAccessibility: it only snaps the page after a swipe and consumes nothing
-        strip.setOnTouchListener((v, e) -> {
-            if (e.getActionMasked() == MotionEvent.ACTION_UP && row.getChildCount() > 0) {
-                int w = strip.getWidth();
-                int page = Math.round((float) strip.getScrollX() / Math.max(1, w));
-                handler.post(() -> strip.smoothScrollTo(page * w, 0)); // snap: one widget per page, swipe to switch
+        host = new AppWidgetHost(a, 1024) {
+            @Override protected AppWidgetHostView onCreateView(Context context, int id, AppWidgetProviderInfo info) {
+                AppWidgetHostView view = new AppWidgetHostView(context);
+                view.setExecutor(UPDATES); // inflate RemoteViews and load their images off the opening frame
+                return view;
             }
-            return false;
-        });
+        };
+        awm = AppWidgetManager.getInstance(a);
     }
 
     void start() {
@@ -96,43 +98,132 @@ final class Widgets {
 
     /** A stored widget id, or -1 when the text isn't one. */
     private static int id(String s) {
-        try { return Integer.parseInt(s.trim()); } catch (NumberFormatException e) { return -1; }
+        if (s == null) return -1;
+        int colon = s.indexOf(':');
+        try { return Integer.parseInt((colon < 0 ? s : s.substring(0, colon)).trim()); }
+        catch (NumberFormatException e) { return -1; }
     }
 
     /** A widget by its stored id, sized for a pop-up; null when it's gone or the id isn't one. */
     View view(String stored) {
+        return view(stored, 0, false, 0, a.getResources().getDisplayMetrics().widthPixels);
+    }
+
+    /** A widget page's host view, at its chosen height or its provider's natural height. */
+    View panelView(WidgetPages.Widget widget, int capacityDp, int availableWidth) {
+        return view(widget.id, widget.height, true, capacityDp, availableWidth);
+    }
+
+    private View view(String stored, int chosenHeightDp, boolean panel, int capacityDp, int availableWidth) {
         int id = id(stored);
         if (id < 0) return null;
         AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
-        if (info == null) { views.remove(stored); return null; }
-        AppWidgetHostView v = views.get(stored);
+        String key = String.valueOf(id);
+        if (info == null) { views.remove(key); return null; }
+        AppWidgetHostView v = views.get(key);
         if (v == null) {
             v = host.createView(a.getApplicationContext(), id, info);
-            v.setAppWidget(id, info);
             // the provider draws for the size it is told (some draw nothing untold): wherever the view goes (the
             // stack, a pop-up), each new laid-out size is passed on
             v.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> {
-                if (r - l != or - ol || b - t != ob - ot) x.post(() -> size(x, x.getWidth(), x.getHeight()));
+                if (r - l != or - ol || b - t != ob - ot) size(x, r - l, b - t);
             });
-            views.put(stored, v);
+            views.put(key, v);
         }
         if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v); // shown once: moves to its new parent
-        int h = Math.max(info.minHeight, ui.dp(110));
-        v.setLayoutParams(new LinearLayout.LayoutParams(-1, Math.min(h, ui.dp(280))));
+        v.setId(panel ? R.id.widget_panel_widget : View.NO_ID);
+        WidgetSize natural = naturalSizePx(a, info, availableWidth);
+        int h = chosenHeightDp > 0 ? chosenHeightDp : naturalHeightDp(a, info);
+        h = WidgetPages.shownHeight(h, capacityDp);
+        v.setLayoutParams(panel ? new FrameLayout.LayoutParams(natural.width(), ui.dp(h), Gravity.TOP | Gravity.CENTER_HORIZONTAL)
+                : new LinearLayout.LayoutParams(-1, ui.dp(h)));
         return v;
+    }
+
+    /** The natural height in dp of every widget in the pages whose provider is still installed. */
+    static Map<String, Integer> naturalHeightsDp(Context context, AppWidgetManager manager,
+                                                 List<List<WidgetPages.Widget>> pages) {
+        Map<String, Integer> heights = new HashMap<>();
+        for (List<WidgetPages.Widget> page : pages) for (WidgetPages.Widget widget : page) {
+            int widgetId = id(widget.id);
+            AppWidgetProviderInfo info = widgetId < 0 ? null : manager.getAppWidgetInfo(widgetId);
+            if (info != null) heights.put(widget.id, naturalHeightDp(context, info));
+        }
+        return heights;
+    }
+
+    private static WidgetSize naturalSizePx(Context context, AppWidgetProviderInfo info, int availableWidth) {
+        float density = context.getResources().getDisplayMetrics().density;
+        Rect padding = AppWidgetHostView.getDefaultPaddingForWidget(context, info.provider, null);
+        int portraitWidth = Math.round(context.getResources().getConfiguration().smallestScreenWidthDp * density);
+        return WidgetSize.natural(info.minWidth, info.minHeight,
+                Build.VERSION.SDK_INT >= 31 ? info.targetCellWidth : 0,
+                Build.VERSION.SDK_INT >= 31 ? info.targetCellHeight : 0, portraitWidth,
+                padding.left + padding.right, padding.top + padding.bottom,
+                Build.VERSION.SDK_INT >= 31 ? info.maxResizeWidth : 0,
+                availableWidth);
+    }
+
+    static int naturalHeightDp(Context context, AppWidgetProviderInfo info) {
+        return Math.max(1, (int) Math.ceil(naturalSizePx(context, info, context.getResources().getDisplayMetrics().widthPixels).height()
+                / context.getResources().getDisplayMetrics().density));
+    }
+
+    /** The same frame for the live panel and pin requests, including bars/cut-outs and multi-window bounds. */
+    static FrameLayout.LayoutParams panelFrame(Activity activity) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        Rect bounds;
+        int top = 0, bottom = 0;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowMetrics metrics = activity.getWindowManager().getCurrentWindowMetrics();
+            bounds = metrics.getBounds();
+            android.graphics.Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            top = insets.top;
+            bottom = insets.bottom;
+        } else {
+            View decor = activity.getWindow().getDecorView();
+            bounds = new Rect(0, 0, decor.getHeight() > 0 ? decor.getWidth() : activity.getResources().getDisplayMetrics().widthPixels,
+                    decor.getHeight() > 0 ? decor.getHeight() : activity.getResources().getDisplayMetrics().heightPixels);
+            WindowInsets insets = decor.getRootWindowInsets();
+            if (insets != null) { top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom(); }
+        }
+        int topGap = Math.max(Math.round(PanelFrame.topDp(0) * density), top);
+        int bottomGap = Math.max(Math.round(PanelFrame.bottomGapDp(0) * density), bottom);
+        FrameLayout.LayoutParams frame = new FrameLayout.LayoutParams(-1, Math.max(0, bounds.height() - topGap - bottomGap), Gravity.RIGHT | Gravity.TOP);
+        frame.topMargin = topGap;
+        frame.bottomMargin = bottomGap;
+        return frame;
+    }
+
+    static int panelCapacityDp(Activity activity) {
+        return PanelFrame.capacityDp((int) (panelFrame(activity).height / activity.getResources().getDisplayMetrics().density),
+                WidgetPanel.HEADER_DP, WidgetPanel.BAR_DP);
+    }
+
+    void panelCapacity(int capacity) { panelCapacity = capacity; }
+
+    String takeAddedPanelWidget() {
+        String id = addedPanelWidget;
+        addedPanelWidget = null;
+        return id;
     }
 
     private void size(View view, int width, int height) {
         if (!(view instanceof AppWidgetHostView) || width <= 0 || height <= 0) return;
         float density = a.getResources().getDisplayMetrics().density;
-        int w = Math.max(1, Math.round(width / density)), h = Math.max(1, Math.round(height / density));
-        ((AppWidgetHostView) view).updateAppWidgetSize(new Bundle(), w, h, w, h);
+        AppWidgetHostView hostView = (AppWidgetHostView) view;
+        // Both framework overloads subtract their default padding themselves.
+        if (Build.VERSION.SDK_INT >= 31)
+            UPDATES.execute(() -> hostView.updateAppWidgetSize(new Bundle(), List.of(new SizeF(width / density, height / density))));
+        else UPDATES.execute(() -> hostView.updateAppWidgetSize(new Bundle(), Math.round(width / density), Math.round(height / density),
+                Math.round(width / density), Math.round(height / density)));
     }
 
     /** Frees the widgets of a folder being deleted. */
     void deleteAll(List<String> stored) {
         for (String w : stored) if (id(w) >= 0) {
-            views.remove(w);
+            views.remove(String.valueOf(id(w)));
             host.deleteAppWidgetId(id(w));
         }
     }
@@ -140,40 +231,8 @@ final class Widgets {
     /** Frees a widget taken off the stack, unless the stack still holds it. */
     void delete(String stored) {
         if (!stack().contains(stored) && id(stored) >= 0) {
-            views.remove(stored);
+            views.remove(String.valueOf(id(stored)));
             host.deleteAppWidgetId(id(stored));
-        }
-    }
-
-    /** The home's stack, rebuilt only when its widgets or their size changed. */
-    void rebuild() {
-        int w = strip.getWidth();
-        if (w <= 0) w = a.getResources().getDisplayMetrics().widthPixels - ui.dp(40 + 72);
-        int wh = ui.prefs.getInt("list_widget_h", 0);
-        String want = stack() + "|" + w + "|" + wh;
-        if (want.equals(built)) {
-            strip.setVisibility(row.getChildCount() > 0 ? View.VISIBLE : View.GONE);
-            return;
-        }
-        built = want;
-        row.removeAllViews();
-        for (String id : stack()) {
-            View v = view(id);
-            if (v == null) { built = ""; continue; } // its app may be paused or updating: try again next time
-            v.setTag(v.getLayoutParams().height); // its own height, used when the size setting is "auto"
-            v.setLayoutParams(new LinearLayout.LayoutParams(w, wh > 0 ? ui.dp(wh) : v.getLayoutParams().height));
-            row.addView(v);
-        }
-        strip.setVisibility(row.getChildCount() > 0 ? View.VISIBLE : View.GONE);
-    }
-
-    /** The height setting of the current mode, in dp; 0 = each widget's own height. */
-    void applyHeight(int dpHeight) {
-        for (int i = 0; i < row.getChildCount(); i++) {
-            View w = row.getChildAt(i);
-            ViewGroup.LayoutParams lp = w.getLayoutParams();
-            int h = dpHeight > 0 ? ui.dp(dpHeight) : (int) w.getTag();
-            if (lp.height != h) { lp.height = h; w.setLayoutParams(lp); }
         }
     }
 
@@ -185,6 +244,7 @@ final class Widgets {
         new Thread(() -> {
             List<AppWidgetProviderInfo> l = new ArrayList<>();
             List<String> names = new ArrayList<>();
+            Map<AppWidgetProviderInfo, Drawable> previews = new HashMap<>();
             PackageManager pm = a.getPackageManager();
             try {
                 for (UserHandle u : a.getSystemService(LauncherApps.class).getProfiles()) l.addAll(awm.getInstalledProvidersForProfile(u));
@@ -199,15 +259,48 @@ final class Widgets {
                     app = info.provider.getPackageName();
                 }
                 names.add(app + " · " + info.loadLabel(pm));
+                Drawable preview = null;
+                try {
+                    int dpi = a.getResources().getDisplayMetrics().densityDpi;
+                    preview = info.loadPreviewImage(a, dpi);
+                } catch (RuntimeException removed) { /* the app can disappear while the picker loads */ }
+                if (preview == null) try { preview = info.loadIcon(a, a.getResources().getDisplayMetrics().densityDpi); }
+                catch (RuntimeException removed) { /* use the default icon if the provider is gone */ }
+                previews.put(info, preview == null ? pm.getDefaultActivityIcon() : preview);
             }
             Integer[] order = new Integer[names.size()];
             for (int i = 0; i < order.length; i++) order[i] = i;
             Arrays.sort(order, (x, y) -> names.get(x).compareToIgnoreCase(names.get(y)));
-            String[] sorted = new String[order.length];
-            for (int i = 0; i < order.length; i++) sorted[i] = names.get(order[i]);
+            List<AppWidgetProviderInfo> sorted = new ArrayList<>();
+            Map<AppWidgetProviderInfo, String> labels = new HashMap<>();
+            for (int i : order) { sorted.add(l.get(i)); labels.put(l.get(i), names.get(i)); }
             handler.post(() -> {
-                if (!a.isDestroyed()) ui.ask().setTitle(ui.tr("Add widget"))
-                        .setItems(sorted, (d, w) -> bind(l.get(order[w]), forTarget)).show();
+                if (a.isDestroyed()) return;
+                ArrayAdapter<AppWidgetProviderInfo> adapter = new ArrayAdapter<>(ui.dialogContext(), 0, sorted) {
+                    @Override public View getView(int position, View recycled, ViewGroup parent) {
+                        LinearLayout row;
+                        if (recycled instanceof LinearLayout) row = (LinearLayout) recycled;
+                        else {
+                            row = new LinearLayout(a);
+                            row.setGravity(Gravity.CENTER_VERTICAL);
+                            row.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+                            ImageView image = new ImageView(a);
+                            image.setId(R.id.widget_picker_preview);
+                            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                            image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                            row.addView(image, new LinearLayout.LayoutParams(ui.dp(88), ui.dp(64)));
+                            TextView label = ui.plain(16, false, ui.pal().text);
+                            label.setPadding(ui.dp(12), 0, 0, 0);
+                            row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+                        }
+                        AppWidgetProviderInfo info = getItem(position);
+                        ((ImageView) row.getChildAt(0)).setImageDrawable(previews.get(info));
+                        ((TextView) row.getChildAt(1)).setText(labels.get(info));
+                        return row;
+                    }
+                };
+                ui.ask().setTitle(ui.tr("Add widget"))
+                        .setAdapter(R.id.widget_picker_list, adapter, (d, w) -> bind(adapter.getItem(w), forTarget)).show();
             });
         }).start();
     }
@@ -247,17 +340,36 @@ final class Widgets {
         add(id);
     }
 
+    boolean reconfigurable(String stored) {
+        if (Build.VERSION.SDK_INT < 28) return false;
+        AppWidgetProviderInfo info = awm.getAppWidgetInfo(id(stored));
+        return info != null && info.configure != null
+                && (info.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) != 0;
+    }
+
+    boolean reconfigure(String stored) {
+        if (!reconfigurable(stored)) return false;
+        try {
+            host.startAppWidgetConfigureActivityForResult(a, id(stored), 0, REQ_RECONFIGURE, null);
+            return true;
+        } catch (RuntimeException unavailable) {
+            Ui.cantOpen(a);
+            return false;
+        }
+    }
+
     private void add(int id) {
         pending = -1;
         target = ui.prefs.getString("pending_widget_for", target);
         ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
-        WidgetTarget to = WidgetTarget.parse(target);
-        if (to.kind == WidgetTarget.Kind.STACK) {
-            if (!layout.addStackWidget(String.valueOf(id))) {
-                host.deleteAppWidgetId(id);
-                ui.toast(ui.tr("Widget stack full: remove a widget first"));
-                return;
-            }
+        if (WidgetPages.isStack(target)) {
+            List<List<WidgetPages.Widget>> pages = layout.widgetPages();
+            Map<String, Integer> heights = naturalHeightsDp(a, awm, pages);
+            AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
+            if (info != null) heights.put(String.valueOf(id), naturalHeightDp(a, info));
+            layout.addStackWidget(Math.max(0, WidgetPages.pageOf(target)), String.valueOf(id), heights,
+                    panelCapacity > 0 ? panelCapacity : panelCapacityDp(a));
+            addedPanelWidget = String.valueOf(id);
         } else {
             JSONObject f = layout.folder(target);
             List<String> w = Layout.strings(f.optJSONArray("widgets"));
@@ -269,23 +381,6 @@ final class Widgets {
             layout.saveFolder(target, f);
         }
         refresh.run();
-    }
-
-    void removeDialog() {
-        List<String> s = stack();
-        if (s.isEmpty()) { ui.toast(ui.tr("No widgets yet")); return; }
-        String[] names = new String[s.size()];
-        for (int i = 0; i < names.length; i++) {
-            AppWidgetProviderInfo info = awm.getAppWidgetInfo(id(s.get(i)));
-            names[i] = info == null ? ui.tr("Missing widget") : info.loadLabel(a.getPackageManager());
-        }
-        ui.ask().setTitle(ui.tr("Remove widget"))
-                .setItems(names, (d, w) -> {
-                    String removed = s.remove(w);
-                    ui.prefs.edit().putString("stack", String.join(",", s)).apply();
-                    delete(removed);
-                    refresh.run();
-                }).show();
     }
 
     /** The bind permission or the widget's own setup screen answered. */

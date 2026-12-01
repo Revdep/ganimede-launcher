@@ -9,6 +9,18 @@ import java.util.Map;
 import java.util.Set;
 
 public class BackupTest {
+    public static void testTheWidgetPanelSwitchTravelsAndRestoresAsABoolean() {
+        String key = Preferences.WIDGET_PANEL_KEY;
+        eq("b", Backup.typeOf(key), "the widget panel switch is a known boolean preference");
+        yes(Backup.travels(key) && Backup.restorable(key), "both enabled and disabled survive backup and restore");
+        for (boolean enabled : new boolean[]{false, true}) {
+            yes(Backup.fits(key, enabled), "a boolean value is accepted");
+            Object restored = Backup.untag(Backup.tag(enabled), enabled);
+            eq(enabled, Preferences.widgetPanelEnabled(Map.of(key, restored)), "restored choice controls the panel");
+        }
+        yes(!Backup.fits(key, "false") && !Backup.fits(key, 0), "text and numbers are not a switch");
+    }
+
     public static void testTypesByKeyAndPrefix() {
         eq("set", Backup.typeOf("hidden"), "a set");
         eq("set", Backup.typeOf("unsuggested"), "apps explicitly removed from favourites travel as a set");
@@ -50,13 +62,12 @@ public class BackupTest {
     /** Every number the home screen sizes things by: key, lowest and highest value kept. */
     private static final Object[][] LIMITS = {
         {"icon_size", 20, 80},
-        {"alpha_size", 12, 24}, {"label_scale", 25, 300}, {"list_clock_size", 40, 160}, {"list_widget_h", 0, 480},
+        {"alpha_size", 12, 24}, {"label_scale", 25, 300}, {"list_clock_size", 40, 160},
         {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"alpha_offset", -20, 20},
         {"alpha_y", -160, 160}, {"clock_offset", 4, 240}, {"line_offset", 4, 240}, {"apps_offset", 4, 240},
         {"home_bottom", 4, 420}, {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
-        {"folder_icon", 20, 80},
-        {"list_widget_x", -400, 400}, {"list_clock_y", -600, 600},
-        {"list_line_y", -600, 600}, {"list_widget_y", -600, 600}, {"list_apps_y", -600, 600}};
+        {"folder_icon", 20, 80}, {"list_clock_y", -600, 600},
+        {"list_line_y", -600, 600}, {"list_apps_y", -600, 600}};
 
     /** An Integer for a number setting; a table row of another type would make restore throw ClassCastException. */
     public static void testEveryLimitedSettingIsANumberWithItsOwnLimits() {
@@ -81,6 +92,17 @@ public class BackupTest {
                 "a folder has from one to five columns");
     }
 
+    public static void testWidgetPanelLookTravelsWithTheBackupInItsRanges() {
+        eq("i", Backup.typeOf("panel_bg"), "the panel's background colour");
+        eq("i", Backup.typeOf("panel_alpha"), "the panel's background opacity");
+        yes(Backup.fits("panel_bg", 0) && Backup.fits("panel_bg", 0xFFE01010) && !Backup.fits("panel_bg", "red"),
+                "automatic and explicit panel colours are integers");
+        yes(Backup.fits("panel_alpha", 0) && Backup.fits("panel_alpha", 100)
+                && !Backup.fits("panel_alpha", -1) && !Backup.fits("panel_alpha", 101),
+                "panel opacity is from zero to one hundred percent");
+        yes(Backup.restorable("panel_bg") && Backup.travels("panel_alpha"), "both come back from a file");
+    }
+
     public static void testLaunchCountsStayOnThePhone() {
         yes(!Backup.travels("use:com.a/.Main") && !Backup.restorable("use:com.a/.Main"), "how often each app is opened never leaves the phone");
         yes(Backup.kept(java.util.Map.of("use:com.a/.Main", 7)).get("use:com.a/.Main").equals(7), "a restore keeps this phone's own counts");
@@ -94,8 +116,7 @@ public class BackupTest {
     }
 
     public static void testLayoutNumbersStayInTheRangesSettingsOffer() {
-        yes(Backup.fits("list_widget_x", 400), "free sideways moves");
-        yes(!Backup.fits("list_widget_x", 401) && !Backup.fits("list_apps_y", -601), "past them");
+        yes(!Backup.fits("list_apps_y", -601), "past the List vertical range");
         yes(Backup.fits("alpha_y", 160) && !Backup.fits("alpha_y", 161), "the alphabet moves less");
         yes(Backup.fits("alpha_offset", -20) && !Backup.fits("alpha_offset", 21), "the alphabet's edge, inside its 58 dp zone");
         yes(Backup.fits("clock_offset", 4) && !Backup.fits("apps_offset", 3) && !Backup.fits("apps_offset", 241), "from the edge");
@@ -105,6 +126,11 @@ public class BackupTest {
                 && !Backup.fits("list_line_y", -601) && !Backup.fits("list_line_y", 601), "line vertically");
         yes(Backup.fits("home_bottom", 420) && !Backup.fits("home_bottom", 421), "the lifted home");
         yes(Backup.fits("alpha_tint", 0xFFE01010) && Backup.fits("alpha_tint", 0), "any colour");
+    }
+
+    public static void testRemovedHomeWidgetLayoutSettingsCannotReturnFromABackup() {
+        for (String key : new String[]{"widget_below", "list_widget_x", "list_widget_y", "list_widget_h"})
+            yes(!Backup.restorable(key) && !Backup.travels(key), key + " no longer controls the Home");
     }
 
     public static void testTextIsAtMost64KB() {
@@ -145,7 +171,7 @@ public class BackupTest {
         old.put("folder:1", "{}");
         old.put("onboarded", true);
         eq(Map.of("stack", "7,9", "wx", "{\"t\":20}", "summary_last", 123L, "summary_count", 4, "asked:notif", true),
-                Backup.kept(old), "List widgets, weather, summary timing and asked permissions stay; the rest comes from the file");
+                Backup.kept(old), "panel widgets, weather, summary timing and asked permissions stay; the rest comes from the file");
         Map<String, Object> wrong = new HashMap<>();
         wrong.put("stack", 7);
         wrong.put("wx", true);
@@ -155,11 +181,19 @@ public class BackupTest {
         eq(Map.of(), Backup.kept(wrong), "a value of the wrong type is not carried over");
     }
 
-    public static void testListWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced() {
-        yes(!Backup.travels("stack") && !Backup.travels("wx"), "List widget ids and weather are not written to a backup");
+    public static void testPanelWidgetsAndWeatherStayOffTheBackupAndFoldersAreReplaced() {
+        yes(!Backup.travels("stack") && !Backup.travels("wx"), "panel widget ids and weather are not written to a backup");
         yes(Backup.travels("folder:3"), "folders are written (restore drops their widget ids)");
         yes(!Backup.kept(Map.of("folder:3", "{\"widgets\":[4]}")).containsKey("folder:3"), "this phone's folder is replaced by the file's");
         eq(List.of(4), Backup.folderWidgets(List.of(new int[]{4})), "and its widgets are freed");
+    }
+
+    /** Was the shell step "restore keeps this phone's stack": pages and heights, exactly as the panel stores them. */
+    public static void testPanelPagesAndHeightsStayOnThisPhoneThroughARestore() {
+        String stored = WidgetPages.serialize(WidgetPages.parse("101:180,103|102"));
+        eq("101:180,103|102", stored, "the panel's stored form: pages by |, heights by :");
+        eq(Map.of("stack", stored), Backup.kept(Map.of("stack", stored, "fav", "a/.A")), "pages and heights come through a restore untouched");
+        yes(!Backup.restorable("stack") && !Backup.restorable("stack:2"), "and a file cannot bring a stack in");
     }
 
     public static void testHeldNotificationsStayOnThisPhone() {

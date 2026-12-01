@@ -5,6 +5,17 @@ import static org.ganimede.launcher.Expect.eq;
 import java.util.Map;
 
 public class PreferencesTest {
+    public static void testTheWidgetPanelDefaultsOnButAnExplicitOffWins() {
+        eq(true, Preferences.widgetPanelEnabled((Object) null), "an absent value keeps the panel");
+        eq(true, Preferences.widgetPanelEnabled(Boolean.TRUE), "on without copying all preferences");
+        eq(false, Preferences.widgetPanelEnabled(Boolean.FALSE), "off without copying all preferences");
+        eq("panel_enabled", Preferences.WIDGET_PANEL_KEY, "one shared key for Settings, wizard and backup");
+        eq(true, Preferences.widgetPanelEnabled(Map.of()), "existing installs keep their panel");
+        eq(true, Preferences.widgetPanelEnabled(Map.of(Preferences.WIDGET_PANEL_KEY, true)), "explicitly on");
+        eq(false, Preferences.widgetPanelEnabled(Map.of(Preferences.WIDGET_PANEL_KEY, false)),
+                "off gates both the Home swipe and the widgets action");
+    }
+
     public static void testFreshInstallOnlyRecordsTheMigration() {
         eq(Map.of(Preferences.LINE_MIGRATED, true), Preferences.lineMigration(Map.of()),
                 "a fresh install has no clock positions to copy");
@@ -62,8 +73,13 @@ public class PreferencesTest {
 
     public static void testKeysTheHomeDoesNotDrawDoNotRebuildIt() {
         for (String k : new String[]{"summary_held", "summary_last", "summary_count", "icon_pack_loaded", "return_to_settings",
-                "pending_widget", "pending_widget_for"})
+                "pending_widget", "pending_widget_for", "stack"})
             org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome(k, true, true), k + " alone never rebuilds the home");
+    }
+
+    public static void testRemovedHomeWidgetLayoutSettingsAreNotPartOfCustomizeUndo() {
+        for (String key : new String[]{"widget_below", "list_widget_x", "list_widget_y", "list_widget_h"})
+            org.ganimede.launcher.Expect.yes(!Preferences.UNDO_KEYS.contains(key), key + " is no longer a Home setting");
     }
 
     public static void testTheQuickButtonPositionRebuildsTheHome() {

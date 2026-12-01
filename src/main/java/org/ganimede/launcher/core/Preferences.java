@@ -7,11 +7,22 @@ import java.util.Set;
 /** Pure preference migrations applied before a screen reads its settings. */
 public final class Preferences {
     public static final String LINE_MIGRATED = "line_positions_migrated";
+    public static final String WIDGET_PANEL_KEY = "panel_enabled";
+
+    /** Existing installs and backups without a choice keep their widget panel. */
+    public static boolean widgetPanelEnabled(Map<String, ?> current) {
+        return widgetPanelEnabled(current.get(WIDGET_PANEL_KEY));
+    }
+
+    /** The stored value alone avoids copying all preferences for a panel availability check. */
+    public static boolean widgetPanelEnabled(Object value) {
+        return !Boolean.FALSE.equals(value);
+    }
 
     /** The settings Customize changes: what its Undo takes back. */
     public static final Set<String> UNDO_KEYS = Set.of("last_moved",
             "clock_offset", "list_clock_y", "list_clock_size", "line_offset", "list_line_y", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
-            "event_preview", "media_player", "list_widget_x", "list_widget_y", "list_widget_h", "widget_below",
+            "event_preview", "media_player",
             "apps_offset", "list_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
             "alpha_home", "alpha_offset", "alpha_y", "alpha_size", "alpha_tint", "home_bottom", "left_handed", "fab",
             "hide_status_bar", "rotate", "dim", "dim_home",
@@ -65,7 +76,7 @@ public final class Preferences {
 
     /** Written by the app itself, not drawn by the home: a change in these needs no rebuild. */
     private static final Set<String> NOT_DRAWN = Set.of("summary_held", "summary_last", "summary_count", "icon_pack_loaded",
-            "return_to_settings", "pending_widget", "pending_widget_for");
+            "return_to_settings", "pending_widget", "pending_widget_for", "stack");
 
     /** Whether a written setting changes what the home draws. Unknown keys do, so a forgotten one costs a rebuild, never a stale screen. */
     public static boolean rebuildsHome(String key, boolean smartSort, boolean suggest) {

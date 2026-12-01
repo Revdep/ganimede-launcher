@@ -18,6 +18,10 @@ final class Prefs {
         return p;
     }
 
+    static boolean widgetPanelEnabled(SharedPreferences p) {
+        return Preferences.widgetPanelEnabled(p.getBoolean(Preferences.WIDGET_PANEL_KEY, true));
+    }
+
     /** The "24-hour clock" setting (the phone's own by default): the one rule every clock and time text follows. */
     static boolean clock24(Context c, SharedPreferences p) {
         return p.getBoolean("clock24", android.text.format.DateFormat.is24HourFormat(c));

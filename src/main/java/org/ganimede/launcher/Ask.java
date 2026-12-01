@@ -13,6 +13,7 @@ import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ListAdapter;
 import android.widget.TextView;
 
 /**
@@ -68,8 +69,17 @@ final class Ask {
     }
 
     Ask setItems(CharSequence[] items, DialogInterface.OnClickListener l) {
-        ListView list = list(items, android.R.layout.simple_list_item_1);
-        list.setOnItemClickListener((p, v, i, id) -> { l.onClick(dlg, i); dlg.dismiss(); });
+        return setAdapter(new ArrayAdapter<>(ui.dialogContext(), android.R.layout.simple_list_item_1, items), l);
+    }
+
+    Ask setAdapter(ListAdapter adapter, DialogInterface.OnClickListener listener) {
+        return setAdapter(View.NO_ID, adapter, listener);
+    }
+
+    Ask setAdapter(int listId, ListAdapter adapter, DialogInterface.OnClickListener listener) {
+        ListView list = list(adapter);
+        list.setId(listId);
+        list.setOnItemClickListener((p, v, i, id) -> { listener.onClick(dlg, i); dlg.dismiss(); });
         return this;
     }
 
@@ -83,8 +93,12 @@ final class Ask {
 
     /** A list that takes the room left between the title and the buttons, scrolling inside it. */
     private ListView list(CharSequence[] items, int row) {
+        return list(new ArrayAdapter<>(ui.dialogContext(), row, items));
+    }
+
+    private ListView list(ListAdapter adapter) {
         ListView list = new ListView(ui.dialogContext());
-        list.setAdapter(new ArrayAdapter<>(ui.dialogContext(), row, items));
+        list.setAdapter(adapter);
         list.setDivider(null);
         list.setPadding(ui.dp(8), 0, ui.dp(8), 0);
         list.setClipToPadding(false);
@@ -107,6 +121,8 @@ final class Ask {
     private Ask button(int slot, CharSequence text, DialogInterface.OnClickListener l, int which) {
         TextView b = ui.plain(15, true, ui.accentText());
         b.setText(text);
+        b.setId(which == DialogInterface.BUTTON_POSITIVE ? R.id.ask_positive
+                : which == DialogInterface.BUTTON_NEGATIVE ? R.id.ask_negative : View.NO_ID);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(ui.dp(48));
         b.setPadding(ui.dp(16), 0, ui.dp(16), 0);

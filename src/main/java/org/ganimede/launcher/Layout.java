@@ -4,7 +4,7 @@ import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Suggestions;
-import org.ganimede.launcher.core.WidgetTarget;
+import org.ganimede.launcher.core.WidgetPages;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -97,16 +97,36 @@ final class Layout {
     }
 
     List<String> widgetStack() {
-        String s = prefs.getString("stack", "");
-        return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split(",")));
+        return WidgetPages.ids(widgetPages());
     }
 
-    boolean addStackWidget(String id) {
-        List<String> stack = widgetStack();
-        if (!WidgetTarget.stackHasRoom(stack.size())) return false;
-        stack.add(id);
-        prefs.edit().putString("stack", String.join(",", stack)).apply();
-        return true;
+    List<List<WidgetPages.Widget>> widgetPages() {
+        return WidgetPages.parse(prefs.getString("stack", ""));
+    }
+
+    void addStackWidget(int page, String id, java.util.Map<String, Integer> naturalHeights, int capacity) {
+        saveWidgetPages(WidgetPages.add(widgetPages(), page, id, naturalHeights, capacity));
+    }
+
+    void removeStackWidget(String id) {
+        saveWidgetPages(WidgetPages.remove(widgetPages(), id));
+    }
+
+    void resizeStackWidget(String id, int heightDp) {
+        saveWidgetPages(WidgetPages.resize(widgetPages(), id, heightDp));
+    }
+
+    void moveStackWidget(String id, int direction, java.util.Map<String, Integer> naturalHeights, int capacity) {
+        saveWidgetPages(WidgetPages.moveToNeighbour(widgetPages(), id, direction, naturalHeights, capacity));
+    }
+
+    /** A displayed page can be part of a spilled saved page: replace only its own slots. */
+    void reorderStackWidgets(List<WidgetPages.Widget> before, List<WidgetPages.Widget> after) {
+        saveWidgetPages(WidgetPages.reorderShownPage(widgetPages(), before, after));
+    }
+
+    void saveWidgetPages(List<List<WidgetPages.Widget>> pages) {
+        prefs.edit().putString("stack", WidgetPages.serialize(pages)).apply();
     }
 
     // ---- pop-up folders: "folder:<id>" → {"name", "where", "apps": [...], "widgets": [...]}

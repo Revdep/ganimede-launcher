@@ -16,7 +16,7 @@ public class BricksTest {
 
     public static void testTable() {
         eq("clock", Bricks.of()[0].id(), "the home starts with the clock");
-        eq(5, Bricks.of().length, "the bricks");
+        eq(4, Bricks.of().length, "the home has no widget-strip brick");
     }
 
     public static void testAppsOffsetStartsFromTheEffectiveValue() {
@@ -50,7 +50,6 @@ public class BricksTest {
         eq(1, Bricks.right(alpha, true), "mirrored for left-handed use");
         eq(1, Bricks.right(spec("clock"), false), "start edge");
         eq(-1, Bricks.right(spec("clock"), true), "start edge mirrored");
-        eq(1, Bricks.right(spec("widget"), true), "a free shift is never mirrored");
         eq(10, Bricks.arrow(alpha, 14, 0, 1, 0, false)[0], "the alphabet moves the other way for the same arrow");
         eq(18, Bricks.arrow(alpha, 14, 0, 1, 0, true)[0], "...and back when mirrored");
     }
@@ -84,12 +83,12 @@ public class BricksTest {
     }
 
     public static void testDragGuideShowsOnlyWhenTheBrickSitsOnIt() {
-        Bricks.Spec widget = spec("widget"); // free x, y within +-600
-        int[] on = Bricks.drag(widget, 0, 0, 1, 40, 100, 0, 50, 8, 0, new int[]{48}, NO_LINES, false, 0, 0);
-        eq(8, on[0], "x moves 8 dp to the line");
+        Bricks.Spec clock = spec("clock");
+        int[] on = Bricks.drag(clock, 40, 0, 1, 40, 100, 0, 50, 8, 0, new int[]{48}, NO_LINES, false, 0, 0);
+        eq(48, on[0], "x moves 8 dp to the line");
         eq(48, on[2], "guide x shown");
         // the clamp moves y back from the wanted place: no guide there
-        int[] off = Bricks.drag(widget, 0, 596, 1, 40, 100, 600, 50, 0, 40, NO_LINES, new int[]{640}, false, 0, 0);
+        int[] off = Bricks.drag(clock, 40, 596, 1, 40, 100, 600, 50, 0, 40, NO_LINES, new int[]{640}, false, 0, 0);
         eq(600, off[1], "y clamped at 600");
         eq(Snap.NONE, off[3], "no guide when the clamp moved the brick");
     }
@@ -108,8 +107,6 @@ public class BricksTest {
         // area left 0 right 300, brick 100 wide: left may not pass 200
         int[] d = Bricks.drag(clock, 40, 0, 1, 40, 100, 0, 50, 400, 0, NO_LINES, NO_LINES, true, 0, 200);
         eq(200, d[0], "x moves until the brick touches the column limit");
-        Bricks.Spec widget = spec("widget");
-        eq(-40, Bricks.drag(widget, 0, 0, 1, 100, 100, 0, 50, -400, 0, NO_LINES, NO_LINES, true, 60, 200)[0], "not before the column start");
     }
 
     public static void testSizePullsDoubleForTheCentredAlphabet() {
@@ -117,12 +114,6 @@ public class BricksTest {
         eq(18, Bricks.size(alpha, 16, 200, 12.5f), "a 12.5 dp pull counts 25: 16 * 225/200 = 18");
         Bricks.Spec clock = spec("clock"); // 100 %, step 5, 40..160
         eq(110, Bricks.size(clock, 100, 100, 10), "a plain pull scales the size");
-    }
-
-    public static void testSizeWidgetsAreInDpWithAFloorOf60() {
-        Bricks.Spec widget = spec("widget"); // step 4, max 480
-        eq(60, Bricks.size(widget, 0, 100, -90), "never below 60 dp");
-        eq(152, Bricks.size(widget, 0, 100, 50), "height plus the pull, on the 4 dp grid");
     }
 
     public static void testSizeAppsNeverBelowTheirMinimum() {
@@ -149,7 +140,8 @@ public class BricksTest {
     public static void testPills() {
         java.util.List<String> ids = new java.util.ArrayList<>();
         for (String[] p : Bricks.pills()) ids.add(p[0]);
-        eq(java.util.List.of("screen", "clock", "line", "widget", "apps", "alpha", "look", "folders"), ids, "the pills");
+        eq(java.util.List.of("screen", "clock", "line", "apps", "alpha", "look", "folders"), ids,
+                "Customize has no widget-strip pill");
     }
 
     /** Fable c5 M1: a touch target is never under 48 dp, whatever its icon. */

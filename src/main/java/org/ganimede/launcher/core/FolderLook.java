@@ -11,10 +11,13 @@ public record FolderLook(int color, int columns, int text) {
     /** Size in sp of an app name in a one-column row: a folder's and a drawer's. */
     public static final int LABEL_SP = 19;
 
-    /** The theme's colours plus opaque black, last: black is a folder background only, not a theme colour. */
+    /** Explicit backgrounds after Automatic: white, AMOLED, the former dark automatic, then the theme colours. */
     public static int[] palette(int[] accents) {
-        int[] out = java.util.Arrays.copyOf(accents, accents.length + 1);
-        out[accents.length] = 0xFF000000;
+        int[] out = new int[accents.length + 3];
+        out[0] = 0xFFFFFFFF;
+        out[1] = 0xFF000000;
+        out[2] = 0xFF201A33;
+        System.arraycopy(accents, 0, out, 3, accents.length);
         return out;
     }
 
@@ -26,7 +29,7 @@ public record FolderLook(int color, int columns, int text) {
     public static FolderLook resolve(Integer bg, Integer alpha, Integer cols,
             int defaultBg, int defaultAlpha, int defaultCols, boolean systemDark) {
         int background = bg == null ? defaultBg : bg;
-        if (automatic(background)) background = systemDark ? 0xFF201A33 : 0xFFFFF8F0;
+        if (automatic(background)) background = systemDark ? 0xFF000000 : 0xFFFFFFFF;
         int opacity = Math.max(0, Math.min(100, alpha == null ? defaultAlpha : alpha));
         int columns = Math.max(1, Math.min(5, cols == null ? defaultCols : cols));
         return new FolderLook(Colors.alpha(background, Math.round(opacity * 2.55f)), columns, Colors.on(background));

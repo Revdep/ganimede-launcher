@@ -10,9 +10,13 @@ android {
         versionCode 10
         versionName '0.0.14.2'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        testInstrumentationRunnerArguments clearPackageData: 'true', useTestStorageService: 'true'
         testProguardFiles 'proguard-test-rules.pro'
     }
-    testOptions { animationsDisabled true } // connectedDebugAndroidTest; CI's am instrument turns them off itself
+    testOptions {
+        animationsDisabled true // connectedDebugAndroidTest; CI's am instrument turns them off itself
+        execution 'ANDROIDX_TEST_ORCHESTRATOR'
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -72,12 +76,21 @@ tasks.configureEach { t ->
 
 // Instrumented tests (src/androidTest): black-box flows on a device, AndroidX Test only in the test APK, never in the app.
 dependencies {
+    androidTestUtil 'androidx.test:orchestrator:1.5.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.services:storage:1.5.0' // failure evidence survives Orchestrator's clearPackageData
     androidTestImplementation 'androidx.test:core:1.6.1' // ActivityScenario
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0' // the system's document picker
 }
+
+// tools/instrument.sh runs without Gradle beside the emulator, so publish Orchestrator's two APKs with the test APK.
+def copyAndroidTestUtilApks = tasks.register('copyAndroidTestUtilApks', Copy) {
+    from configurations.androidTestUtil
+    into layout.buildDirectory.dir('outputs/androidTestUtil')
+}
+tasks.matching { it.name == 'assembleDebugAndroidTest' }.configureEach { finalizedBy copyAndroidTestUtilApks } // AGP adds it later
 
 // Tests: every *Test class under src/test runs before each build, against the pure-Java code in the core package
 // (no Android there, so it runs on the computer). A failing test stops the build. No test libraries needed.

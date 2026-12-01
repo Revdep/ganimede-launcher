@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 /** The pages of Settings: the categories in their order on the settings home, the home itself, then the wizard steps. */
 enum Page {
     HOMESCREEN("home", "Customize", "Your home", true), BUTTON("button", "Ganimede button", null, true),
+    WIDGETS("widget", "Widget", null, false),
     WEATHER("cloud", "Weather", "What it shows", false),
     CALENDAR("calendar", "Calendar & productivity", null, false), SEARCH("search", "Search & shortcuts", null, false),
     GESTURES("hand", "Gestures", "How it behaves", false), WELLBEING("bell", "Notifications & wellbeing", null, false),

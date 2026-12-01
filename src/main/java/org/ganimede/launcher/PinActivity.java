@@ -1,8 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Safe;
-import org.ganimede.launcher.core.WidgetTarget;
-
+import org.ganimede.launcher.core.WidgetPages;
 import android.app.Activity;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
@@ -17,6 +16,7 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * "Add to home screen" from other apps: a browser's page shortcut or web app (PWA), an app's pinned shortcut, or a
@@ -47,7 +47,7 @@ public class PinActivity extends Activity {
         SharedPreferences p = Prefs.of(this);
         try {
             if (req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) askShortcut(p, req);
-            else askWidget(p, req);
+            else askWidget(req);
         } catch (RuntimeException bad) { // another app's request we can't read: nothing is added
             finish();
         }
@@ -104,17 +104,11 @@ public class PinActivity extends Activity {
                 .show();
     }
 
-    /** A widget offered by an app follows the same bind and placement rules as one chosen on the home screen. */
-    private void askWidget(SharedPreferences p, LauncherApps.PinItemRequest req) {
+    /** A widget offered by an app follows the same bind and placement rules as one chosen in the widget panel. */
+    private void askWidget(LauncherApps.PinItemRequest req) {
         AppWidgetProviderInfo info = req.getAppWidgetProviderInfo(this);
         String app = info == null ? null : appLabel(info.provider.getPackageName(), info.getProfile());
         if (app == null) { finish(); return; }
-        Layout layout = new Layout(this, p);
-        if (!WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
-            Ui.toast(this, T.t(this, "Widget stack full: remove a widget first"), Toast.LENGTH_LONG);
-            finish();
-            return;
-        }
         // Ask first, as for a shortcut: an app can't put a widget on the home screen by itself.
         Ui.dialog(this)
                 .setTitle(T.f(this, "Add “%s”", Safe.printable(info.loadLabel(getPackageManager()), 64) + " · " + app))
@@ -161,17 +155,15 @@ public class PinActivity extends Activity {
         if (req == null || !req.isValid()) { abandonWidget(); return; }
         SharedPreferences p = Prefs.of(this);
         Layout layout = new Layout(this, p);
-        if (!WidgetTarget.stackHasRoom(layout.widgetStack().size())) {
-            Ui.toast(this, T.t(this, "Widget stack full: remove a widget first"), Toast.LENGTH_LONG);
-            abandonWidget();
-            return;
-        }
         Bundle extras = new Bundle();
         extras.putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidget);
         try {
             if (!req.accept(extras)) { abandonWidget(); return; }
         } catch (RuntimeException expired) { abandonWidget(); return; }
-        if (!layout.addStackWidget(String.valueOf(pendingWidget))) { abandonWidget(); return; }
+        List<List<WidgetPages.Widget>> pages = layout.widgetPages();
+        Map<String, Integer> heights = Widgets.naturalHeightsDp(this, AppWidgetManager.getInstance(this), pages);
+        heights.put(String.valueOf(pendingWidget), Widgets.naturalHeightDp(this, info));
+        layout.addStackWidget(0, String.valueOf(pendingWidget), heights, Widgets.panelCapacityDp(this));
         pendingWidget = -1;
         Ui.toast(this, T.t(this, "Added"), Toast.LENGTH_SHORT);
         finish();
@@ -180,7 +172,7 @@ public class PinActivity extends Activity {
     private void abandonWidget() {
         if (pendingWidget >= 0) new AppWidgetHost(this, 1024).deleteAppWidgetId(pendingWidget);
         pendingWidget = -1;
-        Ui.toast(this, T.t(this, "Add widgets with a long-press on the home screen"), Toast.LENGTH_LONG);
+        Ui.toast(this, T.t(this, "Couldn't add widget"), Toast.LENGTH_LONG);
         finish();
     }
 

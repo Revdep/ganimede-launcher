@@ -107,13 +107,20 @@ final class T {
         it("%s is back in the list.", "%s è di nuovo nell'elenco.");
         it("%s hidden. Search still finds it.", "%s nascosta. La ricerca la trova comunque.");
         // Home menu, pop-ups, widgets
+        it("Widget", "Widget");
         it("Add widget", "Aggiungi widget");
-        it("Remove a widget", "Rimuovi un widget");
+        it("Remove widget", "Rimuovi widget");
+        it("Edit widget", "Modifica widget");
+        it("Remove this widget from the panel?", "Togliere questo widget dal pannello?");
+        it("Taller", "Più alto");
+        it("Shorter", "Più basso");
+        it("Move to the next page", "Sposta alla pagina successiva");
+        it("Move to the previous page", "Sposta alla pagina precedente");
+        it("Page %d of %d", "Pagina %d di %d");
         it("Create pop-up folder", "Crea cartella pop-up");
         it("Notifications", "Notifiche");
         it("Wallpaper", "Sfondo");
         it("Settings", "Impostazioni");
-        it("No widgets yet", "Nessun widget");
         it("Folder name", "Nome cartella");
         it("Folder", "Cartella");
         it("+ New folder", "+ Nuova cartella");
@@ -125,9 +132,6 @@ final class T {
         it("This pop-up is empty. Add apps or a widget below.", "Questo pop-up è vuoto. Aggiungi app o un widget qui sotto.");
         it("✎ Edit pop-up", "✎ Modifica pop-up");
         it("Position %1$d of %2$d", "Posizione %1$d di %2$d");
-        it("Widget stack full: remove a widget first", "Pila di widget piena: togli prima un widget");
-        it("Remove widget", "Rimuovi widget");
-        it("Missing widget", "Widget mancante");
         // Notifications pop-up
         it("No notifications", "Nessuna notifica");
         it("%s, 1 notification", "%s, 1 notifica");
@@ -205,7 +209,7 @@ final class T {
         it("Add “%s”", "Aggiungi “%s”");
         it("Added", "Aggiunto");
         it("Add", "Aggiungi");
-        it("Add widgets with a long-press on the home screen", "Aggiungi i widget tenendo premuto sulla schermata principale");
+        it("Couldn't add widget", "Non è stato possibile aggiungere il widget");
         // Ganimede button
         it("Ganimede button", "Pulsante Ganimede");
         it("Button icon", "Icona del pulsante");
@@ -299,8 +303,8 @@ final class T {
                 "Un pulsante rotondo che fa quello che scegli: un tocco, un doppio o triplo tocco o una pressione lunga possono aprire un'app o una scorciatoia, fare uno screenshot, accendere la torcia, aprire la fotocamera, passare da chiaro a scuro e altro. Trascinalo dove vuoi: si aggancia al bordo più vicino.");
         it("Use the Ganimede button", "Usa il pulsante Ganimede");
         it("Leave it off for now and try it later in Settings → Ganimede button.", "Lascialo spento per ora e provalo più tardi in Impostazioni → Pulsante Ganimede.");
-        it("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for widgets, folders and settings. Long-press an app for its options.",
-                "Scorri in su per cercare app, contatti e scorciatoie. Tieni premuto sulla Home per widget, cartelle e impostazioni. Tieni premuta un'app per le sue opzioni.");
+        it("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for folders and settings. Long-press an app for its options.",
+                "Scorri in su per cercare app, contatti e scorciatoie. Tieni premuto sulla Home per cartelle e impostazioni. Tieni premuta un'app per le sue opzioni.");
         it("Everything can be changed in Settings", "Puoi cambiare tutto nelle Impostazioni");
         it("Long-press the home screen → Ganimede settings", "Tieni premuto sulla Home → Impostazioni Ganimede");
         it("Run the setup wizard again", "Rifai la configurazione guidata");
@@ -311,8 +315,6 @@ final class T {
         it("Yes", "Sì");
         it("No", "No");
         it("Arrange pages", "Regola pagine");
-        it("Widgets below the clock", "Widget sotto l'orologio");
-        it("Off: the widget area sits above the clock", "Spento: l'area dei widget sta sopra l'orologio");
         it("App name size (%)", "Dimensione nomi delle app (%)");
         it("Original", "Originale");
         it("Squircle", "Squircle");

@@ -274,7 +274,8 @@ final class SettingsLook {
             for (String[] b : Actions.BUILT_IN) if (b[0].equals(action)) glyph = b[2];
             if (action.startsWith("app:")) glyph = "apps";
             if (action.startsWith("sc:") || action.startsWith("link:")) glyph = "shortcut";
-            kit.link(c, glyph, kit.ui.tr(Actions.GESTURE_NAMES[i]), Actions.name(kit.activity(), action), () -> chooseAction(g));
+            LinearLayout row = kit.link(c, glyph, kit.ui.tr(Actions.GESTURE_NAMES[i]), Actions.name(kit.activity(), action), () -> chooseAction(g));
+            if (i == 0) row.setId(R.id.settings_button_tap);
         }
         kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, kit.ui.pal().subText);
@@ -284,7 +285,9 @@ final class SettingsLook {
         List<Sheets.Row> rows = new ArrayList<>();
         for (String[] b : Actions.BUILT_IN) {
             String id = b[0];
-            rows.add(Sheets.item(b[2], kit.ui.tr(b[1]), () -> kit.put(gesture, id)));
+            if (id.equals("widgets") && !Prefs.widgetPanelEnabled(kit.prefs())) continue;
+            rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : android.view.View.NO_ID,
+                    b[2], kit.ui.tr(b[1]), () -> kit.put(gesture, id)));
         }
         rows.add(Sheets.item("apps", kit.ui.tr("Open an app…"), () -> pickApp(app -> kit.put(gesture, "app:" + app.key))));
         rows.add(Sheets.item("shortcut", kit.ui.tr("An app's shortcut…"), () -> pickApp(app -> pickShortcut(gesture, app))));

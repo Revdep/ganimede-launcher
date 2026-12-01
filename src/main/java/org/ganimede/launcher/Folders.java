@@ -173,9 +173,9 @@ final class Folders {
     void menu(String id) {
         List<Sheets.Row> rows = new ArrayList<>();
         rows.add(item("check", ui.tr("Choose apps"), () -> chooseApps(id)));
-        rows.add(item("widget", ui.tr("Add widget"), () -> widgets.pick(id)));
+        rows.add(item(R.id.menu_add_widget, "widget", ui.tr("Add widget"), () -> widgets.pick(id)));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose("f:" + id)));
-        rows.add(item("gear", ui.tr("Customize folder"), () -> customize(id)));
+        rows.add(item(R.id.menu_customize_folder, "gear", ui.tr("Customize folder"), () -> customize(id)));
         rows.add(item("edit", ui.tr("Rename"), () -> {
             EditText input = new EditText(ui.dialogContext());
             input.setText(layout.folder(id).optString("name"));
@@ -205,6 +205,7 @@ final class Folders {
             JSONObject f = layout.folder(id);
             int[] d = FolderControls.defaults(ui.prefs, ui.light());
             LinearLayout card = kit.card();
+            card.setId(R.id.folder_look_content);
             FolderControls.add(kit, card,
                     value(f, BG, d[0]), value(f, ALPHA, d[1]), value(f, COLUMNS, d[2]),
                     v -> { saveLook(id, BG, v); draw[0].run(); }, v -> saveLook(id, ALPHA, v), v -> saveLook(id, COLUMNS, v));
@@ -278,6 +279,7 @@ final class Folders {
         Dialog[] dlg = new Dialog[1];
         boolean[] hasWidgets = new boolean[1];
         ScrollView sv = new ScrollView(ui.a);
+        sv.setId(R.id.folder_popup);
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
         int icon = FolderLook.icon(number(f, ICON), FolderControls.iconDefault(ui.prefs), layout.iconSize());
@@ -323,6 +325,7 @@ final class Folders {
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
         LinearLayout box = new LinearLayout(ui.a);
+        box.setId(R.id.folder_card);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(PAD_DP), ui.dp(12), ui.dp(PAD_DP), ui.dp(6));
         GradientDrawable card = new GradientDrawable();
@@ -341,6 +344,7 @@ final class Folders {
         for (String w : Layout.strings(f.optJSONArray("widgets"))) {
             View v = widgets.view(w);
             if (v != null) {
+                v.setId(R.id.folder_widget);
                 box.addView(v);
                 hasWidgets[0] = true;
                 content++;
@@ -394,6 +398,7 @@ final class Folders {
     private View folderEntry(String id, String key, int columns, int icon, Dialog[] dlg, FolderDrag drag) {
         if (!key.startsWith("s:") && apps.find(key) == null) return null;
         View v = columns > 1 ? entries.cell(key, icon, FolderLook.LABEL_SP, GAP_DP) : entries.row(key, icon);
+        v.setId(R.id.folder_entry);
         v.setOnClickListener(x -> { dlg[0].dismiss(); entries.open(key, x); });
         drag.add(v, key);
         return v;

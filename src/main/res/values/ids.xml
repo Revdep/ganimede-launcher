@@ -1,9 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <item type="id" name="settings_button" />
+    <item type="id" name="settings_button_tap" />
+    <item type="id" name="settings_action_widgets" />
+    <item type="id" name="settings_customize" />
+    <item type="id" name="settings_folders" />
+    <item type="id" name="settings_brick_clock" />
+    <item type="id" name="settings_brick_line" />
+    <item type="id" name="settings_brick_apps" />
+    <item type="id" name="settings_brick_alpha" />
+    <item type="id" name="settings_position_value" />
+    <item type="id" name="settings_position_up" />
+    <item type="id" name="settings_position_down" />
+    <item type="id" name="settings_position_reset" />
+    <item type="id" name="folder_alpha_control" />
+    <item type="id" name="folder_columns_control" />
+    <item type="id" name="folder_icon_control" />
+    <item type="id" name="settings_slider_less" />
+    <item type="id" name="settings_slider_more" />
+    <item type="id" name="settings_slider_reset" />
+    <item type="id" name="settings_slider_title" />
+    <item type="id" name="settings_slider_value" />
+    <item type="id" name="folder_background_lavender" />
+    <item type="id" name="folder_background_sky" />
+    <item type="id" name="folder_background_theme_light" />
+    <item type="id" name="menu_customize_folder" />
+    <item type="id" name="folder_look_content" />
+    <item type="id" name="app_entry" />
+    <item type="id" name="app_list" />
+    <item type="id" name="folder_background_automatic" />
+    <item type="id" name="folder_background_white" />
+    <item type="id" name="folder_background_amoled" />
+    <item type="id" name="folder_background_dark_blue" />
+    <item type="id" name="settings_widgets" />
+    <item type="id" name="widget_panel_enabled" />
+    <item type="id" name="wizard_widget_panel_enabled" />
+    <item type="id" name="wizard_next" />
     <item type="id" name="action_notifications" />
+    <item type="id" name="action_widgets" />
+    <item type="id" name="action_remove_widget" />
+    <item type="id" name="widget_picker_list" />
+    <item type="id" name="widget_picker_preview" />
+    <item type="id" name="widget_panel_move_earlier" />
+    <item type="id" name="widget_panel_move_later" />
     <item type="id" name="action_grow" />
     <item type="id" name="action_shrink" />
     <item type="id" name="action_open_date" />
     <item type="id" name="action_move_earlier" />
     <item type="id" name="action_move_later" />
+    <item type="id" name="action_move_up" />
+    <item type="id" name="action_move_down" />
+    <item type="id" name="home_screen" />
+    <item type="id" name="home_alphabet" />
+    <item type="id" name="home_notice_row" />
+    <item type="id" name="favourite_row" />
+    <item type="id" name="folder_row" />
+    <item type="id" name="folder_popup" />
+    <item type="id" name="folder_card" />
+    <item type="id" name="folder_entry" />
+    <item type="id" name="folder_widget" />
+    <item type="id" name="menu_sheet" />
+    <item type="id" name="menu_add_widget" />
+    <item type="id" name="menu_remove_from_folder" />
+    <item type="id" name="entry_label" />
+    <item type="id" name="entry_badge" />
+    <item type="id" name="app_search" />
+    <item type="id" name="notification_panel" />
+    <item type="id" name="ganimede_button" />
+    <item type="id" name="widget_panel" />
+    <item type="id" name="widget_panel_carousel" />
+    <item type="id" name="widget_panel_dismiss_page" />
+    <item type="id" name="widget_panel_page" />
+    <item type="id" name="widget_panel_header" />
+    <item type="id" name="widget_panel_title" />
+    <item type="id" name="widget_panel_content" />
+    <item type="id" name="widget_panel_bar" />
+    <item type="id" name="widget_panel_dots" />
+    <item type="id" name="widget_panel_dot" />
+    <item type="id" name="widget_panel_add" />
+    <item type="id" name="widget_panel_settings" />
+    <item type="id" name="widget_panel_edit" />
+    <item type="id" name="action_edit_widget" />
+    <item type="id" name="widget_panel_widget" />
+    <item type="id" name="widget_panel_look" />
+    <item type="id" name="settings_tile" />
+    <item type="id" name="settings_slider" />
+    <item type="id" name="widget_panel_cell" />
+    <item type="id" name="widget_panel_remove" />
+    <item type="id" name="widget_panel_handle" />
+    <item type="id" name="ask_positive" />
+    <item type="id" name="ask_negative" />
 </resources>

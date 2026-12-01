@@ -16,6 +16,7 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
@@ -86,7 +87,7 @@ final class SettingsKit {
                 case android.view.MotionEvent.ACTION_DOWN:
                     held[0] = false;
                     v.setPressed(true);
-                    v.postDelayed(repeat[0], 380);
+                    v.postDelayed(repeat[0], ViewConfiguration.getLongPressTimeout());
                     break;
                 case android.view.MotionEvent.ACTION_UP:
                     if (!held[0]) v.performClick(); // the click listener steps once, as for accessibility services
@@ -154,9 +155,14 @@ final class SettingsKit {
             button[0].setVisibility(View.VISIBLE);
         });
         button[0] = glyphButton("reset", 0, title + ": " + ui.tr("Default size"));
+        button[0].setId(R.id.settings_slider_reset);
         button[0].setVisibility(own != null ? View.VISIBLE : View.INVISIBLE); // invisible, not gone: the slider keeps its width
-        button[0].setOnClickListener(v -> Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
-                .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show());
+        button[0].setOnClickListener(v -> {
+            android.app.AlertDialog dialog = Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
+                    .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show();
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setId(R.id.ask_positive);
+            dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);
+        });
         line.addView(button[0]);
     }
 
@@ -169,11 +175,15 @@ final class SettingsKit {
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
-        head.addView(text(title, 17, ui.pal().text), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView heading = text(title, 17, ui.pal().text);
+        heading.setId(R.id.settings_slider_title);
+        head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         TextView value = text(String.valueOf(current), 15, ui.accentText());
+        value.setId(R.id.settings_slider_value);
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
+        bar.setId(R.id.settings_slider);
         bar.setMax(steps);
         bar.setProgress(at);
         bar.setProgressTintList(ColorStateList.valueOf(ui.accent));
@@ -190,6 +200,8 @@ final class SettingsKit {
         LinearLayout line = new LinearLayout(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
+        less.setId(R.id.settings_slider_less);
+        more.setId(R.id.settings_slider_more);
         repeating(less, () -> bar.setProgress(bar.getProgress() - 1));
         repeating(more, () -> bar.setProgress(bar.getProgress() + 1));
         line.addView(less);
@@ -316,12 +328,14 @@ final class SettingsKit {
     }
 
     /** A row that leads to another screen: the same, with a › at its end. */
-    void link(LinearLayout card, String glyph, String title, String summary, Runnable click) {
-        row(card, glyph, title, summary, click).addView(text("›", 26, ui.pal().subText));
+    LinearLayout link(LinearLayout card, String glyph, String title, String summary, Runnable click) {
+        LinearLayout row = row(card, glyph, title, summary, click);
+        row.addView(text("›", 26, ui.pal().subText));
+        return row;
     }
 
     /** A row with a switch on the right; the whole row toggles. */
-    void toggle(LinearLayout card, String title, String summary, String key, boolean def, Runnable after) {
+    LinearLayout toggle(LinearLayout card, String title, String summary, String key, boolean def, Runnable after) {
         Switch sw = new Switch(a);
         sw.setChecked(p.getBoolean(key, def));
         sw.setClickable(false);
@@ -347,6 +361,7 @@ final class SettingsKit {
                 info.setChecked(sw.isChecked());
             }
         });
+        return r;
     }
 
     /** Single choice as rows with a check mark; faces/subs optional (each row drawn in its own typeface). */
@@ -367,12 +382,12 @@ final class SettingsKit {
     }
 
     /** Single choice as a sideways strip of tiles, each with a small picture of the choice. */
-    void tiles(LinearLayout card, int n, int sel, String[] names, IntFunction<View> content, IntConsumer pick) {
-        tiles(card, n, sel, names, names, content, pick);
+    LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, IntFunction<View> content, IntConsumer pick) {
+        return tiles(card, n, sel, names, names, content, pick);
     }
 
     /** As above, with a fuller accessible name when adjacent groups reuse the same visible labels. */
-    void tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
+    LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
                IntFunction<View> content, IntConsumer pick) {
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
@@ -387,6 +402,7 @@ final class SettingsKit {
             tile.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(8));
             tile.setMinimumWidth(ui.dp(84));
             tile.setMinimumHeight(ui.dp(48));
+            tile.setId(R.id.settings_tile);
             GradientDrawable g = round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
             if (i == sel) g.setStroke(ui.dp(2), ui.accent);
             tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
@@ -413,6 +429,7 @@ final class SettingsKit {
         card.addView(hs, new LinearLayout.LayoutParams(-1, -2));
         View ch = chosen;
         if (ch != null) afterLayout(hs, () -> hs.scrollTo(Math.max(0, ch.getLeft() - ui.dp(40)), 0));
+        return strip;
     }
 
     static void selectable(View v, boolean on) {

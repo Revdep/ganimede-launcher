@@ -75,6 +75,7 @@ final class Notices {
         Safe.Shown shown = text(sbn, apps.label(it), false, null);
         CharSequence title = shown.title(), body = shown.body();
         LinearLayout bubble = new LinearLayout(ui.a);
+        bubble.setId(R.id.home_notice_row);
         bubble.setOrientation(LinearLayout.VERTICAL);
         bubble.setPaddingRelative(ui.dp(12), ui.dp(7), ui.dp(12), ui.dp(8));
         GradientDrawable bg = new GradientDrawable();
@@ -114,7 +115,7 @@ final class Notices {
     }
 
     /**
-     * Slide sideways (towards the middle of the screen: right, or left in left-hand mode) for an app's notifications;
+     * On Home, slide right for notifications; left opens widgets. Elsewhere the swipe follows handedness.
      * the view follows the finger a little and springs back. A touch listener runs before the view's own click
      * handling, so a clickable view keeps its tap.
      */
@@ -122,26 +123,30 @@ final class Notices {
         float slop = ui.slop();
         float[] down = new float[2];
         boolean[] fired = new boolean[1];
+        boolean[] mirrored = new boolean[1];
         //noinspection ClickableViewAccessibility: a swipe; taps fall through to the view's own click
         return (v, e) -> {
-            boolean mirrored = ui.prefs.getBoolean("left_handed", false);
             float dx = e.getRawX() - down[0], dy = e.getRawY() - down[1];
-            if (mirrored) dx = -dx;
+            if (mirrored[0]) dx = -dx;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    mirrored[0] = ui.prefs.getBoolean("left_handed", false);
+                    for (android.view.ViewParent p = v.getParent(); p instanceof View; p = p.getParent())
+                        if (((View) p).getId() == R.id.home_screen) { mirrored[0] = false; break; }
                     down[0] = e.getRawX();
                     down[1] = e.getRawY();
                     fired[0] = false;
                     return false;
                 case MotionEvent.ACTION_MOVE:
                     if (fired[0] || dx <= 0 || !Gestures.startsDrag(dx, dy * 2, slop)) return false; // a clearly sideways swipe, forwards only
+                    ui.touchHasGesture = true;
                     v.cancelLongPress();
                     v.setPressed(false);
                     v.getParent().requestDisallowInterceptTouchEvent(true);
                     v.animate().cancel(); // a snap-back still running must not fight the finger
                     v.setAlpha(1);
                     v.setTranslationY(0);
-                    v.setTranslationX(Math.min(dx, ui.dp(48)) * (mirrored ? -1 : 1));
+                    v.setTranslationX(Math.min(dx, ui.dp(48)) * (mirrored[0] ? -1 : 1));
                     if (dx > ui.dp(56)) {
                         fired[0] = true;
                         Anim.to(v, Morph.SNAP_MS).translationX(0).start();
@@ -213,6 +218,7 @@ final class Notices {
         List<StatusBarNotification> all = NotifService.all();
         if (onlyPkg != null) all.removeIf(s -> !NotifService.group(s.getPackageName(), s.getUser()).equals(onlyPkg));
         LinearLayout box = new LinearLayout(ui.a);
+        box.setId(R.id.notification_panel);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(16), ui.dp(20), ui.dp(16), ui.dp(12));
         GradientDrawable sheet = new GradientDrawable();

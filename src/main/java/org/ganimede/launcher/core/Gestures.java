@@ -58,6 +58,16 @@ public final class Gestures {
         return Math.min(x, width - x) <= reach;
     }
 
+    /**
+     * A left swipe on Home opens the widget panel: clearly horizontal (1.5x its vertical travel) and either 48 dp long
+     * or 16 dp at 300 dp/s. Travel and speed in dp, negative = left; the app list and alphabet column keep their own.
+     */
+    public static boolean opensWidgetPanel(float dxDp, float dyDp, float vxDpPerSecond, boolean listMode,
+                                           boolean alphabetColumn) {
+        return dxDp < 0 && Math.abs(dxDp) > Math.abs(dyDp) * 1.5f && !listMode && !alphabetColumn
+                && (-dxDp >= 48 || (-dxDp >= 16 && -vxDpPerSecond >= 300));
+    }
+
     /** Whether x is in the zone opposite the alphabet. */
     public static boolean inOppositeEdgeGap(float x, float width, float density, boolean alphabetOnLeft) {
         float zone = ALPHABET_ZONE_DP * density;

@@ -1,13 +1,26 @@
 package org.ganimede.launcher;
 
-import static org.junit.Assert.assertEquals;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
+import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.action.ViewActions.swipeRight;
+import static androidx.test.espresso.action.ViewActions.swipeUp;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.view.View;
 
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -29,7 +42,7 @@ import java.util.List;
  *   no preview under the name                                                  “Clock” seen once on the home
  *   swipe right from the overlapping left edge: the pop-up opened              swipeOpens(70 dp, +400): “Notifiche  ·  n” over the home
  *   ...: the notification is still there                                       the timer still listed after Back
- *   left-handed: swipe left from the overlapping right edge: opened / still there   left_handed, home again, swipeOpens(W - 70 dp, -400)
+ *   left swipes in either handedness now open widgets (covered by WidgetPanelFlow, D27)
  *   search: the Clock row keeps its preview                                    “clo” typed: “Clock” seen twice
  *   search: a tap on the preview opens the pop-up                              tap at the preview's left + 10 px: “Notifiche” over the home
  * List: with the preview switched on it is under the name; a swipe on it opens the pop-up, a tap too   previewOnOpensWithASwipeAndATap
@@ -68,29 +81,46 @@ public final class NotificationPreviewFlow {
 
     @Test
     public void favouriteSwipeOpensTheNotifications() throws Exception {
-        ganimede.seed().commit();
-        Notifications.listenerOn();
-        Notifications.timer();
-        ganimede.launchHome();
-        Windows.until(() -> "no badge on the home", () -> !Windows.all(Windows.activityWindow(),
-                v -> v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().matches("[0-9]+\\+?")).isEmpty());
-        assertEquals("a preview under the name (“Clock” seen that many times)", 1, (int) Windows.onMain(() -> clocks().size()));
-        float y = Windows.centreOf(CLOCK)[1];
-        swipeOpens("swipe right from the overlapping left edge", 70 * dp(), y, 400);
+        ganimede.seed().putString("fav", "com.google.android.deskclock/com.android.deskclock.DeskClock").commit();
+        Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
+        Shell.run("cmd notification allow_listener " + Notifications.LISTENER);
+        try (ActivityScenario<Activity> scenario = WidgetPanelKit.launchHome()) {
+            View homeView = WidgetPanelKit.capture(R.id.home_screen);
+            ViewConditionIdlingResource.await("notification listener binding", homeView, v -> NotifService.connected);
+            Shell.run("am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true");
+            ViewConditionIdlingResource.await("the real timer badge", homeView, v -> v.findViewById(R.id.entry_badge) != null);
+            onView(allOf(withId(R.id.entry_badge), isDisplayed())).check(matches(isDisplayed()));
+            onView(allOf(withId(R.id.entry_label), isDisplayed())).check(matches(isDisplayed()));
+            onView(allOf(withId(R.id.home_notice_row), isDescendantOfA(withId(R.id.home_screen)))).check(doesNotExist());
 
-        ganimede.prefs().edit().putBoolean("left_handed", true).commit();
-        ganimede.launchHome();
-        y = Windows.centreOf(CLOCK)[1];
-        float w = Windows.onMain(() -> (float) Windows.activityWindow().getWidth());
-        swipeOpens("left-handed: swipe left from the overlapping right edge", w - 70 * dp(), y, -400);
-        ganimede.prefs().edit().remove("left_handed").commit();
-        ganimede.launchHome();
-        Windows.centreOf(CLOCK); // the home drawn again
+            onView(withId(R.id.favourite_row)).perform(swipeRight());
+            View popup = awaitNotificationPanel();
+            pressBack();
+            ViewConditionIdlingResource.await("notifications closing", popup, v -> !v.isAttachedToWindow());
+            assertTrue("the right swipe dismissed the timer", Notifications.timerUp());
 
-        // rows that aren't favourites (search, drawer, folders, suggestions) have no swipe: they keep the preview to reach the messages
-        home.search("clo");
-        Windows.until(() -> "search: no preview on the Clock row (“Clock” seen " + clocks().size() + " times)", () -> clocks().size() == 2);
-        tapPreviewOpens("search");
+            // Search rows retain their preview even with previews off on favourites.
+            onView(withId(R.id.home_screen)).perform(swipeUp());
+            onView(withId(R.id.app_search)).perform(replaceText("clo"), closeSoftKeyboard());
+            ViewConditionIdlingResource.await("search notification preview", homeView.getRootView(), v ->
+                    WidgetPanelKit.descendantsWithId(v, R.id.home_notice_row).stream().anyMatch(View::isShown));
+            onView(allOf(withId(R.id.home_notice_row), isDisplayed())).perform(click());
+            popup = awaitNotificationPanel();
+            pressBack();
+            ViewConditionIdlingResource.await("search notifications closing", popup, v -> !v.isAttachedToWindow());
+            onView(withId(R.id.app_search)).check(matches(isDisplayed()));
+            assertTrue("the preview dismissed the timer", Notifications.timerUp());
+        }
+    }
+
+    private static View awaitNotificationPanel() {
+        View panel = WidgetPanelKit.capture(R.id.notification_panel);
+        ViewConditionIdlingResource.await("notifications opening", panel, v -> {
+            View card = (View) v.getParent();
+            return card.getScaleX() == 1 && card.getTranslationY() == 0;
+        });
+        onView(withId(R.id.notification_panel)).check(matches(isDisplayed()));
+        return panel;
     }
 
     @Test
@@ -151,7 +181,4 @@ public final class NotificationPreviewFlow {
         Windows.until(() -> "Back did not close the pop-up", () -> !popup[0].isAttachedToWindow());
     }
 
-    private static float dp() {
-        return InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getDisplayMetrics().density;
-    }
 }

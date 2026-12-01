@@ -176,6 +176,7 @@ final class Entries {
         LinearLayout messages = null;
         if (label) {
             nameView = vertical ? new TextView(ui.a) : ui.text(ui.labelSp(big ? 22 : FolderLook.LABEL_SP), big);
+            nameView.setId(R.id.entry_label);
             if (vertical) nameView.setMaxLines(2); // a grid name wraps once, then ends in an ellipsis
             else nameView.setSingleLine(true);
             nameView.setEllipsize(TextUtils.TruncateAt.END);
@@ -277,6 +278,7 @@ final class Entries {
         String text = Badge.text(count);
         if (text == null) return;
         TextView badge = new TextView(ui.a);
+        badge.setId(R.id.entry_badge);
         badge.setText(text);
         badge.setTextSize(Badge.TEXT_SP);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
@@ -300,16 +302,22 @@ final class Entries {
 
     /** A row of the app list, a folder or the suggestions (List mode): no swipe there, so always with its preview. */
     View appRow(Item it, boolean big) {
-        return view(it.key, big, !(big && hideLabels()), true);
+        View row = view(it.key, big, !(big && hideLabels()), true);
+        if (row != null) row.setId(R.id.app_entry);
+        return row;
     }
 
     /** A favourite's row: its preview only if chosen in Settings; a swipe on it shows the messages (DragDrop). */
     View favouriteRow(Item it) {
-        return view(it.key, true, !hideLabels(), ui.prefs.getBoolean("notif_preview", false));
+        View row = view(it.key, true, !hideLabels(), ui.prefs.getBoolean("notif_preview", false));
+        row.setId(R.id.favourite_row);
+        return row;
     }
 
     View folderRow(String id, boolean big) {
-        return view("f:" + id, big, !(big && hideLabels()), true);
+        View row = view("f:" + id, big, !(big && hideLabels()), true);
+        row.setId(R.id.folder_row);
+        return row;
     }
 
     View shortcutRow(String entry) {

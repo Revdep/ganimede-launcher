@@ -37,7 +37,7 @@ if [ -n "$(find "$HERE/../src/main" "$HERE/../build.gradle" -newer "$APK" -type 
 case "${picked[*]}" in *-wizard.sh*) ;; *) A install -r "$APK" >/dev/null || { echo "install failed" >&2; exit 1; };; esac
 
 for f in "${picked[@]}"; do
-  CUR=$(basename "$f" .sh); t=$SECONDS; _checks_before=$((PASS + FAIL + SKIPS)) # a name no section uses (15-widgets has its own $before)
+  CUR=$(basename "$f" .sh); t=$SECONDS; _checks_before=$((PASS + FAIL + SKIPS))
   if ! bash -n "$f"; then ko "$CUR: syntax error"; elif [ -n "${STEP:-}" ]; then . <(STEP=$STEP awk -f "$HERE/steps.awk" "$f"); else . "$f"; fi
   step_time
   [ $((PASS + FAIL + SKIPS)) -gt $_checks_before ] || ko "$CUR: ran no check (nor a skip)"

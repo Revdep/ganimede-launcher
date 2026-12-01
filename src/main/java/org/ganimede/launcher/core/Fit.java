@@ -1,7 +1,11 @@
 package org.ganimede.launcher.core;
 
+import java.util.List;
+
 /** Keeps the parts of the home moved in Settings on the screen and off each other. */
 public final class Fit {
+    /** The fixed List-mode order, top to bottom. */
+    public static final List<String> LIST_ORDER = List.of("list_clock_y", "list_line_y", "list_apps_y");
     /**
      * Parts stacked top to bottom (their laid-out top/bottom and the shift asked for): the shifts that keep each one
      * inside [lo, hi] and off its neighbours, as close to what was asked as fits. Part `pinned` (the one just moved;
@@ -22,22 +26,9 @@ public final class Fit {
         return out;
     }
 
-    /** The sideways shift that keeps [left, right] inside [lo, hi]; the left edge wins when it's too wide. */
-    public static int span(int left, int right, int shift, int lo, int hi) {
-        int l = Math.min(left + shift, hi - (right - left));
-        return Math.max(l, lo) - left;
-    }
-
     /** The offset (dp) to save back when a limit moved a part more than 1 dp from where it was asked; null when it stayed. */
     public static Integer saveBack(int fitPx, int wantPx, float density) {
         return Math.abs(fitPx - wantPx) > density ? Integer.valueOf(Math.round(fitPx / density)) : null;
-    }
-
-    /** The saved-offset keys of the List blocks, top to bottom; the widget sits above the clock or below the date line. */
-    public static String[] listOrder(boolean widgetBelow) {
-        return widgetBelow
-                ? new String[]{"list_clock_y", "list_line_y", "list_widget_y", "list_apps_y"}
-                : new String[]{"list_widget_y", "list_clock_y", "list_line_y", "list_apps_y"};
     }
 
     private Fit() {}

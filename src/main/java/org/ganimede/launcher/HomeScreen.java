@@ -4,11 +4,13 @@ import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
+import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -16,6 +18,7 @@ import android.widget.TextView;
 
 import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.Gestures;
 
 /** Builds and owns the home screen's view tree and touch wiring. */
 final class HomeScreen {
@@ -23,7 +26,6 @@ final class HomeScreen {
     final SharedPreferences prefs;
     final Handler handler;
     final Ui ui;
-    final Widgets widgets;
     final Menus menus;
     final MediaRows media;
     final AppList list;
@@ -40,13 +42,12 @@ final class HomeScreen {
     Outlook outlook;
 
     HomeScreen(MainActivity activity, SharedPreferences prefs, Handler handler, Ui ui,
-               Widgets widgets, Menus menus, MediaRows media, AppList list,
+               Menus menus, MediaRows media, AppList list,
                QuickButton fab, DragDrop drag, FrameLayout root) {
         this.activity = activity;
         this.prefs = prefs;
         this.handler = handler;
         this.ui = ui;
-        this.widgets = widgets;
         this.menus = menus;
         this.media = media;
         this.list = list;
@@ -71,6 +72,20 @@ final class HomeScreen {
 
         // Home column, low on the screen so a thumb reaches everything.
         home = new LinearLayout(activity);
+        home.setId(R.id.home_screen);
+        home.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                if (Prefs.widgetPanelEnabled(prefs))
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_widgets, ui.tr("Widget")));
+            }
+            @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                if (action != R.id.action_widgets) return super.performAccessibilityAction(host, action, args);
+                if (!Prefs.widgetPanelEnabled(prefs)) return false;
+                activity.showWidgets();
+                return true;
+            }
+        });
         home.setOrientation(LinearLayout.VERTICAL);
         home.setGravity(Gravity.BOTTOM);
         home.setPaddingRelative(ui.dp(40), 0, ui.dp(72), ui.dp(64)); // start 40dp, end 72dp, bottom 64dp
@@ -90,10 +105,6 @@ final class HomeScreen {
                     && Math.hypot(e.getX() - down[0], e.getY() - down[1]) > slop) v.cancelLongPress();
             return false;
         });
-
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
-        wlp.bottomMargin = ui.dp(24);
-        home.addView(widgets.strip, wlp);
 
         clock = new ClockView(activity);
         home.addView(clock, new LinearLayout.LayoutParams(-1, -2));
@@ -157,6 +168,7 @@ final class HomeScreen {
         root.addView(list.pane, new FrameLayout.LayoutParams(-1, -1));
 
         alpha = new AlphabetView(activity);
+        alpha.setId(R.id.home_alphabet);
         alpha.listener = activity::onLetter;
         alpha.onDoubleTap = activity::quickLock;
         root.addView(alpha, new FrameLayout.LayoutParams(-1, -1)); // full width: the wave can reach the screen centre
@@ -178,9 +190,25 @@ final class HomeScreen {
                 return false;
             }
 
+            @Override public boolean onScroll(MotionEvent a, MotionEvent e, float dx, float dy) {
+                return openWidgets(a, e, 0);
+            }
+
+            private boolean openWidgets(MotionEvent a, MotionEvent e, float vx) {
+                if (a == null || ui.touchHasGesture) return false;
+                float dp = activity.getResources().getDisplayMetrics().density;
+                if (!Gestures.opensWidgetPanel((e.getRawX() - a.getRawX()) / dp,
+                        (e.getRawY() - a.getRawY()) / dp, vx / dp, activity.listMode, alpha.inColumn(a.getRawX()))) return false;
+                activity.showWidgets();
+                ui.touchHasGesture = true;
+                return true;
+            }
+
             @Override
             public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
-                if (a == null || Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
+                if (a == null || ui.touchHasGesture) return false;
+                if (openWidgets(a, e, vx)) return true;
+                if (Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
                 if (activity.listMode) { // in the app list: a flick down anywhere (not on the letters) goes home
                     if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())) activity.showHome();
                     return false;

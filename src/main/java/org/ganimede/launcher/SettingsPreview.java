@@ -49,7 +49,6 @@ final class SettingsPreview extends FrameLayout {
     /** See-through views over the miniature that name its parts: it is hidden from accessibility, they are not (the e2e reads their bounds). */
     private final Map<View, View> marks = new LinkedHashMap<>();
     private final LinearLayout home, favs;
-    private final TextView widget;
     private final FrameLayout stage;
     private final SettingsZoom zoom;
     private final AlphabetView alpha;
@@ -58,8 +57,6 @@ final class SettingsPreview extends FrameLayout {
     private final List<Apps.Item> items = new ArrayList<>();
     private List<Apps.Item> visible = new ArrayList<>();
     private String pack;
-    /** Called once the apps and their icons are read and the preview shows them (it has already refreshed itself). */
-    private Runnable onIcons;
     /** Called after each layout, once positions are fitted (Settings shows the values that really apply). */
     private Runnable afterFit;
 
@@ -90,11 +87,6 @@ final class SettingsPreview extends FrameLayout {
         hl.topMargin = in[0];
         hl.bottomMargin = in[1];
         stage.addView(home, hl);
-        widget = new TextView(c);
-        widget.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, px(140));
-        wl.bottomMargin = px(24);
-        home.addView(widget, wl);
         clock = new ClockView(c);
         home.addView(clock, new LinearLayout.LayoutParams(-1, -2));
         line = new TextView(c);
@@ -173,8 +165,6 @@ final class SettingsPreview extends FrameLayout {
         super.onDetachedFromWindow();
     }
 
-    void onIcons(Runnable r) { onIcons = r; }
-
     void afterFit(Runnable r) { afterFit = r; }
 
     /** How tall the miniature is on screen: it keeps the phone's shape. */
@@ -219,8 +209,7 @@ final class SettingsPreview extends FrameLayout {
             post(() -> {
                 if (items.isEmpty()) for (Apps.Item a : apps) { all.put(a.key, a); items.add(a); }
                 if (!want.equals(pack)) return;
-                refresh();
-                if (onIcons != null) onIcons.run();
+                refresh(); // Keep controls attached while an icon load completes during a press.
             });
         }).start();
     }
@@ -277,24 +266,6 @@ final class SettingsPreview extends FrameLayout {
         marks.get(favs).setContentDescription(T.t(c, "Preview: favourites"));
         marks.get(clock).setContentDescription(T.t(c, "Preview: clock"));
 
-        // Widgets: a placeholder of the chosen height when the home screen has any.
-        widget.setVisibility(p.getString("stack", "").isEmpty() ? GONE : VISIBLE);
-        int wh = p.getInt("list_widget_h", 0);
-        widget.getLayoutParams().height = px(wh > 0 ? wh : 140);
-        GradientDrawable wb = new GradientDrawable();
-        wb.setCornerRadius(px(24));
-        wb.setColor(0x22FFFFFF);
-        wb.setStroke(px(2), Colors.alpha(fg, 0x66), px(8), px(6));
-        widget.setBackground(wb);
-        widget.setText(T.t(c, "Widgets")); // says what the box is, so it's clear where the widget area sits
-        widget.setTextSize(15);
-        widget.setTextColor(Colors.alpha(fg, 0xAA));
-        boolean below = p.getBoolean("widget_below", false);
-        if (below != home.indexOfChild(widget) > home.indexOfChild(clock)) {
-            home.removeView(widget);
-            home.addView(widget, below ? home.indexOfChild(line) + 1 : 0);
-        }
-
         boolean labels = !p.getBoolean("hide_labels", false);
         favs.removeAllViews();
         buildList(fg, accent, face, look, labels);
@@ -307,8 +278,7 @@ final class SettingsPreview extends FrameLayout {
         int clockStart = col[2];
         startMargin(clock, px(clockStart));
         startMargin(line, px(col[3]));
-        startMargin(widget, px(clockStart)); // the widget strip stays aligned to the clock
-        for (View v : new View[]{clock, line, widget}) v.setTranslationX(0);
+        for (View v : new View[]{clock, line}) v.setTranslationX(0);
         startMargin(favs, px(col[4]));
 
         int tint = p.getInt("alpha_tint", 0);
@@ -453,20 +423,15 @@ final class SettingsPreview extends FrameLayout {
         if (home.getHeight() == 0) return;
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        boolean below = p.getBoolean("widget_below", false);
-        Positions.listBlocks(blocks, keys, below, new View[]{widget}, new View[]{clock}, new View[]{line},
-                new View[]{favs});
+        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{favs});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) spans.add(span(b, true));
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
-        int right = screenW - px(4);
-        Positions.fitSide(p, new View[]{widget}, span(new View[]{widget}, false), "list_widget_x", px(4), right, dp);
         // Where each brick is now, for the editing layer.
         for (Brick b : edit.bricks) {
             switch (b.id) {
                 case "clock": box(b, clock); break;
                 case "line": box(b, new View[]{line}); break;
-                case "widget": box(b, widget); break;
                 case "apps": box(b, favs); break;
                 default: { // the alphabet: only as tall as its letters, in its 58 dp column
                     b.shown = alpha.getVisibility() == VISIBLE;

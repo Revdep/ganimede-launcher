@@ -94,7 +94,8 @@ final class SettingsWizard {
                 hero(page, kit.ui.tr("Make it yours"), kit.ui.tr("Pick your apps, icons, font, clock and the Ganimede button now, or start with the default setup and change things later."));
                 c = kit.card();
                 kit.link(c, "edit", kit.ui.tr("Customize now"), kit.ui.tr("Five short steps"), () -> next(page));
-                kit.row(c, "check", kit.ui.tr("Use the default setup"), kit.ui.tr("Start right away; everything is in Settings"), this::finish);
+                kit.row(c, "check", kit.ui.tr("Use the default setup"), kit.ui.tr("Start right away; everything is in Settings"),
+                        () -> kit.open(Page.W_DONE));
                 break;
             case W_FAVS:
                 hero(page, kit.ui.tr("Your favourite apps"), kit.ui.tr("Tick the apps you use most. They go on the home screen; the rest are one swipe away."));
@@ -124,8 +125,9 @@ final class SettingsWizard {
                 else kit.para(c, kit.ui.tr("Leave it off for now and try it later in Settings → Ganimede button."), 14, kit.ui.pal().subText);
                 break;
             default: // w_done
-                hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for widgets, folders and settings. Long-press an app for its options."));
+                hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for folders and settings. Long-press an app for its options."));
                 c = kit.card();
+                pages.widgetSwitch(c, R.id.wizard_widget_panel_enabled);
                 kit.row(c, "gear", kit.ui.tr("Everything can be changed in Settings"), kit.ui.tr("Long-press the home screen → Ganimede settings"), null);
         }
     }

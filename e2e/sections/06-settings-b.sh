@@ -7,30 +7,9 @@ settings_home() { # open Settings → Customize from the home screen ($1: y of a
 
 pos_y() { screen | grep -o 'text="x [^"]* y [-+]*[0-9]* dp"' | head -1 | sed 's/.* y \([-+]*[0-9]*\) dp"$/\1/; s/^+//'; } # the y of the "Posizione" text
 
-step "Settings arrows"
+step "Settings: preview dragging and Undo"
 seed
 settings_home 1500
-parts=("Orologio:list_clock_y:su" "Data e meteo:list_line_y:giù" "App:list_apps_y:giù" "Alfabeto:alpha_y:giù")
-
-for part in "${parts[@]}"; do
-  name="${part%%:*}"; rest="${part#*:}"; key="${rest%%:*}"; dir="${rest##*:}"
-  tap "$name"                                                   # its name under the preview picks the brick
-  xy=$(find_desc "$name: Sposta $dir") || { ko "$name: no arrows"; continue; }
-  set -- $xy; A shell input tap "$1" "$2"
-  set1() { [ -n "$(pref "$key")" ]; }; wait_until 5 set1; v1=$(pref "$key")
-  A shell input tap "$1" "$2"
-  moreb() { [ "$(pref "$key")" != "$v1" ]; }; wait_until 5 moreb
-  v=$(pref "$key"); [ -n "$v" ] && ok "$name $dir twice: the arrow saved $key" || ko "$name $dir: $key unset" # the sign and size of the step are BricksTest
-  A shell input swipe "$1" "$2" "$1" "$2" 2000                  # held down two seconds: keeps going
-  held() { [ "$(pref "$key")" != "$v" ]; }; wait_until 3 held
-  v2=$(pref "$key"); [ "$v2" != "$v" ] && ok "$name held: it keeps going ($key $v → $v2)" || ko "$name hold did nothing ($v → $v2)"
-  # the text is drawn after the preview fitted the brick (afterFit): it shows where the preview really put it, whatever minute it is
-  shown() { [ "$(pos_y)" = "$v2" ]; }
-  wait_until 5 shown && ok "$name: the preview and “Posizione” show y $v2" || ko "$name: “Posizione” shows y ${v2:+$(pos_y)}, the pref is $v2"
-  if xy=$(find_desc "$name: Ripristina posizione"); then set -- $xy; A shell input tap "$1" "$2"; else ko "$name: no Ripristina posizione"; fi
-  restored() { [ "$(pref "$key")" != "$v2" ]; }; wait_until 5 restored
-done
-
 pill "Tutto lo schermo"
 tap "Tutto lo schermo"; wait_until 3 settled
 # The preview clock sits just above its date/weather row (text: date, then weather): grab it there.

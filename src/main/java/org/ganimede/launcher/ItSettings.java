@@ -41,6 +41,7 @@ final class ItSettings {
         it("Media player", "Lettore musicale");
         it("Music apps", "App musicali");
         it("All off", "Tutto disattivato");
+        it("On", "Acceso");
         it("%s · %d custom shortcut", "%s · %d scorciatoia personale");
         it("%s · %d custom shortcuts", "%s · %d scorciatoie personali");
         it("Quick Lock on", "Blocco rapido attivo");
@@ -111,7 +112,12 @@ final class ItSettings {
         it("Coral", "Corallo");
         it("Red", "Rosso");
         it("White", "Bianco");
+        it("Light grey", "Grigio chiaro");
         it("Black", "Nero");
+        it("AMOLED black", "Nero AMOLED");
+        it("Dark blue", "Blu scuro");
+        it("Widget panel", "Pannello widget");
+        it("Swipe left on empty Home space to open widgets", "Scorri a sinistra sullo spazio vuoto della Home per aprire i widget");
         it("Icon style", "Stile delle icone");
         it("Plate", "Piastra");
         it("Fill", "Riempimento");
@@ -140,9 +146,6 @@ final class ItSettings {
         it("Dim the wallpaper behind the app list", "Scurisci lo sfondo dietro l'elenco app");
         it("Darken the wallpaper on the home screen", "Scurisci lo sfondo della Home");
         it("Strong", "Forte");
-        it("Widgets, widget stacks and pop-up folders: long-press an empty part of the home screen.",
-                "Widget, pile di widget e cartelle pop-up: tieni premuto un punto vuoto della schermata Home.");
-
         // Weather
         it("No weather received yet", "Ancora nessun meteo ricevuto");
         it("Switch on sharing in Breezy Weather, as explained below.", "Attiva la condivisione in Breezy Weather, come spiegato qui sotto.");
@@ -294,7 +297,6 @@ final class ItSettings {
         it("Apps column: most of the screen it takes (%)", "Colonna delle app: quanto schermo può occupare (%)");
         it("Bottom edge: lift everything", "Bordo inferiore: alza tutto");
         it("Clock size (%)", "Dimensione orologio (%)");
-        it("Widget height (0 = automatic)", "Altezza widget (0 = automatica)");
         it("Move left", "Sposta a sinistra");
         it("Move right", "Sposta a destra");
         it("Reset position", "Ripristina posizione");
@@ -317,8 +319,6 @@ final class ItSettings {
         it("Right", "Destra");
         it("Space between apps", "Spazio tra le app");
         it("Apps move sideways up to the alphabet, never under it.", "Le app si spostano di lato fino all'alfabeto, mai sotto.");
-        it("No widgets yet. Long-press an empty part of the home screen and choose “Add widget”; then move and size them here.",
-                "Ancora nessun widget. Tieni premuto un punto vuoto della Home e scegli “Aggiungi widget”; poi spostali e ridimensionali qui.");
         it("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it.",
                 "La tua Home è fatta di mattoncini. Toccane uno nell'anteprima per sceglierlo, trascinalo per spostarlo, tira il suo pomello tondo per ridimensionarlo.");
     }

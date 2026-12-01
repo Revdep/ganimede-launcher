@@ -30,12 +30,11 @@ final class Menus {
     private final LauncherApps launcherApps;
     private final Folders folders;
     private final IconPicker icons;
-    private final Widgets widgets;
     private final Notices notices;
     private final Runnable refresh;
 
     Menus(Ui ui, Sheets sheets, Layout layout, Apps apps, Launcher launcher, LauncherApps launcherApps, Folders folders,
-          IconPicker icons, Widgets widgets, Notices notices, Runnable refresh) {
+          IconPicker icons, Notices notices, Runnable refresh) {
         this.ui = ui;
         this.sheets = sheets;
         this.layout = layout;
@@ -44,7 +43,6 @@ final class Menus {
         this.launcherApps = launcherApps;
         this.folders = folders;
         this.icons = icons;
-        this.widgets = widgets;
         this.notices = notices;
         this.refresh = refresh;
     }
@@ -96,7 +94,7 @@ final class Menus {
     }
 
     private Sheets.Row removeFromFolder(String entry, String folder) {
-        return item("close", ui.tr("Remove from this folder"), () -> folders.remove(folder, entry));
+        return item(R.id.menu_remove_from_folder, "close", ui.tr("Remove from this folder"), () -> folders.remove(folder, entry));
     }
 
     private void app(Item it, String inFolder, boolean onFavourites) {
@@ -208,8 +206,6 @@ final class Menus {
         List<Sheets.Row> rows = new ArrayList<>();
         rows.add(item("check", ui.tr("Choose favourites"), this::chooseFavourites));
         rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null)));
-        rows.add(item("widget", ui.tr("Add widget"), () -> widgets.pick("stack")));
-        rows.add(item("close", ui.tr("Remove a widget"), widgets::removeDialog));
         rows.add(item("bell", ui.tr("Notifications"), () -> notices.show(null)));
         rows.add(item("image", ui.tr("Wallpaper"), () -> ui.open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), ui.tr("Wallpaper")))));
         rows.add(item("gear", ui.tr("Ganimede settings"), ui::settings));

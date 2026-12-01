@@ -3,13 +3,14 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.WidgetPages;
 
 import android.content.SharedPreferences;
 import android.widget.LinearLayout;
 
 import java.util.function.IntConsumer;
 
-/** The three folder-look controls shared by Settings and the home-side folder dialog. */
+/** The folder-look controls shared by Settings, the home-side folder dialog and (without columns) the widget panel. */
 final class FolderControls {
     /** The global folder look {background, opacity, columns}; a folder's own values override it. */
     static int[] defaults(SharedPreferences prefs, boolean lightText) {
@@ -23,19 +24,40 @@ final class FolderControls {
         int[] palette = FolderLook.palette(SettingsLook.accents()), colors = new int[palette.length + 1];
         System.arraycopy(palette, 0, colors, 1, palette.length);
         String[] names = new String[colors.length];
-        names[0] = kit.ui.tr("Automatic");
+        String[] leadingNames = kit.tr(new String[]{"Automatic", "White", "AMOLED black", "Dark blue"});
+        System.arraycopy(leadingNames, 0, names, 0, leadingNames.length);
         String[] accentNames = kit.tr(SettingsLook.accentNames());
-        System.arraycopy(accentNames, 0, names, 1, accentNames.length);
-        names[names.length - 1] = kit.ui.tr("Black");
+        System.arraycopy(accentNames, 0, names, leadingNames.length, accentNames.length);
+        names[Choices.index(colors, 0xFFF0F0F0)] = kit.ui.tr("Light grey");
         SettingsSamples samples = new SettingsSamples(kit);
 
         kit.sub(card, kit.ui.tr("Background colour"));
-        kit.tiles(card, colors.length, FolderLook.automatic(background) ? 0 : Choices.index(colors, background), names,
+        LinearLayout strip = kit.tiles(card, colors.length, FolderLook.automatic(background) ? 0 : Choices.index(colors, background), names,
                 i -> samples.swatch(FolderLook.resolve(colors[i], 100, 1, FolderLook.DEFAULT_BACKGROUND, 100, 1,
                         kit.ui.systemDark()).color()),
                 i -> setBackground.accept(colors[i]));
+        int[] ids = {R.id.folder_background_automatic, R.id.folder_background_white,
+                R.id.folder_background_amoled, R.id.folder_background_dark_blue};
+        for (int i = 0; i < ids.length; i++) strip.getChildAt(i).setId(ids[i]);
+        for (int i = ids.length; i < colors.length; i++) {
+            if (colors[i] == org.ganimede.launcher.core.Colors.ACCENT) strip.getChildAt(i).setId(R.id.folder_background_lavender);
+            if (colors[i] == 0xFF8AB4F8) strip.getChildAt(i).setId(R.id.folder_background_sky);
+            if (colors[i] == 0xFFF0F0F0) strip.getChildAt(i).setId(R.id.folder_background_theme_light);
+        }
         kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
-        kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
+        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_alpha_control);
+        if (setColumns != null) {
+            kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
+            card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_columns_control);
+        }
+    }
+
+    /** The panel gear and Settings share the same background and opacity controls. */
+    static void panel(SettingsKit kit, LinearLayout card, Runnable changed) {
+        add(kit, card, kit.prefs().getInt(WidgetPages.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
+                kit.prefs().getInt(WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(kit.ui.light())), 0,
+                v -> kit.put(WidgetPages.BACKGROUND_KEY, v),
+                v -> { kit.save(WidgetPages.ALPHA_KEY, v); changed.run(); }, null);
     }
 
     /** The folders' default icon size, or null while folders follow the general icon size. */
@@ -46,6 +68,7 @@ final class FolderControls {
     /** The icon size of a level ({@code own}, null when it inherits {@code inherited}); reset makes it inherit again. */
     static void iconSize(SettingsKit kit, LinearLayout card, Integer own, int inherited, IntConsumer set, Runnable reset) {
         kit.inheritingSlider(card, kit.ui.tr("Icon size"), own, inherited, Bricks.ICON_MIN, Bricks.ICON_MAX, Bricks.STEP, set, reset);
+        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_icon_control);
     }
 
     private FolderControls() {}

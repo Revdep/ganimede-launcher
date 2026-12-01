@@ -28,6 +28,7 @@ final class QuickButton {
     private final Ui ui;
     final TextView view;
     private int taps;
+    private boolean homeShown, covered;
     private final Runnable fire;
 
     QuickButton(Ui ui, Handler handler, Actions.Home home) {
@@ -38,6 +39,7 @@ final class QuickButton {
             Actions.run(ui.a, home, ui.prefs.getString(Actions.GESTURES[n], Actions.DEFAULTS[n]));
         };
         view = new TextView(ui.a);
+        view.setId(R.id.ganimede_button);
         view.setText("✳");
         view.setTypeface(ui.face);
         view.setTextSize(24);
@@ -64,6 +66,7 @@ final class QuickButton {
         view.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    ui.touchHasGesture = true;
                     down[0] = e.getRawX(); down[1] = e.getRawY(); down[2] = v.getX(); down[3] = v.getY();
                     dragging[0] = false;
                     return false;
@@ -100,7 +103,13 @@ final class QuickButton {
 
     /** Shown only when switched on in settings (and never over the app list). */
     void show(boolean homeShown) {
-        view.setVisibility(ui.prefs.getBoolean("fab", false) && homeShown ? View.VISIBLE : View.GONE);
+        this.homeShown = homeShown;
+        view.setVisibility(ui.prefs.getBoolean("fab", false) && homeShown && !covered ? View.VISIBLE : View.GONE);
+    }
+
+    void covered(boolean covered) {
+        this.covered = covered;
+        show(homeShown);
     }
 
     /** The accent's colour, and where it was last anchored. */
