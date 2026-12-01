@@ -22,6 +22,7 @@ final class Glyph extends Drawable {
     private final String name;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean halo;
+    private float rotationDegrees;
 
     Glyph(String name, int color) {
         this.name = name;
@@ -43,6 +44,11 @@ final class Glyph extends Drawable {
         setColor(paint.getColor());
     }
 
+    void setRotationDegrees(float rotationDegrees) {
+        this.rotationDegrees = rotationDegrees;
+        invalidateSelf();
+    }
+
     static boolean has(String name) {
         if (name == null) return false;
         for (String n : NAMES) if (n.equals(name)) return true;
@@ -56,6 +62,7 @@ final class Glyph extends Drawable {
         int save = c.save();
         c.translate(b.left + (b.width() - 24 * s) / 2, b.top + (b.height() - 24 * s) / 2);
         c.scale(s, s);
+        c.rotate(rotationDegrees, 12, 12);
         paint.setStrokeWidth(1.8f);
         Path p = new Path();
         switch (name) {

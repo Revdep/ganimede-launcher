@@ -362,8 +362,8 @@ final class WidgetPanel {
             ImageView move = glyphView("down", ui.tr(direction < 0 ? "Move to the previous page" : "Move to the next page"), 12, 12);
             move.setId(direction < 0 ? R.id.widget_panel_move_earlier : R.id.widget_panel_move_later);
             move.setElevation(editorElevation);
-            // The same arrow points along the page direction; the label stays upright for TalkBack.
-            move.setRotation(direction < 0 ? 90 : -90);
+            // Rotate only the drawing: transforming the View would move it away from its LayoutParams touch target.
+            ((Glyph) move.getDrawable()).setRotationDegrees(direction < 0 ? 90 : -90);
             move.setBackground(pageBackground(false));
             move.setOnClickListener(v -> move(cell, direction));
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END);

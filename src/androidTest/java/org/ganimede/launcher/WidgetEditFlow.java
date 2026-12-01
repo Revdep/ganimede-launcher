@@ -216,7 +216,7 @@ public final class WidgetEditFlow {
         int later = moveButton("widget_panel_move_later");
         onView(widget(ids.get(0))).perform(longClick());
 
-        onView(withId(later)).perform(click());
+        clickMoveButton(later);
         awaitStack("the new page", ids.get(1) + "|" + ids.get(0));
     }
 
@@ -226,7 +226,7 @@ public final class WidgetEditFlow {
         int later = moveButton("widget_panel_move_later");
         onView(widget(ids.get(0))).perform(longClick());
 
-        onView(withId(later)).perform(click());
+        clickMoveButton(later);
         awaitStack("the next page", ids.get(1) + "," + ids.get(0));
     }
 
@@ -237,8 +237,26 @@ public final class WidgetEditFlow {
         showPage(1);
         onView(widget(ids.get(1))).perform(longClick());
 
-        onView(withId(earlier)).perform(click());
+        clickMoveButton(earlier);
         awaitStack("the previous page", ids.get(0) + "," + ids.get(1));
+    }
+
+    private static void clickMoveButton(int id) {
+        int[] events = {0};
+        onView(withId(id)).check((button, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the move button is not visible", button.isShown());
+            assertTrue("the move button is disabled", button.isEnabled());
+            assertTrue("the move button is not clickable", button.isClickable() && button.hasOnClickListeners());
+            //noinspection ClickableViewAccessibility: passive probe; the button's own onTouchEvent performs the click
+            button.setOnTouchListener((view, event) -> {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) events[0] |= 1;
+                if (event.getActionMasked() == MotionEvent.ACTION_UP) events[0] |= 2;
+                return false;
+            });
+        });
+        onView(withId(id)).perform(click());
+        assertEquals("the Espresso click did not deliver DOWN and UP to the move button", 3, events[0]);
     }
 
     @Test
