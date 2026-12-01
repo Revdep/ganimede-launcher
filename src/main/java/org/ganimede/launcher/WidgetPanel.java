@@ -351,14 +351,17 @@ final class WidgetPanel {
         exitEdit();
         editing = cell;
         cell.setForeground(outline());
+        float editorElevation = cell.getChildAt(0).getZ() + ui.dp(1); // editor controls must win hit testing over the host
         ImageView remove = glyphView("close", ui.tr("Remove widget"), 12, 12);
         remove.setId(R.id.widget_panel_remove);
+        remove.setElevation(editorElevation);
         remove.setBackground(pageBackground(false));
         remove.setOnClickListener(v -> confirmRemove(cell));
         cell.addView(remove, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END));
         for (int direction : new int[]{-1, 1}) {
             ImageView move = glyphView("down", ui.tr(direction < 0 ? "Move to the previous page" : "Move to the next page"), 12, 12);
             move.setId(direction < 0 ? R.id.widget_panel_move_earlier : R.id.widget_panel_move_later);
+            move.setElevation(editorElevation);
             // The same arrow points along the page direction; the label stays upright for TalkBack.
             move.setRotation(direction < 0 ? 90 : -90);
             move.setBackground(pageBackground(false));
@@ -369,6 +372,7 @@ final class WidgetPanel {
         }
         View handle = new View(ui.a);
         handle.setId(R.id.widget_panel_handle);
+        handle.setElevation(editorElevation);
         handle.setBackground(new InsetDrawable(handleLook(), 0, ui.dp(TOUCH_DP - HANDLE_BAR_DP), 0, 0)); // the bar sits at the bottom
         //noinspection ClickableViewAccessibility: a drag; Taller and Shorter are its accessibility actions
         handle.setOnTouchListener(new View.OnTouchListener() {
@@ -477,6 +481,7 @@ final class WidgetPanel {
                         View child = getChildAt(i);
                         if (e.getY() < child.getTop() || e.getY() >= child.getBottom()
                                 || e.getX() < child.getLeft() || e.getX() >= child.getRight()) continue;
+                        if (child == editing && editorControlAt((FrameLayout) child, e.getX(), e.getY())) return;
                         if (ui.haptics()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         enter((FrameLayout) child);
                         held = (FrameLayout) child;
@@ -487,6 +492,16 @@ final class WidgetPanel {
                     }
                 }
             });
+        }
+
+        private boolean editorControlAt(FrameLayout cell, float x, float y) {
+            float localX = x - cell.getLeft(), localY = y - cell.getTop();
+            for (int i = 1; i < cell.getChildCount(); i++) {
+                View control = cell.getChildAt(i);
+                if (control.getVisibility() == View.VISIBLE && localX >= control.getLeft() && localX < control.getRight()
+                        && localY >= control.getTop() && localY < control.getBottom()) return true;
+            }
+            return false;
         }
 
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
