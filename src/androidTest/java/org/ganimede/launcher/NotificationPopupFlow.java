@@ -1,80 +1,193 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onIdle;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.longClick;
+import static androidx.test.espresso.action.ViewActions.swipeRight;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.service.notification.StatusBarNotification;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.IdlingRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * F24, the notification pop-up's cards (was e2e/sections/13-popup.sh, its first three steps). The order and the groups are
- * core's InboxTest; here the drawing and the touches. Posts come from the shell (package com.android.shell, label "Shell").
- * Each check of the shell steps, and the assertion that replaced it:
- * <pre>
- * Two posts from one app are grouped under one header                    twoPostsOfOneAppUnderOneHeader
- *   sees “TitoloDue”; both messages listed                               expect(TitoloDue); TitoloUno in the same pop-up
- *   one SHELL header for two posts                                       “SHELL” once in the pop-up
- * Swiping a card away removes the notification                           swipingACardAwayRemovesIt
- *   sees “TitoloSwipe”                                                   expect(TitoloSwipe)
- *   gone from dumpsys notification                                       until the system no longer lists sw1
- *   card gone from the pop-up                                            until no TitoloSwipe in the pop-up
- * Clear all empties the pop-up and the system list                       clearAllEmptiesThePopUpAndTheSystemList
- *   sees “TitoloY”; both gone from dumpsys notification                  expect(TitoloY); Cancella tutte; until cl1 and cl2 unlisted
- *   the pop-up closed                                                    until the pop-up is gone
- *   sees “Nessuna notifica”                                              expect(Nessuna notifica)
- * </pre>
- * A secret notification can't be posted by the shell (no visibility flag): core's Safe.notice tests cover it, as before.
- */
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+/** F24: the notification pop-up groups cards, dismisses one by swipe and clears them all. */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector
+@SdkSuppress(minSdkVersion = 30)
 public final class NotificationPopupFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Finger finger = new Finger();
-    private final NoticePopup popup = new NoticePopup(finger);
+    private ActivityScenario<Activity> home;
+    private View homeView;
+
+    @After public void closeHome() {
+        Notifications.noClock();
+        if (home != null) home.close();
+    }
 
     @Test
-    public void twoPostsOfOneAppUnderOneHeader() throws Exception {
-        popup.start(ganimede, ganimede.seed());
+    public void twoPostsOfOneAppUnderOneHeader() {
+        start(ganimede.seed());
         Notifications.post("TitoloUno", "g1", "uno");
         Notifications.post("TitoloDue", "g2", "due");
-        popup.expect("TitoloDue");
-        View w = popup.window();
-        assertTrue("TitoloUno missing", Windows.onMain(() -> Windows.hasPrefix(w, "TitoloUno")));
-        assertEquals("SHELL headers for two posts", 1, (int) Windows.onMain(() -> Windows.texts(w, "SHELL").size()));
-        popup.close();
+        awaitSnapshot("both shell posts reached the app", all -> hasTag(all, "g1") && hasTag(all, "g2"));
+
+        View popup = open();
+        onView(withId(R.id.notification_panel)).check(matches(isDisplayed())).check((panel, missing) -> {
+            if (missing != null) throw missing;
+            List<TextView> titles = views(panel, R.id.notification_card_title);
+            assertEquals("cards for the two posts", 2, titles.size());
+            assertTrue("TitoloUno missing", titles.stream().anyMatch(v -> "TitoloUno".contentEquals(v.getText())));
+            assertTrue("TitoloDue missing", titles.stream().anyMatch(v -> "TitoloDue".contentEquals(v.getText())));
+            List<TextView> apps = views(panel, R.id.notification_app_name);
+            assertEquals("SHELL headers for two posts", 1, apps.size());
+            assertEquals("SHELL", apps.get(0).getText().toString());
+        });
+        close(popup);
     }
 
     @Test
-    public void swipingACardAwayRemovesIt() throws Exception {
-        popup.start(ganimede, ganimede.seed());
+    public void swipingACardAwayRemovesIt() {
+        start(ganimede.seed());
         Notifications.post("TitoloSwipe", "sw1", "uno");
-        popup.expect("TitoloSwipe");
-        View w = popup.window();
-        float y = Windows.centreAtRest(() -> Windows.texts(w, "TitoloSwipe").get(0))[1];
-        // a drag, not a flick: the card moves only on the finger's moves and judges the throw on the last one
-        finger.swipe(150, y, 1000, y, 600);
-        Shell.until(() -> "still in the system's list after the swipe", () -> !Notifications.listed("sw1"));
-        Windows.until(() -> "card still shown", () -> !Windows.hasPrefix(w, "TitoloSwipe"));
-        popup.close();
+        awaitSnapshot("the swipe post reached the app", all -> hasTag(all, "sw1"));
+
+        View popup = open();
+        onView(withId(R.id.notification_card_title)).check(matches(isDisplayed())).check((title, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("TitoloSwipe", ((TextView) title).getText().toString());
+        });
+        onView(withId(R.id.notification_card)).perform(swipeRight());
+        ViewConditionIdlingResource.await("notification card dismissed", popup,
+                panel -> views(panel, R.id.notification_card).isEmpty());
+        onView(withId(R.id.notification_card_title)).check(doesNotExist());
+        Notifications.awaitSystem(() -> "still in the system's list after the swipe", () -> !Notifications.listed("sw1"));
+        close(popup);
     }
 
     @Test
-    public void clearAllEmptiesThePopUpAndTheSystemList() throws Exception {
-        popup.start(ganimede, ganimede.seed());
+    public void clearAllEmptiesThePopUpAndTheSystemList() {
+        start(ganimede.seed());
         Notifications.post("TitoloX", "cl1", "uno");
         Notifications.post("TitoloY", "cl2", "due");
-        popup.expect("TitoloY");
-        View w = popup.window();
-        popup.tap(NoticePopup.CLEAR);
-        Shell.until(() -> "notifications left after Clear all", () -> !Notifications.listed("cl1") && !Notifications.listed("cl2"));
-        Windows.until(() -> "pop-up still open", () -> !w.isAttachedToWindow());
-        popup.expect("Nessuna notifica");
-        popup.close();
+        awaitSnapshot("both clear-all posts reached the app", all -> hasTag(all, "cl1") && hasTag(all, "cl2"));
+
+        View popup = open();
+        onView(withId(R.id.notification_panel)).check((panel, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("TitoloY missing", views(panel, R.id.notification_card_title).stream()
+                    .anyMatch(v -> "TitoloY".contentEquals(((TextView) v).getText())));
+        });
+        onView(withId(R.id.notification_clear_all)).perform(click());
+        awaitClosed(popup);
+        Notifications.awaitSystem(() -> "notifications left after Clear all",
+                () -> !Notifications.listed("cl1") && !Notifications.listed("cl2"));
+        awaitSnapshot("the app's notification snapshot is empty", List::isEmpty);
+
+        View empty = open();
+        onView(withId(R.id.notification_title)).check(matches(isDisplayed())).check((title, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("Nessuna notifica", ((TextView) title).getText().toString());
+        });
+        close(empty);
+    }
+
+    private void start(SharedPreferences.Editor prefs) {
+        assertTrue(prefs.commit());
+        Notifications.noClock();
+        home = WidgetPanelKit.launchHome();
+        homeView = WidgetPanelKit.capture(R.id.home_screen);
+        Notifications.listenerOn();
+
+        Notifications.post("PopupSetup", "popup-setup", "setup");
+        awaitSnapshot("initial notification snapshot read", all -> hasTag(all, "popup-setup"));
+        View popup = open();
+        onView(withId(R.id.notification_clear_all)).perform(click());
+        awaitClosed(popup);
+        Notifications.awaitSystem(() -> "setup notification left after Clear all",
+                () -> !Notifications.listed("popup-setup"));
+        awaitSnapshot("clean notification snapshot", List::isEmpty);
+    }
+
+    private View open() {
+        WidgetPanelKit.awaitHomeFocus();
+        onView(withId(R.id.ganimede_button)).perform(longClick());
+        View popup = WidgetPanelKit.captureInDialog(R.id.notification_panel);
+        View frame = (View) popup.getParent();
+        ViewConditionIdlingResource.await("notification panel open", frame,
+                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getTranslationY() == 0);
+        return popup;
+    }
+
+    private void close(View popup) {
+        pressBack();
+        awaitClosed(popup);
+    }
+
+    private void awaitClosed(View popup) {
+        ViewConditionIdlingResource.await("notification panel closed", popup, v -> !v.isAttachedToWindow());
+        onView(withId(R.id.notification_panel)).check(doesNotExist());
+        WidgetPanelKit.awaitHomeFocus();
+    }
+
+    private void awaitSnapshot(String name, Predicate<List<StatusBarNotification>> ready) {
+        try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource(name, homeView,
+                v -> ready.test(NotifService.all()))) {
+            Runnable[] previous = new Runnable[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                previous[0] = NotifService.listener;
+                NotifService.listener = () -> {
+                    if (previous[0] != null) previous[0].run();
+                    idle.isIdleNow();
+                };
+            });
+            IdlingRegistry.getInstance().register(idle);
+            try {
+                onIdle();
+            } finally {
+                IdlingRegistry.getInstance().unregister(idle);
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> NotifService.listener = previous[0]);
+            }
+        }
+    }
+
+    private static boolean hasTag(List<StatusBarNotification> all, String tag) {
+        return all.stream().anyMatch(notification -> tag.equals(notification.getTag()));
+    }
+
+    private static <T extends View> List<T> views(View root, int id) {
+        List<T> found = new ArrayList<>();
+        collect(root, id, found);
+        return found;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends View> void collect(View view, int id, List<T> found) {
+        if (view.getId() == id) found.add((T) view);
+        if (view instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) collect(group.getChildAt(i), id, found);
     }
 }

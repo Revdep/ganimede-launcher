@@ -133,6 +133,7 @@ final class HomeScreen {
         home.addView(media.music);
 
         favBox = new LinearLayout(activity);
+        favBox.setId(R.id.home_favourites);
         favBox.setOrientation(LinearLayout.VERTICAL);
         // The favourites panel keeps its chosen height whatever it holds; past that it scrolls.
         favScroll = new ScrollView(activity) {

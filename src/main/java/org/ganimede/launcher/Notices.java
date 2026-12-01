@@ -230,6 +230,7 @@ final class Notices {
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = ui.plain(22, true, ui.pal().text);
+        title.setId(R.id.notification_title);
         title.setText(all.isEmpty() ? ui.tr("No notifications") : ui.tr("Notifications") + "  ·  " + all.size());
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView clear = ui.plain(15, true, ui.accentText());
@@ -276,6 +277,7 @@ final class Notices {
             Safe.Shown shown = text(s, appName, true, ui.tr("Tap to open"));
             CharSequence t = shown.title(), body = shown.body();
             SwipeCard card = new SwipeCard();
+            card.setId(R.id.notification_card);
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setPaddingRelative(ui.dp(16), ui.dp(12), ui.dp(6), ui.dp(12));
             GradientDrawable bg = new GradientDrawable();
@@ -286,6 +288,7 @@ final class Notices {
             text.setOrientation(LinearLayout.VERTICAL);
             LinearLayout top = new LinearLayout(ui.a);
             TextView tt = ui.plain(16, true, ui.pal().text);
+            tt.setId(R.id.notification_card_title);
             tt.setSingleLine(true);
             tt.setEllipsize(TextUtils.TruncateAt.END);
             tt.setText(t == null ? "" : t);

@@ -208,7 +208,7 @@ final class Menus {
         rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null)));
         rows.add(item("bell", ui.tr("Notifications"), () -> notices.show(null)));
         rows.add(item("image", ui.tr("Wallpaper"), () -> ui.open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), ui.tr("Wallpaper")))));
-        rows.add(item("gear", ui.tr("Ganimede settings"), ui::settings));
+        rows.add(item(R.id.menu_settings, "gear", ui.tr("Ganimede settings"), ui::settings));
         sheets.show("Ganimede", rows);
     }
 

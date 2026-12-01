@@ -97,4 +97,12 @@
     <item type="id" name="folder_title" />
     <item type="id" name="notification_clear_all" />
     <item type="id" name="notification_app_name" />
+    <item type="id" name="notification_title" />
+    <item type="id" name="notification_card" />
+    <item type="id" name="notification_card_title" />
+    <item type="id" name="home_favourites" />
+    <item type="id" name="settings_preview" />
+    <item type="id" name="settings_preview_favourites" />
+    <item type="id" name="settings_preview_favourite_rows" />
+    <item type="id" name="menu_settings" />
 </resources>
