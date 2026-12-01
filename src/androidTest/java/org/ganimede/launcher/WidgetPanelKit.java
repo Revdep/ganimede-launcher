@@ -1,0 +1,311 @@
+package org.ganimede.launcher;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.hamcrest.Matchers.allOf;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.view.WindowInsets;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.IdlingPolicies;
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
+import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.matcher.BoundedMatcher;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.action.GeneralLocation;
+import androidx.test.espresso.action.GeneralSwipeAction;
+import androidx.test.espresso.action.Press;
+import androidx.test.espresso.action.Swipe;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+/** What the widget panel flows share: real Clock Stopwatch widgets, the Home, opening the panel, view lookups. */
+final class WidgetPanelKit implements AutoCloseable {
+    /** A left swipe from the middle of the Home, clear of the alphabet column. */
+    static final ViewAction SWIPE_LEFT_FROM_EMPTY_HOME = new GeneralSwipeAction(
+            Swipe.FAST, GeneralLocation.CENTER, GeneralLocation.CENTER_LEFT, Press.FINGER);
+
+    private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private final List<Integer> allocated = new ArrayList<>();
+    private AppWidgetHost host;
+
+    /** Binds {@code count} more real Stopwatch widgets of the Pixel Clock and returns all the ids bound so far. */
+    List<Integer> stopwatches(int count) {
+        Shell.run("appwidget grantbind --package " + GanimedeRule.PKG);
+        AppWidgetManager manager = AppWidgetManager.getInstance(app);
+        AppWidgetProviderInfo stopwatch = stopwatchProvider();
+        if (host == null) host = new AppWidgetHost(app, 1024);
+        for (int i = 0; i < count; i++) {
+            int id = host.allocateAppWidgetId();
+            assertTrue("the real Stopwatch widget could not be bound",
+                    manager.bindAppWidgetIdIfAllowed(id, stopwatch.getProfile(), stopwatch.provider, null));
+            allocated.add(id);
+        }
+        return List.copyOf(allocated);
+    }
+
+    static AppWidgetProviderInfo stopwatchProvider() {
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        for (AppWidgetProviderInfo info : AppWidgetManager.getInstance(app).getInstalledProvidersForProfile(Process.myUserHandle())) {
+            String label = String.valueOf(info.loadLabel(app.getPackageManager())).toLowerCase(Locale.ROOT);
+            if (info.provider.getPackageName().equals("com.google.android.deskclock") && label.contains("stopwatch")) return info;
+        }
+        throw new AssertionError("the Pixel Clock Stopwatch widget fixture is not installed");
+    }
+
+    @Override public void close() {
+        if (host != null) for (int id : allocated) host.deleteAppWidgetId(id);
+    }
+
+    static ActivityScenario<Activity> launchHome() {
+        return ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".MainActivity"));
+    }
+
+    /** The panel has opened: its dialog exists and its right edge is the screen's. */
+    static View awaitPanel() {
+        View[] shown = new View[1];
+        onView(withId(R.id.widget_panel)).inRoot(isDialog()).check((view, missing) -> { // Espresso waits for the dialog's window to exist
+            if (missing != null) throw missing;
+            shown[0] = view;
+        });
+        ViewConditionIdlingResource.await("widget panel opening", shown[0], WidgetPanelKit::atRightEdge);
+        onView(withId(R.id.widget_panel)).check(matches(isDisplayed()));
+        return shown[0];
+    }
+
+    static View openFromEmptyHome() {
+        onView(withId(R.id.home_screen)).perform(SWIPE_LEFT_FROM_EMPTY_HOME);
+        return awaitPanel();
+    }
+
+    static boolean atRightEdge(View panel) {
+        Rect bounds = bounds(panel);
+        return panel.isAttachedToWindow() && bounds.left < bounds.right && bounds.right == panel.getRootView().getWidth();
+    }
+
+    /** The room a page gives its widgets, in dp, from the window the Home is in: screen minus the bars, header and bottom bar. */
+    static int pageRoomDp() {
+        int[] px = new int[1];
+        float[] density = new float[1];
+        onView(withId(R.id.home_screen)).check((home, missing) -> {
+            if (missing != null) throw missing;
+            View root = home.getRootView();
+            WindowInsets insets = root.getRootWindowInsets();
+            px[0] = root.getHeight() - insets.getInsets(WindowInsets.Type.statusBars()).top
+                    - insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+            density[0] = home.getResources().getDisplayMetrics().density;
+        });
+        return (int) (px[0] / density[0]) - WidgetPanel.HEADER_DP - WidgetPanel.BAR_DP;
+    }
+
+    /** An opaque panel colour opposite to the theme's: glyphs must follow the panel's own text colour, not the theme's. */
+    static int panelColourOppositeToTheTheme() {
+        int night = InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return night == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 0xFFFFFFFF : 0xFF000000;
+    }
+
+    static View capture(int id) {
+        View[] result = new View[1];
+        onView(withId(id)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            result[0] = view;
+        });
+        return result[0];
+    }
+
+    static Rect bounds(View view) {
+        int[] xy = new int[2];
+        view.getLocationOnScreen(xy);
+        return new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight());
+    }
+
+    static List<View> pages(View carousel) {
+        return descendantsWithId(carousel, R.id.widget_panel_page);
+    }
+
+    static List<View> descendantsWithId(View root, int id) {
+        List<View> result = new ArrayList<>();
+        visit(root, view -> { if (view.getId() == id) result.add(view); });
+        return result;
+    }
+
+    static <T extends View> List<T> descendants(View root, Class<T> type) {
+        List<T> result = new ArrayList<>();
+        visit(root, view -> { if (type.isInstance(view)) result.add(type.cast(view)); });
+        return result;
+    }
+
+    private static void visit(View view, Consumer<View> visitor) {
+        visitor.accept(view);
+        if (view instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) visit(group.getChildAt(i), visitor);
+    }
+
+    /** The panel's pages with the host views in each. */
+    static List<List<AppWidgetHostView>> widgetsByPage(View carousel) {
+        List<List<AppWidgetHostView>> result = new ArrayList<>();
+        for (View page : pages(carousel)) result.add(descendants(page, AppWidgetHostView.class));
+        return result;
+    }
+
+    /** Every host view of the panel is inside its page's content, whole. */
+    static void assertWidgetsAreWhole(View carousel, int expected) {
+        int found = 0;
+        for (View page : pages(carousel)) {
+            ViewGroup content = page.findViewById(R.id.widget_panel_content);
+            assertNotNull("page content", content);
+            for (AppWidgetHostView widget : descendants(page, AppWidgetHostView.class)) {
+                found++;
+                Rect r = new Rect();
+                widget.getDrawingRect(r);
+                content.offsetDescendantRectToMyCoords(widget, r);
+                assertTrue("widget " + widget.getAppWidgetId() + " has no size", r.width() > 0 && r.height() > 0);
+                View bar = page.findViewById(R.id.widget_panel_bar);
+                assertTrue("widget " + widget.getAppWidgetId() + " pushes the page's bottom bar off the window: widget "
+                        + bounds(widget) + " bar " + bounds(bar) + " window height " + page.getRootView().getHeight(),
+                        bounds(widget).bottom <= bounds(bar).top && bounds(bar).bottom <= page.getRootView().getHeight());
+                assertTrue("widget " + widget.getAppWidgetId() + " is cut by its page (content " + content.getWidth() + "x"
+                        + content.getHeight() + "): " + r,
+                        r.left >= 0 && r.top >= 0 && r.right <= content.getWidth() && r.bottom <= content.getHeight());
+            }
+        }
+        org.junit.Assert.assertEquals("widgets in the panel", expected, found);
+    }
+
+    /** The widget's host view in the panel. */
+    static Matcher<View> widget(int appWidgetId) {
+        return allOf(withId(R.id.widget_panel_widget), new BoundedMatcher<View, AppWidgetHostView>(AppWidgetHostView.class) {
+            @Override protected boolean matchesSafely(AppWidgetHostView view) { return view.getAppWidgetId() == appWidgetId; }
+            @Override public void describeTo(Description d) { d.appendText("app widget " + appWidgetId); }
+        });
+    }
+
+    /** The cell that holds that widget. */
+    static Matcher<View> cell(int appWidgetId) {
+        return allOf(withId(R.id.widget_panel_cell), hasDescendant(widget(appWidgetId)));
+    }
+
+    /** What the panel shows for {@code state}, or an AssertionError naming {@code got} when it does not within 8 s. */
+    static void awaitOrFail(String what, View view, Predicate<View> state, Function<View, String> got) {
+        IdlingPolicies.setIdlingResourceTimeout(8, TimeUnit.SECONDS);
+        try {
+            ViewConditionIdlingResource.await(what, view, state);
+        } catch (RuntimeException timeout) {
+            throw new AssertionError(what + ": " + got.apply(view));
+        }
+    }
+
+    /** Idle once the long-press time has passed since now: a long-press that was going to fire has fired. */
+    static void awaitLongPressTimeout() {
+        long deadline = SystemClock.uptimeMillis() + ViewConfiguration.getLongPressTimeout() + 100;
+        IdlingResource passed = new IdlingResource() {
+            private ResourceCallback callback;
+            @Override public String getName() { return "long-press time passed"; }
+            @Override public boolean isIdleNow() { return SystemClock.uptimeMillis() >= deadline; }
+            @Override public void registerIdleTransitionCallback(ResourceCallback c) {
+                callback = c;
+                new Handler(Looper.getMainLooper()).postAtTime(() -> callback.onTransitionToIdle(), deadline);
+            }
+        };
+        IdlingRegistry.getInstance().register(passed);
+        try {
+            onView(isRoot()).check((root, missing) -> { }); // Espresso waits for the resource first
+        } finally {
+            IdlingRegistry.getInstance().unregister(passed);
+        }
+    }
+
+    /** The Glyph drawn by a view, however it is wrapped (image, background, foreground, inset, layers), or null. */
+    static Glyph glyphOf(View view) {
+        List<Drawable> found = new ArrayList<>();
+        if (view instanceof ImageView image) found.add(image.getDrawable());
+        found.add(view.getBackground());
+        found.add(view.getForeground());
+        for (Drawable d : found) {
+            Glyph g = unwrap(d);
+            if (g != null) return g;
+        }
+        return null;
+    }
+
+    private static Glyph unwrap(Drawable d) {
+        if (d instanceof Glyph g) return g;
+        if (d instanceof InsetDrawable inset) return unwrap(inset.getDrawable());
+        if (d instanceof LayerDrawable layers)
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                Glyph g = unwrap(layers.getDrawable(i));
+                if (g != null) return g;
+            }
+        return null;
+    }
+
+    /** The colour a glyph is stroked in: the first fully opaque pixel of it drawn alone, without alpha. */
+    static int glyphColor(Glyph glyph) {
+        Bitmap bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+        Rect keep = glyph.copyBounds();
+        glyph.setBounds(0, 0, 96, 96);
+        glyph.draw(new Canvas(bitmap));
+        glyph.setBounds(keep);
+        for (int y = 0; y < 96; y++) for (int x = 0; x < 96; x++)
+            if (Color.alpha(bitmap.getPixel(x, y)) == 255) return bitmap.getPixel(x, y) & 0xFFFFFF;
+        throw new AssertionError("the glyph draws no opaque pixel");
+    }
+
+    /** Takes an accessibility action of the view, as TalkBack does. */
+    static ViewAction accessibility(int action) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "accessibility action " + action; }
+            @Override public void perform(UiController ui, View view) {
+                assertTrue("the view did not take the accessibility action", view.performAccessibilityAction(action, null));
+            }
+        };
+    }
+
+    /** The id the app registered for a resource name its code may not use yet (R8 drops unused R fields), 0 when none. */
+    static int idNamed(String name) {
+        return InstrumentationRegistry.getInstrumentation().getTargetContext().getResources()
+                .getIdentifier(name, "id", GanimedeRule.PKG);
+    }
+}

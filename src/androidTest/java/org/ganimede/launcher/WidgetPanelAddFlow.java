@@ -8,27 +8,23 @@ import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetHostView;
-import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
-import android.content.Context;
-import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.os.Process;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
-import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -36,35 +32,34 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** Was e2e/sections/15-widgets.sh: the panel's + opens the picker, a pick lands on the page and in stack, closing detaches it. */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class WidgetPanelAddFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private final WidgetPanelKit kit = new WidgetPanelKit();
     private ActivityScenario<Activity> home;
 
     @After
     public void closeHome() {
         if (home != null) home.close();
+        kit.close();
     }
 
     @Test
     public void thePlusPicksAWidgetOntoThePageAndTheStackAndClosingDetachesIt() throws Exception {
         Shell.run("appwidget grantbind --package " + GanimedeRule.PKG);
-        String stopwatch = stopwatchEntry();
         ganimede.seed().putString("fav", "").putString("fab_tap", "widgets").commit();
-        home = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".MainActivity"));
+        home = WidgetPanelKit.launchHome();
 
         onView(withId(R.id.ganimede_button)).perform(click());
-        View panel = capture(R.id.widget_panel);
+        View panel = WidgetPanelKit.capture(R.id.widget_panel);
         ViewConditionIdlingResource.await("widget panel opening", panel, View::isAttachedToWindow);
         assertTrue("an empty panel already has a widget", hostViews(root()).isEmpty());
 
         onView(withId(R.id.widget_panel_add)).perform(click());
-        onData(is(stopwatch)).inRoot(isDialog()).perform(click());
+        onData(provider(WidgetPanelKit.stopwatchProvider())).inRoot(isDialog()).perform(click());
 
         View root = root();
         ViewConditionIdlingResource.await("the picked widget on the panel page", root, v -> !hostViews(v).isEmpty());
@@ -81,24 +76,41 @@ public final class WidgetPanelAddFlow {
         assertFalse("closing the panel emptied stack", ganimede.prefs().getString("stack", "").isEmpty());
     }
 
-    /** The picker's entry for the Pixel Clock's Stopwatch, built as the picker builds it: "app · widget". */
-    private String stopwatchEntry() throws PackageManager.NameNotFoundException {
-        PackageManager pm = app.getPackageManager();
-        for (AppWidgetProviderInfo info : AppWidgetManager.getInstance(app).getInstalledProvidersForProfile(Process.myUserHandle())) {
-            String label = String.valueOf(info.loadLabel(pm));
-            if (info.provider.getPackageName().equals("com.google.android.deskclock") && label.toLowerCase(Locale.ROOT).contains("stopwatch"))
-                return pm.getApplicationLabel(pm.getApplicationInfo(info.provider.getPackageName(), 0)) + " · " + label;
-        }
-        throw new AssertionError("the Pixel Clock Stopwatch widget is not installed");
+    /** The picker's row for that provider: the adapter's own item, not the text it is drawn with. */
+    private static Matcher<Object> provider(AppWidgetProviderInfo wanted) {
+        return new TypeSafeMatcher<>() {
+            @Override protected boolean matchesSafely(Object item) {
+                return item instanceof AppWidgetProviderInfo info && info.provider.equals(wanted.provider);
+            }
+            @Override public void describeTo(Description d) { d.appendText("a picker row for " + wanted.provider.flattenToShortString()); }
+        };
+    }
+
+    @Test
+    public void aWidgetThatDoesNotFitTheRealPageGoesToANewSavedPage() throws Exception {
+        ganimede.seed().putString("fav", "").putString("fab_tap", "widgets").commit();
+        home = WidgetPanelKit.launchHome();
+        int room = WidgetPanelKit.pageRoomDp();
+        home.close();
+        int first = kit.stopwatches(1).get(0);
+        String stack = first + ":" + (room - 100); // 100 dp left on the page: the 110 dp Stopwatch does not fit
+        ganimede.seed().putString("fav", "").putString("fab_tap", "widgets").putString("stack", stack).commit();
+        home = WidgetPanelKit.launchHome();
+
+        onView(withId(R.id.ganimede_button)).perform(click());
+        WidgetPanelKit.awaitPanel();
+        onView(withId(R.id.widget_panel_add)).perform(click());
+        onData(provider(WidgetPanelKit.stopwatchProvider())).inRoot(isDialog()).perform(click());
+
+        ViewConditionIdlingResource.await("the picked widget saved", WidgetPanelKit.capture(R.id.widget_panel_carousel),
+                v -> ganimede.prefs().getString("stack", "").contains("|"));
+        String saved = ganimede.prefs().getString("stack", "");
+        assertTrue("the new widget must start a page of its own, got " + saved, saved.matches(first + ":" + (room - 100) + "\\|\\d+"));
     }
 
     private static View root() {
-        return capture(-1);
-    }
-
-    private static View capture(int id) {
         View[] result = new View[1];
-        onView(id < 0 ? isRoot() : withId(id)).check((view, missing) -> {
+        onView(isRoot()).check((view, missing) -> {
             if (missing != null) throw missing;
             result[0] = view;
         });
