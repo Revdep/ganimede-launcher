@@ -94,7 +94,7 @@ final class Menus {
     }
 
     private Sheets.Row removeFromFolder(String entry, String folder) {
-        return item("close", ui.tr("Remove from this folder"), () -> folders.remove(folder, entry));
+        return item(R.id.menu_remove_from_folder, "close", ui.tr("Remove from this folder"), () -> folders.remove(folder, entry));
     }
 
     private void app(Item it, String inFolder, boolean onFavourites) {

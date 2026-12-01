@@ -313,7 +313,9 @@ final class Entries {
     }
 
     View folderRow(String id, boolean big) {
-        return view("f:" + id, big, !(big && hideLabels()), true);
+        View row = view("f:" + id, big, !(big && hideLabels()), true);
+        row.setId(R.id.folder_row);
+        return row;
     }
 
     View shortcutRow(String entry) {

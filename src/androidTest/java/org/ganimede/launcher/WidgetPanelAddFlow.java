@@ -8,6 +8,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withParentIndex;
 import static org.hamcrest.Matchers.allOf;
+import static org.ganimede.launcher.WidgetPanelKit.provider;
 import static org.junit.Assert.assertNotNull;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
@@ -16,7 +17,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetHostView;
-import android.appwidget.AppWidgetProviderInfo;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -24,9 +24,6 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
-import org.hamcrest.Description;
-import org.hamcrest.Matcher;
-import org.hamcrest.TypeSafeMatcher;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -76,16 +73,6 @@ public final class WidgetPanelAddFlow {
         onView(withId(R.id.widget_panel)).check(doesNotExist());
         assertTrue("a widget host view stays on the Home after the panel closed", hostViews(root()).isEmpty());
         assertFalse("closing the panel emptied stack", ganimede.prefs().getString("stack", "").isEmpty());
-    }
-
-    /** The picker's row for that provider: the adapter's own item, not the text it is drawn with. */
-    private static Matcher<Object> provider(AppWidgetProviderInfo wanted) {
-        return new TypeSafeMatcher<>() {
-            @Override protected boolean matchesSafely(Object item) {
-                return item instanceof AppWidgetProviderInfo info && info.provider.equals(wanted.provider);
-            }
-            @Override public void describeTo(Description d) { d.appendText("a picker row for " + wanted.provider.flattenToShortString()); }
-        };
     }
 
     @Test

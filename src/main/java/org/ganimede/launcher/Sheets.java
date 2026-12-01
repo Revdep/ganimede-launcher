@@ -21,13 +21,20 @@ import java.util.List;
  */
 final class Sheets {
     static final class Row {
+        final int id;
         final String glyph, label;
         final Runnable action;
-        Row(String glyph, String label, Runnable action) { this.glyph = glyph; this.label = label; this.action = action; }
+        Row(int id, String glyph, String label, Runnable action) {
+            this.id = id; this.glyph = glyph; this.label = label; this.action = action;
+        }
     }
 
     static Row item(String glyph, String label, Runnable action) {
-        return new Row(glyph, label, action);
+        return item(View.NO_ID, glyph, label, action);
+    }
+
+    static Row item(int id, String glyph, String label, Runnable action) {
+        return new Row(id, glyph, label, action);
     }
 
     private final Ui ui;
@@ -59,6 +66,7 @@ final class Sheets {
         shownRows = rows;
         Dialog[] dlg = new Dialog[1];
         LinearLayout box = new LinearLayout(ui.a);
+        box.setId(R.id.menu_sheet);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(16));
         GradientDrawable bg = new GradientDrawable();
@@ -93,6 +101,7 @@ final class Sheets {
                 continue;
             }
             LinearLayout line = new LinearLayout(ui.a);
+            line.setId(row.id);
             line.setGravity(Gravity.CENTER_VERTICAL);
             line.setMinimumHeight(ui.dp(52));
             line.setPaddingRelative(ui.dp(8), ui.dp(4), ui.dp(12), ui.dp(4));

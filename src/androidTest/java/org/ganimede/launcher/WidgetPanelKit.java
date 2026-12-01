@@ -53,6 +53,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -162,7 +163,7 @@ final class WidgetPanelKit implements AutoCloseable {
 
     static View captureInDialog(int id) {
         View[] result = new View[1];
-        onView(withId(id)).inRoot(isDialog()).check((view, missing) -> {
+        onView(withId(id)).inRoot(allOf(isDialog(), withDecorView(hasDescendant(withId(id))))).check((view, missing) -> {
             if (missing != null) throw missing;
             result[0] = view;
         });
@@ -174,6 +175,16 @@ final class WidgetPanelKit implements AutoCloseable {
         return onData(row)
                 .inRoot(allOf(isDialog(), withDecorView(hasDescendant(withId(R.id.widget_picker_list)))))
                 .inAdapterView(withId(R.id.widget_picker_list));
+    }
+
+    /** The adapter's own provider, independent of the row's translated label and preview. */
+    static Matcher<Object> provider(AppWidgetProviderInfo wanted) {
+        return new TypeSafeMatcher<>() {
+            @Override protected boolean matchesSafely(Object item) {
+                return item instanceof AppWidgetProviderInfo info && info.provider.equals(wanted.provider);
+            }
+            @Override public void describeTo(Description d) { d.appendText("a picker row for " + wanted.provider.flattenToShortString()); }
+        };
     }
 
     static Rect bounds(View view) {
