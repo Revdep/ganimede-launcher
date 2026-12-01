@@ -10,6 +10,15 @@ public final class WidgetPages {
     public static final String BACKGROUND_KEY = "panel_bg", ALPHA_KEY = "panel_alpha";
     public static final int HANDLE_STEP_DP = 4, HANDLE_MIN_DP = 48;
 
+    /**
+     * RED #155: today's same-page drop leaves the order unchanged. dropY is relative to the page content;
+     * insertion compares it with the other widgets' midpoints at their current positions, before removing the source.
+     */
+    public static List<List<Widget>> reorderAt(List<List<Widget>> pages, String id, int dropY,
+                                              Map<String, Integer> naturalHeights) {
+        return copy(pages);
+    }
+
     public static final class Widget {
         public final String id;
         public final int height;

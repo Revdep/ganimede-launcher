@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <item type="id" name="folder_background_automatic" />
+    <item type="id" name="folder_background_white" />
+    <item type="id" name="folder_background_amoled" />
+    <item type="id" name="folder_background_dark_blue" />
+    <item type="id" name="settings_widgets" />
+    <item type="id" name="widget_panel_enabled" />
+    <item type="id" name="wizard_widget_panel_enabled" />
+    <item type="id" name="wizard_next" />
     <item type="id" name="action_notifications" />
     <item type="id" name="action_widgets" />
     <item type="id" name="action_remove_widget" />

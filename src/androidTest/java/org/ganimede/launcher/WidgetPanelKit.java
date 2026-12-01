@@ -75,14 +75,18 @@ final class WidgetPanelKit implements AutoCloseable {
 
     /** Binds {@code count} more real Stopwatch widgets of the Pixel Clock and returns all the ids bound so far. */
     List<Integer> stopwatches(int count) {
+        return bind(stopwatchProvider(), count);
+    }
+
+    /** The same real host/bind lifecycle for another installed provider, including the e2e fixture. */
+    List<Integer> bind(AppWidgetProviderInfo provider, int count) {
         Shell.run("appwidget grantbind --package " + GanimedeRule.PKG);
         AppWidgetManager manager = AppWidgetManager.getInstance(app);
-        AppWidgetProviderInfo stopwatch = stopwatchProvider();
         if (host == null) host = new AppWidgetHost(app, 1024);
         for (int i = 0; i < count; i++) {
             int id = host.allocateAppWidgetId();
-            assertTrue("the real Stopwatch widget could not be bound",
-                    manager.bindAppWidgetIdIfAllowed(id, stopwatch.getProfile(), stopwatch.provider, null));
+            assertTrue("the real widget could not be bound: " + provider.provider,
+                    manager.bindAppWidgetIdIfAllowed(id, provider.getProfile(), provider.provider, null));
             allocated.add(id);
         }
         return List.copyOf(allocated);

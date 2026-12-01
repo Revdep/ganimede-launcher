@@ -37,6 +37,11 @@
         <!-- Only the shell (adb) holds DUMP among ordinary senders: no app on the device can post through it. -->
         <receiver android:name=".Post" android:exported="true" android:permission="android.permission.DUMP" />
         <receiver android:name=".Media" android:exported="true" android:permission="android.permission.DUMP" />
+        <!-- A real wide RemoteViews widget for #154/#157 host bounds and provider-size checks. -->
+        <receiver android:name=".WideWidget" android:exported="true" android:label="@string/wide_widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/wide_widget" />
+        </receiver>
         <!-- Not exported: only the system's grant (made for notification listeners) lets another app read it, as with chat apps. -->
         <provider android:name=".Notes" android:authorities="org.ganimede.fixture.notes"
             android:exported="false" android:grantUriPermissions="true" />

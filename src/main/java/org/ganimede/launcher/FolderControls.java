@@ -34,6 +34,15 @@ final class FolderControls {
                 i -> samples.swatch(FolderLook.resolve(colors[i], 100, 1, FolderLook.DEFAULT_BACKGROUND, 100, 1,
                         kit.ui.systemDark()).color()),
                 i -> setBackground.accept(colors[i]));
+        // Stable ids on real colour tiles; the missing explicit choices are added in the green phase.
+        android.view.ViewGroup strip = (android.view.ViewGroup) ((android.view.ViewGroup)
+                card.getChildAt(card.getChildCount() - 1)).getChildAt(0);
+        for (int i = 0; i < colors.length; i++) {
+            if (FolderLook.automatic(colors[i])) strip.getChildAt(i).setId(R.id.folder_background_automatic);
+            if (colors[i] == 0xFFFFFFFF) strip.getChildAt(i).setId(R.id.folder_background_white);
+            if (colors[i] == 0xFF000000) strip.getChildAt(i).setId(R.id.folder_background_amoled);
+            if (colors[i] == 0xFF201A33) strip.getChildAt(i).setId(R.id.folder_background_dark_blue);
+        }
         kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
         if (setColumns != null) kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
     }

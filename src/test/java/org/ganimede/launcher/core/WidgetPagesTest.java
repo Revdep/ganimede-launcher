@@ -7,6 +7,48 @@ import java.util.List;
 import java.util.Map;
 
 public class WidgetPagesTest {
+    public static void testDropBelowTheSecondWidgetReordersOnlyItsPageAndKeepsHeights() {
+        List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1:80,2:160|3:90");
+        eq("2:160,1:80|3:90", WidgetPages.serialize(WidgetPages.reorderAt(saved, "1", 230, Map.of())),
+                "a release below the second widget inserts after it, with both chosen heights");
+        eq("1:80,2:160|3:90", WidgetPages.serialize(saved), "the input model is unchanged");
+    }
+
+    public static void testDropAboveTheFirstWidgetMovesUpUsingNaturalHeights() {
+        eq("2,1,3|4", WidgetPages.serialize(WidgetPages.reorderAt(WidgetPages.parse("1,2,3|4"), "2", 10,
+                Map.of("1", 200, "2", 40, "3", 100, "4", 90))),
+                "natural heights locate the first midpoint at 100; release at 10 inserts before it");
+    }
+
+    public static void testDropPositionUsesChosenHeightBeforeNaturalHeightAndTheSourceSpace() {
+        List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1:80,2:200,3");
+        Map<String, Integer> natural = Map.of("1", 300, "2", 20, "3", 100);
+        eq("1:80,2:200,3", WidgetPages.serialize(WidgetPages.reorderAt(saved, "1", 179, natural)),
+                "before the true midpoint the first widget stays above the second");
+        eq("2:200,1:80,3", WidgetPages.serialize(WidgetPages.reorderAt(saved, "1", 181, natural)),
+                "the second midpoint is 80 + 200/2 = 180 in the pre-drop layout, not 90 or 100");
+        eq("1:80,2:200,3", WidgetPages.serialize(saved), "reordering never mutates the source");
+    }
+
+    public static void testDropInTheMiddleUsesUnequalNaturalHeights() {
+        List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1,2,3|4");
+        Map<String, Integer> natural = Map.of("1", 60, "2", 200, "3", 100, "4", 90);
+        eq("1,3,2|4", WidgetPages.serialize(WidgetPages.reorderAt(saved, "3", 159, natural)),
+                "the second midpoint is 60 + 200/2 = 160, so 159 inserts before it");
+        eq("1,2,3|4", WidgetPages.serialize(WidgetPages.reorderAt(saved, "3", 161, natural)),
+                "after that midpoint the source keeps its last slot");
+    }
+
+    public static void testDropAtAMidpointInsertsAfterAndClampsToThePageEnds() {
+        List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1:80,2:200,3:100");
+        eq("2:200,1:80,3:100", WidgetPages.serialize(WidgetPages.reorderAt(saved, "1", 180, Map.of())),
+                "an exact midpoint belongs to the slot after that widget");
+        eq("3:100,1:80,2:200", WidgetPages.serialize(WidgetPages.reorderAt(saved, "3", -100, Map.of())),
+                "above content means first in this page");
+        eq("2:200,3:100,1:80", WidgetPages.serialize(WidgetPages.reorderAt(saved, "1", 10000, Map.of())),
+                "below content means last in this page, not another page");
+    }
+
     public static void testStoredPagesAndOptionalHeightsRoundTrip() {
         List<List<WidgetPages.Widget>> pages = WidgetPages.parse("12:180,13|14");
         eq("12:180,13|14", WidgetPages.serialize(pages), "pages and the chosen height");

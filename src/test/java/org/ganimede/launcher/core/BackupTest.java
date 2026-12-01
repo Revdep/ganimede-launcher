@@ -9,6 +9,18 @@ import java.util.Map;
 import java.util.Set;
 
 public class BackupTest {
+    public static void testTheWidgetPanelSwitchTravelsAndRestoresAsABoolean() {
+        String key = Preferences.WIDGET_PANEL_KEY;
+        eq("b", Backup.typeOf(key), "the widget panel switch is a known boolean preference");
+        yes(Backup.travels(key) && Backup.restorable(key), "both enabled and disabled survive backup and restore");
+        for (boolean enabled : new boolean[]{false, true}) {
+            yes(Backup.fits(key, enabled), "a boolean value is accepted");
+            Object restored = Backup.untag(Backup.tag(enabled), enabled);
+            eq(enabled, Preferences.widgetPanelEnabled(Map.of(key, restored)), "restored choice controls the panel");
+        }
+        yes(!Backup.fits(key, "false") && !Backup.fits(key, 0), "text and numbers are not a switch");
+    }
+
     public static void testTypesByKeyAndPrefix() {
         eq("set", Backup.typeOf("hidden"), "a set");
         eq("set", Backup.typeOf("unsuggested"), "apps explicitly removed from favourites travel as a set");

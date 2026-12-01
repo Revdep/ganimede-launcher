@@ -116,6 +116,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         wizBar.addView(wizPrev);
         wizBar.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1)); // pushes Next to the right
         wizNext = kit.text("", 16, Colors.on(kit.ui.accent));
+        wizNext.setId(R.id.wizard_next);
         wizNext.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         wizNext.setGravity(Gravity.CENTER);
         wizNext.setPadding(kit.ui.dp(28), 0, kit.ui.dp(28), 0);

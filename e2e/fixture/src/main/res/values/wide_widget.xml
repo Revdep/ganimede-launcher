@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="wide_widget_height">120dp</dimen>
+    <string name="wide_widget">Wide widget fixture</string>
+</resources>

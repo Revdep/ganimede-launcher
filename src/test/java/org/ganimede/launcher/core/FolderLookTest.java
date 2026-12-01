@@ -11,25 +11,31 @@ public class FolderLookTest {
                 "folder opacity wins while missing colour and columns use their defaults");
     }
 
-    public static void testUntouchedFolderKeepsLegacyDarkCardInADarkSystem() {
-        eq(new FolderLook(0xF0201A33, FolderLook.DEFAULT_COLUMNS, Colors.WHITE),
+    public static void testUntouchedFolderUsesAmoledInADarkThemeWithDefaultOpacity() {
+        eq(new FolderLook(0xF0000000, FolderLook.DEFAULT_COLUMNS, Colors.WHITE),
                 FolderLook.resolve(null, null, null, FolderLook.DEFAULT_BACKGROUND, FolderLook.defaultAlpha(true),
                         FolderLook.DEFAULT_COLUMNS, true),
-                "an untouched folder in a dark system keeps its exact old background");
+                "the default automatic background becomes AMOLED, keeping its default opacity");
     }
 
-    public static void testUntouchedFolderKeepsLegacyLightCardInALightSystem() {
-        eq(new FolderLook(0xF5FFF8F0, FolderLook.DEFAULT_COLUMNS, Colors.INK),
+    public static void testUntouchedFolderUsesWhiteInALightThemeWithDefaultOpacity() {
+        eq(new FolderLook(0xF5FFFFFF, FolderLook.DEFAULT_COLUMNS, Colors.INK),
                 FolderLook.resolve(null, null, null, FolderLook.DEFAULT_BACKGROUND, FolderLook.defaultAlpha(false),
                         FolderLook.DEFAULT_COLUMNS, false),
-                "an untouched folder in a light system keeps its exact old background");
+                "the default automatic background becomes white, keeping its default opacity");
     }
 
-    public static void testAutomaticFollowsTheSystemThemeAndOldSystemValueReadsAsAutomatic() {
+    public static void testAutomaticAndLegacyOneResolveToAmoledInADarkTheme() {
         for (int automatic : new int[]{0, 1}) { // 1: the "follow system" value of issue 105, now Automatic
-            eq(new FolderLook(0xFF201A33, 1, Colors.WHITE), FolderLook.resolve(automatic, null, null, 0, 100, 1, true), "dark system: the dark card");
-            eq(new FolderLook(0xFFFFF8F0, 1, Colors.INK), FolderLook.resolve(automatic, null, null, 0, 100, 1, false), "light system: the light card");
+            eq(new FolderLook(0xFF000000, 1, Colors.WHITE), FolderLook.resolve(automatic, null, null, 0, 100, 1, true),
+                    "both saved automatic values follow dark theme as AMOLED");
         }
+    }
+
+    public static void testAutomaticAndLegacyOneResolveToWhiteInALightTheme() {
+        for (int automatic : new int[]{0, 1})
+            eq(new FolderLook(0xFFFFFFFF, 1, Colors.INK), FolderLook.resolve(automatic, null, null, 0, 100, 1, false),
+                    "both saved automatic values follow light theme as pure white");
     }
 
     public static void testStoredAutomaticValuesAreOneRule() {
@@ -113,13 +119,27 @@ public class FolderLookTest {
                 "a black folder background (luminance 0) gets light text at 100 percent");
     }
 
-    // issue 104 (red): the folders' palette is the theme's colours plus black, and is a copy
-    public static void testPaletteAddsBlackOnly() {
+    // FolderControls prepends Automatic; palette supplies the explicit choices shared with folders.
+    public static void testPaletteStartsWithWhiteAmoledAndDarkBlueThenKeepsTheThemeOrder() {
         int[] accents = {0xFF111111, 0xFF222222, 0xFF333333};
-        eq(4, FolderLook.palette(accents).length, "the palette has one more colour than the theme's");
-        eq(0xFF000000, FolderLook.palette(accents)[3], "the extra colour is opaque black, last");
-        eq(0xFF222222, FolderLook.palette(accents)[1], "the theme's colours keep their order");
-        eq(3, accents.length, "the theme's own array is not touched");
+        eq(new int[]{0xFFFFFFFF, 0xFF000000, 0xFF201A33, 0xFF111111, 0xFF222222, 0xFF333333}, FolderLook.palette(accents),
+                "after Automatic come Bianco, Nero AMOLED, Blu scuro, then the theme colours");
+        eq(new int[]{0xFF111111, 0xFF222222, 0xFF333333}, accents, "the theme's array is not touched");
+    }
+
+    public static void testListedColoursStayExplicitInEitherThemeAndSavedColoursRemainValid() {
+        int[] palette = FolderLook.palette(new int[]{0xFFB9A8F5});
+        eq(4, palette.length, "white, AMOLED, dark blue and the theme accent");
+        for (boolean dark : new boolean[]{false, true}) {
+            for (int color : palette) {
+                eq(new FolderLook(color, 1, Colors.on(color)),
+                        FolderLook.resolve(color, 100, 1, 0, 100, 1, dark), "an explicit choice never follows Automatic");
+                eq(0x80000000 | (color & 0xFFFFFF), FolderLook.resolve(color, 50, 1, 0, 100, 1, dark).color(),
+                        "opacity replaces only alpha, retaining the chosen RGB");
+            }
+            for (int saved : new int[]{0xFF201A33, 0xFFFFF8F0, 0xFF121212, 0xFF000000, 0xFF8AB4F8})
+                eq(saved, FolderLook.resolve(saved, 100, 1, 0, 100, 1, dark).color(), "existing explicit colours remain valid");
+        }
     }
 
     // issue 106 (a guard, green today): the cell stays 72 dp at a 40 dp icon and fits the pop-up

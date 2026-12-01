@@ -7,6 +7,10 @@ import java.util.Set;
 /** Pure preference migrations applied before a screen reads its settings. */
 public final class Preferences {
     public static final String LINE_MIGRATED = "line_positions_migrated";
+    public static final String WIDGET_PANEL_KEY = "panel_enabled";
+
+    /** RED #156: the current app always opens the panel, regardless of preferences. */
+    public static boolean widgetPanelEnabled(Map<String, ?> current) { return true; }
 
     /** The settings Customize changes: what its Undo takes back. */
     public static final Set<String> UNDO_KEYS = Set.of("last_moved",
