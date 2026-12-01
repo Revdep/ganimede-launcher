@@ -181,9 +181,26 @@ public final class GanimedeRule extends ExternalResource {
         home = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(PKG, MAIN));
         // its rows are built again once the app list is read: a press or swipe on a row replaced under the finger is lost
         // (CI: a long-press on a favourite opened no menu, a swipe up opened no search)
-        for (long end = System.currentTimeMillis() + 10_000; ; Thread.sleep(100)) {
-            if (Shell.run("logcat -d -s Ganimede:I").matches("(?s).*apps (loaded|unchanged).*")) return;
-            assertTrue("the home never read its app list", System.currentTimeMillis() < end);
+        IdlingResource appsRead = new IdlingResource() {
+            private ResourceCallback callback;
+            private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+
+            @Override public String getName() { return "the home read its app list"; }
+
+            @Override public boolean isIdleNow() {
+                boolean read = Shell.run("logcat -d -s Ganimede:I").matches("(?s).*apps (loaded|unchanged).*");
+                if (read && callback != null) callback.onTransitionToIdle();
+                else if (!read) main.postDelayed(this::isIdleNow, 100); // the log tells no event to the test: asked again until it says so
+                return read;
+            }
+
+            @Override public void registerIdleTransitionCallback(ResourceCallback callback) { this.callback = callback; }
+        };
+        IdlingRegistry.getInstance().register(appsRead);
+        try {
+            Espresso.onIdle();
+        } finally {
+            IdlingRegistry.getInstance().unregister(appsRead);
         }
     }
 
