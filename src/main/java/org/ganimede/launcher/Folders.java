@@ -338,6 +338,7 @@ final class Folders {
             ui.fg = look.text(); // the title and entries built below read the card's text colour
             ui.accent = Colors.cardAccent(homeAccent, look.color()); // and its accent, readable on the card
             TextView title = ui.text(16, true);
+            title.setId(R.id.folder_title);
             title.setText(name(id, f));
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);

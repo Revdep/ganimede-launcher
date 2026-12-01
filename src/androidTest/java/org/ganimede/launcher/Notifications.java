@@ -1,5 +1,14 @@
 package org.ganimede.launcher;
 
+import static org.junit.Assert.assertTrue;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.Condition;
+import androidx.test.uiautomator.UiDevice;
+
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
 /**
  * Notifications as the system has them, through the shell: Ganimede's listener access, posts by the shell (package
  * com.android.shell, label "Shell"), the Clock app's timer and the fixture app (e2e/fixture, installed by tools/instrument.sh).
@@ -17,24 +26,25 @@ final class Notifications {
      */
     static void listenerOn() {
         Shell.run("cmd notification allow_listener " + LISTENER);
-        if (awaitBound(true)) return;
+        if (waitForSystem(Notifications::bound)) return;
         Shell.run("cmd notification disallow_listener " + LISTENER);
         Shell.run("cmd notification allow_listener " + LISTENER);
-        Shell.until(() -> "the notification listener was not bound after two grants", Notifications::bound);
+        awaitSystem(() -> "the notification listener was not bound after two grants", Notifications::bound);
     }
 
     static void listenerOff() {
         Shell.run("cmd notification disallow_listener " + LISTENER);
-        Shell.until(() -> "the notification listener is still bound after access went off", () -> !bound());
+        awaitSystem(() -> "the notification listener is still bound after access went off", () -> !bound());
     }
 
-    private static boolean awaitBound(boolean want) {
-        try {
-            Shell.until(() -> "", () -> bound() == want);
-            return true;
-        } catch (AssertionError notYet) {
-            return false;
-        }
+    /** UiAutomator owns waits for state outside the app (the system notification service). */
+    static void awaitSystem(Supplier<String> failure, BooleanSupplier ready) {
+        assertTrue(failure.get(), waitForSystem(ready));
+    }
+
+    private static boolean waitForSystem(BooleanSupplier ready) {
+        Condition<UiDevice, Boolean> condition = device -> ready.getAsBoolean();
+        return UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).wait(condition, 15_000);
     }
 
     /** Android lists Ganimede's listener among the live ones (bound, not only allowed). */
@@ -47,7 +57,7 @@ final class Notifications {
     /** A notification of the shell with this title, tag and one word of text (the shell sends one word). */
     static void post(String title, String tag, String word) {
         Shell.run("cmd notification post -t " + title + " " + tag + " " + word);
-        Shell.until(() -> "the shell's notification " + tag + " is not listed", () -> listed(tag));
+        awaitSystem(() -> "the shell's notification " + tag + " is not listed", () -> listed(tag));
     }
 
     /** The system still lists a notification with this tag. */
@@ -58,7 +68,7 @@ final class Notifications {
     /** A 15-minute Clock timer, waited until Android lists its notification; noClock takes it away. */
     static void timer() {
         Shell.run("am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true");
-        Shell.until(() -> "the Clock timer's notification is not listed", Notifications::timerUp);
+        awaitSystem(() -> "the Clock timer's notification is not listed", Notifications::timerUp);
     }
 
     static boolean timerUp() {
@@ -95,6 +105,6 @@ final class Notifications {
     /** The fixture's chat notification posted (its extras as above), waited until the system lists one of the fixture's. */
     static void voice(String extras) {
         fixture(extras);
-        Shell.until(() -> "the fixture's notification is not listed", () -> Shell.run("dumpsys notification").contains("pkg=" + FIXTURE));
+        awaitSystem(() -> "the fixture's notification is not listed", () -> Shell.run("dumpsys notification").contains("pkg=" + FIXTURE));
     }
 }

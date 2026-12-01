@@ -233,6 +233,7 @@ final class Notices {
         title.setText(all.isEmpty() ? ui.tr("No notifications") : ui.tr("Notifications") + "  ·  " + all.size());
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView clear = ui.plain(15, true, ui.accentText());
+        clear.setId(R.id.notification_clear_all);
         if (!all.isEmpty()) {
             clear.setText(ui.tr("Clear all"));
             clear.setPaddingRelative(ui.dp(12), ui.dp(12), ui.dp(4), ui.dp(12));
@@ -263,6 +264,7 @@ final class Notices {
                     app.addView(ic, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
                 }
                 TextView name = ui.plain(14, true, ui.accentText());
+                name.setId(R.id.notification_app_name);
                 name.setText(appName.toUpperCase(T.locale(ui.a)));
                 name.setLetterSpacing(0.08f);
                 name.setPaddingRelative(ui.dp(10), 0, 0, 0);

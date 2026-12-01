@@ -94,4 +94,7 @@
     <item type="id" name="widget_panel_handle" />
     <item type="id" name="ask_positive" />
     <item type="id" name="ask_negative" />
+    <item type="id" name="folder_title" />
+    <item type="id" name="notification_clear_all" />
+    <item type="id" name="notification_app_name" />
 </resources>
