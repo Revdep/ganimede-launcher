@@ -123,7 +123,10 @@ final class WidgetPanelKit implements AutoCloseable {
         return panel.isAttachedToWindow() && bounds.left < bounds.right && bounds.right == panel.getRootView().getWidth();
     }
 
-    /** The room a page gives its widgets, in dp, from the window the Home is in: screen minus the bars, header and bottom bar. */
+    /** The panel's frame in the design mock (design/genera-widget.py:47-48): 64 dp from the top, at least 54 dp above the bottom. */
+    static final int PANEL_TOP_DP = 64, PANEL_BOTTOM_GAP_DP = 54;
+
+    /** The room a page gives its widgets, in dp, from the window the Home is in: the panel's frame minus header and bottom bar. */
     static int pageRoomDp() {
         int[] px = new int[1];
         float[] density = new float[1];
@@ -131,9 +134,9 @@ final class WidgetPanelKit implements AutoCloseable {
             if (missing != null) throw missing;
             View root = home.getRootView();
             WindowInsets insets = root.getRootWindowInsets();
-            px[0] = root.getHeight() - insets.getInsets(WindowInsets.Type.statusBars()).top
-                    - insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
             density[0] = home.getResources().getDisplayMetrics().density;
+            px[0] = root.getHeight() - Math.max(Math.round(PANEL_TOP_DP * density[0]), insets.getInsets(WindowInsets.Type.statusBars()).top)
+                    - Math.max(Math.round(PANEL_BOTTOM_GAP_DP * density[0]), insets.getInsets(WindowInsets.Type.navigationBars()).bottom);
         });
         return (int) (px[0] / density[0]) - WidgetPanel.HEADER_DP - WidgetPanel.BAR_DP;
     }
@@ -307,5 +310,41 @@ final class WidgetPanelKit implements AutoCloseable {
     static int idNamed(String name) {
         return InstrumentationRegistry.getInstrumentation().getTargetContext().getResources()
                 .getIdentifier(name, "id", GanimedeRule.PKG);
+    }
+
+    /** What the view looks like at the colour it is drawn in: a glyph's stroke, a text's colour, else its middle pixel. */
+    static int mainColour(View view) {
+        Glyph glyph = glyphOf(view);
+        if (glyph != null) return 0xFF000000 | glyphColor(glyph);
+        if (view instanceof android.widget.TextView text) return 0xFF000000 | text.getCurrentTextColor();
+        return 0xFF000000 | render(view).getPixel(view.getWidth() / 2 + RENDER_PAD, view.getHeight() / 2 + RENDER_PAD);
+    }
+
+    /**
+     * The view drawn alone on a transparent bitmap contains a halo: pixels at least 12% opaque whose brightness is 64 or more
+     * levels away from {@code main}'s. That is what keeps a glyph readable on a panel at opacity 0, on any wallpaper.
+     */
+    static boolean hasHalo(View view, int main) {
+        Bitmap bitmap = render(view);
+        for (int y = 0; y < bitmap.getHeight(); y++) for (int x = 0; x < bitmap.getWidth(); x++) {
+            int pixel = bitmap.getPixel(x, y);
+            if (Color.alpha(pixel) >= 32 && Math.abs(luma(pixel) - luma(main)) >= 64) return true;
+        }
+        return false;
+    }
+
+    private static final int RENDER_PAD = 16;
+
+    private static int luma(int c) {
+        return (299 * Color.red(c) + 587 * Color.green(c) + 114 * Color.blue(c)) / 1000;
+    }
+
+    private static Bitmap render(View view) {
+        int pad = RENDER_PAD;
+        Bitmap bitmap = Bitmap.createBitmap(view.getWidth() + 2 * pad, view.getHeight() + 2 * pad, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.translate(pad, pad);
+        view.draw(canvas);
+        return bitmap;
     }
 }

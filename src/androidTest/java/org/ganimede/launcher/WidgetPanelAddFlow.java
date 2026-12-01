@@ -6,7 +6,11 @@ import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
+import static androidx.test.espresso.matcher.ViewMatchers.withParentIndex;
+import static org.hamcrest.Matchers.allOf;
+import static org.junit.Assert.assertNotNull;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -84,6 +88,52 @@ public final class WidgetPanelAddFlow {
             }
             @Override public void describeTo(Description d) { d.appendText("a picker row for " + wanted.provider.flattenToShortString()); }
         };
+    }
+
+    @Test
+    public void everyRowOfThePickerShowsThePreviewOfItsWidget() throws Exception {
+        ganimede.seed().putString("fav", "").putString("fab_tap", "widgets").commit();
+        home = WidgetPanelKit.launchHome();
+        int preview = WidgetPanelKit.idNamed("widget_picker_preview");
+        assertTrue("the app has no widget_picker_preview view id", preview != 0);
+
+        onView(withId(R.id.ganimede_button)).perform(click());
+        WidgetPanelKit.awaitPanel();
+        onView(withId(R.id.widget_panel_add)).perform(click());
+        onData(provider(WidgetPanelKit.stopwatchProvider())).inRoot(isDialog()).onChildView(withId(preview)).check((image, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the preview is not an image", image instanceof android.widget.ImageView);
+            assertNotNull("the row shows no preview or app icon", ((android.widget.ImageView) image).getDrawable());
+            assertTrue("the preview is not drawn", image.getWidth() > 0 && image.getHeight() > 0);
+        });
+    }
+
+    @Test
+    public void aWidgetAddedFromTheSecondPageStaysOnTheSecondPage() throws Exception {
+        List<Integer> ids = kit.stopwatches(2);
+        ganimede.seed().putString("fav", "").putString("fab_tap", "widgets").putString("stack", ids.get(0) + "|" + ids.get(1)).commit();
+        home = WidgetPanelKit.launchHome();
+        onView(withId(R.id.ganimede_button)).perform(click());
+        View carousel = WidgetPanelKit.awaitPanel().findViewById(R.id.widget_panel_carousel);
+        onView(withId(R.id.widget_panel_carousel)).perform(androidx.test.espresso.action.ViewActions.swipeLeft());
+        ViewConditionIdlingResource.await("the second page in view", carousel, c -> fillsScreenWidth(WidgetPanelKit.pages(c).get(1)));
+
+        onView(allOf(withId(R.id.widget_panel_add), isDescendantOfA(allOf(withId(R.id.widget_panel_page), withParentIndex(2))))).perform(click());
+        onData(provider(WidgetPanelKit.stopwatchProvider())).inRoot(isDialog()).perform(click());
+
+        ViewConditionIdlingResource.await("the added widget in the panel", WidgetPanelKit.capture(R.id.widget_panel_carousel),
+                c -> WidgetPanelKit.descendants(c, AppWidgetHostView.class).size() == 3);
+        onView(withId(R.id.widget_panel_carousel)).check((c, missing) -> { // Espresso has let the rebuild's posted scroll run
+            if (missing != null) throw missing;
+            List<View> pages = WidgetPanelKit.pages(c);
+            assertEquals("the widget joined the second page", 2, pages.size());
+            assertTrue("the panel went back from the second page to " + WidgetPanelKit.bounds(pages.get(1)), fillsScreenWidth(pages.get(1)));
+        });
+    }
+
+    private static boolean fillsScreenWidth(View page) {
+        android.graphics.Rect bounds = WidgetPanelKit.bounds(page);
+        return page.isAttachedToWindow() && bounds.left == 0 && bounds.right == page.getRootView().getWidth();
     }
 
     @Test

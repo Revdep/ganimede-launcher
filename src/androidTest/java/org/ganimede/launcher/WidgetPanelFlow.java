@@ -100,13 +100,24 @@ public final class WidgetPanelFlow {
     }
 
     @Test
-    public void notificationRowDoesNotOpenThePanelRightHanded() throws Exception {
-        notificationRowDoesNotOpenPanel(false);
+    public void aLeftSwipeOverTheNotificationRowOpensThePanelRightHanded() throws Exception {
+        swipeOverTheNotificationRow(false);
     }
 
     @Test
-    public void notificationRowDoesNotOpenThePanelLeftHanded() throws Exception {
-        notificationRowDoesNotOpenPanel(true);
+    public void aLeftSwipeOverTheNotificationRowOpensThePanelLeftHanded() throws Exception {
+        swipeOverTheNotificationRow(true);
+    }
+
+    @Test
+    public void aShortSlowLeftSwipeOpensThePanel() throws Exception {
+        ganimede.seed().putString("fav", "").commit();
+        home = WidgetPanelKit.launchHome();
+
+        onView(withId(R.id.home_screen)).perform(new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER,
+                view -> new float[]{WidgetPanelKit.bounds(view).centerX() - 60 * view.getResources().getDisplayMetrics().density,
+                        WidgetPanelKit.bounds(view).centerY()}, Press.FINGER));
+        WidgetPanelKit.awaitPanel();
     }
 
     @Test
@@ -303,6 +314,105 @@ public final class WidgetPanelFlow {
         WidgetPanelKit.awaitPanel();
     }
 
+    // ---- D29: the dots
+
+    @Test
+    public void tappingADotShowsItsPage() throws Exception {
+        List<Integer> ids = kit.stopwatches(3);
+        ganimede.seed().putString("fav", "").putString("stack", ids.get(0) + "|" + ids.get(1) + "|" + ids.get(2)).commit();
+        home = WidgetPanelKit.launchHome();
+        WidgetPanelKit.openFromEmptyHome();
+
+        onView(dot(0, 2)).perform(click());
+        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        WidgetPanelKit.awaitOrFail("the third page after tapping its dot", carousel,
+                c -> fillsScreenWidth(WidgetPanelKit.pages(c).get(2)),
+                c -> "page 3 at " + WidgetPanelKit.bounds(WidgetPanelKit.pages(c).get(2)));
+    }
+
+    @Test
+    public void eachDotHasA48DpTouchArea() throws Exception {
+        List<Integer> ids = kit.stopwatches(2);
+        ganimede.seed().putString("fav", "").putString("stack", ids.get(0) + "|" + ids.get(1)).commit();
+        home = WidgetPanelKit.launchHome();
+        WidgetPanelKit.openFromEmptyHome();
+
+        for (int i = 0; i < 2; i++) onView(dot(0, i)).check((dot, missing) -> {
+            if (missing != null) throw missing;
+            float density = dot.getResources().getDisplayMetrics().density;
+            assertTrue("a dot is smaller than 48 dp: " + dot.getWidth() / density + " x " + dot.getHeight() / density,
+                    dot.getWidth() >= 48 * density - 1 && dot.getHeight() >= 48 * density - 1);
+        });
+    }
+
+    @Test
+    public void eachDotIsNamedItsPageForTalkBack() throws Exception {
+        List<Integer> ids = kit.stopwatches(3);
+        ganimede.seed().putString("fav", "").putString("stack", ids.get(0) + "|" + ids.get(1) + "|" + ids.get(2)).commit();
+        home = WidgetPanelKit.launchHome();
+        WidgetPanelKit.openFromEmptyHome();
+
+        for (int i = 0; i < 3; i++) {
+            int page = i + 1;
+            onView(dot(1, i)).check((dot, missing) -> {
+                if (missing != null) throw missing;
+                assertEquals("the dot of page " + page, "Pagina " + page + " di 3", String.valueOf(dot.getContentDescription()));
+            });
+        }
+    }
+
+    /** The {@code index}-th dot of the {@code pageIndex}-th widget page's bar. */
+    private static org.hamcrest.Matcher<View> dot(int pageIndex, int index) {
+        return allOf(withId(R.id.widget_panel_dot), withParentIndex(index),
+                isDescendantOfA(allOf(withId(R.id.widget_panel_page), withParentIndex(pageIndex + 1)))); // child 0 is the closing page
+    }
+
+    // ---- D32: legible at opacity 0
+
+    @Test
+    public void plusGearTitleAndDotsKeepAHaloAtOpacityZeroOnADarkPanel() throws Exception {
+        assertEverythingHasAHalo(0xFF000000);
+    }
+
+    @Test
+    public void plusGearTitleAndDotsKeepAHaloAtOpacityZeroOnALightPanel() throws Exception {
+        assertEverythingHasAHalo(0xFFFFFFFF);
+    }
+
+    private void assertEverythingHasAHalo(int panelColour) {
+        ganimede.seed().putString("fav", "").putInt("panel_bg", panelColour).putInt("panel_alpha", 0).commit();
+        home = WidgetPanelKit.launchHome();
+        View carousel = WidgetPanelKit.openFromEmptyHome().findViewById(R.id.widget_panel_carousel);
+        assertEquals("the panel is not transparent", 0, pageBackground(carousel) >>> 24);
+
+        List<org.hamcrest.Matcher<View>> glyphs = List.of(withId(R.id.widget_panel_title), withId(R.id.widget_panel_add),
+                withId(R.id.widget_panel_settings), dot(0, 0));
+        for (org.hamcrest.Matcher<View> glyph : glyphs)
+            onView(glyph).check((view, missing) -> {
+                if (missing != null) throw missing;
+                assertTrue("the view " + view.getId() + " (" + glyph + ") has no halo against a transparent panel",
+                        WidgetPanelKit.hasHalo(view, WidgetPanelKit.mainColour(view)));
+            });
+    }
+
+    // ---- D36: the Ganimede button and the bar
+
+    @Test
+    public void theGanimedeButtonDoesNotCoverTheGearOfTheBar() throws Exception {
+        ganimede.seed().putString("fav", "").commit();
+        home = WidgetPanelKit.launchHome();
+        WidgetPanelKit.openFromEmptyHome();
+
+        View gear = WidgetPanelKit.capture(R.id.widget_panel_settings);
+        // The button lives in the Home's window, which has no focus while the panel is open: Espresso cannot pick that root
+        home.onActivity(activity -> {
+            View fab = activity.findViewById(R.id.ganimede_button);
+            assertNotNull("the Home has no Ganimede button", fab);
+            assertTrue("the Ganimede button is drawn over the gear: button " + WidgetPanelKit.bounds(fab) + " gear " + WidgetPanelKit.bounds(gear),
+                    !fab.isShown() || !Rect.intersects(WidgetPanelKit.bounds(fab), WidgetPanelKit.bounds(gear)));
+        });
+    }
+
     @Test
     public void theTransparentClosingPageIsHiddenFromTalkBack() throws Exception {
         ganimede.seed().putString("fav", "").commit();
@@ -389,7 +499,7 @@ public final class WidgetPanelFlow {
         return color[0];
     }
 
-    private void notificationRowDoesNotOpenPanel(boolean leftHanded) throws Exception {
+    private void swipeOverTheNotificationRow(boolean leftHanded) throws Exception {
         String favourite = FIXTURE + "/" + FIXTURE + ".Open";
         ganimede.seed().putString("fav", favourite).putBoolean("notif_preview", true)
                 .putBoolean("left_handed", leftHanded).commit();
@@ -401,7 +511,7 @@ public final class WidgetPanelFlow {
         ViewConditionIdlingResource.await("fixture notification row", home,
                 view -> view.findViewById(R.id.home_notice_row) != null);
         onView(withId(R.id.home_notice_row)).perform(swipeLeftOnTheRowText());
-        onView(withId(R.id.widget_panel)).check(doesNotExist());
+        WidgetPanelKit.awaitPanel();
     }
 
     /** The alphabet view spans the screen; its letters sit in the zone the app computes from Gestures.ALPHABET_ZONE_DP (right-handed here). */
@@ -437,16 +547,18 @@ public final class WidgetPanelFlow {
         });
     }
 
+    /** The panel is the mock's card: 64 dp from the top, at least 54 dp above the bottom, flush with the right edge. */
     private static void checkPanelGeometry() {
-        onView(withId(R.id.widget_panel)).check((panel, missing) -> {
+        onView(withId(R.id.widget_panel_carousel)).check((carousel, missing) -> {
             if (missing != null) throw missing;
-            Rect bounds = WidgetPanelKit.bounds(panel);
-            View root = panel.getRootView();
+            Rect card = WidgetPanelKit.bounds(WidgetPanelKit.pages(carousel).get(0));
+            View root = carousel.getRootView();
             WindowInsets insets = root.getRootWindowInsets();
-            assertEquals("panel right edge", root.getWidth(), bounds.right);
-            assertEquals("panel below status bar", insets.getInsets(WindowInsets.Type.statusBars()).top, bounds.top);
-            assertEquals("panel above navigation bar",
-                    root.getHeight() - insets.getInsets(WindowInsets.Type.navigationBars()).bottom, bounds.bottom);
+            float density = root.getResources().getDisplayMetrics().density;
+            assertEquals("panel right edge", root.getWidth(), card.right);
+            assertEquals("panel top", Math.max(Math.round(WidgetPanelKit.PANEL_TOP_DP * density), insets.getInsets(WindowInsets.Type.statusBars()).top), card.top);
+            assertEquals("panel bottom gap", Math.max(Math.round(WidgetPanelKit.PANEL_BOTTOM_GAP_DP * density),
+                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom), root.getHeight() - card.bottom);
         });
     }
 

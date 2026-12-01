@@ -138,4 +138,73 @@ public class WidgetPagesTest {
         eq("1,2|3|4:90", WidgetPages.serialize(WidgetPages.keepOnly(pages, java.util.Set.of("1", "2", "3", "4"))),
                 "all present: nothing changes");
     }
+
+    // shownPageOf(shown, id): the index, in the pages spill() returns, of the page that holds the widget; -1 when none does.
+
+    public static void testAWidgetAddedWhereItFitsIsShownOnThePageItWasAddedTo() {
+        Map<String, Integer> heights = Map.of("1", 100, "2", 100, "3", 50, "9", 100);
+        List<List<WidgetPages.Widget>> added = WidgetPages.add(WidgetPages.parse("1,2|3"), 0, "9", heights, 400);
+        eq(0, WidgetPages.shownPageOf(WidgetPages.spill(added, heights, 400), "9"), "it fits the first page: the first page is shown");
+    }
+
+    public static void testAWidgetThatStartedAPageOfItsOwnIsShownOnThatNewPage() {
+        Map<String, Integer> heights = Map.of("1", 100, "2", 100, "3", 50, "9", 100);
+        List<List<WidgetPages.Widget>> added = WidgetPages.add(WidgetPages.parse("1,2|3"), 0, "9", heights, 250);
+        eq(1, WidgetPages.shownPageOf(WidgetPages.spill(added, heights, 250), "9"), "it did not fit: its own page, the second one");
+        eq(2, WidgetPages.shownPageOf(WidgetPages.spill(added, heights, 250), "3"), "the old second page moved one on");
+    }
+
+    public static void testAWidgetThatTheDisplaySpillsOntoAFollowingPageIsShownThere() {
+        Map<String, Integer> heights = Map.of("1", 100, "2", 100, "9", 100);
+        List<List<WidgetPages.Widget>> added = WidgetPages.add(WidgetPages.parse("1,2"), 0, "9");
+        eq(1, WidgetPages.shownPageOf(WidgetPages.spill(added, heights, 250), "9"), "saved on page 1, displayed on page 2");
+    }
+
+    public static void testAWidgetThatIsNotOnAnyPageIsShownNowhere() {
+        eq(-1, WidgetPages.shownPageOf(WidgetPages.spill(WidgetPages.parse("1|2"), Map.of(), 400), "7"), "an unknown widget");
+        eq(-1, WidgetPages.shownPageOf(WidgetPages.parse(""), "1"), "no pages");
+        eq(-1, WidgetPages.shownPageOf(WidgetPages.parse("1"), null), "no id");
+    }
+
+    // moveToNeighbour(pages, id, direction, naturalHeights, capacity): direction +1 = next page, -1 = previous page.
+
+    private static final Map<String, Integer> HUNDRED = Map.of("1", 100, "2", 100, "3", 100, "4", 100, "9", 100);
+
+    private static String moved(String stored, String id, int direction, int capacity) {
+        return WidgetPages.serialize(WidgetPages.moveToNeighbour(WidgetPages.parse(stored), id, direction, HUNDRED, capacity));
+    }
+
+    public static void testAWidgetMovedRightJoinsTheNextPageWhenItFitsAndTheEmptiedPageGoes() {
+        eq("2,1", moved("1|2", "1", 1, 250), "100 + 100 fits 250: it joins the end of the next page, page 1 is gone");
+        eq("2,1", moved("1|2", "1", 1, 200), "an exact fit is a fit");
+    }
+
+    public static void testAWidgetMovedRightThatDoesNotFitGetsANewPageRightAfter() {
+        eq("4|1|2,3", moved("1,4|2,3", "1", 1, 250), "200 + 100 > 250: a new page between, the old one keeps the rest");
+        eq("1|2", moved("1,2", "2", 1, 250), "on the last page the next page is a new one");
+    }
+
+    public static void testAWidgetMovedLeftJoinsThePreviousPageWhenItFits() {
+        eq("1,2", moved("1|2", "2", -1, 250), "it joins the end of the previous page and its own page is gone");
+    }
+
+    public static void testAWidgetMovedLeftThatDoesNotFitGetsANewPageRightBefore() {
+        eq("1,3|2|4", moved("1,3|2,4", "2", -1, 250), "the previous page is full: a new page before its old one");
+    }
+
+    public static void testAWidgetOnTheFirstPageCannotGoFurtherLeft() {
+        eq("1,2|3", moved("1,2|3", "1", -1, 250), "nothing changes");
+        eq("1", moved("1", "1", -1, 250), "a lone widget on the only page stays");
+    }
+
+    public static void testAWidgetKeepsItsChosenHeightAndThatHeightCountsForTheFit() {
+        eq("2,1:150", moved("1:150|2", "1", 1, 250), "150 + 100 fits and the height travels with it");
+        eq("9|1:200|2:100", moved("9,1:200|2:100", "1", 1, 250), "200 + 100 does not fit the next page's 250");
+    }
+
+    public static void testMovingAnUnknownWidgetOrANoDirectionChangesNothing() {
+        eq("1|2", moved("1|2", "7", 1, 250), "an unknown id");
+        eq("1|2", moved("1|2", null, 1, 250), "no id");
+        eq("1|2", moved("1|2", "1", 0, 250), "no direction");
+    }
 }

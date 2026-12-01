@@ -91,13 +91,28 @@ public class GesturesTest {
         yes(Gestures.pickedUp(6, 6, 8), "8.5 px diagonally counts, any direction");
     }
 
-    public static void testWidgetPanelOpensOnlyForAClearLeftFlingOnEmptyHomeSpace() {
-        yes(Gestures.opensWidgetPanel(-1000, 600, false, false, false), "left and more than 1.5 times the vertical speed");
-        yes(!Gestures.opensWidgetPanel(-900, 600, false, false, false), "exactly 1.5 times is not clear enough");
-        yes(!Gestures.opensWidgetPanel(1000, 0, false, false, false), "a right fling closes the panel, it never opens it");
-        yes(!Gestures.opensWidgetPanel(-1000, 0, true, false, false), "the app list keeps its own gestures");
-        yes(!Gestures.opensWidgetPanel(-1000, 0, false, true, false), "the alphabet column keeps its own gesture");
-        yes(!Gestures.opensWidgetPanel(-1000, 0, false, false, true), "a notification row keeps its mirrored swipe");
+    // opensWidgetPanel(dxDp, dyDp, vxDpPerSecond, listMode, alphabetColumn): the swipe's travel and its speed in dp, so no density.
+
+    public static void testAShortSlowLeftSwipeOpensTheWidgetPanel() {
+        yes(Gestures.opensWidgetPanel(-48, 0, 0, false, false), "48 dp to the left opens it, however slowly");
+        yes(!Gestures.opensWidgetPanel(-47.9f, 0, 0, false, false), "just short of 48 dp, and slow, it does not");
+    }
+
+    public static void testAQuickLeftFlickOpensTheWidgetPanelFrom16Dp() {
+        yes(Gestures.opensWidgetPanel(-16, 0, -300, false, false), "16 dp at 300 dp/s is a flick");
+        yes(!Gestures.opensWidgetPanel(-16, 0, -299, false, false), "299 dp/s is not quick enough for a short travel");
+        yes(!Gestures.opensWidgetPanel(-15.9f, 0, -5000, false, false), "under 16 dp is a jittering finger, however fast");
+    }
+
+    public static void testTheWidgetPanelOnlyOpensOnALeftSwipeThatIsClearlyHorizontal() {
+        yes(Gestures.opensWidgetPanel(-60, 39, -400, false, false), "60 dp left, 39 up or down: more than 1.5 times");
+        yes(!Gestures.opensWidgetPanel(-60, 40, -400, false, false), "exactly 1.5 times is not clear enough");
+        yes(!Gestures.opensWidgetPanel(100, 0, 400, false, false), "a right swipe closes the panel, it never opens it");
+    }
+
+    public static void testTheWidgetPanelOpensFromAnywhereOnTheHomeExceptTheListAndTheAlphabetColumn() {
+        yes(!Gestures.opensWidgetPanel(-100, 0, -1000, true, false), "the app list keeps its own gestures");
+        yes(!Gestures.opensWidgetPanel(-100, 0, -1000, false, true), "the alphabet column keeps its own gesture");
     }
 
     public static void testEdgeDragLetsTheRowKeepASidewaysSwipeAndTakesAVerticalOne() {

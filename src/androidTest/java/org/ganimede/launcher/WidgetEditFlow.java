@@ -130,18 +130,129 @@ public final class WidgetEditFlow {
     }
 
     @Test
-    public void draggingTheWidgetToTheRightEdgeMakesANewPageForIt() {
+    public void draggingTheWidgetToTheRightEdgeWithNoNextPageMakesANewPageForIt() {
         List<Integer> ids = open(2);
-        onView(widget(ids.get(0))).perform(pressAndHold());
-        View first = WidgetPanelKit.capture(R.id.widget_panel_carousel);
-        ViewConditionIdlingResource.await("the long-press edit mode", first, v -> v.findViewById(R.id.widget_panel_remove) != null);
-        onView(widget(ids.get(0))).perform(dragHeldToTheRightEdge());
-        WidgetPanelKit.awaitOrFail("the new page", WidgetPanelKit.capture(R.id.widget_panel_carousel),
-                carousel -> carousel.isAttachedToWindow() && WidgetPanelKit.pages(carousel).size() == 2,
-                carousel -> "stack " + ganimede.prefs().getString("stack", null));
+        dragHeld(ids.get(0), true);
+        awaitStack("the new page", ids.get(1) + "|" + ids.get(0));
+    }
 
-        assertEquals("the dragged widget did not get its own page", ids.get(1) + "|" + ids.get(0),
-                ganimede.prefs().getString("stack", null));
+    @Test
+    public void draggingTheWidgetToTheRightEdgeJoinsTheNextPageWhenItFits() {
+        List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
+        dragHeld(ids.get(0), true);
+        awaitStack("the next page", ids.get(1) + "," + ids.get(0));
+    }
+
+    @Test
+    public void draggingTheWidgetToTheLeftEdgeJoinsThePreviousPageWhenItFits() {
+        List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
+        showPage(1);
+        dragHeld(ids.get(1), false);
+        awaitStack("the previous page", ids.get(0) + "," + ids.get(1));
+    }
+
+    @Test
+    public void draggingAWidgetOnTheFirstPageToTheLeftEdgeLeavesItWhereItIs() {
+        List<Integer> ids = open(2);
+        dragHeld(ids.get(0), false);
+        assertEquals("the first page has no page before it", ids.get(0) + "," + ids.get(1), ganimede.prefs().getString("stack", null));
+    }
+
+    private void dragHeld(int appWidgetId, boolean right) {
+        onView(widget(appWidgetId)).perform(pressAndHold());
+        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        ViewConditionIdlingResource.await("the long-press edit mode", carousel, v -> v.findViewById(R.id.widget_panel_remove) != null);
+        onView(widget(appWidgetId)).perform(right ? dragHeldToTheRightEdge() : dragHeldToTheLeftEdge());
+    }
+
+    private void awaitStack(String what, String expected) {
+        WidgetPanelKit.awaitOrFail(what, WidgetPanelKit.capture(R.id.widget_panel_carousel),
+                carousel -> expected.equals(ganimede.prefs().getString("stack", null)),
+                carousel -> "expected stack " + expected + ", saved " + ganimede.prefs().getString("stack", null));
+    }
+
+    /** Swipes the carousel to the widget page {@code index} (0 = the first) and waits until it fills the screen. */
+    private void showPage(int index) {
+        for (int i = 0; i < index; i++) onView(withId(R.id.widget_panel_carousel)).perform(androidx.test.espresso.action.ViewActions.swipeLeft());
+        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        WidgetPanelKit.awaitOrFail("page " + (index + 1) + " in view", carousel,
+                c -> { Rect b = bounds(WidgetPanelKit.pages(c).get(index)); return b.left == 0 && b.right == c.getRootView().getWidth(); },
+                c -> "pages " + WidgetPanelKit.pages(c).size());
+    }
+
+    // ---- D35: buttons to the neighbouring page, the same rule as the drag (D37)
+
+    private static int moveButton(String name) {
+        int id = WidgetPanelKit.idNamed(name);
+        assertTrue("the app has no " + name + " view id", id != 0);
+        return id;
+    }
+
+    @Test
+    public void inEditModeThePreviousAndNextPageButtonsAre48DpAndNamedForTalkBack() {
+        int id = open(1).get(0);
+        int earlier = moveButton("widget_panel_move_earlier"), later = moveButton("widget_panel_move_later");
+        onView(widget(id)).perform(longClick());
+
+        for (int button : new int[]{earlier, later}) onView(withId(button)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("a move button is smaller than 48 dp: " + view.getWidth() / density() + " x " + view.getHeight() / density(),
+                    view.getWidth() >= 48 * density() - 1 && view.getHeight() >= 48 * density() - 1);
+        });
+        onView(withId(earlier)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("Sposta alla pagina precedente", String.valueOf(view.getContentDescription()));
+        });
+        onView(withId(later)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("Sposta alla pagina successiva", String.valueOf(view.getContentDescription()));
+        });
+    }
+
+    @Test
+    public void theNextPageButtonMakesANewPageWhenThereIsNoneAndSavesStack() {
+        List<Integer> ids = open(2);
+        int later = moveButton("widget_panel_move_later");
+        onView(widget(ids.get(0))).perform(longClick());
+
+        onView(withId(later)).perform(click());
+        awaitStack("the new page", ids.get(1) + "|" + ids.get(0));
+    }
+
+    @Test
+    public void theNextPageButtonJoinsTheNextPageWhenItFits() {
+        List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
+        int later = moveButton("widget_panel_move_later");
+        onView(widget(ids.get(0))).perform(longClick());
+
+        onView(withId(later)).perform(click());
+        awaitStack("the next page", ids.get(1) + "," + ids.get(0));
+    }
+
+    @Test
+    public void thePreviousPageButtonJoinsThePreviousPageWhenItFitsAndTheEmptiedPageGoes() {
+        List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
+        int earlier = moveButton("widget_panel_move_earlier");
+        showPage(1);
+        onView(widget(ids.get(1))).perform(longClick());
+
+        onView(withId(earlier)).perform(click());
+        awaitStack("the previous page", ids.get(0) + "," + ids.get(1));
+    }
+
+    @Test
+    public void theTalkBackActionNextPageJoinsTheNextPageWhenItFits() {
+        List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
+        onView(cell(ids.get(0))).perform(accessibility(R.id.action_move_later));
+        awaitStack("next page", ids.get(1) + "," + ids.get(0));
+    }
+
+    @Test
+    public void theTalkBackActionPreviousPageJoinsThePreviousPageWhenItFits() {
+        List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
+        showPage(1);
+        onView(cell(ids.get(1))).perform(accessibility(R.id.action_move_earlier));
+        awaitStack("previous page", ids.get(0) + "," + ids.get(1));
     }
 
     @Test
@@ -297,10 +408,17 @@ public final class WidgetEditFlow {
     // ---- the panel with real Clock Stopwatch widgets
 
     private List<Integer> open(int count) {
+        return openStack(count, ids -> {
+            List<String> stored = new ArrayList<>();
+            for (int id : ids) stored.add(String.valueOf(id));
+            return String.join(",", stored);
+        });
+    }
+
+    /** Opens the panel with the stored stack the function makes from the widgets' ids. */
+    private List<Integer> openStack(int count, java.util.function.Function<List<Integer>, String> stack) {
         List<Integer> ids = kit.stopwatches(count);
-        List<String> stored = new ArrayList<>();
-        for (int id : ids) stored.add(String.valueOf(id));
-        ganimede.seed().putString("fav", "").putString("stack", String.join(",", stored)).putInt("panel_bg",
+        ganimede.seed().putString("fav", "").putString("stack", stack.apply(ids)).putInt("panel_bg",
                 oppositePanel ? WidgetPanelKit.panelColourOppositeToTheTheme() : 0).putInt("panel_alpha", 100).commit();
         home = WidgetPanelKit.launchHome();
         WidgetPanelKit.openFromEmptyHome();
@@ -352,13 +470,17 @@ public final class WidgetEditFlow {
     }
 
     /** Carries the held finger, in steps, to the right edge of the screen and lifts it there. */
-    private ViewAction dragHeldToTheRightEdge() {
+    private ViewAction dragHeldToTheRightEdge() { return dragHeldTo(true); }
+
+    private ViewAction dragHeldToTheLeftEdge() { return dragHeldTo(false); }
+
+    private ViewAction dragHeldTo(boolean right) {
         return new ViewAction() {
             @Override public Matcher<View> getConstraints() { return isDisplayed(); }
             @Override public String getDescription() { return "drag the held finger to the right edge"; }
             @Override public void perform(UiController ui, View view) {
                 float[] from = GeneralLocationOf.view().calculateCoordinates(view);
-                float[] to = {view.getRootView().getWidth() - 2, from[1]};
+                float[] to = {right ? view.getRootView().getWidth() - 2 : 2, from[1]};
                 int steps = 12;
                 for (int i = 1; i <= steps; i++) {
                     assertTrue("the move was not injected", MotionEvents.sendMovement(ui, finger,
