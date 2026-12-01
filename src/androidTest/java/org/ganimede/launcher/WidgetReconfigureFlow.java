@@ -144,6 +144,18 @@ public final class WidgetReconfigureFlow {
         assertReturned(id, before, "Prima");
     }
 
+    @Test public void recreatingHomeRestoresTheEditedSecondPageAndReconfiguresTheSameId() throws Exception {
+        int id = openSecondPage();
+        Snapshot before = snapshot(id);
+        edit(id);
+        home.recreate();
+        WidgetPanelKit.awaitPanel();
+        awaitSecondPage();
+        onView(pencil()).check(matches(isDisplayed())).perform(click());
+        configure(id, true);
+        assertReturned(id, before, "Seconda");
+    }
+
     @Test public void talkBackEditOpensTheSameConfigurationAndPreservesTheExistingActions() throws Exception {
         int id = openSecondPage();
         Snapshot before = snapshot(id);
@@ -181,13 +193,17 @@ public final class WidgetReconfigureFlow {
         int id = ids.get(1);
         open(ids.get(0) + ":112|" + id + ":160");
         onView(withId(R.id.widget_panel_carousel)).perform(swipeLeft());
+        awaitSecondPage();
+        awaitValue(id, "Prima");
+        return id;
+    }
+
+    private static void awaitSecondPage() {
         View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
         ViewConditionIdlingResource.await("second widget page settled", carousel, v -> {
             List<View> pages = WidgetPanelKit.pages(v);
             return pages.size() == 2 && WidgetPanelKit.bounds(pages.get(1)).right == v.getRootView().getWidth();
         });
-        awaitValue(id, "Prima");
-        return id;
     }
 
     private static void edit(int id) {

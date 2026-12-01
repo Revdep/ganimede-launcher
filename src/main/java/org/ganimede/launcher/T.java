@@ -110,6 +110,7 @@ final class T {
         it("Widget", "Widget");
         it("Add widget", "Aggiungi widget");
         it("Remove widget", "Rimuovi widget");
+        it("Edit widget", "Modifica widget");
         it("Remove this widget from the panel?", "Togliere questo widget dal pannello?");
         it("Taller", "Più alto");
         it("Shorter", "Più basso");

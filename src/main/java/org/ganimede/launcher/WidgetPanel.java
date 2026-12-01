@@ -9,12 +9,14 @@ import org.ganimede.launcher.core.Snap;
 import org.ganimede.launcher.core.WidgetPages;
 
 import android.content.ClipData;
+import android.content.res.ColorStateList;
 import android.animation.ValueAnimator;
 import android.animation.LayoutTransition;
 import android.graphics.Color;
 import android.widget.ScrollView;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.view.DragEvent;
 import android.view.GestureDetector;
@@ -36,7 +38,7 @@ import java.util.Map;
 
 /** The fixed-page widget carousel shown by {@link Motion#side}. */
 final class WidgetPanel {
-    static final int HEADER_DP = 72, BAR_DP = 64, GAP_DP = 20, CONTENT_PADDING_DP = 8;
+    static final int HEADER_DP = 72, BAR_DP = 60, GAP_DP = 20, CONTENT_PADDING_DP = 8;
     private static final int TOUCH_DP = WidgetPages.HANDLE_MIN_DP, HANDLE_BAR_DP = 28;
 
     private final Ui ui;
@@ -88,6 +90,28 @@ final class WidgetPanel {
             motion.frame(Widgets.panelFrame(ui.a));
             rebuild();
         }
+    }
+
+    void saveState(Bundle state) {
+        if (motion == null || !motion.isShowing() || motion.closing()) return;
+        state.putInt("widget_panel_page", currentPage);
+        if (!shownPages.get(currentPage).isEmpty())
+            state.putString("widget_panel_anchor", shownPages.get(currentPage).get(0).id);
+        if (editing != null) state.putString("widget_panel_editing", (String) editing.getTag());
+    }
+
+    void restoreState(Bundle state) {
+        if (state == null || !state.containsKey("widget_panel_page")) return;
+        show();
+        if (panel == null) return;
+        currentPage = state.getInt("widget_panel_page");
+        focusWidget = state.getString("widget_panel_anchor");
+        rebuild();
+        restoreEditing(state.getString("widget_panel_editing"));
+    }
+
+    void destroy() {
+        if (motion != null) motion.dismissNow();
     }
 
     private void build() {
@@ -177,16 +201,21 @@ final class WidgetPanel {
             pagesRow.addView(built, new LinearLayout.LayoutParams(pageWidth, -1));
         }
         if (motion != null && !motion.closing()) motion.header(firstHeader);
-        if (edited != null) for (int i = 1; i < pagesRow.getChildCount(); i++) {
-            ViewGroup content = pagesRow.getChildAt(i).findViewById(R.id.widget_panel_content);
-            for (int c = 0; c < content.getChildCount(); c++)
-                if (edited.equals(content.getChildAt(c).getTag())) enter((FrameLayout) content.getChildAt(c));
-        }
+        restoreEditing(edited);
         applyLook();
         Carousel builtCarousel = carousel;
         builtCarousel.post(() -> {
             if (carousel == builtCarousel) builtCarousel.place(pageStart(currentPage), false);
         });
+    }
+
+    private void restoreEditing(String id) {
+        if (id == null) return;
+        for (int i = 1; i < pagesRow.getChildCount(); i++) {
+            ViewGroup content = pagesRow.getChildAt(i).findViewById(R.id.widget_panel_content);
+            for (int c = 0; c < content.getChildCount(); c++)
+                if (id.equals(content.getChildAt(c).getTag())) { enter((FrameLayout) content.getChildAt(c)); return; }
+        }
     }
 
     private int contentCapacity(int panelHeight) {
@@ -213,15 +242,14 @@ final class WidgetPanel {
         root.setBackground(pageBackground(page == 0));
         root.setClipToOutline(page == 0);
 
-        LinearLayout header = new LinearLayout(ui.a);
+        FrameLayout header = new FrameLayout(ui.a);
         header.setId(R.id.widget_panel_header);
-        header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPaddingRelative(ui.dp(24), 0, ui.dp(16), 0);
         if (page == 0) {
             TextView title = ui.text(22, true);
             title.setId(R.id.widget_panel_title);
             title.setText(ui.tr("Widget"));
-            header.addView(title);
+            header.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL));
         }
         root.addView(header, new LinearLayout.LayoutParams(-1, ui.dp(HEADER_DP)));
         if (page == 0) firstHeader = header;
@@ -238,40 +266,69 @@ final class WidgetPanel {
         content.setOnClickListener(v -> exitEdit());
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout bar = new LinearLayout(ui.a);
+        FrameLayout bar = new FrameLayout(ui.a);
         bar.setId(R.id.widget_panel_bar);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout dots = new LinearLayout(ui.a);
+        FrameLayout dots = new PageDots();
         dots.setId(R.id.widget_panel_dots);
-        dots.setGravity(Gravity.CENTER);
         for (int i = 0; i < count; i++) {
-            TextView dot = ui.plain(18, true, look().text());
+            View dot = new View(ui.a);
             dot.setId(R.id.widget_panel_dot);
             dot.setSelected(i == page);
-            dot.setText(i == page ? "●" : "○");
-            dot.setGravity(Gravity.CENTER);
             dot.setContentDescription(String.format(ui.tr("Page %d of %d"), i + 1, count));
             int destination = i;
             dot.setOnClickListener(v -> showPage(destination));
-            dots.addView(dot, new LinearLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP)));
+            FrameLayout.LayoutParams target = new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP));
+            target.leftMargin = ui.dp(24 + 16 * i) - ui.dp(20);
+            dots.addView(dot, target);
         }
         HorizontalScrollView indicators = new HorizontalScrollView(ui.a);
         indicators.setHorizontalScrollBarEnabled(false);
-        indicators.setFillViewport(true);
-        indicators.addView(dots, new FrameLayout.LayoutParams(-2, -1));
-        bar.addView(indicators, new LinearLayout.LayoutParams(0, -1, 1));
+        indicators.addView(dots, new FrameLayout.LayoutParams(ui.dp(8 + TOUCH_DP + 16 * (count - 1)), ui.dp(TOUCH_DP)));
+        FrameLayout.LayoutParams strip = new FrameLayout.LayoutParams(-1, ui.dp(TOUCH_DP));
+        strip.rightMargin = ui.dp(128);
+        bar.addView(indicators, strip);
         ImageView add = button("plus", ui.tr("Add widget"));
         add.setId(R.id.widget_panel_add);
         int targetPage = savedPage + 1;
         add.setOnClickListener(v -> widgets.pick(targetPage == 1 ? "stack" : "stack:" + targetPage));
-        bar.addView(add, new LinearLayout.LayoutParams(ui.dp(56), -1));
+        bar.addView(add, barTarget(116));
         ImageView settings = button("gear", ui.tr("Settings"));
         settings.setId(R.id.widget_panel_settings);
         settings.setOnClickListener(v -> showLook());
-        bar.addView(settings, new LinearLayout.LayoutParams(ui.dp(56), -1));
+        bar.addView(settings, barTarget(64));
         root.addView(bar, new LinearLayout.LayoutParams(-1, ui.dp(BAR_DP)));
         return root;
     }
+
+    private FrameLayout.LayoutParams barTarget(int drawingOffset) {
+        FrameLayout.LayoutParams target = new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.RIGHT);
+        target.rightMargin = ui.dp(drawingOffset) - ui.dp(TOUCH_DP) + ui.dp(2); // The disc starts 2 dp inside its target.
+        return target;
+    }
+
+    /** Overlapping 48 dp targets at a 16 dp pitch: the nearest circle wins native hit testing. */
+    private final class PageDots extends FrameLayout {
+        private int nearest;
+
+        PageDots() { super(ui.a); setChildrenDrawingOrderEnabled(true); }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                float distance = Float.MAX_VALUE;
+                for (int i = 0; i < getChildCount(); i++) {
+                    View dot = getChildAt(i);
+                    float dx = Math.abs(event.getX() - (dot.getLeft() + dot.getRight()) / 2f);
+                    if (dx < distance) { distance = dx; nearest = i; }
+                }
+            }
+            return super.dispatchTouchEvent(event);
+        }
+
+        @Override protected int getChildDrawingOrder(int count, int position) {
+            return position == count - 1 ? nearest : position < nearest ? position : position + 1;
+        }
+    }
+
     private FrameLayout cell(String id, View widget) {
         FrameLayout cell = new FrameLayout(ui.a);
         cell.setId(R.id.widget_panel_cell);
@@ -299,6 +356,8 @@ final class WidgetPanel {
                         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_down, ui.tr("Move down")));
                 }
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_remove_widget, ui.tr("Remove widget")));
+                if (widgets.reconfigurable((String) host.getTag()))
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_edit_widget, ui.tr("Edit widget")));
             }
 
             @Override
@@ -309,6 +368,7 @@ final class WidgetPanel {
                 } else if (action == R.id.action_move_later) move(host, 1);
                 else if (action == R.id.action_move_earlier) move(host, -1);
                 else if (action == R.id.action_remove_widget) confirmRemove((FrameLayout) host);
+                else if (action == R.id.action_edit_widget) return widgets.reconfigure((String) host.getTag());
                 else if (action == R.id.action_move_up || action == R.id.action_move_down) {
                     if (!(host.getParent() instanceof ViewGroup content)) return false;
                     int at = content.indexOfChild(host), to = at + (action == R.id.action_move_up ? -1 : 1);
@@ -389,6 +449,13 @@ final class WidgetPanel {
         if (editing == cell) return;
         exitEdit();
         editing = cell;
+        if (widgets.reconfigurable((String) cell.getTag())) {
+            ImageView edit = glyphView("edit", ui.tr("Edit widget"), 12, 12);
+            edit.setId(R.id.widget_panel_edit);
+            edit.setOnClickListener(v -> widgets.reconfigure((String) cell.getTag()));
+            headerOf(cell).addView(edit, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP),
+                    Gravity.END | Gravity.CENTER_VERTICAL));
+        }
         cell.setForeground(outline());
         float editorElevation = cell.getChildAt(0).getZ() + ui.dp(1); // editor controls must win hit testing over the host
         ImageView remove = glyphView("close", ui.tr("Remove widget"), 12, 12);
@@ -437,9 +504,16 @@ final class WidgetPanel {
 
     private void exitEdit() {
         if (editing == null) return;
+        ViewGroup header = headerOf(editing);
+        View edit = header.findViewById(R.id.widget_panel_edit);
+        if (edit != null) header.removeView(edit);
         editing.setForeground(null);
         editing.removeViews(1, editing.getChildCount() - 1);
         editing = null;
+    }
+
+    private ViewGroup headerOf(FrameLayout cell) {
+        return ((ViewGroup) cell.getParent().getParent()).findViewById(R.id.widget_panel_header);
     }
 
     private void remove(FrameLayout cell) {
@@ -612,9 +686,29 @@ final class WidgetPanel {
     }
 
     private ImageView button(String glyph, String description) {
-        ImageView button = glyphView(glyph, description, 16, 20);
-        button.setBackground(ui.a.getDrawable(android.R.drawable.list_selector_background));
+        ImageView button = glyphView(glyph, description, 12, 12);
+        button.setLayerType(View.LAYER_TYPE_NONE, null);
+        Glyph drawing = (Glyph) button.getDrawable();
+        drawing.setHalo(false);
+        drawing.setPanelButton();
         return button;
+    }
+
+    private InsetDrawable disc(int color, int diameterDp, int leftDp, int topDp) {
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(color);
+        int target = ui.dp(TOUCH_DP), diameter = ui.dp(diameterDp), left = ui.dp(leftDp), top = ui.dp(topDp);
+        // Derive trailing insets: rounding each side independently can turn a circle into an oval.
+        return new InsetDrawable(circle, left, top, target - left - diameter, target - top - diameter);
+    }
+
+    private void barButtonLook(ImageView button, int color, int text) {
+        ((Glyph) button.getDrawable()).setColor(color);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(text, 0x33)),
+                disc(Colors.alpha(text, 0x26), 44, 2, 0), disc(Color.WHITE, 44, 2, 0)));
+        int target = ui.dp(TOUCH_DP), glyph = ui.dp(24), left = ui.dp(12), top = ui.dp(10);
+        button.setPadding(left, top, target - left - glyph, target - top - glyph);
     }
 
     private FolderLook look() {
@@ -650,8 +744,13 @@ final class WidgetPanel {
             TextView title = page.findViewById(R.id.widget_panel_title);
             if (title != null) textLook(title, look.text());
             ViewGroup dots = page.findViewById(R.id.widget_panel_dots);
-            for (int d = 0; d < dots.getChildCount(); d++) textLook((TextView) dots.getChildAt(d), look.text());
-            for (int id : new int[]{R.id.widget_panel_add, R.id.widget_panel_settings, R.id.widget_panel_remove,
+            for (int d = 0; d < dots.getChildCount(); d++) {
+                View dot = dots.getChildAt(d);
+                dot.setBackground(disc(dot.isSelected() ? ui.accent : Colors.alpha(look.text(), 0x44), 8, 20, 18));
+            }
+            barButtonLook(page.findViewById(R.id.widget_panel_add), ui.accent, look.text());
+            barButtonLook(page.findViewById(R.id.widget_panel_settings), Colors.alpha(look.text(), 0xAA), look.text());
+            for (int id : new int[]{R.id.widget_panel_edit, R.id.widget_panel_remove,
                     R.id.widget_panel_move_earlier, R.id.widget_panel_move_later}) {
                 ImageView glyph = page.findViewById(id);
                 if (glyph != null) ((Glyph) glyph.getDrawable()).setColor(look.text());

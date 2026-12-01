@@ -22,6 +22,7 @@ final class Glyph extends Drawable {
     private final String name;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean halo;
+    private boolean panelButton;
     private float rotationDegrees;
 
     Glyph(String name, int color) {
@@ -49,6 +50,11 @@ final class Glyph extends Drawable {
         invalidateSelf();
     }
 
+    void setPanelButton() {
+        panelButton = true;
+        invalidateSelf();
+    }
+
     static boolean has(String name) {
         if (name == null) return false;
         for (String n : NAMES) if (n.equals(name)) return true;
@@ -64,6 +70,7 @@ final class Glyph extends Drawable {
         c.scale(s, s);
         c.rotate(rotationDegrees, 12, 12);
         paint.setStrokeWidth(1.8f);
+        paint.setStyle(Paint.Style.STROKE);
         Path p = new Path();
         switch (name) {
             case "palette":
@@ -230,11 +237,24 @@ final class Glyph extends Drawable {
                 c.drawPath(p, paint);
                 break;
             case "gear":
-                c.drawCircle(12, 12, 3, paint);
-                c.drawCircle(12, 12, 6.8f, paint);
-                for (int i = 0; i < 8; i++) {
-                    double a = Math.PI * i / 4;
-                    c.drawLine(12 + 6.8f * (float) Math.cos(a), 12 + 6.8f * (float) Math.sin(a), 12 + 9 * (float) Math.cos(a), 12 + 9 * (float) Math.sin(a), paint);
+                if (panelButton) {
+                    paint.setStrokeWidth(2);
+                    for (int i = 0; i < 32; i++) {
+                        double a = (i - 0.5) * Math.PI / 16;
+                        float radius = (i / 2) % 2 == 0 ? 11 : 8.5f;
+                        float x = 12 + radius * (float) Math.cos(a), y = 12 + radius * (float) Math.sin(a);
+                        if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+                    }
+                    p.close();
+                    c.drawPath(p, paint);
+                    c.drawCircle(12, 12, 4, paint);
+                } else {
+                    c.drawCircle(12, 12, 3, paint);
+                    c.drawCircle(12, 12, 6.8f, paint);
+                    for (int i = 0; i < 8; i++) {
+                        double a = Math.PI * i / 4;
+                        c.drawLine(12 + 6.8f * (float) Math.cos(a), 12 + 6.8f * (float) Math.sin(a), 12 + 9 * (float) Math.cos(a), 12 + 9 * (float) Math.sin(a), paint);
+                    }
                 }
                 break;
             case "star":
@@ -331,8 +351,14 @@ final class Glyph extends Drawable {
                 c.drawLine(18, 6, 6, 18, paint);
                 break;
             case "plus":
-                c.drawLine(12, 5, 12, 19, paint);
-                c.drawLine(5, 12, 19, 12, paint);
+                if (panelButton) {
+                    paint.setStyle(Paint.Style.FILL);
+                    c.drawRoundRect(3, 11, 21, 13.5f, 1, 1, paint);
+                    c.drawRoundRect(10.75f, 3, 13.25f, 21, 1, 1, paint);
+                } else {
+                    c.drawLine(12, 5, 12, 19, paint);
+                    c.drawLine(5, 12, 19, 12, paint);
+                }
                 break;
             case "list":
                 for (int i = 0; i < 3; i++) {

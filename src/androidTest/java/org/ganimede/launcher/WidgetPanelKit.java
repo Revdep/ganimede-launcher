@@ -26,6 +26,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -468,5 +472,68 @@ final class WidgetPanelKit implements AutoCloseable {
         canvas.translate(pad, pad);
         view.draw(canvas);
         return bitmap;
+    }
+
+    record Mark(RectF bounds, Paint paint, boolean circle) {}
+
+    static void assertBarButtonColours(View view, int glyphColor, int cardColor) {
+        org.junit.Assert.assertEquals("filled card colour including opacity", cardColor, Drawing.of(view).circle().paint().getColor());
+        Glyph glyph = glyphOf(view);
+        assertNotNull("button uses a vector Glyph", glyph);
+        org.junit.Assert.assertFalse("the button also has text", view instanceof android.widget.TextView t && t.getText().length() > 0);
+        Drawing drawing = new Drawing();
+        glyph.draw(drawing);
+        org.junit.Assert.assertFalse("glyph has drawing commands", drawing.marks.isEmpty());
+        for (Mark mark : drawing.marks)
+            org.junit.Assert.assertEquals("glyph colour including opacity", glyphColor, mark.paint().getColor());
+    }
+
+    /** Reads vector commands and their Paint, including transforms; no screenshot, bitmap or pixel sampling. */
+    static final class Drawing extends Canvas {
+        final List<Mark> marks = new ArrayList<>();
+
+        static Drawing of(View view) {
+            Drawing drawing = new Drawing();
+            view.draw(drawing);
+            return drawing;
+        }
+
+        Mark circle() {
+            for (Mark mark : marks) if (mark.circle && mark.paint.getStyle() == Paint.Style.FILL) return mark;
+            throw new AssertionError("the real view draws no filled circle: " + marks);
+        }
+
+        @SuppressWarnings("deprecation")
+        private void add(RectF rect, Paint paint, boolean circle) {
+            Matrix matrix = new Matrix();
+            getMatrix(matrix);
+            matrix.mapRect(rect);
+            marks.add(new Mark(rect, new Paint(paint), circle));
+        }
+
+        @Override public void drawCircle(float x, float y, float radius, Paint paint) {
+            add(new RectF(x - radius, y - radius, x + radius, y + radius), paint, true);
+        }
+        @Override public void drawOval(float l, float t, float r, float b, Paint paint) {
+            add(new RectF(l, t, r, b), paint, Math.abs((r - l) - (b - t)) < 1);
+        }
+        @Override public void drawOval(RectF rect, Paint paint) { drawOval(rect.left, rect.top, rect.right, rect.bottom, paint); }
+        @Override public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint paint) {
+            add(new RectF(l, t, r, b), paint, Math.abs((r - l) - (b - t)) < 1 && rx >= (r - l) / 2 && ry >= (b - t) / 2);
+        }
+        @Override public void drawRoundRect(RectF rect, float rx, float ry, Paint paint) {
+            drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, rx, ry, paint);
+        }
+        @Override public void drawRect(float l, float t, float r, float b, Paint paint) {
+            add(new RectF(l, t, r, b), paint, false);
+        }
+        @Override public void drawLine(float x1, float y1, float x2, float y2, Paint paint) {
+            add(new RectF(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)), paint, false);
+        }
+        @Override public void drawPath(Path path, Paint paint) {
+            RectF rect = new RectF();
+            path.computeBounds(rect, true);
+            add(rect, paint, false);
+        }
     }
 }

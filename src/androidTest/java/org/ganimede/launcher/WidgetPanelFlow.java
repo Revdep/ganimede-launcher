@@ -48,6 +48,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.Colors;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -420,32 +421,52 @@ public final class WidgetPanelFlow {
                 isDescendantOfA(allOf(withId(R.id.widget_panel_page), withParentIndex(pageIndex + 1)))); // child 0 is the closing page
     }
 
-    // ---- D32: legible at opacity 0
+    // ---- #159 supersedes D32 for the bar: filled discs, no halo, even at opacity 0.
 
     @Test
-    public void plusGearTitleAndDotsKeepAHaloAtOpacityZeroOnADarkPanel() throws Exception {
-        assertEverythingHasAHalo(0xFF000000);
+    public void barControlsKeepFilledDiscsWithoutHaloAtOpacityZeroOnADarkPanel() {
+        assertTransparentPanelControls(0xFF000000);
     }
 
     @Test
-    public void plusGearTitleAndDotsKeepAHaloAtOpacityZeroOnALightPanel() throws Exception {
-        assertEverythingHasAHalo(0xFFFFFFFF);
+    public void barControlsKeepFilledDiscsWithoutHaloAtOpacityZeroOnALightPanel() {
+        assertTransparentPanelControls(0xFFFFFFFF);
     }
 
-    private void assertEverythingHasAHalo(int panelColour) {
+    private void assertTransparentPanelControls(int panelColour) {
         ganimede.seed().putString("fav", "").putInt("panel_bg", panelColour).putInt("panel_alpha", 0).commit();
         home = WidgetPanelKit.launchHome();
-        View carousel = WidgetPanelKit.openFromEmptyHome().findViewById(R.id.widget_panel_carousel);
-        assertEquals("the panel is not transparent", 0, pageBackground(carousel) >>> 24);
-
-        List<org.hamcrest.Matcher<View>> glyphs = List.of(withId(R.id.widget_panel_title), withId(R.id.widget_panel_add),
-                withId(R.id.widget_panel_settings), dot(0, 0));
-        for (org.hamcrest.Matcher<View> glyph : glyphs)
-            onView(glyph).check((view, missing) -> {
+        WidgetPanelKit.openFromEmptyHome();
+        onView(withId(R.id.widget_panel_page)).check((page, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the panel is transparent", 0,
+                    ((GradientDrawable) page.getBackground()).getColor().getDefaultColor() >>> 24);
+        });
+        onView(withId(R.id.widget_panel_title)).check((title, missing) -> {
+            if (missing != null) throw missing;
+            TextView text = (TextView) title;
+            assertEquals("title retains its 3 dp shadow", Math.round(3 * title.getResources().getDisplayMetrics().density),
+                    text.getShadowRadius(), 0f);
+            assertEquals("title shadow contrasts with its text", Colors.on(text.getCurrentTextColor()), text.getShadowColor());
+            assertEquals("title shadow x", 0f, text.getShadowDx(), 0f);
+            assertEquals("title shadow y", 0f, text.getShadowDy(), 0f);
+        });
+        int text = Colors.on(panelColour);
+        for (int id : new int[]{R.id.widget_panel_add, R.id.widget_panel_settings})
+            onView(withId(id)).check((view, missing) -> {
                 if (missing != null) throw missing;
-                assertTrue("the view " + view.getId() + " (" + glyph + ") has no halo against a transparent panel",
-                        WidgetPanelKit.hasHalo(view, WidgetPanelKit.mainColour(view)));
+                WidgetPanelKit.assertBarButtonColours(view, id == R.id.widget_panel_add
+                        ? Ui.accent(ganimede.prefs()) : Colors.alpha(text, 0xAA), Colors.alpha(text, 0x26));
+                for (WidgetPanelKit.Mark mark : WidgetPanelKit.Drawing.of(view).marks)
+                    assertEquals("bar controls have no halo", 0f, mark.paint().getShadowLayerRadius(), 0f);
             });
+        onView(dot(0, 0)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("current dot stays in accent at opacity zero", Ui.accent(ganimede.prefs()),
+                    WidgetPanelKit.Drawing.of(view).circle().paint().getColor());
+            for (WidgetPanelKit.Mark mark : WidgetPanelKit.Drawing.of(view).marks)
+                assertEquals("dot has no halo", 0f, mark.paint().getShadowLayerRadius(), 0f);
+        });
     }
 
     // ---- D36: the Ganimede button and the bar
@@ -480,28 +501,26 @@ public final class WidgetPanelFlow {
     }
 
     @Test
-    public void plusIsAGlyphInThePanelTextColour() throws Exception {
-        assertButtonIsAGlyphInThePanelTextColour(R.id.widget_panel_add);
+    public void plusIsAnAccentGlyphOnAFilledDisc() {
+        assertButtonIsAGlyphInTheMockColour(R.id.widget_panel_add);
     }
 
     @Test
-    public void gearIsAGlyphInThePanelTextColour() throws Exception {
-        assertButtonIsAGlyphInThePanelTextColour(R.id.widget_panel_settings);
+    public void gearIsASecondaryTextGlyphOnAFilledDisc() {
+        assertButtonIsAGlyphInTheMockColour(R.id.widget_panel_settings);
     }
 
-    private void assertButtonIsAGlyphInThePanelTextColour(int id) {
+    private void assertButtonIsAGlyphInTheMockColour(int id) {
         ganimede.seed().putString("fav", "").putInt("panel_bg", WidgetPanelKit.panelColourOppositeToTheTheme())
-                .putInt("panel_alpha", 100).commit();
+                .putInt("panel_alpha", 100).putInt("accent", 0xFFB36FE8).commit();
         home = WidgetPanelKit.launchHome();
 
         WidgetPanelKit.openFromEmptyHome();
-        int text = ((TextView) WidgetPanelKit.capture(R.id.widget_panel_title)).getCurrentTextColor() & 0xFFFFFF;
+        int text = Colors.on(WidgetPanelKit.panelColourOppositeToTheTheme());
         onView(withId(id)).check((button, missing) -> {
             if (missing != null) throw missing;
-            Glyph glyph = WidgetPanelKit.glyphOf(button);
-            assertNotNull("the button draws a Glyph", glyph);
-            assertFalse("the button also has text", button instanceof TextView t && t.getText().length() > 0);
-            assertEquals("the glyph is not in the panel's text colour", text, WidgetPanelKit.glyphColor(glyph));
+            WidgetPanelKit.assertBarButtonColours(button, id == R.id.widget_panel_add
+                    ? Ui.accent(ganimede.prefs()) : Colors.alpha(text, 0xAA), Colors.alpha(text, 0x26));
         });
     }
 

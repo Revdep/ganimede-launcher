@@ -192,6 +192,7 @@ public class MainActivity extends Activity implements Actions.Home {
             list.search.setText(b.getString("query", ""));
             showList(false);
         }
+        widgetPanel.restoreState(b);
         // First run: the setup wizard (it marks itself done at its end, or when the defaults are chosen).
         if (!prefs.getBoolean("onboarded", false))
             startActivity(new Intent(this, SettingsActivity.class).putExtra("wizard", true));
@@ -202,11 +203,13 @@ public class MainActivity extends Activity implements Actions.Home {
         super.onSaveInstanceState(out);
         out.putBoolean("list", listMode);
         out.putString("query", list.search.getText().toString());
+        widgetPanel.saveState(out);
     }
 
     @Override
     protected void onDestroy() {
         clearAlphabetEdgeDrag();
+        widgetPanel.destroy();
         icons.close();
         launcherApps.unregisterCallback(appsChanged);
         unregister(profiles);
@@ -480,7 +483,8 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        widgets.onResult(req, res);
+        if (req == Widgets.REQ_RECONFIGURE) widgetPanel.refreshIfOpen(); // OK and Cancel keep the same bound id.
+        else widgets.onResult(req, res);
     }
 
     /** Request code of the notification permission asked for when a break reminder is switched on. */

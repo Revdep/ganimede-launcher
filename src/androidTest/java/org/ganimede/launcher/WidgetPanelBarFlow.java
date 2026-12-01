@@ -8,15 +8,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.graphics.Canvas;
-import android.graphics.Matrix;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RectF;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -26,6 +20,8 @@ import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
+import org.ganimede.launcher.WidgetPanelKit.Drawing;
+import org.ganimede.launcher.WidgetPanelKit.Mark;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.WidgetPages;
 import org.hamcrest.Description;
@@ -35,7 +31,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /** #159. Orchestrator + clearPackageData are configured in build.gradle and tools/instrument.sh. */
@@ -75,10 +70,10 @@ public final class WidgetPanelBarFlow {
             onView(dot(i)).check((view, missing) -> {
                 if (missing != null) throw missing;
                 Mark circle = Drawing.of(view).circle();
-                dp("dot drawing width", view, 8, circle.bounds.width());
-                dp("dot drawing height", view, 8, circle.bounds.height());
+                dp("dot drawing width", view, 8, circle.bounds().width());
+                dp("dot drawing height", view, 8, circle.bounds().height());
                 View page = ancestor(view, R.id.widget_panel_page);
-                float left = WidgetPanelKit.bounds(view).left + circle.bounds.left;
+                float left = WidgetPanelKit.bounds(view).left + circle.bounds().left;
                 dp("dot left at index " + index, view, 24 + 16 * index,
                         left - WidgetPanelKit.bounds(page).left);
             });
@@ -107,10 +102,10 @@ public final class WidgetPanelBarFlow {
             dp("button touch width", view, 48, view.getWidth());
             dp("button touch height", view, 48, view.getHeight());
             Mark circle = Drawing.of(view).circle();
-            dp("button drawing width", view, 44, circle.bounds.width());
-            dp("button drawing height", view, 44, circle.bounds.height());
+            dp("button drawing width", view, 44, circle.bounds().width());
+            dp("button drawing height", view, 44, circle.bounds().height());
             View page = ancestor(view, R.id.widget_panel_page);
-            float left = WidgetPanelKit.bounds(view).left + circle.bounds.left;
+            float left = WidgetPanelKit.bounds(view).left + circle.bounds().left;
             // genera-widget.py uses the drawing's LEFT edge (w - 116 / w - 64), not its centre.
             dp("button drawing offset from right", view, fromRight, WidgetPanelKit.bounds(page).right - left);
             assertTrue("button is clickable", view.isClickable());
@@ -140,20 +135,14 @@ public final class WidgetPanelBarFlow {
     private static void assertDotColour(int index, int color) {
         onView(dot(index)).check((view, missing) -> {
             if (missing != null) throw missing;
-            assertEquals("dot colour including opacity", color, Drawing.of(view).circle().paint.getColor());
+            assertEquals("dot colour including opacity", color, Drawing.of(view).circle().paint().getColor());
         });
     }
 
     private static void assertButtonColours(int id, int glyphColor, int cardColor) {
         onView(shown(id)).check((view, missing) -> {
             if (missing != null) throw missing;
-            assertEquals("filled card colour including opacity", cardColor, Drawing.of(view).circle().paint.getColor());
-            Glyph glyph = WidgetPanelKit.glyphOf(view);
-            assertNotNull("button uses a vector Glyph", glyph);
-            Drawing drawing = new Drawing();
-            glyph.draw(drawing);
-            assertFalse("glyph has drawing commands", drawing.marks.isEmpty());
-            for (Mark mark : drawing.marks) assertEquals("glyph colour including opacity", glyphColor, mark.paint.getColor());
+            WidgetPanelKit.assertBarButtonColours(view, glyphColor, cardColor);
         });
     }
 
@@ -166,12 +155,12 @@ public final class WidgetPanelBarFlow {
                 assertEquals("no elevation shadow", 0f, view.getZ(), 0f);
                 Drawing drawing = Drawing.of(view);
                 assertFalse("control draws vectors", drawing.marks.isEmpty());
-                for (Mark mark : drawing.marks) assertEquals("no Paint shadow/halo", 0f, mark.paint.getShadowLayerRadius(), 0f);
+                for (Mark mark : drawing.marks) assertEquals("no Paint shadow/halo", 0f, mark.paint().getShadowLayerRadius(), 0f);
             });
         for (int i = 0; i < 2; i++) onView(dot(i)).check((view, missing) -> {
             if (missing != null) throw missing;
             if (view instanceof TextView text) assertEquals("no text shadow", 0f, text.getShadowRadius(), 0f);
-            for (Mark mark : Drawing.of(view).marks) assertEquals("no dot halo", 0f, mark.paint.getShadowLayerRadius(), 0f);
+            for (Mark mark : Drawing.of(view).marks) assertEquals("no dot halo", 0f, mark.paint().getShadowLayerRadius(), 0f);
         });
     }
 
@@ -186,7 +175,7 @@ public final class WidgetPanelBarFlow {
             });
         }
         assertName(R.id.widget_panel_add, "Aggiungi widget");
-        assertName(R.id.widget_panel_settings, "Aspetto");
+        assertName(R.id.widget_panel_settings, "Impostazioni");
         onView(dot(1)).perform(click());
         awaitPage(1);
         onView(dot(0)).perform(click());
@@ -233,56 +222,5 @@ public final class WidgetPanelBarFlow {
     private static void dp(String message, View view, float expected, float px) {
         assertEquals(message + " (dp)", expected, px / view.getResources().getDisplayMetrics().density,
                 1f / view.getResources().getDisplayMetrics().density); // one physical pixel for rounding
-    }
-
-    private record Mark(RectF bounds, Paint paint, boolean circle) {}
-
-    /** Reads vector commands and their Paint, including transforms; no screenshot, bitmap or pixel sampling. */
-    private static final class Drawing extends Canvas {
-        final List<Mark> marks = new ArrayList<>();
-
-        static Drawing of(View view) {
-            Drawing drawing = new Drawing();
-            view.draw(drawing);
-            return drawing;
-        }
-
-        Mark circle() {
-            for (Mark mark : marks) if (mark.circle && mark.paint.getStyle() == Paint.Style.FILL) return mark;
-            throw new AssertionError("the real view draws no filled circle: " + marks);
-        }
-
-        @SuppressWarnings("deprecation")
-        private void add(RectF rect, Paint paint, boolean circle) {
-            Matrix matrix = new Matrix();
-            getMatrix(matrix);
-            matrix.mapRect(rect);
-            marks.add(new Mark(rect, new Paint(paint), circle));
-        }
-
-        @Override public void drawCircle(float x, float y, float radius, Paint paint) {
-            add(new RectF(x - radius, y - radius, x + radius, y + radius), paint, true);
-        }
-        @Override public void drawOval(float l, float t, float r, float b, Paint paint) {
-            add(new RectF(l, t, r, b), paint, Math.abs((r - l) - (b - t)) < 1);
-        }
-        @Override public void drawOval(RectF rect, Paint paint) { drawOval(rect.left, rect.top, rect.right, rect.bottom, paint); }
-        @Override public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint paint) {
-            add(new RectF(l, t, r, b), paint, Math.abs((r - l) - (b - t)) < 1 && rx >= (r - l) / 2 && ry >= (b - t) / 2);
-        }
-        @Override public void drawRoundRect(RectF rect, float rx, float ry, Paint paint) {
-            drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, rx, ry, paint);
-        }
-        @Override public void drawRect(float l, float t, float r, float b, Paint paint) {
-            add(new RectF(l, t, r, b), paint, false);
-        }
-        @Override public void drawLine(float x1, float y1, float x2, float y2, Paint paint) {
-            add(new RectF(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)), paint, false);
-        }
-        @Override public void drawPath(Path path, Paint paint) {
-            RectF rect = new RectF();
-            path.computeBounds(rect, true);
-            add(rect, paint, false);
-        }
     }
 }
