@@ -125,6 +125,7 @@ final class SettingsPreview extends FrameLayout {
         marks.get(favs).setId(R.id.settings_preview_favourites);
         marks.put(clock, new View(c));
         fab = new TextView(c);
+        fab.setId(R.id.settings_preview_button);
         fab.setText("✳");
         fab.setTextSize(24);
         fab.setGravity(Gravity.CENTER);

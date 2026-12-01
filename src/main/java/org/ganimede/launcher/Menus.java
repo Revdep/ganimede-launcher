@@ -84,7 +84,7 @@ final class Menus {
         rows.add(item("folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(entry)));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose(entry)));
         if (inFolder != null) rows.add(removeFromFolder(entry, inFolder));
-        else rows.add(item("close", ui.tr("Remove from favourites"), () -> {
+        else rows.add(item(R.id.menu_favourite, "close", ui.tr("Remove from favourites"), () -> {
             List<String> f = layout.favourites();
             f.remove(entry);
             ui.prefs.edit().remove(IconSet.pickedKey(entry)).apply(); // else the 4 MB set stays needed, and in the backup
@@ -110,7 +110,7 @@ final class Menus {
         }));
         rows.add(item("folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key)));
         rows.add(item("edit", ui.tr("Rename"), () -> rename(it)));
-        rows.add(item("image", ui.tr("App icon…"), () -> icons.choose(it.key)));
+        rows.add(item(R.id.menu_app_icon, "image", ui.tr("App icon…"), () -> icons.choose(it.key)));
         rows.add(item(R.id.menu_hide, "eyeoff", hidden ? ui.tr("Unhide") : ui.tr("Hide"), () -> {
             Set<String> h = new HashSet<>(apps.hidden());
             if (!h.remove(it.key)) { h.add(it.key); fav.remove(it.key); }

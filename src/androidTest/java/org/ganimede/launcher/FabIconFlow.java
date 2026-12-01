@@ -1,25 +1,30 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
-import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
-import static org.hamcrest.Matchers.allOf;
+import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.ganimede.launcher.IconsCardFlow.tap;
+import static org.ganimede.launcher.IconsCardFlow.tileAt;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.view.View;
+import android.widget.TextView;
 
 import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
+import org.hamcrest.Matcher;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -31,8 +36,10 @@ import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
@@ -41,10 +48,10 @@ import java.util.zip.DeflaterOutputStream;
  * F39, the Ganimede button's icon (was e2e/sections/20-appicon.sh; its upgrade-from-main step stays there, S1).
  * Each check of the shell section, and the assertion that replaced it:
  * <pre>
- * Icon choosers: only the button icon is offered, every tile has its group-qualified accessible name
- *   the tile is named 'Icona del pulsante: Predefinita|Grigia|Colori|Immagine personale…' (4)  choosersOfferOnlyTheButtonIcon: tile(...)
- *   the page offers Icona del pulsante                                                        ... withText("Icona del pulsante")
- *   the page has no Icona dell'app chooser                                                    ... doesNotExist on the whole page
+ * Icon choosers: only the button icon is offered
+ *   the page offers the 4 tiles Default, Gray, Colours, Your own image                         choosersOfferOnlyTheButtonIcon: the tiles shown
+ *   the page offers Icona del pulsante                                                        ... its title shown
+ *   the page has no Icona dell'app chooser                                                    ... no other tile on the whole page
  * Ganimede button icon: gray image replaces the star; default restores it
  *   the default button starts with ✳                       grayReplacesTheStarAndDefaultRestoresIt: star shown
  *   the button icon chooser offers gray                     ... tile "Grigia" clicked, fab_icon gray
@@ -59,7 +66,7 @@ import java.util.zip.DeflaterOutputStream;
  *   the import ended and saved fab_icon = custom            slowImportUpdatesHomeWithoutAnotherAction: awaitCustom (the pref's own event)
  *   the live Home button shows the imported image           ... no ✳ on the home
  * Ganimede button icon: the Settings preview draws the same icon as the home
- *   the preview's button is named Pulsante Ganimede         settingsPreviewDrawsTheHomeIcon: button found by description
+ *   the preview's button is named Pulsante Ganimede         settingsPreviewDrawsTheHomeIcon: the preview's button, its name read
  *   the preview's gray button has a gray centre pixel       ... centre(GRAY)
  *   the preview's gray button no longer shows the ✳ text    ... no ✳ in Settings
  * </pre>
@@ -69,7 +76,7 @@ import java.util.zip.DeflaterOutputStream;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 29) // MediaStore.Downloads
 public final class FabIconFlow {
-    private static final String BUTTON = "Pulsante Ganimede", STAR = "✳", GROUP = "Icona del pulsante: ";
+    private static final String BUTTON = "Pulsante Ganimede", STAR = "✳";
     private static final String PICKED = "ganimede-fab-test-picked.png", LARGE = "ganimede-fab-test-large.png";
     private static final int PICKED_COLOUR = 0xFF18C89A;
 
@@ -80,13 +87,14 @@ public final class FabIconFlow {
         ganimede.seed().commit();
         ganimede.launchHome();
         buttonPage();
-        for (String choice : new String[]{"Predefinita", "Grigia", "Colori", "Immagine personale…"})
-            onView(withContentDescription(GROUP + choice)).perform(scrollTo()).check(matches(isDisplayed()));
-        onView(withText("Icona del pulsante")).perform(scrollTo()).check(matches(isDisplayed()));
+        for (String choice : ButtonIcon.VALUES) onView(tile(choice)).perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_button_icon_title)).perform(scrollTo()).check(matches(isDisplayed()));
         // the whole page's views, not only the screen: no chooser of the app's icon anywhere on it
-        onView(withText("Icona dell'app")).check(doesNotExist());
-        for (String choice : new String[]{"Predefinita", "Grigia", "Colori"})
-            onView(withContentDescription("Icona dell'app: " + choice)).check(doesNotExist());
+        onView(isRoot()).check((root, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("tiles on the page: only the button icon's", ButtonIcon.VALUES.length,
+                    WidgetPanelKit.descendantsWithId(root, R.id.settings_tile).size());
+        });
     }
 
     @Test
@@ -95,13 +103,13 @@ public final class FabIconFlow {
         ganimede.launchHome();
         starShown();
 
-        choose("Grigia");
+        choose("gray");
         assertEquals("the gray tile did not save fab_icon", "gray", ganimede.prefs().getString("fab_icon", null));
         ganimede.pressHome();
-        onView(withText(STAR)).check(doesNotExist());
-        onView(withContentDescription(BUTTON)).check(centre("gray button icon centre, expected gray", FabIconFlow::gray));
+        onView(withId(R.id.ganimede_button)).check(button(b -> assertNotEquals("the gray button still shows the star", STAR, b.getText().toString())));
+        onView(withId(R.id.ganimede_button)).check(centre("gray button icon centre, expected gray", FabIconFlow::gray));
 
-        choose("Predefinita");
+        choose("default");
         assertEquals("the default tile did not save fab_icon", "default", ganimede.prefs().getString("fab_icon", null));
         ganimede.pressHome();
         starShown();
@@ -118,12 +126,12 @@ public final class FabIconFlow {
         ganimede.launchHome();
         CountDownLatch custom = customSaved();
 
-        choose("Immagine personale…");
+        choose("custom");
         ganimede.awaitResumed(ganimede.settingsClass(), () -> Picker.pick(PICKED));
         awaitCustom(custom, 10);
 
         ganimede.pressHome();
-        onView(withContentDescription(BUTTON)).check(centre("custom button centre, expected #18C89A", FabIconFlow::picked));
+        onView(withId(R.id.ganimede_button)).check(centre("custom button centre, expected #18C89A", FabIconFlow::picked));
     }
 
     @Test
@@ -133,12 +141,12 @@ public final class FabIconFlow {
         ganimede.launchHome();
         CountDownLatch custom = customSaved();
 
-        choose("Immagine personale…");
+        choose("custom");
         // Android hands the picked file to Settings only once Settings is back in front: Home pressed before that starts no import
         ganimede.awaitResumed(ganimede.settingsClass(), () -> Picker.pick(LARGE));
         ganimede.pressHome(); // without waiting for the import: Home may come before or after its end, the checks hold either way
         awaitCustom(custom, 30);
-        onView(withText(STAR)).check(doesNotExist());
+        onView(withId(R.id.ganimede_button)).check(button(b -> assertNotEquals("the imported image did not replace the star", STAR, b.getText().toString())));
     }
 
     @Test
@@ -146,23 +154,40 @@ public final class FabIconFlow {
         ganimede.seed().putString("fab_icon", "gray").commit();
         ganimede.launchHome();
         ganimede.openSettings();
-        onView(withContentDescription(BUTTON)).check(centre("the preview's button centre, expected the gray image", FabIconFlow::gray));
-        onView(withText(STAR)).check(doesNotExist());
+        onView(withId(R.id.settings_preview_button)).check(centre("the preview's button centre, expected the gray image", FabIconFlow::gray));
+        onView(withId(R.id.settings_preview_button)).check(button(b -> assertNotEquals("the preview's gray button still shows the star", STAR, b.getText().toString())));
     }
 
     private void buttonPage() throws InterruptedException {
         ganimede.openSettings();
-        Tap.text(BUTTON);
-        onView(withText("Mostra il pulsante Ganimede")).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_button)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_button_toggle)).check(matches(isDisplayed()));
     }
 
     private void choose(String choice) throws InterruptedException {
         buttonPage();
-        Tap.described(GROUP + choice);
+        tap(tile(choice));
+    }
+
+    /** The tile of that fab_icon value: the choices fill two rows of two. */
+    private static Matcher<View> tile(String choice) {
+        int index = List.of(ButtonIcon.VALUES).indexOf(choice);
+        assertTrue("no " + choice + " among the button icons", index >= 0);
+        return tileAt(index < 2 ? R.id.settings_button_icons_1 : R.id.settings_button_icons_2, index % 2);
     }
 
     private static void starShown() {
-        onView(allOf(withContentDescription(BUTTON), withText(STAR))).check(matches(isDisplayed()));
+        onView(withId(R.id.ganimede_button)).check(matches(isDisplayed()))
+                .check(button(b -> assertEquals("the button shows no star", STAR, b.getText().toString())));
+    }
+
+    /** The button, named Pulsante Ganimede, as the check sees it. */
+    private static ViewAssertion button(Consumer<TextView> check) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the button's name", BUTTON, String.valueOf(view.getContentDescription()));
+            check.accept((TextView) view);
+        };
     }
 
     /** Counts down when fab_icon becomes custom: the app's own event, observed in its process. */
@@ -192,6 +217,7 @@ public final class FabIconFlow {
     private static ViewAssertion centre(String what, IntPredicate expected) {
         return (view, missing) -> {
             if (missing != null) throw missing;
+            assertEquals("the button's name", BUTTON, String.valueOf(view.getContentDescription()));
             Bitmap b = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
             view.draw(new Canvas(b));
             int p = b.getPixel(b.getWidth() / 2, b.getHeight() / 2);

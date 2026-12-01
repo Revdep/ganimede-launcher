@@ -59,6 +59,7 @@ final class SettingsWizard {
         boolean compact = page.preview; // the preview is above: keep the choices in view
         if (compact) bar.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(16));
         View icon = new View(kit.activity());
+        icon.setId(R.id.wizard_page_icon);
         icon.setBackground(new Glyph(page.glyph, kit.ui.accentText()));
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(kit.ui.dp(52), kit.ui.dp(52));

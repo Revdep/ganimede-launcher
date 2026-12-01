@@ -83,6 +83,7 @@ final class SettingsPages {
             if (k == Page.HOMESCREEN) row.setId(R.id.settings_customize);
             if (k == Page.CALENDAR) row.setId(R.id.settings_calendar);
             if (k == Page.BUTTON) row.setId(R.id.settings_button);
+            if (k == Page.SEARCH) row.setId(R.id.settings_search);
             if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
             if (k == Page.HIDDEN) row.setId(R.id.settings_hidden_apps);
         }
@@ -424,7 +425,7 @@ final class SettingsPages {
 
         c = kit.card("My shortcuts");
         kit.link(c, "star", kit.ui.tr("My shortcuts"), kit.ui.f("%d saved · web pages, numbers, places, app links", Sunflower.links(kit.activity()).length()),
-                () -> kit.open(Page.SHORTCUTS));
+                () -> kit.open(Page.SHORTCUTS)).setId(R.id.settings_shortcuts);
 
         c = kit.card("Web search engine");
         String[] engines = new String[Search.ENGINES.length];
@@ -445,6 +446,7 @@ final class SettingsPages {
             TextView uri = kit.summary(o.optString("uri"));
             if (uri != null) uri.setSingleLine(true);
             LinearLayout r = kit.row(c, "star", kit.ui.accentText(), kit.text(o.optString("name"), 17, kit.ui.pal().text), uri, () -> editShortcut(k, null, null));
+            r.setId(R.id.settings_shortcut_row);
             r.addView(kit.text("✎", 20, kit.ui.pal().subText));
         }
         if (links.length() == 0) kit.para(c, kit.ui.tr("No shortcuts yet."), 15, kit.ui.pal().subText);

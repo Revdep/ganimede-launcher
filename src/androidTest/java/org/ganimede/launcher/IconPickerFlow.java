@@ -1,20 +1,32 @@
 package org.ganimede.launcher;
 
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.Espresso.onData;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.longClick;
+import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.ganimede.launcher.IconRenderTest.BUILTIN;
-import static org.ganimede.launcher.IconRenderTest.CALENDAR;
+import static org.ganimede.launcher.IconsCardFlow.nth;
 import static org.ganimede.launcher.IconsCardFlow.tap;
 import static org.ganimede.launcher.IconsCardFlow.themes;
 import static org.ganimede.launcher.Pictures.diff;
-import static org.ganimede.launcher.Pictures.icon;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.view.View;
-import android.widget.EditText;
+import android.widget.Adapter;
+import android.widget.AdapterView;
+import android.widget.TextView;
 
+import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -23,13 +35,12 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import org.hamcrest.Matcher;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 /**
@@ -63,7 +74,7 @@ import java.util.regex.Pattern;
  * </pre>
  */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector (29), as Windows
+@SdkSuppress(minSdkVersion = 30)
 public final class IconPickerFlow {
     private static final String CAL = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
     private static final String PICKED = "icon:" + CAL, OKAY = BUILTIN + "|okay";
@@ -72,18 +83,17 @@ public final class IconPickerFlow {
     private static final long PICKER_MS = 10_000;
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Finger finger = new Finger();
     private final UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
 
     @Test
     public void pickerReachesIconsPast4000() throws Exception {
         assertTrue(ganimede.seed().putString("icon_pack", BUILTIN).putInt("icon_size", 80).putBoolean("hide_labels", true).commit());
         ganimede.launchHome();
-        Bitmap before = icon(CALENDAR, true);
+        Bitmap before = calendarIcon();
         pickOkay();
-        until("the pick is not saved as " + OKAY + ": " + pref(PICKED), () -> OKAY.equals(pref(PICKED)));
+        ganimede.awaitPref(PICKED, OKAY);
         ganimede.launchHome();
-        assertTrue("the pick leaves Calendar's icon unchanged", diff(before, icon(CALENDAR, true)) > 0);
+        assertTrue("the pick leaves Calendar's icon unchanged", diff(before, calendarIcon()) > 0);
     }
 
     /** Fable c3 P2-1: a pinned shortcut taken out of the favourites takes its picked icon with it, or the 4 MB set stays needed. */
@@ -93,10 +103,12 @@ public final class IconPickerFlow {
         assertTrue(ganimede.seed().putString("fav", shortcut).putString(key, OKAY).commit());
         assertEquals("the seeded pick is not stored", OKAY, pref(key));
         ganimede.launchHome();
-        longPress(Windows.centreOf("Zz Posta"), "Rimuovi dai preferiti");
-        tapText("Rimuovi dai preferiti");
-        until("the shortcut is still in the list", () -> Windows.text("Zz Posta") == null);
-        until("the picked icon is still stored after Rimuovi dai preferiti", () -> !ganimede.prefs().contains(key));
+        onView(firstFavourite()).perform(longClick());
+        onView(withId(R.id.menu_favourite)).perform(click());
+        ViewConditionIdlingResource.await("the shortcut is still in the list", WidgetPanelKit.awaitHomeFocus(),
+                home -> WidgetPanelKit.descendantsWithId(home, R.id.favourite_row).isEmpty());
+        onView(withId(R.id.favourite_row)).check(doesNotExist());
+        ganimede.awaitPref(key, "the picked icon is still stored after Rimuovi dai preferiti", v -> v == null);
     }
 
     @Test
@@ -104,46 +116,47 @@ public final class IconPickerFlow {
         assertTrue(ganimede.seed().commit());
         ganimede.launchHome();
         pickOkay();
-        until("Calendar's icon could not be customised", this::okayKept);
+        ganimede.awaitPref(PICKED, "Calendar's icon could not be customised", OKAY::equals);
         themes(ganimede);
-        tap(withText("Arcticons (integrato)"));
+        tap(withId(R.id.settings_pack_builtin));
         asked();
-        for (String b : new String[]{"Sì", "No", "Fai un backup"}) assertTrue("no " + b, Windows.onMain(() -> Windows.text(b) != null));
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).check(text("Sì"));
+        onView(withId(android.R.id.button2)).inRoot(isDialog()).check(text("No"));
+        onView(withId(android.R.id.button3)).inRoot(isDialog()).check(text("Fai un backup"));
         assertTrue("the pack changed before an answer: icon_pack=" + pref("icon_pack"), noPack() && okayKept());
 
         try {
             shell("settings put system accelerometer_rotation 0");
-            shell("settings put system user_rotation 1");
-            until("turned: the question is gone", () -> askedIn(Configuration.ORIENTATION_LANDSCAPE));
-            shell("settings put system user_rotation 0");
-            until("upright again: the question is gone", () -> askedIn(Configuration.ORIENTATION_PORTRAIT));
+            turnedTo(1, android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+            turnedTo(0, android.content.res.Configuration.ORIENTATION_PORTRAIT);
         } finally {
             shell("settings put system user_rotation 0");
             shell("settings put system accelerometer_rotation 1");
         }
 
-        asked();
-        finger.back();
-        until("back: the question stays", () -> Windows.text(ASK) == null);
+        View ask = WidgetPanelKit.captureInDialog(android.R.id.message);
+        pressBack();
+        ViewConditionIdlingResource.await("back: the question stays", ask, v -> !v.isAttachedToWindow());
         assertTrue("back: icon_pack=" + pref("icon_pack") + ", or the customised icon went", noPack() && okayKept());
 
-        tap(withText("Arcticons (integrato)"));
+        tap(withId(R.id.settings_pack_builtin));
         asked();
-        tapText("No");
-        until("No: icon_pack=" + pref("icon_pack") + ", or the customised icon went", () -> BUILTIN.equals(pref("icon_pack")) && okayKept());
+        onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+        ganimede.awaitPref("icon_pack", "No: the built-in pack, the customised icon kept", v -> BUILTIN.equals(v) && okayKept());
 
-        tap(withText("Nessuno (icone delle app)"));
+        tap(withId(R.id.settings_pack_none));
         asked();
         shell("rm -f " + BACKUP);
         try {
-            tapText("Fai un backup");
+            ask = WidgetPanelKit.captureInDialog(android.R.id.message);
+            onView(withId(android.R.id.button3)).inRoot(isDialog()).perform(click());
             save("Fai un backup: no Save picker");
             // Back once the picker has the focus: one sent before it went to the question and closed it (CI)
-            until("the Save picker never took the focus", () -> Windows.text(ASK) == null || !Windows.text(ASK).hasWindowFocus());
+            ViewConditionIdlingResource.await("the Save picker never took the focus", ask, v -> !v.hasWindowFocus());
             device.pressBack();
             asked();
             assertTrue("picker cancelled: icon_pack=" + pref("icon_pack") + ", or the customised icon went", BUILTIN.equals(pref("icon_pack")) && okayKept());
-            tapText("Fai un backup");
+            onView(withId(android.R.id.button3)).inRoot(isDialog()).perform(click());
             save("Fai un backup again: no Save picker").click();
             asked(); // asked again once the file is written (SettingsPages.fileResult)
             String saved = shell("cat " + BACKUP);
@@ -152,69 +165,68 @@ public final class IconPickerFlow {
         } finally {
             shell("rm -f " + BACKUP);
         }
-        tapText("Sì");
-        until("Sì: icon_pack=" + pref("icon_pack") + ", or the customised icon stays", () -> "".equals(pref("icon_pack")) && !ganimede.prefs().contains(PICKED));
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+        ganimede.awaitPref("icon_pack", "Sì: no pack, the customised icon replaced", v -> "".equals(v) && !ganimede.prefs().contains(PICKED));
     }
 
     /**
      * lib.sh pick_okay: long-press Calendar on the home, Icona dell'app…, the built-in set, search "okay" (far past its 4000th
      * name), tap it. The field starts with the app's name; the search runs off the main thread, so the cell is waited for.
      */
-    private void pickOkay() throws InterruptedException {
-        Windows.until(() -> "the home never got the window focus", Windows::activityFocused);
-        // focus can come before the app list is loaded: wait for the Calendar cell itself
-        Windows.until(() -> "the home shows no Calendar", () -> Pictures.described(CALENDAR) != null);
-        float[] calendar = Windows.onMain(() -> Windows.centre(Pictures.described(CALENDAR)));
-        longPress(calendar, "Icona dell'app…");
-        tapText("Icona dell'app…");
-        tapText("Arcticons (integrato)");
-        until("the picker's search does not start with calendar", () -> "calendar".equals(String.valueOf(field() == null ? null : field().getText())));
-        Windows.onMain(() -> { field().setText("okay"); return null; });
-        until("searching okay finds no okay icon", () -> {
-            View okay = Pictures.described("okay");
-            return okay != null && okay.hasWindowFocus();
+    private void pickOkay() {
+        WidgetPanelKit.awaitHomeFocus();
+        onView(firstFavourite()).perform(longClick());
+        onView(withId(R.id.menu_app_icon)).perform(click());
+        onView(withId(R.id.menu_icon_builtin)).perform(click());
+        onView(withId(R.id.icon_picker_search)).check(text("calendar"));
+        onView(withId(R.id.icon_picker_search)).perform(replaceText("okay"));
+        ViewConditionIdlingResource.await("searching okay finds no okay icon", WidgetPanelKit.captureInDialog(R.id.icon_picker_grid), grid -> {
+            Adapter items = ((AdapterView<?>) grid).getAdapter();
+            if (!grid.hasWindowFocus() || items == null) return false;
+            for (int i = 0; i < items.getCount(); i++) if (OKAY.equals(items.getItem(i))) return true;
+            return false;
         });
-        float[] okay = Windows.onMain(() -> Windows.centre(Pictures.described("okay")));
-        finger.tap(okay[0], okay[1]);
+        onData(equalTo((Object) OKAY)).inAdapterView(withId(R.id.icon_picker_grid)).perform(click());
     }
 
-    /** Main thread: the picker's search field, or null. */
-    private static EditText field() {
-        View top = Windows.text("Arcticons (integrato)") == null ? null : Windows.text("Arcticons (integrato)").getRootView();
-        if (top == null) return null;
-        List<View> f = Windows.all(top, v -> v instanceof EditText);
-        return f.isEmpty() ? null : (EditText) f.get(0);
+    /** Calendar's favourite row, the first of the seeded favourites. */
+    private static Matcher<View> firstFavourite() {
+        return nth(R.id.favourite_row, R.id.home_screen, 0);
     }
 
-    /** Held until the menu shows that row, then lifted in place. */
-    private void longPress(float[] at, String row) throws InterruptedException {
-        Windows.until(() -> "the home never got the window focus", Windows::activityFocused); // a press before it is lost
-        finger.down(at[0], at[1]);
-        try {
-            until("the long-press opened no menu with " + row, () -> Windows.text(row) != null);
-        } catch (AssertionError e) { // what was on screen instead (CI only, 2 in 2 on t3)
-            throw new AssertionError(e.getMessage() + " at " + at[0] + "," + at[1] + "; the screen:\n" + Picker.screen(), e);
-        }
-        finger.still();
-        assertTrue("the lift after the long-press was not delivered", finger.up());
-    }
-
-    /** Taps a text in its window once that window has the focus (a tap before it is lost). */
-    private void tapText(String text) throws InterruptedException {
-        until("“" + text + "” is not shown in a focused window", () -> Windows.text(text) != null && Windows.text(text).hasWindowFocus());
-        float[] c = Windows.onMain(() -> Windows.centre(Windows.text(text)));
-        finger.tap(c[0], c[1]);
+    /** The first favourite as it draws itself once its final icon is shown. */
+    private static Bitmap calendarIcon() {
+        ViewConditionIdlingResource.await("Calendar is not shown with its final icon", WidgetPanelKit.capture(firstFavourite()),
+                v -> Pictures.settled(v, true));
+        Bitmap[] drawn = new Bitmap[1];
+        onView(firstFavourite()).check((row, missing) -> {
+            if (missing != null) throw missing;
+            drawn[0] = Pictures.draw(row);
+        });
+        return drawn[0];
     }
 
     /** The pack question, shown in a focused window. */
-    private void asked() throws InterruptedException {
-        until("no pack question", () -> Windows.text(ASK) != null && Windows.text(ASK).hasWindowFocus());
+    private static void asked() {
+        onView(withId(android.R.id.message)).inRoot(isDialog()).check(text(ASK)).check(matches(isDisplayed()));
     }
 
-    /** Main thread: the question is shown by a screen laid out in that orientation (the rebuilt one, not the old). */
-    private static boolean askedIn(int orientation) {
-        View ask = Windows.text(ASK);
-        return ask != null && ask.isAttachedToWindow() && ask.getResources().getConfiguration().orientation == orientation;
+    /** Turns the screen; the question is shown again by the screen built for that orientation (not the old one). */
+    private void turnedTo(int rotation, int orientation) throws IOException {
+        View old = WidgetPanelKit.captureInDialog(android.R.id.message);
+        shell("settings put system user_rotation " + rotation);
+        ViewConditionIdlingResource.await("the screen is built again", old, v -> !v.isAttachedToWindow());
+        onView(withId(android.R.id.message)).inRoot(isDialog()).check(text(ASK)).check((ask, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the question is not shown by a screen of that orientation", orientation, ask.getResources().getConfiguration().orientation);
+        });
+    }
+
+    private static ViewAssertion text(String expected) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals(expected, view instanceof TextView t ? t.getText().toString() : null);
+        };
     }
 
     /** The backup's Save picker (DocumentsUI), its SAVE button once shown and idle. */
@@ -240,9 +252,5 @@ public final class IconPickerFlow {
 
     private String shell(String command) throws IOException {
         return device.executeShellCommand(command);
-    }
-
-    private static void until(String failure, BooleanSupplier holds) throws InterruptedException {
-        Windows.until(() -> failure, holds);
     }
 }

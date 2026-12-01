@@ -128,4 +128,32 @@
     <item type="id" name="folder_calendar_icon" />
     <item type="id" name="folder_clock_icon" />
     <item type="id" name="folder_contacts_icon" />
+    <item type="id" name="settings_themes" />
+    <item type="id" name="settings_folders_title" />
+    <item type="id" name="settings_icon_glyph" />
+    <item type="id" name="settings_icon_container" />
+    <item type="id" name="settings_icon_fill" />
+    <item type="id" name="settings_icon_color" />
+    <item type="id" name="settings_icon_category" />
+    <item type="id" name="settings_pack_none" />
+    <item type="id" name="settings_pack_builtin" />
+    <item type="id" name="settings_button_toggle" />
+    <item type="id" name="settings_button_icon_title" />
+    <item type="id" name="settings_button_icons_1" />
+    <item type="id" name="settings_button_icons_2" />
+    <item type="id" name="settings_preview_button" />
+    <item type="id" name="settings_search" />
+    <item type="id" name="settings_shortcuts" />
+    <item type="id" name="settings_shortcut_row" />
+    <item type="id" name="wizard_page_icon" />
+    <item type="id" name="menu_app_icon" />
+    <item type="id" name="menu_icon_builtin" />
+    <item type="id" name="icon_picker_search" />
+    <item type="id" name="icon_picker_grid" />
+    <item type="id" name="menu_choose_apps" />
+    <item type="id" name="menu_rename" />
+    <item type="id" name="ask_input" />
+    <item type="id" name="ask_list" />
+    <item type="id" name="forecast_day" />
+    <item type="id" name="home_weather" />
 </resources>

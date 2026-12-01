@@ -5,8 +5,9 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static org.ganimede.launcher.IconRenderTest.ACCENT;
 import static org.ganimede.launcher.IconRenderTest.BUILTIN;
 import static org.ganimede.launcher.IconRenderTest.assertCentred;
@@ -16,6 +17,7 @@ import static org.ganimede.launcher.Pictures.WHITE;
 import static org.ganimede.launcher.Pictures.box;
 import static org.ganimede.launcher.Pictures.centred;
 import static org.ganimede.launcher.Pictures.diff;
+import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -23,19 +25,23 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
+import org.ganimede.launcher.core.IconLook;
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 /**
@@ -45,32 +51,31 @@ import java.util.regex.Pattern;
  * the assertion that replaced it:
  * <pre>
  * Built-in Arcticons pack: offered in the Icon pack card                       builtinPackOffered
- *   choosing it stores icon_pack=builtin:arcticons                               until icon_pack is builtin:arcticons
+ *   choosing it stores icon_pack=builtin:arcticons                               icon_pack is builtin:arcticons
  *   choosing the built-in set keeps the icon style Original                      icon_glyph unset or original
- *   with the built-in set the Icons card still offers Original                   tile "Stile delle icone: Originale" shown
- *   (a ko) the built-in set: no Category icons row                               "Icone per categoria" clicked (Espresso fails without it)
- *   a tap on Category icons saves icon_category = false                          until icon_category is false
- *   back to no pack: the icon style is still Original                            until icon_pack is "", icon_glyph unset or original
+ *   with the built-in set the Icons card still offers Original                   the Original tile is shown
+ *   (a ko) the built-in set: no Category icons row                               the Category icons row is clicked (Espresso fails without it)
+ *   a tap on Category icons saves icon_category = false                          icon_category is false
+ *   back to no pack: the icon style is still Original                            icon_pack is "", icon_glyph unset or original
  * Icons card: tiles differ and a tap saves                                      tilesDifferAndATapSaves
  *   sees the $tile tile (6)                                                      the tile's icon drawn, once final
  *   Icon style: no Cutout tile                                                   no Cutout/Ritaglio text on the whole page
  *   Original, Line, Bold, Sharp, Duotone, Hollow tiles all differ                6 different pictures
  *   built-in glyph centred on its plate                                          assertCentred on the Line tile
  *   glyph's longer side 26/48 of the plate                                       within 3 px of plate width * 26 / 48
- *   Original: no Fill, no Colour row on screen                                   no "Riempimento", no "Colore" on the page
- *   the Bold tile saves icon_glyph = bold                                        until icon_glyph is bold
- *   (a ko) No plate saved nothing                                                until icon_container is none
- *   the Text colour tile saves icon_color = text                                 until icon_color is text
- *   (a ko) Dots saved nothing                                                    until icon_glyph is dot
+ *   Original: no Fill, no Colour row on screen                                   no Fill and no Colour tile row on the page
+ *   the Bold tile saves icon_glyph = bold                                        icon_glyph is bold
+ *   (a ko) No plate saved nothing                                                icon_container is none
+ *   the Text colour tile saves icon_color = text                                 icon_color is text
+ *   (a ko) Dots saved nothing                                                    icon_glyph is dot
  *   no Cutout, Tinted or Monochrome anywhere on the page                         no such text on the whole page
  * </pre>
  * The page's views are all built (only scrolled), so "anywhere on the page" reads every view instead of scrolling the
  * screen; a tile's icon is its own view drawn on a Bitmap (Pictures) instead of a crop of the screenshot.
  */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector (29), as Windows
+@SdkSuppress(minSdkVersion = 30)
 public final class IconsCardFlow {
-    static final String S = "Stile delle icone: ", P = "Piastra: ", C = "Colore: ";
     private static final Pattern CUTOUT = Pattern.compile("(?i)Cutout|Ritaglio");
     private static final Pattern OLD = Pattern.compile("(?i)Cutout|Ritaglio|Colorata|Monocromatica|Tinted|Monochrome");
 
@@ -81,15 +86,14 @@ public final class IconsCardFlow {
         assertTrue(ganimede.seed().commit());
         ganimede.launchHome();
         themes(ganimede);
-        tap(withText("Arcticons (integrato)"));
-        until("choosing it did not store icon_pack=" + BUILTIN, () -> BUILTIN.equals(pref("icon_pack")));
+        tap(withId(R.id.settings_pack_builtin));
+        ganimede.awaitPref("icon_pack", BUILTIN);
         assertTrue("choosing the built-in set changed icon_glyph to " + pref("icon_glyph"), originalKept());
-        onView(withContentDescription(S + "Originale")).perform(centred()).check(matches(isDisplayed()));
-        tap(withText("Icone per categoria"));
-        until("Category icons saved nothing", () -> !ganimede.prefs().getBoolean("icon_category", true));
-        tap(withText("Nessuno (icone delle app)"));
-        until("back to no pack: icon_pack is " + pref("icon_pack") + ", icon_glyph " + pref("icon_glyph"),
-                () -> "".equals(pref("icon_pack")) && originalKept());
+        onView(glyphTile("original")).perform(centred()).check(matches(isDisplayed()));
+        tap(withId(R.id.settings_icon_category));
+        ganimede.awaitPref("icon_category", false);
+        tap(withId(R.id.settings_pack_none));
+        ganimede.awaitPref("icon_pack", "no pack and icon_glyph unset or original", v -> "".equals(v) && originalKept());
     }
 
     @Test
@@ -98,7 +102,7 @@ public final class IconsCardFlow {
         ganimede.launchHome();
         themes(ganimede);
         List<Bitmap> tiles = new ArrayList<>();
-        for (String tile : new String[]{"Originale", "Linea", "Marcato", "Spigoloso", "Bicolore", "Contorno"}) tiles.add(tileIcon(S + tile));
+        for (int i = 0; i < 6; i++) tiles.add(tileIcon(IconLook.GLYPHS[i]));
         assertFalse("a Cutout tile is still offered", pageHas(CUTOUT));
         int different = 0;
         for (int i = 0; i < tiles.size(); i++) {
@@ -113,42 +117,88 @@ public final class IconsCardFlow {
         int longer = Math.max(glyph.width(), glyph.height()), expected = plate.width() * 26 / 48;
         assertTrue("glyph " + glyph.width() + " x " + glyph.height() + " on a " + plate.width() + " plate, expected a longer side of " + expected,
                 Math.abs(longer - expected) <= 3);
-        onView(withText("Riempimento")).check(doesNotExist()); // the rule: IconLookTest; this is the rendering
-        onView(withText("Colore")).check(doesNotExist());
+        onView(withId(R.id.settings_icon_fill)).check(doesNotExist()); // the rule: IconLookTest; this is the rendering
+        onView(withId(R.id.settings_icon_color)).check(doesNotExist());
 
-        tap(withContentDescription(S + "Marcato"));
-        until("Bold saved nothing", () -> "bold".equals(pref("icon_glyph")));
-        tap(withContentDescription(P + "Nessuna piastra"));
-        until("No plate saved nothing", () -> "none".equals(pref("icon_container")));
-        tap(withContentDescription(C + "Colore del testo"));
-        until("Text colour saved nothing", () -> "text".equals(pref("icon_color")));
-        tap(withContentDescription(S + "Puntini (minimal)"));
-        until("Dots saved nothing", () -> "dot".equals(pref("icon_glyph")));
+        tap(glyphTile("bold"));
+        ganimede.awaitPref("icon_glyph", "bold");
+        tap(tile(R.id.settings_icon_container, IconLook.CONTAINERS, "none"));
+        ganimede.awaitPref("icon_container", "none");
+        tap(tile(R.id.settings_icon_color, IconLook.COLORS, "text"));
+        ganimede.awaitPref("icon_color", "text");
+        tap(glyphTile("dot"));
+        ganimede.awaitPref("icon_glyph", "dot");
         assertFalse("an old icon style is still offered", pageHas(OLD));
     }
 
     /** Settings > Personalizza > the Temi pill (the icon card), as the shell's pg_settings, stap and pill did. */
     static void themes(GanimedeRule ganimede) throws InterruptedException {
         ganimede.openSettings();
-        tap(withText("Personalizza"));
-        tap(withText("Temi"));
-        onView(withText("Nessuno (icone delle app)")).perform(centred()).check(matches(isDisplayed()));
+        tap(withId(R.id.settings_customize));
+        tap(withId(R.id.settings_themes));
+        onView(withId(R.id.settings_pack_none)).perform(centred()).check(matches(isDisplayed()));
     }
 
-    static void tap(org.hamcrest.Matcher<View> view) {
+    static void tap(Matcher<View> view) {
         onView(view).perform(centred(), click());
     }
 
+    /** The tile of that value in the row of tiles with that id. */
+    private static Matcher<View> tile(int row, String[] values, String value) {
+        int index = List.of(values).indexOf(value);
+        assertTrue("no " + value + " among the tiles", index >= 0);
+        return tileAt(row, index);
+    }
+
+    /** The tile at that position in the row of tiles with that id. */
+    static Matcher<View> tileAt(int row, int index) {
+        return allOf(withId(R.id.settings_tile), withParent(withId(row)), new TypeSafeMatcher<View>() {
+            @Override protected boolean matchesSafely(View view) {
+                return ((ViewGroup) view.getParent()).indexOfChild(view) == index;
+            }
+            @Override public void describeTo(Description description) { description.appendText("child " + index); }
+        });
+    }
+
+    /** Logical occurrence among the views with that id inside the view with the scope id. */
+    static Matcher<View> nth(int id, int scope, int index) {
+        return allOf(withId(id), new TypeSafeMatcher<View>() {
+            @Override protected boolean matchesSafely(View view) {
+                View root = view;
+                while (root.getId() != scope && root.getParent() instanceof View parent) root = parent;
+                if (root.getId() != scope) return false;
+                List<View> peers = WidgetPanelKit.descendantsWithId(root, id);
+                return peers.size() > index && peers.get(index) == view;
+            }
+            @Override public void describeTo(Description description) { description.appendText("view " + id + " number " + index + " in " + scope); }
+        });
+    }
+
+    private static Matcher<View> glyphTile(String value) {
+        return tile(R.id.settings_icon_glyph, IconLook.GLYPHS, value);
+    }
+
     /** The tile's icon (its 44 dp picture, the shell's crop), drawn once final. */
-    private static Bitmap tileIcon(String desc) throws InterruptedException {
-        Windows.until(() -> "no " + desc + " tile with its final icon", () -> Pictures.settled(Pictures.described(desc), true));
-        return Windows.onMain(() -> Pictures.draw(Windows.all(Pictures.described(desc), v -> v instanceof ImageView).get(0)));
+    private static Bitmap tileIcon(String value) {
+        Matcher<View> tile = glyphTile(value);
+        ViewConditionIdlingResource.await("no " + value + " tile with its final icon", WidgetPanelKit.capture(tile),
+                v -> Pictures.settled(v, true));
+        Bitmap[] drawn = new Bitmap[1];
+        onView(tile).check((view, missing) -> {
+            if (missing != null) throw missing;
+            drawn[0] = Pictures.draw(WidgetPanelKit.descendants(view, ImageView.class).get(0));
+        });
+        return drawn[0];
     }
 
     /** Some text on the Settings page, shown or only scrolled away, matches. */
     private static boolean pageHas(Pattern p) {
-        return Windows.onMain(() -> !Windows.all(Windows.activityWindow(),
-                v -> v instanceof TextView && p.matcher(((TextView) v).getText()).find()).isEmpty());
+        boolean[] found = new boolean[1];
+        onView(isRoot()).check((root, missing) -> {
+            if (missing != null) throw missing;
+            found[0] = WidgetPanelKit.descendants(root, TextView.class).stream().anyMatch(t -> p.matcher(t.getText()).find());
+        });
+        return found[0];
     }
 
     private String pref(String key) {
@@ -159,9 +209,5 @@ public final class IconsCardFlow {
     private boolean originalKept() {
         String g = pref("icon_glyph");
         return g == null || g.isEmpty() || g.equals("original");
-    }
-
-    private static void until(String failure, BooleanSupplier holds) throws InterruptedException {
-        Windows.until(() -> failure, holds);
     }
 }

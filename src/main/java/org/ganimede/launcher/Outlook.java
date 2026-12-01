@@ -154,6 +154,7 @@ final class Outlook {
             JSONObject d = days.optJSONObject(i);
             if (d == null) { c.add(Calendar.DAY_OF_MONTH, 1); continue; } // a day Breezy sent broken
             TextView t = popupText();
+            t.setId(R.id.forecast_day);
             t.setTextSize(16);
             t.setPaddingRelative(0, ui.dp(5), 0, ui.dp(5));
             t.setText((i == today ? ui.tr("Today") : dayName.format(c.getTime())) + "     " + Wx.sym(d.optInt("k", 3)) + "     "

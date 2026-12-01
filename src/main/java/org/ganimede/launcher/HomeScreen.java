@@ -113,6 +113,7 @@ final class HomeScreen {
         line.setGravity(Gravity.CENTER_VERTICAL);
         date = ui.text(18, true);
         weather = ui.text(18, true);
+        weather.setId(R.id.home_weather);
         weather.setPaddingRelative(ui.dp(14), ui.dp(4), ui.dp(8), ui.dp(4));
         line.addView(date);
         line.addView(weather);

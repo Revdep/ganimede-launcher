@@ -132,6 +132,7 @@ final class SettingsBricks {
             TextView chip = kit.text(name, 15, on ? kit.ui.pal().text : kit.ui.pal().subText);
             switch (id) {
                 case "folders" -> chip.setId(R.id.settings_folders);
+                case "look" -> chip.setId(R.id.settings_themes);
                 case "clock" -> chip.setId(R.id.settings_brick_clock);
                 case "line" -> chip.setId(R.id.settings_brick_line);
                 case "apps" -> chip.setId(R.id.settings_brick_apps);

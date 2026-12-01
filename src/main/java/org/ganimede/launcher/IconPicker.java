@@ -65,7 +65,8 @@ final class IconPicker {
         rows.add(item(picked ? "reset" : "check", ui.tr("Original icon"), () -> apply(entry, null)));
         rows.add(item("search", ui.tr("All icon packs"), () -> grid(entry, new ArrayList<>(packs.keySet()), ui.tr("All icon packs"))));
         for (Map.Entry<String, String> e : packs.entrySet())
-            rows.add(item("image", e.getValue(), () -> grid(entry, List.of(e.getKey()), e.getValue())));
+            rows.add(item(e.getKey().equals(IconSet.PACK) ? R.id.menu_icon_builtin : View.NO_ID, "image", e.getValue(),
+                    () -> grid(entry, List.of(e.getKey()), e.getValue())));
         sheets.show(ui.f("Icon for %s", entryName.apply(entry)), rows);
     }
 
@@ -80,12 +81,14 @@ final class IconPicker {
         LinearLayout box = new LinearLayout(ui.a);
         box.setOrientation(LinearLayout.VERTICAL);
         EditText find = new EditText(ui.dialogContext());
+        find.setId(R.id.icon_picker_search);
         find.setHint(ui.tr("Search icons"));
         find.setSingleLine(true);
         // An app's own icons first; a folder's name rarely matches a drawable, so it starts with every icon.
         if (!entry.startsWith("f:")) find.setText(entryName.apply(entry).split(" ")[0].toLowerCase(Locale.ROOT));
         box.addView(find, new LinearLayout.LayoutParams(-1, -2));
         GridView grid = new GridView(ui.a);
+        grid.setId(R.id.icon_picker_grid);
         grid.setNumColumns(5);
         grid.setVerticalSpacing(ui.dp(12));
         grid.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
