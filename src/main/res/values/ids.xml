@@ -117,4 +117,15 @@
     <item type="id" name="settings_unhide" />
     <item type="id" name="home_notice_title" />
     <item type="id" name="notification_card_body" />
+    <item type="id" name="notification_dismiss" />
+    <item type="id" name="notification_detail" />
+    <item type="id" name="notification_open_link" />
+    <item type="id" name="notification_open" />
+    <item type="id" name="voice_player" />
+    <item type="id" name="voice_player_button" />
+    <item type="id" name="voice_player_time" />
+    <item type="id" name="folder_first_entry_icon" />
+    <item type="id" name="folder_calendar_icon" />
+    <item type="id" name="folder_clock_icon" />
+    <item type="id" name="folder_contacts_icon" />
 </resources>

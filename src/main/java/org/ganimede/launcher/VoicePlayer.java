@@ -399,6 +399,9 @@ final class VoicePlayer {
         Row(Uri uri, File kept) {
             super(ui.a);
             this.uri = uri;
+            setId(R.id.voice_player);
+            button.setId(R.id.voice_player_button);
+            time.setId(R.id.voice_player_time);
             setGravity(Gravity.CENTER_VERTICAL);
             setPaddingRelative(ui.dp(2), 0, ui.dp(12), 0);
             GradientDrawable pill = new GradientDrawable();

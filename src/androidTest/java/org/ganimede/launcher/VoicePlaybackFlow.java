@@ -1,218 +1,462 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onIdle;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.longClick;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.os.FileObserver;
+import android.service.notification.StatusBarNotification;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
+import androidx.test.espresso.IdlingPolicies;
+import androidx.test.espresso.IdlingPolicy;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.action.MotionEvents;
+import androidx.test.espresso.action.Press;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.hamcrest.Matcher;
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.Arrays;
+import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.concurrent.TimeUnit;
 
-/**
- * F26, voice notes played in the notification pop-up and under a favourite (was e2e/sections/13-popup.sh, its playback
- * steps). The notes come from the fixture app (e2e/fixture Post: a MessagingStyle chat by “Anna” with silent WAVs of 30 s and
- * 40 s from its own provider); which note plays is read from its row, as TalkBack hears it: the button turns to “Pausa” and the
- * row shows “0:03 / 0:30”. The shell read the app's “voice plays” log and the audio service's list instead (the screen never
- * rested for UI Automator while a note played). The forms of a chat are core's VoiceTest.ListsEveryVoiceNoteInOrder.
- * Each check of the shell steps, and the assertion that replaced it:
- * <pre>
- * Two voice notes in one chat notification: a player each, one plays at a time; none when secret   twoNotesOnePlaysAtATimeNoneWhenSecret
- *   pop-up: two players                                                  players() is Messaggio vocale ×2
- *   the voice play button is a 48 dp target; the card's dismiss ✕ is too   both ≥ 48 dp - 1 each way
- *   the second note (40 s) plays, alone                                  playing() is 0:40
- *   the first (30 s) plays instead of the second                         playing() is 0:30
- *   paused: no row plays                                                 playing() is null
- *   long-press view: two players                                         the message on its own has two players
- *   secret: no player                                                    a secret post: no player in the pop-up
- * Voice notes after text and links: shape a…f, a player each, each plays   shapeA … shapeF
- *   (message k: kept notes n, before the next message arrives)           awaitKept(n) after each message
- *   shape, pop-up: n players; Open link (not b)                          players() count; “Apri link” shown
- *   shape, pop-up: note 1 plays, note 2 plays (each paused after)        playAndPause(0:30), playAndPause(0:40)
- *   shape, long-press: n players; Open link                              the message on its own: count, “Apri link”
- * A note playing while its copy is kept and the chat is re-posted: its row stays on Pause   aPlayingNoteSurvivesAQuietRePost
- *   (note A plays, copied from the chat app; the chat's notes are kept)  playing() 0:30; 2 kept (15 s)
- *   A is still playing after the re-post                                 after a quiet re-post, playing() is 0:30
- * A notification that sounds pauses the playing note: focus lost        aSoundingNotificationPausesTheNote
- *   a sounding notification paused the note                              the notification sound's focus (transient, duckable): until playing() is null; log
- *                                                                        “voice stops: focus lost -3”
- * Favourite bubble (List, preview on): a player per voice note under the fixture's name, each plays, no overlap   favouriteBubble
- *   bubble: two players                                                  until two players on the home
- *   the players sit inside the fixture's row, Calendar's row starts below it   fixture top < player 1 top, player 2 bottom ≤ fixture
- *                                                                        bottom ≤ Calendar top < Calendar bottom
- *   bubble: the second plays; the first plays instead; paused            playing() 0:40, 0:30, null
- *   the player's taps stay in the player                                 no pop-up over the home
- * </pre>
- */
+/** Voice-note players in notification views: layout, exclusivity, pause and retained copies. */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector
 public final class VoicePlaybackFlow {
-    private static final List<String> TWO = Arrays.asList("Messaggio vocale", "Messaggio vocale");
-
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Finger finger = new Finger();
-    private final NoticePopup popup = new NoticePopup(finger);
+    private ActivityScenario<Activity> scenario;
+    private View homeView;
 
-    @Test
-    public void twoNotesOnePlaysAtATimeNoneWhenSecret() throws Exception {
-        popup.start(ganimede, ganimede.seed());
-        Notifications.voice("");
-        popup.expect("FIXTURE");
-        View w = popup.window();
-        Windows.until(() -> "pop-up players: " + NoticePopup.players(w), () -> NoticePopup.players(w).equals(TWO));
-        assertTrue("the voice play button is under 48 dp", Windows.onMain(() -> target48(NoticePopup.buttons(w).get(0))));
-        assertTrue("the dismiss ✕ is under 48 dp", Windows.onMain(() -> target48(Windows.all(w,
-                v -> "Ignora".contentEquals(String.valueOf(v.getContentDescription()))).get(0)))); // issue 064
-        popup.tapPlayer(() -> w, 1);
-        Windows.until(() -> "the second note does not play: " + NoticePopup.playing(w), () -> "0:40".equals(NoticePopup.playing(w)));
-        popup.tapPlayer(() -> w, 0);
-        Windows.until(() -> "the first does not play instead: " + NoticePopup.playing(w), () -> "0:30".equals(NoticePopup.playing(w)));
-        popup.tapPlayer(() -> w, 0);
-        Windows.until(() -> "a note still plays after the pause: " + NoticePopup.playing(w), () -> NoticePopup.playing(w) == null);
-        View one = popup.longPress("Anna");
-        Windows.until(() -> "long-press view players: " + NoticePopup.players(one), () -> NoticePopup.players(one).size() == 2);
-        popup.closeBoth(one);
-
-        popup.wipe();
-        Notifications.voice("--ez secret true");
-        popup.expect("FIXTURE");
-        assertEquals("a secret notification shows players", List.of(), Windows.onMain(() -> NoticePopup.players(popup.window())));
-        popup.close();
+    @After public void clean() {
+        if (scenario != null) scenario.close();
+        Notifications.fixture("--ez cancel true");
+        Notifications.noClock();
     }
 
-    // Telegram re-posts one chat notification with a message more at each arrival: the fixture does the same, shape by shape
-    // (Post.java: a text with a link before the notes, no link, a bare link right before note A, a link then one note, the
-    // app revoking its earlier notes' grants before each re-post, a link carrying a preview image). Issue 083.
-    @Test public void shapeA() throws Exception { shape("a", "ttnn"); }
-    @Test public void shapeB() throws Exception { shape("b", "tnn"); }
-    @Test public void shapeC() throws Exception { shape("c", "ttnn"); }
-    @Test public void shapeD() throws Exception { shape("d", "tn"); }
-    @Test public void shapeE() throws Exception { shape("e", "ttnn"); }
-    @Test public void shapeF() throws Exception { shape("f", "ttnn"); }
+    @Test
+    public void twoNotesOnePlaysAtATimeNoneWhenSecret() {
+        start(ganimede.seed());
+        Notifications.voice("");
+        View panel = openExpected("FIXTURE");
+        awaitPlayers(panel, 2);
+        assertEquals(List.of("Messaggio vocale", "Messaggio vocale"), playerTexts(panel));
+        assertTrue("the voice play button is under 48 dp", target48(views(panel, R.id.voice_player_button).get(0)));
+        assertTrue("the dismiss ✕ is under 48 dp", target48(views(panel, R.id.notification_dismiss).get(0)));
+        clickPlayer(panel, 1);
+        awaitPlaying(panel, "0:40", "the second note does not play");
+        clickPlayer(panel, 0);
+        awaitPlaying(panel, "0:30", "the first does not play instead");
+        clickPlayer(panel, 0);
+        awaitPlaying(panel, null, "a note still plays after the pause");
 
-    /** chat: the shape's messages, t a text, n a note; each note kept before the next message arrives, as on a phone. */
-    private void shape(String shape, String chat) throws Exception {
-        popup.start(ganimede, ganimede.seed());
+        View detail = openDetail(panel);
+        awaitPlayers(detail, 2);
+        closeBoth(detail, panel);
+
+        wipe();
+        Notifications.voice("--ez secret true");
+        panel = openExpected("FIXTURE");
+        assertEquals("a secret notification shows players", 0, views(panel, R.id.voice_player).size());
+        close(panel);
+    }
+
+    @Test public void shapeA() { shape("a", "ttnn"); }
+    @Test public void shapeB() { shape("b", "tnn"); }
+    @Test public void shapeC() { shape("c", "ttnn"); }
+    @Test public void shapeD() { shape("d", "tn"); }
+    @Test public void shapeE() { shape("e", "ttnn"); }
+    @Test public void shapeF() { shape("f", "ttnn"); }
+
+    private void shape(String shape, String chat) {
+        start(ganimede.seed());
         for (int k = 1; k <= chat.length(); k++) {
             int notes = chat.substring(0, k).replace("t", "").length();
             Notifications.voice("--es shape " + shape + " --ei upto " + k);
-            NoticePopup.awaitKept(shape + ", message " + k, notes);
+            awaitKept(shape + ", message " + k, notes);
         }
         int want = chat.replace("t", "").length();
         boolean link = !shape.equals("b");
-        popup.expect("FIXTURE");
-        View w = popup.window();
-        Windows.until(() -> shape + ", pop-up players: " + NoticePopup.players(w), () -> NoticePopup.players(w).size() == want);
-        if (link) assertTrue(shape + ", pop-up: no Open link", Windows.onMain(() -> Windows.hasPrefix(w, "Apri link")));
-        popup.playAndPause(shape + ", pop-up", () -> w, 0, "0:30");
-        if (want == 2) popup.playAndPause(shape + ", pop-up", () -> w, 1, "0:40");
-        View one = popup.longPress("Anna");
-        Windows.until(() -> shape + ", long-press players: " + NoticePopup.players(one), () -> NoticePopup.players(one).size() == want);
-        if (link) assertTrue(shape + ", long-press: no Open link", Windows.onMain(() -> Windows.hasPrefix(one, "Apri link")));
-        popup.closeBoth(one);
+        View panel = openExpected("FIXTURE");
+        awaitPlayers(panel, want);
+        if (link) assertTrue(shape + ", pop-up: no Open link",
+                !views(panel, R.id.notification_open_link).isEmpty());
+        playAndPause(shape + ", pop-up", panel, 0, "0:30");
+        if (want == 2) playAndPause(shape + ", pop-up", panel, 1, "0:40");
+
+        View detail = openDetail(panel);
+        awaitPlayers(detail, want);
+        if (link) assertTrue(shape + ", long-press: no Open link",
+                !views(detail, R.id.notification_open_link).isEmpty());
+        closeBoth(detail, panel);
     }
 
     @Test
-    public void aPlayingNoteSurvivesAQuietRePost() throws Exception {
-        popup.start(ganimede, ganimede.seed());
-        Notifications.voice("--es shape s"); // the slow note takes 5 s to copy: note A is not kept yet
-        popup.expect("FIXTURE");
-        View w = popup.window();
-        Windows.until(() -> "players before playing: " + NoticePopup.players(w), () -> NoticePopup.players(w).size() == 2);
-        popup.tapPlayer(() -> w, 1);
-        Windows.until(() -> "note A did not play (copied from the chat app): " + NoticePopup.playing(w), () -> "0:30".equals(NoticePopup.playing(w)));
-        NoticePopup.awaitKept("the chat's notes while A plays", 2, 15_000);
-        Notifications.voice("--es shape s --ez quiet true"); // silent, as a chat app updating a shown notification
-        Windows.until(() -> "the note stopped with the re-post", () -> "0:30".equals(NoticePopup.playing(w)));
-        popup.close();
-    }
-
-    @Test
-    public void aSoundingNotificationPausesTheNote() throws Exception {
-        popup.start(ganimede, ganimede.seed());
+    public void aPlayingNoteSurvivesAQuietRePost() {
+        start(ganimede.seed());
         Notifications.voice("--es shape s");
-        popup.expect("FIXTURE");
-        View w = popup.window();
-        Windows.until(() -> "players before playing: " + NoticePopup.players(w), () -> NoticePopup.players(w).size() == 2);
-        popup.tapPlayer(() -> w, 1);
-        Windows.until(() -> "note A did not play: " + NoticePopup.playing(w), () -> "0:30".equals(NoticePopup.playing(w)));
+        View panel = openExpected("FIXTURE");
+        awaitPlayers(panel, 2);
+        clickPlayer(panel, 1);
+        awaitPlaying(panel, "0:30", "note A did not play (copied from the chat app)");
+        awaitKept("the chat's notes while A plays", 2);
+        Notifications.voice("--es shape s --ez quiet true");
+        awaitPlaying(panel, "0:30", "the note stopped with the re-post");
+        close(panel);
+    }
+
+    @Test
+    public void aSoundingNotificationPausesTheNote() {
+        start(ganimede.seed());
+        Notifications.voice("--es shape s");
+        View panel = openExpected("FIXTURE");
+        awaitPlayers(panel, 2);
+        clickPlayer(panel, 1);
+        awaitPlaying(panel, "0:30", "note A did not play");
         Shell.run("logcat -c");
-        // What a sounding notification does to the audio: Android's notification sound asks a transient, duckable focus.
-        // Asked here as the system asks it: whether an emulator plays the sound at all (CI: no audio, silent ringer,
-        // Android 15's cooldown) is the platform's business, the note's reaction to the loss is the app's.
-        android.media.AudioManager audio = InstrumentationRegistry.getInstrumentation().getTargetContext()
-                .getSystemService(android.media.AudioManager.class);
-        android.media.AudioFocusRequest sound = new android.media.AudioFocusRequest.Builder(
-                android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                .setAudioAttributes(new android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+
+        AudioManager audio = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .getSystemService(AudioManager.class);
+        AudioFocusRequest sound = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .build();
-        assertEquals("the notification sound's focus was not granted", android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
+        assertEquals("the notification sound's focus was not granted", AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
                 audio.requestAudioFocus(sound));
         try {
-            Windows.until(() -> "the note did not pause on the sound", () -> NoticePopup.playing(w) == null);
+            awaitPlaying(panel, null, "the note did not pause on the sound");
         } finally {
             audio.abandonAudioFocusRequest(sound);
         }
         String log = Shell.run("logcat -d -s Ganimede:I");
-        assertTrue("the note stopped, not for the sound: " + log.substring(Math.max(0, log.length() - 600)), log.contains("voice stops: focus lost -3"));
-        popup.close();
+        assertTrue("the note stopped, not for the sound: " + log.substring(Math.max(0, log.length() - 600)),
+                log.contains("voice stops: focus lost -3"));
+        close(panel);
     }
 
     @Test
-    public void favouriteBubble() throws Exception {
-        popup.start(ganimede, ganimede.seed());
+    public void favouriteBubble() {
+        start(ganimede.seed());
         Notifications.voice("");
         String fixture = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open";
-        ganimede.prefs().edit().putBoolean("notif_preview", true).putString("fav", fixture + "\n"
+        assertTrue(ganimede.prefs().edit().putBoolean("notif_preview", true).putString("fav", fixture + "\n"
                 + "com.google.android.calendar/com.android.calendar.AllInOneActivity\n"
                 + "com.google.android.deskclock/com.android.deskclock.DeskClock\n"
-                + "com.google.android.contacts/com.android.contacts.activities.PeopleActivity").commit();
-        ganimede.launchHome();
-        Windows.until(() -> "bubble players: " + NoticePopup.players(Windows.activityWindow()),
-                () -> Windows.activityWindow() != null && NoticePopup.players(Windows.activityWindow()).equals(TWO));
-        int[] edges = Windows.onMain(() -> {
-            View home = Windows.activityWindow();
-            List<View> b = NoticePopup.buttons(home);
-            int[] f = rowEdges(home, "Fixture"), c = rowEdges(home, "Calendar"), p1 = edges(b.get(0)), p2 = edges(b.get(1));
-            return new int[]{f[0], f[1], c[0], c[1], p1[0], p2[1]};
+                + "com.google.android.contacts/com.android.contacts.activities.PeopleActivity").commit());
+        scenario.recreate();
+        homeView = WidgetPanelKit.awaitHomeFocus();
+        awaitPlayers(homeView, 2);
+
+        ViewGroup favourites = (ViewGroup) WidgetPanelKit.capture(R.id.home_favourites);
+        View fixtureRow = rowStarting(favourites, "Fixture");
+        View calendarRow = rowStarting(favourites, "Calendar");
+        List<View> buttons = views(fixtureRow, R.id.voice_player_button);
+        int[] fixtureEdges = edges(fixtureRow), calendarEdges = edges(calendarRow);
+        int[] first = edges(buttons.get(0)), second = edges(buttons.get(1));
+        assertTrue("overlap: fixture row " + fixtureEdges[0] + "-" + fixtureEdges[1]
+                        + ", players " + first[0] + "-" + second[1] + ", Calendar row "
+                        + calendarEdges[0] + "-" + calendarEdges[1],
+                fixtureEdges[0] < first[0] && second[1] <= fixtureEdges[1]
+                        && fixtureEdges[1] <= calendarEdges[0] && calendarEdges[0] < calendarEdges[1]);
+
+        clickPlayer(homeView, 1);
+        awaitPlaying(homeView, "0:40", "bubble: the second does not play");
+        clickPlayer(homeView, 0);
+        awaitPlaying(homeView, "0:30", "bubble: the first does not play instead");
+        clickPlayer(homeView, 0);
+        awaitPlaying(homeView, null, "bubble: a note still plays after the pause");
+        onView(withId(R.id.notification_panel)).check(doesNotExist());
+    }
+
+    private void start(SharedPreferences.Editor prefs) {
+        assertTrue(prefs.commit());
+        Notifications.noClock();
+        scenario = WidgetPanelKit.launchHome();
+        homeView = WidgetPanelKit.capture(R.id.home_screen);
+        Notifications.listenerOn();
+        ViewConditionIdlingResource.await("notification listener binding", homeView,
+                view -> NotifService.connected);
+        wipe();
+        if (kept() > 0) {
+            Notifications.listenerOff();
+            awaitKept("access off", 0);
+            Notifications.listenerOn();
+        }
+        awaitKept("before the test", 0);
+    }
+
+    private void wipe() {
+        View panel = openPanel();
+        View clear = panel.findViewById(R.id.notification_clear_all);
+        if (clear != null && clear.isShown()) {
+            onView(withId(R.id.notification_clear_all)).perform(click());
+            awaitClosed(panel);
+        } else close(panel);
+        Notifications.noClock();
+        Notifications.awaitSystem(() -> "the fixture's notifications are still listed after Clear all",
+                () -> !Notifications.active(Notifications.FIXTURE, -1));
+    }
+
+    private View openExpected(String expected) {
+        awaitSnapshot("notification “" + expected + "” reached the app", all -> all.stream().anyMatch(notification ->
+                expected.equals("FIXTURE") ? notification.getPackageName().equals(Notifications.FIXTURE)
+                        : notificationText(notification).contains(expected)));
+        View panel = openPanel();
+        onView(withId(R.id.notification_panel)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            boolean shown = expected.equals("FIXTURE")
+                    ? views(view, R.id.notification_app_name).stream()
+                            .anyMatch(label -> "FIXTURE".contentEquals(((TextView) label).getText()))
+                    : notificationTexts(view).stream().anyMatch(text -> text.startsWith(expected));
+            assertTrue("the pop-up doesn't show “" + expected + "”", shown);
         });
-        assertTrue("overlap: fixture row " + edges[0] + "-" + edges[1] + ", players " + edges[4] + "-" + edges[5]
-                        + ", Calendar row " + edges[2] + "-" + edges[3],
-                edges[0] < edges[4] && edges[5] <= edges[1] && edges[1] <= edges[2] && edges[2] < edges[3]);
-        java.util.function.Supplier<View> home = Windows::activityWindow;
-        popup.tapPlayer(home, 1);
-        Windows.until(() -> "bubble: the second does not play", () -> "0:40".equals(NoticePopup.playing(home.get())));
-        popup.tapPlayer(home, 0);
-        Windows.until(() -> "bubble: the first does not play instead", () -> "0:30".equals(NoticePopup.playing(home.get())));
-        popup.tapPlayer(home, 0);
-        Windows.until(() -> "bubble: a note still plays after the pause", () -> NoticePopup.playing(home.get()) == null);
-        assertNull("a tap on a player opened the pop-up", Windows.onMain(() -> Windows.popupStarting("Notifiche")));
+        return panel;
     }
 
-    /** Main thread: top and bottom on screen of the row described “name…” (notification counts follow the name). */
-    private static int[] rowEdges(View home, String name) {
-        for (View v : Windows.all(home, x -> String.valueOf(x.getContentDescription()).startsWith(name))) return edges(v);
-        throw new AssertionError("no row described " + name);
+    private View openPanel() {
+        WidgetPanelKit.awaitHomeFocus();
+        onView(withId(R.id.ganimede_button)).perform(longClick());
+        View menu = WidgetPanelKit.captureInDialog(R.id.menu_sheet);
+        onView(withId(R.id.menu_notifications)).perform(click());
+        ViewConditionIdlingResource.await("home menu closed", menu, view -> !view.isAttachedToWindow());
+        View panel = WidgetPanelKit.captureInDialog(R.id.notification_panel);
+        View frame = (View) panel.getParent();
+        ViewConditionIdlingResource.await("notification panel open", frame,
+                view -> view.hasWindowFocus() && view.getScaleX() == 1 && view.getTranslationY() == 0);
+        return panel;
     }
 
-    private static int[] edges(View v) {
+    private static View openDetail(View panel) {
+        onView(withId(R.id.notification_card)).perform(longClick());
+        View detail = WidgetPanelKit.captureInDialog(R.id.notification_detail);
+        ViewConditionIdlingResource.await("notification detail open", detail,
+                view -> view.hasWindowFocus() && view.isShown());
+        assertTrue("the notification list closed under its detail", panel.isAttachedToWindow());
+        return detail;
+    }
+
+    private static void closeBoth(View detail, View panel) {
+        pressBack();
+        ViewConditionIdlingResource.await("notification detail closed", detail, view -> !view.isAttachedToWindow());
+        ViewConditionIdlingResource.await("notification panel regained focus", panel, View::hasWindowFocus);
+        close(panel);
+    }
+
+    private static void close(View panel) {
+        pressBack();
+        awaitClosed(panel);
+        WidgetPanelKit.awaitHomeFocus();
+    }
+
+    private static void awaitClosed(View panel) {
+        ViewConditionIdlingResource.await("notification panel closed", panel, view -> !view.isAttachedToWindow());
+        onView(withId(R.id.notification_panel)).check(doesNotExist());
+    }
+
+    private static void awaitPlayers(View root, int count) {
+        ViewConditionIdlingResource.await(count + " voice players", root,
+                view -> views(view, R.id.voice_player).size() == count);
+        assertEquals("voice player count", count, views(root, R.id.voice_player).size());
+    }
+
+    private static void clickPlayer(View root, int index) {
+        onView(withId(root.getId())).perform(clickChild(R.id.voice_player_button, index));
+    }
+
+    private static ViewAction clickChild(int id, int index) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "tap voice player " + (index + 1); }
+            @Override public void perform(UiController ui, View root) {
+                List<View> buttons = views(root, id);
+                assertTrue("no voice player " + (index + 1), buttons.size() > index);
+                View target = buttons.get(index);
+                int[] at = new int[2];
+                target.getLocationOnScreen(at);
+                float[] point = {at[0] + target.getWidth() / 2f, at[1] + target.getHeight() / 2f};
+                MotionEvent down = MotionEvents.sendDown(ui, point, Press.FINGER.describePrecision()).down;
+                assertTrue("Espresso injected the player tap", MotionEvents.sendUp(ui, down, point));
+                down.recycle();
+            }
+        };
+    }
+
+    private static void playAndPause(String where, View root, int index, String length) {
+        clickPlayer(root, index);
+        awaitPlaying(root, length, where + ": note " + (index + 1) + " does not play");
+        clickPlayer(root, index);
+        awaitPlaying(root, null, where + ": note " + (index + 1) + " did not pause");
+    }
+
+    private static void awaitPlaying(View root, String length, String failure) {
+        ViewConditionIdlingResource.await(failure, root, view ->
+                length == null ? playing(view) == null : length.equals(playing(view)));
+        assertEquals(failure, length, playing(root));
+    }
+
+    private static String playing(View root) {
+        for (View row : views(root, R.id.voice_player)) {
+            View button = row.findViewById(R.id.voice_player_button);
+            if (!"Pausa".contentEquals(button.getContentDescription())) continue;
+            String text = ((TextView) row.findViewById(R.id.voice_player_time)).getText().toString();
+            if (text.contains(" / ")) return text.substring(text.indexOf(" / ") + 3);
+        }
+        return null;
+    }
+
+    private static List<String> playerTexts(View root) {
+        List<String> out = new ArrayList<>();
+        for (View view : views(root, R.id.voice_player_time)) out.add(((TextView) view).getText().toString());
+        return out;
+    }
+
+    private static List<String> notificationTexts(View root) {
+        List<String> out = new ArrayList<>();
+        for (int id : new int[]{R.id.notification_card_title, R.id.notification_card_body})
+            for (View view : views(root, id)) out.add(((TextView) view).getText().toString());
+        return out;
+    }
+
+    private static String notificationText(StatusBarNotification notification) {
+        android.os.Bundle extras = notification.getNotification().extras;
+        return String.valueOf(extras.getCharSequence("android.title")) + "\n"
+                + String.valueOf(extras.getCharSequence("android.text"));
+    }
+
+    private static View rowStarting(ViewGroup favourites, String name) {
+        for (int i = 0; i < favourites.getChildCount(); i++) {
+            View row = favourites.getChildAt(i);
+            if (String.valueOf(row.getContentDescription()).startsWith(name)) return row;
+        }
+        throw new AssertionError("no favourite row for " + name);
+    }
+
+    private static int[] edges(View view) {
         int[] at = new int[2];
-        v.getLocationOnScreen(at);
-        return new int[]{at[1], at[1] + v.getHeight()};
+        view.getLocationOnScreen(at);
+        return new int[]{at[1], at[1] + view.getHeight()};
     }
 
-    private static boolean target48(View v) {
-        float dp = InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getDisplayMetrics().density;
-        return v.getWidth() >= 48 * dp - 1 && v.getHeight() >= 48 * dp - 1;
+    private static boolean target48(View view) {
+        float dp = view.getResources().getDisplayMetrics().density;
+        return view.getWidth() >= 48 * dp - 1 && view.getHeight() >= 48 * dp - 1;
+    }
+
+    private void awaitSnapshot(String name, Predicate<List<StatusBarNotification>> ready) {
+        try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource(name, homeView,
+                view -> ready.test(NotifService.all()))) {
+            Runnable[] previous = new Runnable[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                previous[0] = NotifService.listener;
+                NotifService.listener = () -> {
+                    if (previous[0] != null) previous[0].run();
+                    idle.isIdleNow();
+                };
+            });
+            IdlingRegistry.getInstance().register(idle);
+            try {
+                onIdle();
+            } finally {
+                IdlingRegistry.getInstance().unregister(idle);
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> NotifService.listener = previous[0]);
+            }
+        }
+    }
+
+    private static int kept() {
+        File[] files = voiceDir().listFiles();
+        return files == null ? 0 : files.length;
+    }
+
+    private static File voiceDir() {
+        File dir = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getNoBackupFilesDir(), "voice");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        return dir;
+    }
+
+    private static void awaitKept(String name, int count) {
+        IdlingPolicy old = IdlingPolicies.getDynamicIdlingResourceErrorPolicy();
+        IdlingPolicies.setIdlingResourceTimeout(10_000, TimeUnit.MILLISECONDS);
+        try (FileCountIdle idle = new FileCountIdle(name, count)) {
+            IdlingRegistry.getInstance().register(idle);
+            try {
+                onIdle();
+            } finally {
+                IdlingRegistry.getInstance().unregister(idle);
+            }
+        } finally {
+            IdlingPolicies.setIdlingResourceTimeout(old.getIdleTimeout(), old.getIdleTimeoutUnit());
+        }
+    }
+
+    private static final class FileCountIdle implements IdlingResource, AutoCloseable {
+        private final String name;
+        private final int count;
+        private final FileObserver observer;
+        private ResourceCallback callback;
+        private boolean transitioned;
+
+        FileCountIdle(String name, int count) {
+            this.name = name;
+            this.count = count;
+            observer = new FileObserver(voiceDir(), FileObserver.ALL_EVENTS) {
+                @Override public void onEvent(int event, String path) { transitionIfReady(); }
+            };
+            observer.startWatching();
+        }
+
+        @Override public String getName() { return name + ": kept notes " + kept() + ", not " + count; }
+        @Override public boolean isIdleNow() { return kept() == count; }
+        @Override public void registerIdleTransitionCallback(ResourceCallback callback) {
+            this.callback = callback;
+            transitionIfReady();
+        }
+        private synchronized void transitionIfReady() {
+            if (!transitioned && callback != null && isIdleNow()) {
+                transitioned = true;
+                callback.onTransitionToIdle();
+            }
+        }
+        @Override public void close() { observer.stopWatching(); }
+    }
+
+    private static <T extends View> List<T> views(View root, int id) {
+        List<T> found = new ArrayList<>();
+        collect(root, id, found);
+        return found;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends View> void collect(View view, int id, List<T> found) {
+        if (view.getId() == id) found.add((T) view);
+        if (view instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) collect(group.getChildAt(i), id, found);
     }
 }

@@ -316,6 +316,7 @@ final class Notices {
             voice.addRows(s, text); // after passTouches: the players keep their own touches
             if (s.isClearable()) {
                 TextView x = ui.plain(18, false, ui.pal().subText);
+                x.setId(R.id.notification_dismiss);
                 x.setText("✕");
                 x.setGravity(Gravity.CENTER);
                 x.setContentDescription(ui.tr("Dismiss"));
@@ -348,6 +349,7 @@ final class Notices {
      */
     private void showOne(StatusBarNotification s, Item it, String appName, CharSequence title, CharSequence body, Dialog list, View from) {
         SwipeCard box = new SwipeCard();
+        box.setId(R.id.notification_detail);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16));
         GradientDrawable sheet = new GradientDrawable();
@@ -371,6 +373,7 @@ final class Notices {
         voice.addRows(s, box);
         Dialog[] d = new Dialog[1];
         TextView open = ui.plain(15, true, Colors.on(ui.accent));
+        open.setId(R.id.notification_open);
         open.setText(ui.tr("Open"));
         open.setGravity(Gravity.CENTER);
         open.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
@@ -473,6 +476,7 @@ final class Notices {
         for (String url : seen) {
             int fg = ui.accentText();
             TextView b = ui.plain(14, true, fg);
+            b.setId(R.id.notification_open_link);
             Glyph g = new Glyph("link", fg);
             g.setBounds(0, 0, ui.dp(18), ui.dp(18));
             b.setCompoundDrawablesRelative(g, null, null, null);
