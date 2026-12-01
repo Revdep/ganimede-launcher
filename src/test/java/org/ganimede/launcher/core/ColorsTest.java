@@ -69,26 +69,24 @@ public class ColorsTest {
         eq(Colors.INK, Colors.lineIcon(Colors.ACCENT, Colors.INK), "lavender on a light wallpaper falls back to the ink text colour");
     }
 
-    private static final int SKY = 0xFF8AB4F8; // SettingsLook.accents()[1], the light blue of issue 162
+    /** SettingsLook.ACCENTS (package-private, not reachable from core): the accents a user can pick. */
+    private static final int[] ACCENTS = {Colors.ACCENT, 0xFF8AB4F8, 0xFF9FD3C7, 0xFFA8D672, 0xFFF6C177, 0xFFF28B82, 0xFFE01010, 0xFFF0F0F0};
 
-    public static void testCardAccentOfLightAccentOnLightCardIsDarkened() {
-        int a = Colors.cardAccent(SKY, Colors.INK);
-        eq(Colors.onLight(SKY), a, "ink text on the card means a light card: the accent is darkened like the Edit link");
-        yes(a != SKY, "the raw light blue is not used on a light card");
-        yes(Colors.contrast(a, 0xFFF6F2FB) >= 4.5, "the darkened accent reads on the card");
+    /** Issue 162: on every card a user can pick (white, AMOLED, dark blue, the theme colours; Automatic is white or black) every accent reads at 4.5:1. */
+    public static void testCardAccentReadsOnEveryCardColour() {
+        for (int card : FolderLook.palette(ACCENTS))
+            for (int accent : ACCENTS)
+                yes(Colors.contrast(Colors.cardAccent(accent, card), card) >= 4.5,
+                        "accent " + Integer.toHexString(accent) + " on card " + Integer.toHexString(card) + " reaches 4.5:1");
     }
 
-    public static void testCardAccentOnDarkCardIsLiftedForDarkSheet() {
-        eq(Colors.onDark(0xFF3F2B96), Colors.cardAccent(0xFF3F2B96, Colors.WHITE), "white text means a dark card: a dark accent is lifted");
-        eq(SKY, Colors.cardAccent(SKY, Colors.WHITE), "a light blue already reads on a dark card");
-    }
-
+    /** Issue 162: the line icon of the card's accent is that accent, not the card's text colour. */
     public static void testLineIconOfCardAccentIsTheAccentNotTheText() {
-        int onLightCard = Colors.cardAccent(SKY, Colors.INK);
-        eq(onLightCard, Colors.lineIcon(onLightCard, Colors.INK), "light card: the line icon keeps the darkened accent");
-        yes(Colors.lineIcon(onLightCard, Colors.INK) != Colors.INK, "light card: the line icon is not the ink");
-        int onDarkCard = Colors.cardAccent(SKY, Colors.WHITE);
-        eq(onDarkCard, Colors.lineIcon(onDarkCard, Colors.WHITE), "dark card: the line icon keeps the lifted accent");
-        yes(Colors.lineIcon(onDarkCard, Colors.WHITE) != Colors.WHITE, "dark card: the line icon is not the white text");
+        for (int card : FolderLook.palette(ACCENTS))
+            for (int accent : ACCENTS) {
+                int a = Colors.cardAccent(accent, card);
+                eq(a, Colors.lineIcon(a, Colors.on(card)),
+                        "accent " + Integer.toHexString(accent) + " on card " + Integer.toHexString(card) + " keeps its line icon");
+            }
     }
 }
