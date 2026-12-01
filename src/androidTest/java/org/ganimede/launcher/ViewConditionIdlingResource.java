@@ -1,9 +1,6 @@
 package org.ganimede.launcher;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
-import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
-import static org.hamcrest.Matchers.is;
+import static androidx.test.espresso.Espresso.onIdle;
 
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -38,8 +35,7 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
         try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource(name, view, condition)) {
             IdlingRegistry.getInstance().register(idle);
             try {
-                if (!idle.isIdleNow()) onView(isRoot()).inRoot(withDecorView(is(view.getRootView())))
-                        .check((root, missing) -> { if (missing != null) throw missing; });
+                onIdle(); // A closing or not-yet-focused window cannot be the root of a ViewInteraction.
             } finally {
                 IdlingRegistry.getInstance().unregister(idle);
             }

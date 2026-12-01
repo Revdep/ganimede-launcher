@@ -122,12 +122,7 @@ final class Layout {
 
     /** A displayed page can be part of a spilled saved page: replace only its own slots. */
     void reorderStackWidgets(List<WidgetPages.Widget> before, List<WidgetPages.Widget> after) {
-        Set<String> visible = new HashSet<>(WidgetPages.ids(List.of(before)));
-        List<List<WidgetPages.Widget>> saved = widgetPages();
-        int next = 0;
-        for (List<WidgetPages.Widget> page : saved) for (int i = 0; i < page.size(); i++)
-            if (visible.contains(page.get(i).id)) page.set(i, after.get(next++));
-        saveWidgetPages(saved);
+        saveWidgetPages(WidgetPages.reorderShownPage(widgetPages(), before, after));
     }
 
     void saveWidgetPages(List<List<WidgetPages.Widget>> pages) {

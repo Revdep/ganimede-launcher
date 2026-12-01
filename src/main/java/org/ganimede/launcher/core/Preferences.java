@@ -11,7 +11,12 @@ public final class Preferences {
 
     /** Existing installs and backups without a choice keep their widget panel. */
     public static boolean widgetPanelEnabled(Map<String, ?> current) {
-        return !Boolean.FALSE.equals(current.get(WIDGET_PANEL_KEY));
+        return widgetPanelEnabled(current.get(WIDGET_PANEL_KEY));
+    }
+
+    /** The stored value alone avoids copying all preferences for a panel availability check. */
+    public static boolean widgetPanelEnabled(Object value) {
+        return !Boolean.FALSE.equals(value);
     }
 
     /** The settings Customize changes: what its Undo takes back. */

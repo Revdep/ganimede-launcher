@@ -6,6 +6,9 @@ import java.util.Map;
 
 public class PreferencesTest {
     public static void testTheWidgetPanelDefaultsOnButAnExplicitOffWins() {
+        eq(true, Preferences.widgetPanelEnabled((Object) null), "an absent value keeps the panel");
+        eq(true, Preferences.widgetPanelEnabled(Boolean.TRUE), "on without copying all preferences");
+        eq(false, Preferences.widgetPanelEnabled(Boolean.FALSE), "off without copying all preferences");
         eq("panel_enabled", Preferences.WIDGET_PANEL_KEY, "one shared key for Settings, wizard and backup");
         eq(true, Preferences.widgetPanelEnabled(Map.of()), "existing installs keep their panel");
         eq(true, Preferences.widgetPanelEnabled(Map.of(Preferences.WIDGET_PANEL_KEY, true)), "explicitly on");

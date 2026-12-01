@@ -86,7 +86,7 @@ public final class GanimedeRule extends ExternalResource {
 
     /** The home, launched once the prefs are written (seed(...).commit()); a home this rule launched before is closed first. */
     void launchHome() throws InterruptedException {
-        if (home != null) home.close();
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         Shell.run("logcat -c");
         home = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(PKG, MAIN));
         // its rows are built again once the app list is read: a press or swipe on a row replaced under the finger is lost

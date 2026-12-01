@@ -76,10 +76,12 @@ final class HomeScreen {
         home.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_widgets, ui.tr("Widget")));
+                if (Prefs.widgetPanelEnabled(prefs))
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_widgets, ui.tr("Widget")));
             }
             @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
                 if (action != R.id.action_widgets) return super.performAccessibilityAction(host, action, args);
+                if (!Prefs.widgetPanelEnabled(prefs)) return false;
                 activity.showWidgets();
                 return true;
             }

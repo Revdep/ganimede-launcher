@@ -28,6 +28,7 @@ final class FolderControls {
         System.arraycopy(leadingNames, 0, names, 0, leadingNames.length);
         String[] accentNames = kit.tr(SettingsLook.accentNames());
         System.arraycopy(accentNames, 0, names, leadingNames.length, accentNames.length);
+        names[Choices.index(colors, 0xFFF0F0F0)] = kit.ui.tr("Light grey");
         SettingsSamples samples = new SettingsSamples(kit);
 
         kit.sub(card, kit.ui.tr("Background colour"));

@@ -6,7 +6,6 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
@@ -20,7 +19,6 @@ import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.graphics.Rect;
-import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
@@ -33,6 +31,7 @@ import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.action.CoordinatesProvider;
 import androidx.test.espresso.action.GeneralClickAction;
+import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.espresso.action.Tap;
 import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.GeneralSwipeAction;
@@ -87,13 +86,14 @@ public final class WidgetEditFlow {
         String stack = ganimede.prefs().getString("stack", null);
         onView(widget(ids.get(0))).perform(longClick());
 
+        View panel = WidgetPanelKit.capture(R.id.widget_panel);
         onView(withId(R.id.widget_panel_remove)).perform(click());
-        onView(withId(R.id.ask_negative)).inRoot(isDialog()).perform(click());
+        WidgetPanelKit.answerConfirmation(R.id.ask_negative, R.id.ask_positive, panel);
         assertEquals("Cancel removed something", stack, ganimede.prefs().getString("stack", null));
         onView(widget(ids.get(0))).check(matches(isDisplayed()));
 
         onView(withId(R.id.widget_panel_remove)).perform(click());
-        onView(withId(R.id.ask_positive)).inRoot(isDialog()).perform(click());
+        WidgetPanelKit.answerConfirmation(R.id.ask_positive, R.id.ask_positive, panel);
         assertEquals("Confirm did not take the widget off the stack", String.valueOf(ids.get(1)),
                 ganimede.prefs().getString("stack", null));
         onView(widget(ids.get(0))).check(doesNotExist());
@@ -118,8 +118,9 @@ public final class WidgetEditFlow {
         int id = open(1).get(0);
         onView(widget(id)).perform(longClick());
 
+        Rect contentBounds = bounds(WidgetPanelKit.capture(R.id.widget_panel_content));
         onView(withId(R.id.widget_panel_handle)).perform(new GeneralSwipeAction(Swipe.FAST,
-                GeneralLocationOf.view(), GeneralLocationOf.screenBottom(), Press.FINGER));
+                GeneralLocation.CENTER, v -> new float[]{bounds(v).centerX(), contentBounds.bottom - density()}, Press.FINGER));
         View hosted = WidgetPanelKit.capture(R.id.widget_panel_widget);
         onView(withId(R.id.widget_panel_content)).check((content, missing) -> {
             if (missing != null) throw missing;
@@ -183,16 +184,10 @@ public final class WidgetEditFlow {
 
     // ---- D35: buttons to the neighbouring page, the same rule as the drag (D37)
 
-    private static int moveButton(String name) {
-        int id = WidgetPanelKit.idNamed(name);
-        assertTrue("the app has no " + name + " view id", id != 0);
-        return id;
-    }
-
     @Test
     public void inEditModeThePreviousAndNextPageButtonsAre48DpAndNamedForTalkBack() {
         int id = open(1).get(0);
-        int earlier = moveButton("widget_panel_move_earlier"), later = moveButton("widget_panel_move_later");
+        int earlier = R.id.widget_panel_move_earlier, later = R.id.widget_panel_move_later;
         onView(widget(id)).perform(longClick());
 
         for (int button : new int[]{earlier, later}) onView(withId(button)).check((view, missing) -> {
@@ -213,7 +208,7 @@ public final class WidgetEditFlow {
     @Test
     public void theNextPageButtonMakesANewPageWhenThereIsNoneAndSavesStack() {
         List<Integer> ids = open(2);
-        int later = moveButton("widget_panel_move_later");
+        int later = R.id.widget_panel_move_later;
         onView(widget(ids.get(0))).perform(longClick());
 
         clickMoveButton(later);
@@ -223,7 +218,7 @@ public final class WidgetEditFlow {
     @Test
     public void theNextPageButtonJoinsTheNextPageWhenItFits() {
         List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
-        int later = moveButton("widget_panel_move_later");
+        int later = R.id.widget_panel_move_later;
         onView(widget(ids.get(0))).perform(longClick());
 
         clickMoveButton(later);
@@ -233,7 +228,7 @@ public final class WidgetEditFlow {
     @Test
     public void thePreviousPageButtonJoinsThePreviousPageWhenItFitsAndTheEmptiedPageGoes() {
         List<Integer> ids = openStack(2, in -> in.get(0) + "|" + in.get(1));
-        int earlier = moveButton("widget_panel_move_earlier");
+        int earlier = R.id.widget_panel_move_earlier;
         showPage(1);
         onView(widget(ids.get(1))).perform(longClick());
 
@@ -298,7 +293,8 @@ public final class WidgetEditFlow {
             ViewGroup group = (ViewGroup) content;
             View first = group.getChildAt(0);
             Rect b = bounds(content);
-            float edge = 10 * content.getResources().getDisplayMetrics().density;
+            assertTrue("the content has padding beside its widgets", content.getPaddingLeft() > 0);
+            float edge = content.getPaddingLeft() / 2f;
             return new float[]{b.left + edge, b.top + first.getTop() + first.getHeight() / 2f};
         };
     }
@@ -410,7 +406,7 @@ public final class WidgetEditFlow {
     @Test
     public void aWidgetCellHasARemoveActionForTalkBackWithTheSameConfirmation() {
         int id = open(1).get(0);
-        int remove = WidgetPanelKit.idNamed("action_remove_widget");
+        int remove = R.id.action_remove_widget;
         assertTrue("the app has no 'remove widget' accessibility action id", remove != 0);
 
         onView(cell(id)).check((cell, missing) -> {
@@ -419,8 +415,9 @@ public final class WidgetEditFlow {
             for (AccessibilityNodeInfo.AccessibilityAction a : cell.createAccessibilityNodeInfo().getActionList()) actions.add(a.getId());
             assertTrue("no remove action", actions.contains(remove));
         });
+        View panel = WidgetPanelKit.capture(R.id.widget_panel);
         onView(cell(id)).perform(accessibility(remove));
-        onView(withId(R.id.ask_positive)).inRoot(isDialog()).perform(click()); // the same confirmation as the button
+        WidgetPanelKit.answerConfirmation(R.id.ask_positive, R.id.ask_positive, panel); // the same confirmation as the button
         assertEquals("the confirmed action did not take the widget off", "", ganimede.prefs().getString("stack", null));
     }
 
@@ -474,7 +471,7 @@ public final class WidgetEditFlow {
             Rect b = bounds(view);
             return new float[]{b.centerX() + dx, b.centerY() + dy};
         };
-        return new GeneralSwipeAction(Swipe.SLOW, GeneralLocationOf.view(), to, Press.FINGER);
+        return new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, to, Press.FINGER);
     }
 
     /** Puts the finger down on the widget and leaves it there. */
@@ -483,7 +480,7 @@ public final class WidgetEditFlow {
             @Override public Matcher<View> getConstraints() { return isDisplayed(); }
             @Override public String getDescription() { return "finger down and held"; }
             @Override public void perform(UiController ui, View view) {
-                finger = MotionEvents.sendDown(ui, GeneralLocationOf.view().calculateCoordinates(view), Press.FINGER.describePrecision()).down;
+                finger = MotionEvents.sendDown(ui, GeneralLocation.CENTER.calculateCoordinates(view), Press.FINGER.describePrecision()).down;
             }
         };
     }
@@ -498,7 +495,7 @@ public final class WidgetEditFlow {
             @Override public Matcher<View> getConstraints() { return isDisplayed(); }
             @Override public String getDescription() { return "drag the held finger to the right edge"; }
             @Override public void perform(UiController ui, View view) {
-                float[] from = GeneralLocationOf.view().calculateCoordinates(view);
+                float[] from = GeneralLocation.CENTER.calculateCoordinates(view);
                 float[] to = {right ? view.getRootView().getWidth() - 2 : 2, from[1]};
                 int steps = 12;
                 for (int i = 1; i <= steps; i++) {
@@ -507,6 +504,8 @@ public final class WidgetEditFlow {
                     ui.loopMainThreadUntilIdle();
                 }
                 assertTrue("the lift was not injected", MotionEvents.sendUp(ui, finger, to));
+                finger.recycle();
+                finger = null;
             }
         };
     }
@@ -517,11 +516,15 @@ public final class WidgetEditFlow {
             @Override public Matcher<View> getConstraints() { return isDisplayed(); }
             @Override public String getDescription() { return "handle drag, then cancel"; }
             @Override public void perform(UiController ui, View view) {
-                long t = SystemClock.uptimeMillis();
-                for (int[] step : new int[][]{{MotionEvent.ACTION_DOWN, 0}, {MotionEvent.ACTION_MOVE, 1}, {MotionEvent.ACTION_CANCEL, 1}}) {
-                    MotionEvent e = MotionEvent.obtain(t, t, step[0], 0, step[1] * dy, 0);
-                    view.dispatchTouchEvent(e);
-                    e.recycle();
+                float[] from = GeneralLocation.CENTER.calculateCoordinates(view);
+                MotionEvent down = MotionEvents.sendDown(ui, from, Press.FINGER.describePrecision()).down;
+                assertNotNull("the handle received DOWN", down);
+                try {
+                    assertTrue("the handle received MOVE", MotionEvents.sendMovement(ui, down,
+                            new float[]{from[0], from[1] + dy}));
+                } finally {
+                    MotionEvents.sendCancel(ui, down);
+                    down.recycle();
                 }
             }
         };
@@ -530,18 +533,4 @@ public final class WidgetEditFlow {
     private static ViewAction accessibility(int action) { return WidgetPanelKit.accessibility(action); }
 
     private static Rect bounds(View view) { return WidgetPanelKit.bounds(view); }
-
-    /** Swipe end points that depend on the view or the screen. */
-    private static final class GeneralLocationOf {
-        static CoordinatesProvider view() {
-            return v -> {
-                Rect b = bounds(v);
-                return new float[]{b.centerX(), b.centerY()};
-            };
-        }
-
-        static CoordinatesProvider screenBottom() {
-            return v -> new float[]{bounds(v).centerX(), v.getRootView().getHeight() - 120}; // above the system gesture zone
-        }
-    }
 }

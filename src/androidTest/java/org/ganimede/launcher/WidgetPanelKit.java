@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
@@ -9,7 +10,10 @@ import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
+import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -38,6 +42,7 @@ import android.widget.ImageView;
 import android.view.WindowInsets;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.lifecycle.Lifecycle;
 import androidx.test.espresso.DataInteraction;
 import androidx.test.espresso.IdlingPolicies;
 import androidx.test.espresso.IdlingRegistry;
@@ -50,6 +55,9 @@ import androidx.test.espresso.action.GeneralSwipeAction;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitor;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -106,13 +114,47 @@ final class WidgetPanelKit implements AutoCloseable {
     }
 
     static ActivityScenario<Activity> launchHome() {
-        return ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".MainActivity"));
+        ActivityScenario<Activity> scenario = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN)
+                .setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".MainActivity"));
+        awaitHomeFocus();
+        return scenario;
+    }
+
+    /** Leaves a settings category via Back, then the settings home, with Home already underneath. */
+    static void backFromSettingsPage(ActivityScenario<Activity> scenario) {
+        Activity[] owner = new Activity[1];
+        scenario.onActivity(activity -> owner[0] = activity);
+        pressBack();
+        onView(withId(R.id.settings_customize)).check(matches(withEffectiveVisibility(VISIBLE)));
+        pressBack();
+        releaseDestroyedScenario(scenario, owner[0]);
+        awaitHomeFocus();
+    }
+
+    /** Fixture teardown before a fresh launch, without ActivityScenario's temporary EmptyActivity. */
+    static void destroyForRelaunch(ActivityScenario<Activity> scenario) {
+        if (scenario.getState() == Lifecycle.State.DESTROYED) { scenario.close(); return; }
+        Activity[] owner = new Activity[1];
+        scenario.onActivity(activity -> {
+            owner[0] = activity;
+            activity.finish();
+        });
+        releaseDestroyedScenario(scenario, owner[0]);
+    }
+
+    private static void releaseDestroyedScenario(ActivityScenario<Activity> scenario, Activity owner) {
+        ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        ViewConditionIdlingResource.await("activity destroyed and window detached", owner.getWindow().getDecorView(),
+                v -> monitor.getLifecycleStageOf(owner) == Stage.DESTROYED && !v.isAttachedToWindow());
+        org.junit.Assert.assertEquals("closing the handle must not finish a live activity",
+                Lifecycle.State.DESTROYED, scenario.getState());
+        scenario.close(); // Already DESTROYED: removes the observer without launching EmptyActivity.
     }
 
     /** The panel has opened: its dialog exists and its right edge is the screen's. */
     static View awaitPanel() {
         View[] shown = new View[1];
-        onView(withId(R.id.widget_panel)).inRoot(isDialog()).check((view, missing) -> { // Espresso waits for the dialog's window to exist
+        onView(withId(R.id.widget_panel)).inRoot(allOf(isDialog(), withDecorView(hasDescendant(withId(R.id.widget_panel))))).check((view, missing) -> { // Espresso waits for the dialog's window to exist
             if (missing != null) throw missing;
             shown[0] = view;
         });
@@ -128,9 +170,25 @@ final class WidgetPanelKit implements AutoCloseable {
     }
 
     static View awaitHomeFocus() {
-        View home = capture(R.id.home_screen);
-        ViewConditionIdlingResource.await("Home window regained focus", home, View::hasWindowFocus);
-        return home;
+        ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        Activity[] owner = new Activity[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            for (Stage stage : List.of(Stage.RESUMED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED)) {
+                for (Activity activity : monitor.getActivitiesInStage(stage))
+                    if (activity.getComponentName().getClassName().equals(GanimedeRule.PKG + ".MainActivity")) {
+                        owner[0] = activity;
+                        return;
+                    }
+            }
+        });
+        assertNotNull("Home was launched", owner[0]);
+        View window = owner[0].getWindow().getDecorView();
+        ViewConditionIdlingResource.await("Home resumed with window focus", window,
+                v -> v.hasWindowFocus() && monitor.getLifecycleStageOf(owner[0]) == Stage.RESUMED);
+        View[] found = new View[1];
+        onView(withId(R.id.home_screen)).inRoot(withDecorView(is(window)))
+                .check((view, missing) -> { if (missing != null) throw missing; found[0] = view; });
+        return found[0];
     }
 
     static boolean atRightEdge(View panel) {
@@ -169,7 +227,7 @@ final class WidgetPanelKit implements AutoCloseable {
 
     static View capture(Matcher<View> matcher) {
         View[] result = new View[1];
-        onView(matcher).check((view, missing) -> {
+        onView(matcher).inRoot(withDecorView(hasDescendant(matcher))).check((view, missing) -> {
             if (missing != null) throw missing;
             result[0] = view;
         });
@@ -183,6 +241,16 @@ final class WidgetPanelKit implements AutoCloseable {
             result[0] = view;
         });
         return result[0];
+    }
+
+    /** Clicks the real confirmation button, then waits for removal and the underlying window's focus. */
+    static void answerConfirmation(int buttonId, int contentId, View returnTo) {
+        View[] button = new View[1];
+        onView(withId(buttonId)).inRoot(withDecorView(hasDescendant(withId(contentId))))
+                .check((view, missing) -> { if (missing != null) throw missing; button[0] = view; })
+                .perform(androidx.test.espresso.action.ViewActions.click());
+        ViewConditionIdlingResource.await("confirmation closed", button[0], v -> !v.isAttachedToWindow());
+        ViewConditionIdlingResource.await("underlying window regained focus", returnTo, View::hasWindowFocus);
     }
 
     /** A row in the widget picker, restricted to the dialog that owns the picker's real list. */

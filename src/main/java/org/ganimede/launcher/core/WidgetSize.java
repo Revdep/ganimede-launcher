@@ -11,10 +11,4 @@ public record WidgetSize(int width, int height) {
                 ? Math.min(availableWidth, maxResizeWidth + paddingX) : availableWidth;
         return new WidgetSize(Math.max(1, limit), height);
     }
-
-    /** RemoteViews relayout rather than scale: each axis has its own limit. */
-    public WidgetSize fit(int availableWidth, int availableHeight) {
-        return new WidgetSize(Math.max(1, Math.min(width, availableWidth)),
-                Math.max(1, Math.min(height, availableHeight)));
-    }
 }

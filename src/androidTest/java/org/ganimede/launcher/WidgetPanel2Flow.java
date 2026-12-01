@@ -344,7 +344,7 @@ public final class WidgetPanel2Flow {
             assertEquals("the first widget keeps its chosen height", beforeFirst.height(), view.getHeight());
         });
         // Recreate the Home as well: the asserted order must come from saved stack, not a transient translation.
-        home.close();
+        WidgetPanelKit.destroyForRelaunch(home);
         home = WidgetPanelKit.launchHome();
         WidgetPanelKit.openFromEmptyHome();
         onView(withId(R.id.widget_panel_carousel)).check((view, missing) -> {
@@ -367,13 +367,13 @@ public final class WidgetPanel2Flow {
 
     @Test public void settingsWidgetSwitchDisablesTheHomeSwipeAndEnablesItAgain() {
         ganimede.seed().putString("fav", "").commit();
+        home = WidgetPanelKit.launchHome();
         openSettings(false);
         onView(withId(R.id.settings_widgets)).perform(scrollTo(), click());
         onView(withId(R.id.widget_panel_enabled)).perform(scrollTo(), click());
         assertSwitchSaved(R.id.widget_panel_enabled, false);
-        settings.close();
+        WidgetPanelKit.backFromSettingsPage(settings);
         settings = null;
-        home = WidgetPanelKit.launchHome();
         onView(withId(R.id.home_screen)).perform(WidgetPanelKit.SWIPE_LEFT_FROM_EMPTY_HOME);
         onView(withId(R.id.widget_panel)).check(doesNotExist());
         onView(withId(R.id.home_screen)).check(matches(isDisplayed()));
@@ -382,9 +382,28 @@ public final class WidgetPanel2Flow {
         onView(withId(R.id.settings_widgets)).perform(scrollTo(), click());
         onView(withId(R.id.widget_panel_enabled)).perform(scrollTo(), click());
         assertSwitchSaved(R.id.widget_panel_enabled, true);
-        settings.close();
+        WidgetPanelKit.backFromSettingsPage(settings);
         settings = null;
         WidgetPanelKit.openFromEmptyHome();
+    }
+
+    @Test public void aDisabledPanelIsNotOfferedInTheButtonActionPicker() {
+        openButtonActionPicker(false);
+        onView(withId(R.id.menu_sheet)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_action_widgets)).check(doesNotExist());
+    }
+
+    @Test public void anEnabledPanelCanBeChosenInTheButtonActionPicker() {
+        openButtonActionPicker(true);
+        onView(withId(R.id.settings_action_widgets)).perform(click());
+        assertEquals("the chosen action is saved", "widgets", ganimede.prefs().getString("fab_tap", null));
+    }
+
+    private void openButtonActionPicker(boolean enabled) {
+        ganimede.seed().putBoolean(Preferences.WIDGET_PANEL_KEY, enabled).commit();
+        openSettings(false);
+        onView(withId(R.id.settings_button)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_button_tap)).perform(scrollTo(), click());
     }
 
     @Test public void aSavedOffChoiceBlocksTheHomeSwipe() {

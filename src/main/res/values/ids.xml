@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <item type="id" name="settings_button" />
+    <item type="id" name="settings_button_tap" />
+    <item type="id" name="settings_action_widgets" />
     <item type="id" name="settings_customize" />
     <item type="id" name="settings_folders" />
     <item type="id" name="settings_brick_clock" />

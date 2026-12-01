@@ -41,7 +41,7 @@ final class ItSettings {
         it("Media player", "Lettore musicale");
         it("Music apps", "App musicali");
         it("All off", "Tutto disattivato");
-        it("On", "Attivo");
+        it("On", "Acceso");
         it("%s · %d custom shortcut", "%s · %d scorciatoia personale");
         it("%s · %d custom shortcuts", "%s · %d scorciatoie personali");
         it("Quick Lock on", "Blocco rapido attivo");
@@ -112,6 +112,7 @@ final class ItSettings {
         it("Coral", "Corallo");
         it("Red", "Rosso");
         it("White", "Bianco");
+        it("Light grey", "Grigio chiaro");
         it("Black", "Nero");
         it("AMOLED black", "Nero AMOLED");
         it("Dark blue", "Blu scuro");

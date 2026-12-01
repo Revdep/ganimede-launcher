@@ -124,7 +124,7 @@ public final class WidgetPanelAddFlow {
         ganimede.seed().putString("fav", "").putString("fab_tap", "widgets").commit();
         home = WidgetPanelKit.launchHome();
         int room = WidgetPanelKit.pageRoomDp();
-        home.close();
+        WidgetPanelKit.destroyForRelaunch(home);
         int first = kit.stopwatches(1).get(0);
         String stack = first + ":" + (room - 100); // 100 dp left on the page: the 110 dp Stopwatch does not fit
         ganimede.seed().putString("fav", "").putString("fab_tap", "widgets").putString("stack", stack).commit();

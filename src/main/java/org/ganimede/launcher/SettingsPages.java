@@ -80,6 +80,7 @@ final class SettingsPages {
             if (k.group != null) c = kit.card(k.group);
             LinearLayout row = kit.link(c, k.glyph, kit.ui.tr(k.title), summary(k), () -> kit.open(k));
             if (k == Page.HOMESCREEN) row.setId(R.id.settings_customize);
+            if (k == Page.BUTTON) row.setId(R.id.settings_button);
             if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
         }
     }
@@ -95,7 +96,7 @@ final class SettingsPages {
             }
             case BUTTON -> !kit.prefs().getBoolean("fab", false) ? kit.ui.tr("Off")
                     : kit.ui.tr("Tap") + ": " + Actions.name(kit.activity(), kit.prefs().getString("fab_tap", Actions.DEFAULTS[0]));
-            case WIDGETS -> kit.ui.tr(Preferences.widgetPanelEnabled(kit.prefs().getAll()) ? "On" : "Off");
+            case WIDGETS -> kit.ui.tr(Prefs.widgetPanelEnabled(kit.prefs()) ? "On" : "Off");
             case WEATHER -> {
                 JSONObject w = WeatherStore.current(kit.prefs());
                 yield w == null ? kit.ui.tr("Waiting for Breezy Weather")

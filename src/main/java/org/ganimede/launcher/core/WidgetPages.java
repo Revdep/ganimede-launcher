@@ -10,7 +10,7 @@ public final class WidgetPages {
     public static final String BACKGROUND_KEY = "panel_bg", ALPHA_KEY = "panel_alpha";
     public static final int HANDLE_STEP_DP = 4, HANDLE_MIN_DP = 48;
 
-    /** R3 scaffold: mirrors today's Layout merge; Tempo 2 will delegate there and remove the shell copy. */
+    /** A shown page can be part of a spilled saved page: replace only its own slots, preserving heights. */
     public static List<List<Widget>> reorderShownPage(List<List<Widget>> saved, List<Widget> before, List<Widget> after) {
         Set<String> visible = new java.util.HashSet<>(ids(List.of(before)));
         List<List<Widget>> out = copy(saved);

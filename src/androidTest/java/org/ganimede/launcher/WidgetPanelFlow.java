@@ -27,6 +27,8 @@ import android.content.Intent;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.HorizontalScrollView;
@@ -35,6 +37,8 @@ import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.action.GeneralLocation;
+import androidx.test.espresso.action.GeneralClickAction;
+import androidx.test.espresso.action.Tap;
 import androidx.test.espresso.action.GeneralSwipeAction;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
@@ -187,7 +191,7 @@ public final class WidgetPanelFlow {
         ganimede.seed().putString("fav", "").commit();
         home = WidgetPanelKit.launchHome(); // no panel yet: the room is read from the window the Home is in
         int room = WidgetPanelKit.pageRoomDp();
-        home.close();
+        WidgetPanelKit.destroyForRelaunch(home);
         List<Integer> ids = kit.stopwatches(2);
         String stack = ids.get(0) + ":" + (room - 100) + "," + ids.get(1) + ":110"; // 10 dp over the page
         ganimede.seed().putString("fav", "").putString("stack", stack).commit();
@@ -205,7 +209,7 @@ public final class WidgetPanelFlow {
         ganimede.seed().putString("fav", "").commit();
         home = WidgetPanelKit.launchHome();
         int room = WidgetPanelKit.pageRoomDp(), each = room / 3 - 2;
-        home.close();
+        WidgetPanelKit.destroyForRelaunch(home);
         List<Integer> ids = kit.stopwatches(3);
         ganimede.seed().putString("fav", "").putString("stack",
                 ids.get(0) + ":" + each + "," + ids.get(1) + ":" + each + "," + ids.get(2) + ":" + each).commit();
@@ -257,24 +261,68 @@ public final class WidgetPanelFlow {
     }
 
     @Test
+    public void tappingTheVisibleDismissPageClosesThePanel() {
+        ganimede.seed().putString("fav", "").commit();
+        home = WidgetPanelKit.launchHome();
+        View panel = WidgetPanelKit.openFromEmptyHome();
+        int[] events = {0};
+        onView(withId(R.id.widget_panel_dismiss_page)).perform(new ViewAction() {
+            @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "tap the visible part of the dismiss page"; }
+            @Override public void perform(androidx.test.espresso.UiController ui, View view) {
+                //noinspection ClickableViewAccessibility: passive probe; the app's click listener still closes the panel
+                view.setOnTouchListener((target, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) events[0] |= 1;
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP) events[0] |= 2;
+                    if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) events[0] |= 4;
+                    return false;
+                });
+                try {
+                    new GeneralClickAction(Tap.SINGLE, target -> {
+                        Rect visible = new Rect();
+                        assertTrue("the dismiss page has a visible part", target.getLocalVisibleRect(visible));
+                        Rect screen = WidgetPanelKit.bounds(target);
+                        float[] point = {screen.left + visible.exactCenterX(), screen.top + visible.exactCenterY()};
+                        assertTrue("the tap is inside the window", WidgetPanelKit.bounds(target.getRootView())
+                                .contains(Math.round(point[0]), Math.round(point[1])));
+                        return point;
+                    }, Press.FINGER, InputDevice.SOURCE_UNKNOWN, MotionEvent.BUTTON_PRIMARY).perform(ui, view);
+                } finally {
+                    view.setOnTouchListener(null);
+                }
+            }
+        });
+        assertEquals("the real dismiss page received DOWN and UP without CANCEL", 3, events[0]);
+        ViewConditionIdlingResource.await("dismiss page tap closed the panel", panel, v -> !v.isAttachedToWindow());
+    }
+
+    @Test
     public void reopeningWhileTheOldPanelCloseKeepsTheNewPanelWhole() throws Exception {
         List<Integer> ids = kit.stopwatches(1);
         ganimede.seed().putString("fav", "").putString("stack", String.valueOf(ids.get(0))).commit();
         home = WidgetPanelKit.launchHome();
         View old = WidgetPanelKit.openFromEmptyHome();
+        View oldWindow = old.getRootView();
 
         onView(withId(R.id.widget_panel_dismiss_page)).perform(new ViewAction() {
             @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
             @Override public String getDescription() { return "close and immediately reopen the panel in one UI turn"; }
             @Override public void perform(androidx.test.espresso.UiController ui, View view) {
-                click().perform(ui, view);
+                // The semantic click is synchronous: reopening must precede the close animation's end.
+                WidgetPanelKit.accessibility(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK).perform(ui, view);
+                assertTrue("the old panel detached before the reopen", old.isAttachedToWindow());
+                android.view.WindowManager.LayoutParams window = (android.view.WindowManager.LayoutParams) oldWindow.getLayoutParams();
+                assertTrue("the click did not start closing the old panel",
+                        (window.flags & android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0);
                 ((MainActivity) view.getContext()).showWidgets();
             }
         });
         ViewConditionIdlingResource.await("the old panel closing", old, v -> !v.isAttachedToWindow());
         View carousel = WidgetPanelKit.captureInDialog(R.id.widget_panel_carousel);
+        assertTrue("reopening reused the closing panel", carousel.getRootView() != oldWindow);
         assertEquals("the new panel was emptied when the old one finished closing", 1,
                 WidgetPanelKit.descendants(carousel, AppWidgetHostView.class).size());
+        WidgetPanelKit.assertWidgetsAreWhole(carousel, 1);
     }
 
     @Test

@@ -5,7 +5,6 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.not;
@@ -20,6 +19,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -65,6 +65,9 @@ public final class FolderLookFlow {
         ganimede.seed().putString("fav", "f:look\nf:other")
                 .putString("folder:look", folder("Tre", APPS)).putString("folder:other", folder("Altra", APPS)).commit();
         launchHome();
+        ViewConditionIdlingResource.await("Home received the pinned dark theme", WidgetPanelKit.awaitHomeFocus(),
+                v -> (v.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        == android.content.res.Configuration.UI_MODE_NIGHT_YES);
         folderSettings();
         onView(withId(R.id.settings_folders)).check(target48());
         onView(control(R.id.folder_columns_control, R.id.settings_slider_less)).perform(scrollTo()).check(target48());
@@ -218,21 +221,30 @@ public final class FolderLookFlow {
     }
 
     private static String folder(String name, String apps) { return "{\"name\":\"" + name + "\",\"where\":\"fav\",\"apps\":[" + apps + "]}"; }
-    private void launchHome() { if (home != null) home.close(); home = WidgetPanelKit.launchHome(); WidgetPanelKit.awaitHomeFocus(); }
+    private void launchHome() {
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
+        home = WidgetPanelKit.launchHome();
+        ListView list = (ListView) WidgetPanelKit.capture(R.id.app_list);
+        Matcher<Object> calendar = calendar();
+        ViewConditionIdlingResource.await("Home loaded the app catalogue and laid out its rows", WidgetPanelKit.awaitHomeFocus(), v -> {
+            for (int i = 0; i < list.getAdapter().getCount(); i++)
+                if (calendar.matches(list.getAdapter().getItem(i))) return !v.isLayoutRequested();
+            return false;
+        });
+    }
     private void folderSettings() {
         settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
         onView(control(R.id.folder_alpha_control, R.id.settings_slider_title)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
     }
-    private void leaveSettings() { settings.close(); settings = null; WidgetPanelKit.awaitHomeFocus(); }
+    private void leaveSettings() { WidgetPanelKit.backFromSettingsPage(settings); settings = null; }
     private void open(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(click());
         View popup = WidgetPanelKit.capture(R.id.folder_popup);
-        ViewConditionIdlingResource.await("folder opened", popup, v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1);
-        View card = WidgetPanelKit.capture(R.id.folder_card);
-        ViewConditionIdlingResource.await("folder entries loaded", card, v -> WidgetPanelKit.descendantsWithId(v, R.id.folder_entry).size() >= 3);
+        ViewConditionIdlingResource.await("folder opened with its current entries laid out", popup,
+                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1 && entriesLaidOut(v));
     }
     private void closePopup() { View popup = WidgetPanelKit.capture(R.id.folder_popup); pressBack(); ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow()); }
     private void customize(int index) {
@@ -263,14 +275,26 @@ public final class FolderLookFlow {
             @Override public void describeTo(Description d) { d.appendText("id " + id + " occurrence " + index + " within id " + ancestor); }
         });
     }
+    private static boolean entriesLaidOut(View popup) {
+        View card = popup.findViewById(R.id.folder_card);
+        if (card == null || !card.isAttachedToWindow() || card.isLayoutRequested()
+                || card.getWidth() == 0 || card.getHeight() == 0) return false;
+        List<View> entries = WidgetPanelKit.descendantsWithId(card, R.id.folder_entry);
+        if (entries.size() < 3) return false;
+        for (View entry : entries)
+            if (entry.isLayoutRequested() || entry.getWidth() == 0 || entry.getHeight() == 0) return false;
+        return true;
+    }
     private void columns(int count) {
-        View card = WidgetPanelKit.capture(R.id.folder_card);
-        ViewConditionIdlingResource.await("folder column geometry", card, v -> {
+        View popup = WidgetPanelKit.capture(R.id.folder_popup);
+        ViewConditionIdlingResource.await("folder column geometry", popup, v -> {
+            if (!entriesLaidOut(v)) return false;
             List<View> entries = WidgetPanelKit.descendantsWithId(v, R.id.folder_entry);
             if (entries.size() != 3) return false;
             Rect a = WidgetPanelKit.bounds(entries.get(0)), b = WidgetPanelKit.bounds(entries.get(1)), c = WidgetPanelKit.bounds(entries.get(2));
             if (count == 1) return Math.abs(a.centerX() - b.centerX()) <= 4 * dp && Math.abs(b.centerX() - c.centerX()) <= 4 * dp && a.top < b.top && b.top < c.top;
-            return count == 2 ? a.top == b.top && b.top < c.top : a.top == b.top && b.top == c.top;
+            return count == 2 ? a.left < b.left && a.top == b.top && b.top < c.top
+                    : a.left < b.left && b.left < c.left && a.top == b.top && b.top == c.top;
         });
     }
     private static void background(int expected) {
@@ -282,10 +306,7 @@ public final class FolderLookFlow {
         WidgetPanelKit.awaitHomeFocus(); onView(withId(R.id.home_screen)).perform(swipeUp());
         onView(withId(R.id.app_search)).perform(replaceText(typed), closeSoftKeyboard());
         int[] height = new int[1];
-        onData(new BoundedMatcher<Object, Apps.Item>(Apps.Item.class) {
-            @Override protected boolean matchesSafely(Apps.Item item) { return CALENDAR.equals(item.key); }
-            @Override public void describeTo(Description d) { d.appendText("Calendar component"); }
-        }).inAdapterView(withId(R.id.app_list)).onChildView(withId(R.id.entry_label)).check((v, e) -> {
+        onData(calendar()).inAdapterView(withId(R.id.app_list)).onChildView(withId(R.id.entry_label)).check((v, e) -> {
             if (e != null) throw e;
             View row = v;
             while (row.getId() != R.id.app_entry && row.getParent() instanceof View) row = (View) row.getParent();
@@ -296,6 +317,12 @@ public final class FolderLookFlow {
         ViewConditionIdlingResource.await("Home after search", WidgetPanelKit.capture(R.id.home_screen), v -> v.isShown() && v.hasWindowFocus());
         return height[0];
     }
+    private static Matcher<Object> calendar() {
+        return new BoundedMatcher<Object, Apps.Item>(Apps.Item.class) {
+            @Override protected boolean matchesSafely(Apps.Item item) { return CALENDAR.equals(item.key); }
+            @Override public void describeTo(Description d) { d.appendText("Calendar component"); }
+        };
+    }
     private static void reset(boolean yes) {
         View controlsWindow = WidgetPanelKit.capture(R.id.settings_slider_reset).getRootView();
         onView(withId(R.id.settings_slider_reset)).perform(scrollTo(), click());
@@ -303,12 +330,8 @@ public final class FolderLookFlow {
             if (e != null) throw e;
             assertEquals("the reset asks first", "Vuoi impostare la dimensione di default?", ((TextView) v).getText().toString());
         });
-        View[] button = new View[1];
-        onView(withId(yes ? R.id.ask_positive : R.id.ask_negative))
-                .inRoot(withDecorView(hasDescendant(withId(android.R.id.message))))
-                .check((v, e) -> { if (e != null) throw e; button[0] = v; }).perform(click());
-        ViewConditionIdlingResource.await("reset confirmation closed", button[0], v -> !v.isAttachedToWindow());
-        ViewConditionIdlingResource.await("reset controls regained focus", controlsWindow, View::hasWindowFocus);
+        WidgetPanelKit.answerConfirmation(yes ? R.id.ask_positive : R.id.ask_negative,
+                android.R.id.message, controlsWindow);
     }
     private void grew(String what, int before, int after, int dps) { assertTrue(what, Math.abs(after - before - dps * dp) <= 2); }
     private JSONObject look(String key) throws Exception { return new JSONObject(ganimede.prefs().getString(key, "{}")); }

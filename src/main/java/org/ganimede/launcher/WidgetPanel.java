@@ -5,7 +5,6 @@ import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.PanelFrame;
-import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Snap;
 import org.ganimede.launcher.core.WidgetPages;
 
@@ -65,7 +64,7 @@ final class WidgetPanel {
     }
 
     void show() {
-        if (!Preferences.widgetPanelEnabled(ui.prefs.getAll())) return;
+        if (!Prefs.widgetPanelEnabled(ui.prefs)) return;
         if (motion != null && motion.isShowing() && !motion.closing()) return;
         android.os.Trace.beginSection("WidgetPanel.open");
         try {
@@ -85,7 +84,7 @@ final class WidgetPanel {
 
     void refreshIfOpen() {
         if (motion != null && motion.isShowing() && !motion.closing()) {
-            if (!Preferences.widgetPanelEnabled(ui.prefs.getAll())) { motion.dismiss(); return; }
+            if (!Prefs.widgetPanelEnabled(ui.prefs)) { motion.dismiss(); return; }
             motion.frame(Widgets.panelFrame(ui.a));
             rebuild();
         }
@@ -315,10 +314,11 @@ final class WidgetPanel {
                     int at = content.indexOfChild(host), to = at + (action == R.id.action_move_up ? -1 : 1);
                     if (to < 0 || to >= content.getChildCount()) return true;
                     View target = content.getChildAt(to);
-                    reorder((FrameLayout) host, action == R.id.action_move_up ? target.getTop() : target.getBottom());
-                    //noinspection AccessibilityFocus: keep TalkBack on the widget the user just moved
-                    host.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
-                    Ui.announce(host, ui.f("Position %1$d of %2$d", to + 1, content.getChildCount()));
+                    if (reorder((FrameLayout) host, action == R.id.action_move_up ? target.getTop() : target.getBottom())) {
+                        //noinspection AccessibilityFocus: keep TalkBack on the widget the user just moved
+                        host.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+                        Ui.announce(host, ui.f("Position %1$d of %2$d", to + 1, content.getChildCount()));
+                    }
                 } else return super.performAccessibilityAction(host, action, args);
                 return true;
             }
@@ -361,14 +361,14 @@ final class WidgetPanel {
     }
 
     /** Same-page drops and TalkBack use the same height-aware rule and saved-page slots. y is in content pixels. */
-    private void reorder(FrameLayout cell, float y) {
+    private boolean reorder(FrameLayout cell, float y) {
         String id = (String) cell.getTag();
         int page = WidgetPages.shownPageOf(shownPages, id);
-        if (page < 0) return;
+        if (page < 0) return false;
         List<List<WidgetPages.Widget>> updated = WidgetPages.reorderAt(shownPages, id,
                 Math.round(y / ui.a.getResources().getDisplayMetrics().density), naturalHeights);
         List<WidgetPages.Widget> before = shownPages.get(page), after = updated.get(page);
-        if (before.equals(after)) return;
+        if (before.equals(after)) return false;
         layout.reorderStackWidgets(before, after);
         shownPages = updated;
         ViewGroup content = (ViewGroup) cell.getParent();
@@ -376,6 +376,7 @@ final class WidgetPanel {
         while (!after.get(slot).id.equals(id)) slot++;
         content.removeView(cell);
         content.addView(cell, slot);
+        return true;
     }
 
     private void confirmRemove(FrameLayout cell) {
