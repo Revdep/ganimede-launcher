@@ -11,12 +11,17 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.matcher.BoundedMatcher;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
@@ -47,10 +52,14 @@ public final class WidgetPanelBarFlow {
     }
 
     private void open(int background) {
-        List<Integer> ids = kit.bind(WidgetPanelKit.fixtureProvider("FixedWidget"), 2);
+        open(background, 100, 2);
+    }
+
+    private void open(int background, int opacity, int pages) {
+        List<Integer> ids = kit.bind(WidgetPanelKit.fixtureProvider("FixedWidget"), pages);
         ganimede.seed().putString("fav", "").putInt("accent", ACCENT)
-                .putInt(WidgetPages.BACKGROUND_KEY, background).putInt(WidgetPages.ALPHA_KEY, 100)
-                .putString("stack", ids.get(0) + ":112|" + ids.get(1) + ":112").commit();
+                .putInt(WidgetPages.BACKGROUND_KEY, background).putInt(WidgetPages.ALPHA_KEY, opacity)
+                .putString("stack", ids.stream().map(id -> id + ":112").collect(java.util.stream.Collectors.joining("|"))).commit();
         home = WidgetPanelKit.launchHome();
         WidgetPanelKit.openFromEmptyHome();
     }
@@ -120,16 +129,73 @@ public final class WidgetPanelBarFlow {
         assertColours(0xFFFFFFFF, Colors.INK);
     }
 
+    @Test public void transparentDarkPanelKeepsTheButtonDiscsOpaque() {
+        assertColours(DARK_PANEL, Colors.WHITE, 0);
+    }
+
+    @Test public void transparentLightPanelKeepsTheButtonDiscsOpaque() {
+        assertColours(0xFFFFFFFF, Colors.INK, 0);
+    }
+
     private void assertColours(int background, int text) {
-        open(background);
+        assertColours(background, text, 100);
+    }
+
+    private void assertColours(int background, int text, int opacity) {
+        open(background, opacity, 2);
+        onView(shown(R.id.widget_panel_page)).check((page, missing) -> {
+            if (missing != null) throw missing;
+            int actual = ((android.graphics.drawable.GradientDrawable) page.getBackground()).getColor().getDefaultColor();
+            assertEquals("panel opacity", Math.round(opacity * 2.55f), actual >>> 24);
+        });
         assertDotColour(0, ACCENT);
         assertDotColour(1, Colors.alpha(text, 0x44));
-        assertButtonColours(R.id.widget_panel_add, ACCENT, Colors.alpha(text, 0x26));
-        assertButtonColours(R.id.widget_panel_settings, Colors.alpha(text, 0xAA), Colors.alpha(text, 0x26));
+        int card = Colors.over(Colors.alpha(text, 0x26), background);
+        assertEquals("the composite disc must be opaque", 255, card >>> 24);
+        assertButtonColours(R.id.widget_panel_add, ACCENT, card);
+        assertButtonColours(R.id.widget_panel_settings, Colors.alpha(text, 0xAA), card);
         onView(dot(1)).perform(click());
         awaitPage(1);
         assertDotColour(0, Colors.alpha(text, 0x44));
         assertDotColour(1, ACCENT);
+    }
+
+    @Test public void hoveringEachOfThreeOverlappingDotsTargetsAndOpensItsOwnPage() {
+        open(DARK_PANEL, 100, 3);
+        for (int i = 0; i < 3; i++) {
+            onView(dot(i)).perform(hoverCircle());
+            for (int j = 0; j < 3; j++) {
+                boolean expected = i == j;
+                onView(dot(j)).check((view, missing) -> {
+                    if (missing != null) throw missing;
+                    assertEquals("only the closest dot receives hover", expected, view.isHovered());
+                });
+            }
+            String name = "Pagina " + (i + 1) + " di 3";
+            onView(dot(i)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                assertEquals("hovered TalkBack target", name,
+                        String.valueOf(view.createAccessibilityNodeInfo().getContentDescription()));
+            }).perform(WidgetPanelKit.accessibility(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
+            awaitPage(i);
+        }
+    }
+
+    private static ViewAction hoverCircle() {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return allOf(withId(R.id.widget_panel_dot), isDisplayed()); }
+            @Override public String getDescription() { return "hover over the real circle through its parent's native dispatch"; }
+            @Override public void perform(UiController ui, View view) {
+                Mark circle = Drawing.of(view).circle();
+                long now = SystemClock.uptimeMillis();
+                MotionEvent event = MotionEvent.obtain(now, now, MotionEvent.ACTION_HOVER_MOVE,
+                        view.getLeft() + circle.bounds().centerX(), view.getTop() + circle.bounds().centerY(), 0);
+                event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                try { assertTrue("hover was dispatched", ((View) view.getParent()).dispatchGenericMotionEvent(event)); }
+                finally { event.recycle(); }
+                ui.loopMainThreadUntilIdle();
+            }
+        };
     }
 
     private static void assertDotColour(int index, int color) {

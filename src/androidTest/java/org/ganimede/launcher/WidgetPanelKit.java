@@ -262,7 +262,17 @@ final class WidgetPanelKit implements AutoCloseable {
         onView(withId(buttonId)).inRoot(withDecorView(hasDescendant(withId(contentId))))
                 .check((view, missing) -> { if (missing != null) throw missing; button[0] = view; })
                 .perform(androidx.test.espresso.action.ViewActions.click());
-        ViewConditionIdlingResource.await("confirmation closed", button[0], v -> !v.isAttachedToWindow());
+        awaitDialogClosed(button[0], returnTo);
+    }
+
+    static void backFromDialog(int contentId, View returnTo) {
+        View dialog = captureInDialog(contentId);
+        pressBack();
+        awaitDialogClosed(dialog, returnTo);
+    }
+
+    private static void awaitDialogClosed(View dialog, View returnTo) {
+        ViewConditionIdlingResource.await("dialog closed", dialog, v -> !v.isAttachedToWindow());
         ViewConditionIdlingResource.await("underlying window regained focus", returnTo, View::hasWindowFocus);
     }
 

@@ -287,12 +287,12 @@ final class WidgetPanel {
         FrameLayout.LayoutParams strip = new FrameLayout.LayoutParams(-1, ui.dp(TOUCH_DP));
         strip.rightMargin = ui.dp(128);
         bar.addView(indicators, strip);
-        ImageView add = button("plus", ui.tr("Add widget"));
+        ImageView add = glyphView("panelPlus", ui.tr("Add widget"), 12, 12, false);
         add.setId(R.id.widget_panel_add);
         int targetPage = savedPage + 1;
         add.setOnClickListener(v -> widgets.pick(targetPage == 1 ? "stack" : "stack:" + targetPage));
         bar.addView(add, barTarget(116));
-        ImageView settings = button("gear", ui.tr("Settings"));
+        ImageView settings = glyphView("panelGear", ui.tr("Settings"), 12, 12, false);
         settings.setId(R.id.widget_panel_settings);
         settings.setOnClickListener(v -> showLook());
         bar.addView(settings, barTarget(64));
@@ -313,15 +313,22 @@ final class WidgetPanel {
         PageDots() { super(ui.a); setChildrenDrawingOrderEnabled(true); }
 
         @Override public boolean dispatchTouchEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                float distance = Float.MAX_VALUE;
-                for (int i = 0; i < getChildCount(); i++) {
-                    View dot = getChildAt(i);
-                    float dx = Math.abs(event.getX() - (dot.getLeft() + dot.getRight()) / 2f);
-                    if (dx < distance) { distance = dx; nearest = i; }
-                }
-            }
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) preferNearest(event.getX());
             return super.dispatchTouchEvent(event);
+        }
+
+        @Override protected boolean dispatchHoverEvent(MotionEvent event) {
+            preferNearest(event.getX());
+            return super.dispatchHoverEvent(event);
+        }
+
+        private void preferNearest(float x) {
+            float distance = Float.MAX_VALUE;
+            for (int i = 0; i < getChildCount(); i++) {
+                View dot = getChildAt(i);
+                float dx = Math.abs(x - (dot.getLeft() + dot.getRight()) / 2f);
+                if (dx < distance) { distance = dx; nearest = i; }
+            }
         }
 
         @Override protected int getChildDrawingOrder(int count, int position) {
@@ -330,6 +337,7 @@ final class WidgetPanel {
     }
 
     private FrameLayout cell(String id, View widget) {
+        boolean reconfigurable = widgets.reconfigurable(id);
         FrameLayout cell = new FrameLayout(ui.a);
         cell.setId(R.id.widget_panel_cell);
         cell.setTag(id);
@@ -356,7 +364,7 @@ final class WidgetPanel {
                         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_down, ui.tr("Move down")));
                 }
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_remove_widget, ui.tr("Remove widget")));
-                if (widgets.reconfigurable((String) host.getTag()))
+                if (reconfigurable)
                     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_edit_widget, ui.tr("Edit widget")));
             }
 
@@ -450,7 +458,7 @@ final class WidgetPanel {
         exitEdit();
         editing = cell;
         if (widgets.reconfigurable((String) cell.getTag())) {
-            ImageView edit = glyphView("edit", ui.tr("Edit widget"), 12, 12);
+            ImageView edit = glyphView("edit", ui.tr("Edit widget"), 12, 12, true);
             edit.setId(R.id.widget_panel_edit);
             edit.setOnClickListener(v -> widgets.reconfigure((String) cell.getTag()));
             headerOf(cell).addView(edit, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP),
@@ -458,14 +466,14 @@ final class WidgetPanel {
         }
         cell.setForeground(outline());
         float editorElevation = cell.getChildAt(0).getZ() + ui.dp(1); // editor controls must win hit testing over the host
-        ImageView remove = glyphView("close", ui.tr("Remove widget"), 12, 12);
+        ImageView remove = glyphView("close", ui.tr("Remove widget"), 12, 12, true);
         remove.setId(R.id.widget_panel_remove);
         remove.setElevation(editorElevation);
         remove.setBackground(pageBackground(false));
         remove.setOnClickListener(v -> confirmRemove(cell));
         cell.addView(remove, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END));
         for (int direction : new int[]{-1, 1}) {
-            ImageView move = glyphView("down", ui.tr(direction < 0 ? "Move to the previous page" : "Move to the next page"), 12, 12);
+            ImageView move = glyphView("down", ui.tr(direction < 0 ? "Move to the previous page" : "Move to the next page"), 12, 12, true);
             move.setId(direction < 0 ? R.id.widget_panel_move_earlier : R.id.widget_panel_move_later);
             move.setElevation(editorElevation);
             // Rotate only the drawing: transforming the View would move it away from its LayoutParams touch target.
@@ -674,24 +682,15 @@ final class WidgetPanel {
     }
 
     /** A Glyph in the panel's text colour (applyLook recolours it), padded {@code h} dp sideways and {@code v} up and down. */
-    private ImageView glyphView(String name, String description, int h, int v) {
+    private ImageView glyphView(String name, String description, int h, int v, boolean halo) {
         ImageView view = new ImageView(ui.a);
         Glyph glyph = new Glyph(name, look().text());
-        glyph.setHalo(true);
+        glyph.setHalo(halo);
         view.setImageDrawable(glyph);
-        view.setLayerType(View.LAYER_TYPE_SOFTWARE, null); // Paint shadows on paths need software rendering
+        if (halo) view.setLayerType(View.LAYER_TYPE_SOFTWARE, null); // Paint shadows on paths need software rendering
         view.setPadding(ui.dp(h), ui.dp(v), ui.dp(h), ui.dp(v));
         view.setContentDescription(description);
         return view;
-    }
-
-    private ImageView button(String glyph, String description) {
-        ImageView button = glyphView(glyph, description, 12, 12);
-        button.setLayerType(View.LAYER_TYPE_NONE, null);
-        Glyph drawing = (Glyph) button.getDrawable();
-        drawing.setHalo(false);
-        drawing.setPanelButton();
-        return button;
     }
 
     private InsetDrawable disc(int color, int diameterDp, int leftDp, int topDp) {
@@ -703,10 +702,11 @@ final class WidgetPanel {
         return new InsetDrawable(circle, left, top, target - left - diameter, target - top - diameter);
     }
 
-    private void barButtonLook(ImageView button, int color, int text) {
+    private void barButtonLook(ImageView button, int color, FolderLook look) {
         ((Glyph) button.getDrawable()).setColor(color);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(text, 0x33)),
-                disc(Colors.alpha(text, 0x26), 44, 2, 0), disc(Color.WHITE, 44, 2, 0)));
+        int card = Colors.over(Colors.alpha(look.text(), 0x26), Colors.alpha(look.color(), 0xFF));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(look.text(), 0x33)),
+                disc(card, 44, 2, 0), disc(Color.WHITE, 44, 2, 0)));
         int target = ui.dp(TOUCH_DP), glyph = ui.dp(24), left = ui.dp(12), top = ui.dp(10);
         button.setPadding(left, top, target - left - glyph, target - top - glyph);
     }
@@ -748,8 +748,8 @@ final class WidgetPanel {
                 View dot = dots.getChildAt(d);
                 dot.setBackground(disc(dot.isSelected() ? ui.accent : Colors.alpha(look.text(), 0x44), 8, 20, 18));
             }
-            barButtonLook(page.findViewById(R.id.widget_panel_add), ui.accent, look.text());
-            barButtonLook(page.findViewById(R.id.widget_panel_settings), Colors.alpha(look.text(), 0xAA), look.text());
+            barButtonLook(page.findViewById(R.id.widget_panel_add), ui.accent, look);
+            barButtonLook(page.findViewById(R.id.widget_panel_settings), Colors.alpha(look.text(), 0xAA), look);
             for (int id : new int[]{R.id.widget_panel_edit, R.id.widget_panel_remove,
                     R.id.widget_panel_move_earlier, R.id.widget_panel_move_later}) {
                 ImageView glyph = page.findViewById(id);

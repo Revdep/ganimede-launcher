@@ -27,6 +27,7 @@ public final class WidgetConfiguration extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setId(R.id.widget_configuration);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setFitsSystemWindows(true); // Target 35 puts the first row behind the status bar unless insets are applied.
         TextView widgetId = new TextView(this);
         widgetId.setId(R.id.configuration_widget_id);
         widgetId.setText(String.valueOf(id));

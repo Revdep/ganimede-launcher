@@ -102,11 +102,11 @@ public final class WidgetPanel2Flow {
             assertBackgroundColor(R.id.folder_card, color);
         } else {
             onView(withId(R.id.ganimede_button)).perform(click());
-            WidgetPanelKit.awaitPanel();
+            View panel = WidgetPanelKit.awaitPanel();
             onView(withId(R.id.widget_panel_settings)).perform(click());
             onView(withId(R.id.folder_background_automatic)).perform(scrollTo(), click());
             assertEquals("Automatic is saved as 0", 0, ganimede.prefs().getInt(WidgetPages.BACKGROUND_KEY, -1));
-            pressBack();
+            WidgetPanelKit.backFromDialog(R.id.widget_panel_look, panel);
             assertBackgroundColor(R.id.widget_panel_page, color);
         }
     }
@@ -193,7 +193,7 @@ public final class WidgetPanel2Flow {
             assertTrue("the chosen colour is checked", node.isCheckable() && node.isChecked());
         });
         assertEquals("the explicit colour is saved", color, ganimede.prefs().getInt(WidgetPages.BACKGROUND_KEY, 0));
-        pressBack(); // colour settings
+        WidgetPanelKit.backFromDialog(R.id.widget_panel_look, panel);
         assertBackgroundColor(R.id.widget_panel_page, color);
         pressBack(); // panel
         ViewConditionIdlingResource.await("panel closed before reopening", panel, v -> !v.isAttachedToWindow());

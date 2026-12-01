@@ -10,7 +10,7 @@ android {
         versionCode 10
         versionName '0.0.14.2'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        testInstrumentationRunnerArguments clearPackageData: 'true'
+        testInstrumentationRunnerArguments clearPackageData: 'true', useTestStorageService: 'true'
         testProguardFiles 'proguard-test-rules.pro'
     }
     testOptions {
@@ -78,6 +78,7 @@ tasks.configureEach { t ->
 dependencies {
     androidTestUtil 'androidx.test:orchestrator:1.5.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.services:storage:1.5.0' // failure evidence survives Orchestrator's clearPackageData
     androidTestImplementation 'androidx.test:core:1.6.1' // ActivityScenario
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'

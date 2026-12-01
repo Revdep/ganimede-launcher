@@ -452,11 +452,12 @@ public final class WidgetPanelFlow {
             assertEquals("title shadow y", 0f, text.getShadowDy(), 0f);
         });
         int text = Colors.on(panelColour);
+        int card = Colors.over(Colors.alpha(text, 0x26), panelColour);
         for (int id : new int[]{R.id.widget_panel_add, R.id.widget_panel_settings})
             onView(withId(id)).check((view, missing) -> {
                 if (missing != null) throw missing;
                 WidgetPanelKit.assertBarButtonColours(view, id == R.id.widget_panel_add
-                        ? Ui.accent(ganimede.prefs()) : Colors.alpha(text, 0xAA), Colors.alpha(text, 0x26));
+                        ? Ui.accent(ganimede.prefs()) : Colors.alpha(text, 0xAA), card);
                 for (WidgetPanelKit.Mark mark : WidgetPanelKit.Drawing.of(view).marks)
                     assertEquals("bar controls have no halo", 0f, mark.paint().getShadowLayerRadius(), 0f);
             });
@@ -517,10 +518,11 @@ public final class WidgetPanelFlow {
 
         WidgetPanelKit.openFromEmptyHome();
         int text = Colors.on(WidgetPanelKit.panelColourOppositeToTheTheme());
+        int card = Colors.over(Colors.alpha(text, 0x26), WidgetPanelKit.panelColourOppositeToTheTheme());
         onView(withId(id)).check((button, missing) -> {
             if (missing != null) throw missing;
             WidgetPanelKit.assertBarButtonColours(button, id == R.id.widget_panel_add
-                    ? Ui.accent(ganimede.prefs()) : Colors.alpha(text, 0xAA), Colors.alpha(text, 0x26));
+                    ? Ui.accent(ganimede.prefs()) : Colors.alpha(text, 0xAA), card);
         });
     }
 

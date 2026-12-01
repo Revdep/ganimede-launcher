@@ -19,8 +19,12 @@ TEST_SERVICES_APK=$(find "$UTIL_DIR" -maxdepth 1 -type f -name 'test-services-*.
 # 1.5+ changed signing key; a snapshot may still hold an older, non-upgradable copy.
 A uninstall androidx.test.services >/dev/null 2>&1 || true
 A uninstall androidx.test.orchestrator >/dev/null 2>&1 || true
-A install --force-queryable -r -t "$TEST_SERVICES_APK" >/dev/null
+A install --force-queryable -g -r -t "$TEST_SERVICES_APK" >/dev/null
 A install --force-queryable -r -t "$ORCHESTRATOR_APK" >/dev/null
+# Non-Gradle execution must grant TestStorage the shared output directory access that AGP normally grants.
+if [ "$(A shell getprop ro.build.version.sdk | tr -d '\r')" -ge 30 ]; then
+  A shell appops set androidx.test.services MANAGE_EXTERNAL_STORAGE allow
+fi
 # The fixture app (e2e/fixture: an old-style icon and an icon pack, chat notifications, a media session), built by CI's build
 # job or by ./gradlew -Pe2e :fixture:assembleDebug; the notification flows need it. Gone again at the end
 FIXTURE_APK=e2e/fixture/build/outputs/apk/debug/fixture-debug.apk
@@ -48,7 +52,7 @@ for i in $(seq "${REPEAT:-1}"); do
   out=$(A shell CLASSPATH="$services_path" app_process / androidx.test.services.shellexecutor.ShellMain \
     am instrument -w --no-window-animation "$@" \
     -e targetInstrumentation org.ganimede.launcher.test/androidx.test.runner.AndroidJUnitRunner \
-    -e clearPackageData true androidx.test.orchestrator/.AndroidTestOrchestrator | tr -d '\r')
+    -e clearPackageData true -e useTestStorageService true androidx.test.orchestrator/.AndroidTestOrchestrator | tr -d '\r')
   echo "run $i/${REPEAT:-1}:"; echo "$out"
   grep -qE '^OK \([1-9][0-9]* tests?\)' <<<"$out" || break
 done

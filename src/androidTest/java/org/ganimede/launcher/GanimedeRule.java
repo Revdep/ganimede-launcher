@@ -9,21 +9,30 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.provider.MediaStore;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.Espresso;
+import androidx.test.espresso.FailureHandler;
+import androidx.test.espresso.base.DefaultFailureHandler;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitor;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
+import androidx.test.services.storage.TestStorage;
 
 import org.junit.rules.ExternalResource;
+import org.junit.rules.TestWatcher;
+import org.junit.runner.Description;
+import org.junit.runners.model.Statement;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -33,6 +42,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The state every flow starts from, in the app's own process: no activity open, the private button image gone, the prefs
@@ -52,6 +63,55 @@ public final class GanimedeRule extends ExternalResource {
     private final Context app = instrumentation.getTargetContext();
     private final List<Uri> downloads = new ArrayList<>();
     private ActivityScenario<Activity> home;
+
+    @Override public Statement apply(Statement base, Description description) {
+        FailureHandler standard = new DefaultFailureHandler(app);
+        TestWatcher evidence = new TestWatcher() {
+            private boolean espressoCaptured;
+
+            @Override protected void starting(Description test) {
+                Espresso.setFailureHandler((failure, matcher) -> {
+                    // A test's @After may close Home before TestWatcher.failed gets the error.
+                    if (!espressoCaptured && failure instanceof RuntimeException) {
+                        captureFailure(failure, test);
+                        espressoCaptured = true;
+                    }
+                    standard.handle(failure, matcher);
+                });
+            }
+
+            @Override protected void failed(Throwable failure, Description test) {
+                if (!espressoCaptured) captureFailure(failure, test);
+            }
+
+            @Override protected void finished(Description test) { Espresso.setFailureHandler(standard); }
+        };
+        // Capture before this rule's cleanup closes the remaining windows.
+        return super.apply(evidence.apply(base, description), description);
+    }
+
+    private void captureFailure(Throwable failure, Description test) {
+        String name = (test.getClassName() + "." + test.getMethodName()).replaceAll("[^A-Za-z0-9._-]", "_")
+                + "-" + System.currentTimeMillis();
+        TestStorage storage = new TestStorage(app.getContentResolver());
+        try (OutputStream out = storage.openOutputFile(name + "-focus.txt")) {
+            String focus = "dumpsys window:\n" + focusLines("dumpsys window", "mCurrentFocus|mFocusedApp")
+                    + "\ndumpsys activity activities:\n" + focusLines("dumpsys activity activities", "ResumedActivity|topResumed")
+                    + "\n" + android.util.Log.getStackTraceString(failure);
+            out.write(focus.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception problem) { failure.addSuppressed(problem); }
+        try {
+            Bitmap screen = instrumentation.getUiAutomation().takeScreenshot();
+            if (screen == null) throw new IOException("UiAutomation returned no screenshot");
+            try (OutputStream out = storage.openOutputFile(name + ".png")) {
+                if (!screen.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("Screenshot compression failed");
+            } finally { screen.recycle(); }
+        } catch (Exception problem) { failure.addSuppressed(problem); }
+    }
+
+    private static String focusLines(String command, String filter) {
+        return Shell.run(command).lines().filter(Pattern.compile(filter).asPredicate()).collect(Collectors.joining("\n"));
+    }
 
     @Override
     protected void before() throws InterruptedException {
