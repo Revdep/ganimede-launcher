@@ -293,6 +293,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             case HOME -> pages.home();
             case HOMESCREEN -> bricks.page();
             case BUTTON -> look.button();
+            case WIDGETS -> pages.widgets();
             case WEATHER -> pages.weather();
             case CALENDAR -> pages.calendar();
             case SEARCH -> pages.search();

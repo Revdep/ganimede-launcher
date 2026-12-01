@@ -105,15 +105,15 @@ final class Widgets {
 
     /** A widget by its stored id, sized for a pop-up; null when it's gone or the id isn't one. */
     View view(String stored) {
-        return view(stored, 0, false, 0);
+        return view(stored, 0, false, 0, a.getResources().getDisplayMetrics().widthPixels);
     }
 
     /** A widget page's host view, at its chosen height or its provider's natural height. */
-    View panelView(WidgetPages.Widget widget, int capacityDp) {
-        return view(widget.id, widget.height, true, capacityDp);
+    View panelView(WidgetPages.Widget widget, int capacityDp, int availableWidth) {
+        return view(widget.id, widget.height, true, capacityDp, availableWidth);
     }
 
-    private View view(String stored, int chosenHeightDp, boolean panel, int capacityDp) {
+    private View view(String stored, int chosenHeightDp, boolean panel, int capacityDp, int availableWidth) {
         int id = id(stored);
         if (id < 0) return null;
         AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
@@ -131,12 +131,10 @@ final class Widgets {
         }
         if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v); // shown once: moves to its new parent
         v.setId(panel ? R.id.widget_panel_widget : View.NO_ID);
-        WidgetSize natural = naturalSizePx(a, info);
+        WidgetSize natural = naturalSizePx(a, info, availableWidth);
         int h = chosenHeightDp > 0 ? chosenHeightDp : naturalHeightDp(a, info);
         h = WidgetPages.shownHeight(h, capacityDp);
-        WidgetSize shown = chosenHeightDp > 0 ? new WidgetSize(natural.width(), ui.dp(h))
-                : natural.fit(natural.width(), ui.dp(h));
-        v.setLayoutParams(panel ? new FrameLayout.LayoutParams(shown.width(), ui.dp(h), Gravity.TOP | Gravity.CENTER_HORIZONTAL)
+        v.setLayoutParams(panel ? new FrameLayout.LayoutParams(natural.width(), ui.dp(h), Gravity.TOP | Gravity.CENTER_HORIZONTAL)
                 : new LinearLayout.LayoutParams(-1, ui.dp(h)));
         return v;
     }
@@ -153,21 +151,21 @@ final class Widgets {
         return heights;
     }
 
-    private static WidgetSize naturalSizePx(Context context, AppWidgetProviderInfo info) {
+    private static WidgetSize naturalSizePx(Context context, AppWidgetProviderInfo info, int availableWidth) {
         float density = context.getResources().getDisplayMetrics().density;
         Rect padding = AppWidgetHostView.getDefaultPaddingForWidget(context, info.provider, null);
-        int width = context.getResources().getDisplayMetrics().widthPixels;
         int portraitWidth = Math.round(context.getResources().getConfiguration().smallestScreenWidthDp * density);
         return WidgetSize.natural(info.minWidth, info.minHeight,
                 Build.VERSION.SDK_INT >= 31 ? info.targetCellWidth : 0,
                 Build.VERSION.SDK_INT >= 31 ? info.targetCellHeight : 0, portraitWidth,
                 padding.left + padding.right, padding.top + padding.bottom,
                 Build.VERSION.SDK_INT >= 31 ? info.maxResizeWidth : 0,
-                Math.max(1, width - Math.round((WidgetPanel.GAP_DP + 2 * WidgetPanel.CONTENT_PADDING_DP) * density)));
+                availableWidth);
     }
 
     static int naturalHeightDp(Context context, AppWidgetProviderInfo info) {
-        return Math.max(1, Math.round(naturalSizePx(context, info).height() / context.getResources().getDisplayMetrics().density));
+        return Math.max(1, (int) Math.ceil(naturalSizePx(context, info, context.getResources().getDisplayMetrics().widthPixels).height()
+                / context.getResources().getDisplayMetrics().density));
     }
 
     /** The same frame for the live panel and pin requests, including bars/cut-outs and multi-window bounds. */

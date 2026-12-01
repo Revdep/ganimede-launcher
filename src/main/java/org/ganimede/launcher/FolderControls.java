@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.WidgetPages;
 
 import android.content.SharedPreferences;
 import android.widget.LinearLayout;
@@ -23,28 +24,30 @@ final class FolderControls {
         int[] palette = FolderLook.palette(SettingsLook.accents()), colors = new int[palette.length + 1];
         System.arraycopy(palette, 0, colors, 1, palette.length);
         String[] names = new String[colors.length];
-        names[0] = kit.ui.tr("Automatic");
+        String[] leadingNames = kit.tr(new String[]{"Automatic", "White", "AMOLED black", "Dark blue"});
+        System.arraycopy(leadingNames, 0, names, 0, leadingNames.length);
         String[] accentNames = kit.tr(SettingsLook.accentNames());
-        System.arraycopy(accentNames, 0, names, 1, accentNames.length);
-        names[names.length - 1] = kit.ui.tr("Black");
+        System.arraycopy(accentNames, 0, names, leadingNames.length, accentNames.length);
         SettingsSamples samples = new SettingsSamples(kit);
 
         kit.sub(card, kit.ui.tr("Background colour"));
-        kit.tiles(card, colors.length, FolderLook.automatic(background) ? 0 : Choices.index(colors, background), names,
+        LinearLayout strip = kit.tiles(card, colors.length, FolderLook.automatic(background) ? 0 : Choices.index(colors, background), names,
                 i -> samples.swatch(FolderLook.resolve(colors[i], 100, 1, FolderLook.DEFAULT_BACKGROUND, 100, 1,
                         kit.ui.systemDark()).color()),
                 i -> setBackground.accept(colors[i]));
-        // Stable ids on real colour tiles; the missing explicit choices are added in the green phase.
-        android.view.ViewGroup strip = (android.view.ViewGroup) ((android.view.ViewGroup)
-                card.getChildAt(card.getChildCount() - 1)).getChildAt(0);
-        for (int i = 0; i < colors.length; i++) {
-            if (FolderLook.automatic(colors[i])) strip.getChildAt(i).setId(R.id.folder_background_automatic);
-            if (colors[i] == 0xFFFFFFFF) strip.getChildAt(i).setId(R.id.folder_background_white);
-            if (colors[i] == 0xFF000000) strip.getChildAt(i).setId(R.id.folder_background_amoled);
-            if (colors[i] == 0xFF201A33) strip.getChildAt(i).setId(R.id.folder_background_dark_blue);
-        }
+        int[] ids = {R.id.folder_background_automatic, R.id.folder_background_white,
+                R.id.folder_background_amoled, R.id.folder_background_dark_blue};
+        for (int i = 0; i < ids.length; i++) strip.getChildAt(i).setId(ids[i]);
         kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
         if (setColumns != null) kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
+    }
+
+    /** The panel gear and Settings share the same background and opacity controls. */
+    static void panel(SettingsKit kit, LinearLayout card, Runnable changed) {
+        add(kit, card, kit.prefs().getInt(WidgetPages.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
+                kit.prefs().getInt(WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(kit.ui.light())), 0,
+                v -> kit.put(WidgetPages.BACKGROUND_KEY, v),
+                v -> { kit.save(WidgetPages.ALPHA_KEY, v); changed.run(); }, null);
     }
 
     /** The folders' default icon size, or null while folders follow the general icon size. */

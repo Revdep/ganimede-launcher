@@ -5,11 +5,13 @@ import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.PanelFrame;
+import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Snap;
 import org.ganimede.launcher.core.WidgetPages;
 
 import android.content.ClipData;
 import android.animation.ValueAnimator;
+import android.animation.LayoutTransition;
 import android.graphics.Color;
 import android.widget.ScrollView;
 import android.graphics.drawable.GradientDrawable;
@@ -35,7 +37,7 @@ import java.util.Map;
 
 /** The fixed-page widget carousel shown by {@link Motion#side}. */
 final class WidgetPanel {
-    static final int HEADER_DP = 72, BAR_DP = 64, GAP_DP = 20, CONTENT_PADDING_DP = 16;
+    static final int HEADER_DP = 72, BAR_DP = 64, GAP_DP = 20, CONTENT_PADDING_DP = 8;
     private static final int TOUCH_DP = WidgetPages.HANDLE_MIN_DP, HANDLE_BAR_DP = 28;
 
     private final Ui ui;
@@ -63,6 +65,7 @@ final class WidgetPanel {
     }
 
     void show() {
+        if (!Preferences.widgetPanelEnabled(ui.prefs.getAll())) return;
         if (motion != null && motion.isShowing() && !motion.closing()) return;
         android.os.Trace.beginSection("WidgetPanel.open");
         try {
@@ -82,6 +85,7 @@ final class WidgetPanel {
 
     void refreshIfOpen() {
         if (motion != null && motion.isShowing() && !motion.closing()) {
+            if (!Preferences.widgetPanelEnabled(ui.prefs.getAll())) { motion.dismiss(); return; }
             motion.frame(Widgets.panelFrame(ui.a));
             rebuild();
         }
@@ -227,8 +231,9 @@ final class WidgetPanel {
         content.setId(R.id.widget_panel_content);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPaddingRelative(ui.dp(CONTENT_PADDING_DP), 0, ui.dp(CONTENT_PADDING_DP), 0);
+        int availableWidth = screenWidth - (page == 0 ? ui.dp(GAP_DP) : 0) - 2 * ui.dp(CONTENT_PADDING_DP);
         for (WidgetPages.Widget widget : widgetPage) {
-            View view = widgets.panelView(widget, capacityDp);
+            View view = widgets.panelView(widget, capacityDp, availableWidth);
             if (view != null) content.addView(cell(widget.id, view));
         }
         content.setOnClickListener(v -> exitEdit());
@@ -288,6 +293,12 @@ final class WidgetPanel {
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_shrink, ui.tr("Shorter")));
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_later, ui.tr("Move to the next page")));
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_earlier, ui.tr("Move to the previous page")));
+                if (host.getParent() instanceof ViewGroup content) {
+                    int at = content.indexOfChild(host);
+                    if (at > 0) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_up, ui.tr("Move up")));
+                    if (at < content.getChildCount() - 1)
+                        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_down, ui.tr("Move down")));
+                }
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_remove_widget, ui.tr("Remove widget")));
             }
 
@@ -299,7 +310,16 @@ final class WidgetPanel {
                 } else if (action == R.id.action_move_later) move(host, 1);
                 else if (action == R.id.action_move_earlier) move(host, -1);
                 else if (action == R.id.action_remove_widget) confirmRemove((FrameLayout) host);
-                else return super.performAccessibilityAction(host, action, args);
+                else if (action == R.id.action_move_up || action == R.id.action_move_down) {
+                    if (!(host.getParent() instanceof ViewGroup content)) return false;
+                    int at = content.indexOfChild(host), to = at + (action == R.id.action_move_up ? -1 : 1);
+                    if (to < 0 || to >= content.getChildCount()) return true;
+                    View target = content.getChildAt(to);
+                    reorder((FrameLayout) host, action == R.id.action_move_up ? target.getTop() : target.getBottom());
+                    //noinspection AccessibilityFocus: keep TalkBack on the widget the user just moved
+                    host.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+                    Ui.announce(host, ui.f("Position %1$d of %2$d", to + 1, content.getChildCount()));
+                } else return super.performAccessibilityAction(host, action, args);
                 return true;
             }
         });
@@ -338,6 +358,24 @@ final class WidgetPanel {
         focusWidget = (String) cell.getTag();
         layout.moveStackWidget(focusWidget, direction, naturalHeights, capacityDp);
         rebuild();
+    }
+
+    /** Same-page drops and TalkBack use the same height-aware rule and saved-page slots. y is in content pixels. */
+    private void reorder(FrameLayout cell, float y) {
+        String id = (String) cell.getTag();
+        int page = WidgetPages.shownPageOf(shownPages, id);
+        if (page < 0) return;
+        List<List<WidgetPages.Widget>> updated = WidgetPages.reorderAt(shownPages, id,
+                Math.round(y / ui.a.getResources().getDisplayMetrics().density), naturalHeights);
+        List<WidgetPages.Widget> before = shownPages.get(page), after = updated.get(page);
+        if (before.equals(after)) return;
+        layout.reorderStackWidgets(before, after);
+        shownPages = updated;
+        ViewGroup content = (ViewGroup) cell.getParent();
+        int slot = 0;
+        while (!after.get(slot).id.equals(id)) slot++;
+        content.removeView(cell);
+        content.addView(cell, slot);
     }
 
     private void confirmRemove(FrameLayout cell) {
@@ -464,7 +502,7 @@ final class WidgetPanel {
 
     /**
      * A page's widgets. A long-press on one opens its edit mode (the gestures of its own view never reach a long-click
-     * listener); the finger still down, moving on picks the widget up to drop on the edge strip.
+     * listener); moving on picks it up for a same-page drop or the edge strips. Once editing, a fresh drag also picks it up.
      */
     private final class EditableContent extends LinearLayout {
         private final GestureDetector detector;
@@ -473,6 +511,25 @@ final class WidgetPanel {
 
         EditableContent() {
             super(ui.a);
+            if (Anim.on()) {
+                LayoutTransition transition = new LayoutTransition();
+                transition.disableTransitionType(LayoutTransition.APPEARING);
+                transition.disableTransitionType(LayoutTransition.DISAPPEARING);
+                transition.setDuration(Morph.SNAP_MS);
+                transition.setAnimateParentHierarchy(false);
+                transition.setInterpolator(LayoutTransition.CHANGE_APPEARING, Anim.EASE);
+                transition.setInterpolator(LayoutTransition.CHANGE_DISAPPEARING, Anim.EASE);
+                setLayoutTransition(transition);
+            }
+            setOnDragListener((v, event) -> {
+                if (!(event.getLocalState() instanceof FrameLayout source) || source.getParent() != this) return false;
+                if (event.getAction() == DragEvent.ACTION_DROP) {
+                    float y = event.getY();
+                    // Let the framework finish the drag before reparenting its source.
+                    post(() -> reorder(source, y));
+                }
+                return true;
+            });
             detector = new GestureDetector(ui.a, new GestureDetector.SimpleOnGestureListener() {
                 @Override public boolean onDown(MotionEvent e) { return true; }
                 @Override
@@ -505,7 +562,18 @@ final class WidgetPanel {
         }
 
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { held = null; downX = e.getRawX(); downY = e.getRawY(); }
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                held = null;
+                downX = e.getRawX();
+                downY = e.getRawY();
+                // Once editing, a fresh drag starts on the widget body without needing a second long-press.
+                if (editing != null && editing.getParent() == this && e.getX() >= editing.getLeft()
+                        && e.getX() < editing.getRight() && e.getY() >= editing.getTop() && e.getY() < editing.getBottom()
+                        && !editorControlAt(editing, e.getX(), e.getY())) {
+                    held = editing;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+            }
             // Exactly one stream, including when padding handles DOWN or a widget disallows interception.
             detector.onTouchEvent(e);
             return super.dispatchTouchEvent(e);
@@ -513,10 +581,10 @@ final class WidgetPanel {
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            return held != null; // the long-press is taken: the widget's own view gets a cancel and no click
+            return held != null; // editing owns this stream: the remote widget gets no click
         }
 
-        //noinspection ClickableViewAccessibility: it only follows a held long-press; every other touch goes to super
+        //noinspection ClickableViewAccessibility: edit-mode dragging; other touches go to super, controls have accessible actions
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             if (held == null) return super.onTouchEvent(e);
@@ -564,9 +632,7 @@ final class WidgetPanel {
             kit.box.removeAllViews();
             LinearLayout card = kit.card();
             card.setId(R.id.widget_panel_look);
-            FolderControls.add(kit, card, ui.prefs.getInt(WidgetPages.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
-                    ui.prefs.getInt(WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(ui.light())), 0,
-                    v -> kit.put(WidgetPages.BACKGROUND_KEY, v), v -> { kit.save(WidgetPages.ALPHA_KEY, v); applyLook(); }, null);
+            FolderControls.panel(kit, card, this::applyLook);
         };
         draw[0].run();
         ScrollView scroll = new ScrollView(ui.a);

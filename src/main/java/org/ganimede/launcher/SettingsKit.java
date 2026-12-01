@@ -317,12 +317,14 @@ final class SettingsKit {
     }
 
     /** A row that leads to another screen: the same, with a › at its end. */
-    void link(LinearLayout card, String glyph, String title, String summary, Runnable click) {
-        row(card, glyph, title, summary, click).addView(text("›", 26, ui.pal().subText));
+    LinearLayout link(LinearLayout card, String glyph, String title, String summary, Runnable click) {
+        LinearLayout row = row(card, glyph, title, summary, click);
+        row.addView(text("›", 26, ui.pal().subText));
+        return row;
     }
 
     /** A row with a switch on the right; the whole row toggles. */
-    void toggle(LinearLayout card, String title, String summary, String key, boolean def, Runnable after) {
+    LinearLayout toggle(LinearLayout card, String title, String summary, String key, boolean def, Runnable after) {
         Switch sw = new Switch(a);
         sw.setChecked(p.getBoolean(key, def));
         sw.setClickable(false);
@@ -348,6 +350,7 @@ final class SettingsKit {
                 info.setChecked(sw.isChecked());
             }
         });
+        return r;
     }
 
     /** Single choice as rows with a check mark; faces/subs optional (each row drawn in its own typeface). */
@@ -368,12 +371,12 @@ final class SettingsKit {
     }
 
     /** Single choice as a sideways strip of tiles, each with a small picture of the choice. */
-    void tiles(LinearLayout card, int n, int sel, String[] names, IntFunction<View> content, IntConsumer pick) {
-        tiles(card, n, sel, names, names, content, pick);
+    LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, IntFunction<View> content, IntConsumer pick) {
+        return tiles(card, n, sel, names, names, content, pick);
     }
 
     /** As above, with a fuller accessible name when adjacent groups reuse the same visible labels. */
-    void tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
+    LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
                IntFunction<View> content, IntConsumer pick) {
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
@@ -415,6 +418,7 @@ final class SettingsKit {
         card.addView(hs, new LinearLayout.LayoutParams(-1, -2));
         View ch = chosen;
         if (ch != null) afterLayout(hs, () -> hs.scrollTo(Math.max(0, ch.getLeft() - ui.dp(40)), 0));
+        return strip;
     }
 
     static void selectable(View v, boolean on) {

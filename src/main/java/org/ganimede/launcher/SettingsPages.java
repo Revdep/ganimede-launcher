@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Fonts;
+import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
 import org.ganimede.launcher.core.Summary;
 import org.ganimede.launcher.core.Wx;
@@ -77,7 +78,8 @@ final class SettingsPages {
         LinearLayout c = null;
         for (Page k : Page.CATEGORIES) {
             if (k.group != null) c = kit.card(k.group);
-            kit.link(c, k.glyph, kit.ui.tr(k.title), summary(k), () -> kit.open(k));
+            LinearLayout row = kit.link(c, k.glyph, kit.ui.tr(k.title), summary(k), () -> kit.open(k));
+            if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
         }
     }
 
@@ -92,6 +94,7 @@ final class SettingsPages {
             }
             case BUTTON -> !kit.prefs().getBoolean("fab", false) ? kit.ui.tr("Off")
                     : kit.ui.tr("Tap") + ": " + Actions.name(kit.activity(), kit.prefs().getString("fab_tap", Actions.DEFAULTS[0]));
+            case WIDGETS -> kit.ui.tr(Preferences.widgetPanelEnabled(kit.prefs().getAll()) ? "On" : "Off");
             case WEATHER -> {
                 JSONObject w = WeatherStore.current(kit.prefs());
                 yield w == null ? kit.ui.tr("Waiting for Breezy Weather")
@@ -122,6 +125,17 @@ final class SettingsPages {
             case ABOUT -> kit.ui.f("Version %s · free and open source", version());
             case HOME, SHORTCUTS, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
         };
+    }
+
+    void widgets() {
+        widgetSwitch(kit.card(), R.id.widget_panel_enabled);
+        FolderControls.panel(kit, kit.card(), kit::refresh);
+    }
+
+    /** One switch for the settings page and the final first-run step. */
+    void widgetSwitch(LinearLayout card, int id) {
+        kit.toggle(card, kit.ui.tr("Widget panel"), kit.ui.tr("Swipe left on empty Home space to open widgets"),
+                Preferences.WIDGET_PANEL_KEY, true, null).setId(id);
     }
 
     /** The version this build carries (build.gradle versionName). */

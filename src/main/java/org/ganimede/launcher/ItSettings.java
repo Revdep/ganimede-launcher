@@ -41,6 +41,7 @@ final class ItSettings {
         it("Media player", "Lettore musicale");
         it("Music apps", "App musicali");
         it("All off", "Tutto disattivato");
+        it("On", "Attivo");
         it("%s · %d custom shortcut", "%s · %d scorciatoia personale");
         it("%s · %d custom shortcuts", "%s · %d scorciatoie personali");
         it("Quick Lock on", "Blocco rapido attivo");
@@ -112,6 +113,10 @@ final class ItSettings {
         it("Red", "Rosso");
         it("White", "Bianco");
         it("Black", "Nero");
+        it("AMOLED black", "Nero AMOLED");
+        it("Dark blue", "Blu scuro");
+        it("Widget panel", "Pannello widget");
+        it("Swipe left on empty Home space to open widgets", "Scorri a sinistra sullo spazio vuoto della Home per aprire i widget");
         it("Icon style", "Stile delle icone");
         it("Plate", "Piastra");
         it("Fill", "Riempimento");

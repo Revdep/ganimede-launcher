@@ -302,8 +302,8 @@ final class T {
                 "Un pulsante rotondo che fa quello che scegli: un tocco, un doppio o triplo tocco o una pressione lunga possono aprire un'app o una scorciatoia, fare uno screenshot, accendere la torcia, aprire la fotocamera, passare da chiaro a scuro e altro. Trascinalo dove vuoi: si aggancia al bordo più vicino.");
         it("Use the Ganimede button", "Usa il pulsante Ganimede");
         it("Leave it off for now and try it later in Settings → Ganimede button.", "Lascialo spento per ora e provalo più tardi in Impostazioni → Pulsante Ganimede.");
-        it("Swipe up to search apps, contacts and shortcuts. Swipe left on empty Home space for widgets. Long-press the home screen for folders and settings. Long-press an app for its options.",
-                "Scorri in su per cercare app, contatti e scorciatoie. Scorri a sinistra su uno spazio vuoto della Home per i widget. Tieni premuto sulla Home per cartelle e impostazioni. Tieni premuta un'app per le sue opzioni.");
+        it("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for folders and settings. Long-press an app for its options.",
+                "Scorri in su per cercare app, contatti e scorciatoie. Tieni premuto sulla Home per cartelle e impostazioni. Tieni premuta un'app per le sue opzioni.");
         it("Everything can be changed in Settings", "Puoi cambiare tutto nelle Impostazioni");
         it("Long-press the home screen → Ganimede settings", "Tieni premuto sulla Home → Impostazioni Ganimede");
         it("Run the setup wizard again", "Rifai la configurazione guidata");

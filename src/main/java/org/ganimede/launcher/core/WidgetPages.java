@@ -11,12 +11,28 @@ public final class WidgetPages {
     public static final int HANDLE_STEP_DP = 4, HANDLE_MIN_DP = 48;
 
     /**
-     * RED #155: today's same-page drop leaves the order unchanged. dropY is relative to the page content;
+     * Reorders within the source's page. dropY is relative to the page content;
      * insertion compares it with the other widgets' midpoints at their current positions, before removing the source.
      */
     public static List<List<Widget>> reorderAt(List<List<Widget>> pages, String id, int dropY,
                                               Map<String, Integer> naturalHeights) {
-        return copy(pages);
+        List<List<Widget>> out = copy(pages);
+        for (List<Widget> page : out) {
+            Widget source = null;
+            for (Widget widget : page) if (widget.id.equals(id)) { source = widget; break; }
+            if (source == null) continue;
+            long top = 0;
+            int slot = 0;
+            for (Widget widget : page) {
+                int height = heightOf(widget, naturalHeights);
+                if (widget != source && 2L * dropY >= 2 * top + height) slot++;
+                top += height;
+            }
+            page.remove(source);
+            page.add(slot, source);
+            break;
+        }
+        return out;
     }
 
     public static final class Widget {

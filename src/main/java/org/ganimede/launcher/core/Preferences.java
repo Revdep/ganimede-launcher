@@ -9,8 +9,10 @@ public final class Preferences {
     public static final String LINE_MIGRATED = "line_positions_migrated";
     public static final String WIDGET_PANEL_KEY = "panel_enabled";
 
-    /** RED #156: the current app always opens the panel, regardless of preferences. */
-    public static boolean widgetPanelEnabled(Map<String, ?> current) { return true; }
+    /** Existing installs and backups without a choice keep their widget panel. */
+    public static boolean widgetPanelEnabled(Map<String, ?> current) {
+        return !Boolean.FALSE.equals(current.get(WIDGET_PANEL_KEY));
+    }
 
     /** The settings Customize changes: what its Undo takes back. */
     public static final Set<String> UNDO_KEYS = Set.of("last_moved",
