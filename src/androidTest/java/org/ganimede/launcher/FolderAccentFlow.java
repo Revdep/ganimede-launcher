@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -55,7 +54,7 @@ public final class FolderAccentFlow {
         int cardColour = ((GradientDrawable) card.getBackground()).getColor().getDefaultColor() | 0xFF000000;
         assertEquals("the pop-up is on the pastel card", LAVENDER, cardColour);
 
-        TextView edit = (TextView) ((ViewGroup) card).getChildAt(((ViewGroup) card).getChildCount() - 1); // the last row: Edit pop-up
+        TextView edit = (TextView) WidgetPanelKit.capture(R.id.folder_edit);
         assertReadable("the Edit link", edit.getCurrentTextColor(), cardColour);
 
         Notifications.fixture("--ei id 1");

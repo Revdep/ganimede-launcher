@@ -37,7 +37,7 @@ import java.util.Map;
 
 /** The look: themes, clock, font, colours, icons and the Ganimede button, with the choosers the wizard and bricks reuse. */
 final class SettingsLook {
-    private static final int[] ACCENTS = {Colors.ACCENT, 0xFF8AB4F8, 0xFF9FD3C7, 0xFFA8D672, 0xFFF6C177, 0xFFF28B82, 0xFFE01010, 0xFFF0F0F0};
+    private static final int[] ACCENTS = Colors.accents();
     private static final String[] ACCENT_NAMES = {"Lavender", "Sky", "Mint", "Leaf", "Amber", "Coral", "Red", "White"};
     private static final int[] BUTTON_ICONS = {0, R.drawable.ganimede_gray, R.drawable.ganimede_colour, 0}; // 0: star, own image
 

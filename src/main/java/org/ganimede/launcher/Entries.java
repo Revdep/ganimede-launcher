@@ -54,8 +54,10 @@ final class Entries {
         final String name;
         final LinearLayout messages;
         final int out; // px the badge sticks out past its box, 0 when the box has room for it
-        NotificationView(String entry, Item app, String name, LinearLayout messages, int out) {
+        final int accent; // the accent it was built with: a pop-up card's, not whatever ui.accent is at a refresh
+        NotificationView(String entry, Item app, String name, LinearLayout messages, int out, int accent) {
             this.out = out;
+            this.accent = accent;
             this.entry = entry;
             this.app = app;
             this.name = name;
@@ -187,7 +189,7 @@ final class Entries {
             v.setGravity(Gravity.CENTER_HORIZONTAL);
             v.setPaddingRelative(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
             v.addView(iconBox, new LinearLayout.LayoutParams(size + 2 * out, size + out)); // the box has room for the counter
-            addBadge(iconBox, count, 0);
+            addBadge(iconBox, count, 0, ui.accent);
             if (nameView != null) {
                 nameView.setTextSize(ui.labelSp(labelBase));
                 nameView.setTextColor(ui.fg);
@@ -206,7 +208,7 @@ final class Entries {
             if (big) v.setPadding(0, ui.dp(spaceDp), 0, ui.dp(spaceDp)); // the spacing is room around the content, names or not
             v.setClipChildren(false); // the counter sticks out of its cell
             v.addView(iconBox, new LinearLayout.LayoutParams(size + ui.dp(4), size + ui.dp(FavouriteRow.CELL_EXTRA_DP)));
-            addBadge(iconBox, count, out);
+            addBadge(iconBox, count, out, ui.accent);
             if (nameView != null) {
                 LinearLayout col = new LinearLayout(ui.a);
                 col.setOrientation(LinearLayout.VERTICAL);
@@ -214,14 +216,14 @@ final class Entries {
                 col.addView(nameView);
                 if (preview && it != null) { // a folder's count has no message of its own to preview
                     StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
-                    if (sbn != null) col.addView(notices.bubble(sbn, it, count));
+                    if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
                     messages = col;
                 }
                 v.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
             }
         }
         if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
-            iconBox.setTag(new NotificationView(entry, it, name, messages, vertical ? 0 : out));
+            iconBox.setTag(new NotificationView(entry, it, name, messages, vertical ? 0 : out, ui.accent));
             notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
             notificationViews.add(new WeakReference<>(iconBox));
         }
@@ -245,13 +247,13 @@ final class Entries {
             NotificationView row = (NotificationView) iconBox.getTag();
             int count = count(row.entry, row.app);
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
-            addBadge(iconBox, count, row.out);
+            addBadge(iconBox, count, row.out, row.accent);
             if (count > 0) shown++;
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
             if (row.messages.getChildCount() > 1) row.messages.removeViews(1, row.messages.getChildCount() - 1);
             StatusBarNotification latest = count > 0 ? NotifService.latest(row.app.notifGroup) : null;
-            if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count));
+            if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count, row.accent));
         }
         Log.i("Ganimede", "badges shown " + shown);
     }
@@ -274,7 +276,7 @@ final class Entries {
     }
 
     /** The unread badge on the icon's top corner, inside its box (no cell or row around it can cut it; a small icon's box has room for it, Badge.overhangDp); none at 0. */
-    private void addBadge(FrameLayout iconBox, int count, int out) {
+    private void addBadge(FrameLayout iconBox, int count, int out, int accent) {
         String text = Badge.text(count);
         if (text == null) return;
         TextView badge = new TextView(ui.a);
@@ -282,11 +284,11 @@ final class Entries {
         badge.setText(text);
         badge.setTextSize(Badge.TEXT_SP);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setTextColor(Colors.on(ui.accent));
+        badge.setTextColor(Colors.on(accent));
         badge.setGravity(Gravity.CENTER);
         GradientDrawable dot = new GradientDrawable();
         dot.setCornerRadius(ui.dp(10));
-        dot.setColor(ui.accent);
+        dot.setColor(accent);
         dot.setStroke(ui.dp(2), 0x66000000);
         badge.setBackground(dot);
         badge.setMinWidth(ui.dp(20));

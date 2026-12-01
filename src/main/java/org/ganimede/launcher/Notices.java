@@ -71,7 +71,7 @@ final class Notices {
      * The newest notification under an app's name: a small rounded bubble with the sender in bold and the message on
      * a second line, so it reads as one clear message instead of a run-on line. Tapping it opens the message.
      */
-    View bubble(StatusBarNotification sbn, Item it, int count) {
+    View bubble(StatusBarNotification sbn, Item it, int count, int accent) {
         Safe.Shown shown = text(sbn, apps.label(it), false, null);
         CharSequence title = shown.title(), body = shown.body();
         LinearLayout bubble = new LinearLayout(ui.a);
@@ -81,7 +81,7 @@ final class Notices {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(ui.pal().card);
         bg.setCornerRadius(ui.dp(14));
-        bg.setStroke(Math.max(1, ui.dp(1)), Colors.alpha(ui.accent, 0x55));
+        bg.setStroke(Math.max(1, ui.dp(1)), Colors.alpha(accent, 0x55));
         bubble.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), bg, null));
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
