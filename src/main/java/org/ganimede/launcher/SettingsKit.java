@@ -16,6 +16,7 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
@@ -86,7 +87,7 @@ final class SettingsKit {
                 case android.view.MotionEvent.ACTION_DOWN:
                     held[0] = false;
                     v.setPressed(true);
-                    v.postDelayed(repeat[0], 380);
+                    v.postDelayed(repeat[0], ViewConfiguration.getLongPressTimeout());
                     break;
                 case android.view.MotionEvent.ACTION_UP:
                     if (!held[0]) v.performClick(); // the click listener steps once, as for accessibility services
@@ -178,6 +179,7 @@ final class SettingsKit {
         heading.setId(R.id.settings_slider_title);
         head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         TextView value = text(String.valueOf(current), 15, ui.accentText());
+        value.setId(R.id.settings_slider_value);
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);

@@ -8,6 +8,7 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -16,6 +17,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -42,7 +44,6 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     private ScrollView sv;
     private LinearLayout wizBar, topBar;
     private TextView title, back, wizPrev, wizNext;
-    private int bottomInset;
     private SettingsPreview preview;
     private SettingsWizard wizard;
     private SettingsBricks bricks;
@@ -127,20 +128,19 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         root.addView(wizBar, new LinearLayout.LayoutParams(-1, -2));
 
         root.setOnApplyWindowInsetsListener((v, in) -> {
-            // Everything starts below the status bar: nothing of Ganimede is ever drawn under it.
-            root.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), 0);
+            // Reserve a real viewport: ScrollView can scroll controls into its padding, under system gestures.
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets safe = Insets.max(in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()),
+                        in.getInsets(WindowInsets.Type.mandatorySystemGestures()));
+                root.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            } else root.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
             top.setPadding(kit.ui.dp(8), kit.ui.dp(8), kit.ui.dp(16), kit.ui.dp(8));
-            bottomInset = in.getSystemWindowInsetBottom();
-            padBottom();
-            wizBar.setPadding(kit.ui.dp(12), kit.ui.dp(10), kit.ui.dp(16), kit.ui.dp(10) + bottomInset);
+            wizBar.setPadding(kit.ui.dp(12), kit.ui.dp(10), kit.ui.dp(16), kit.ui.dp(10));
             return in;
         });
         setContentView(root);
 
         preview = new SettingsPreview(this);
-        // Only the home-screen page reads where the preview draws each brick: any other page keeps its rows (built again, a
-        // tap landing on a row in that moment was lost)
-        preview.onIcons(() -> { if (stack.peek() == Page.HOMESCREEN) render(); });
         preview.edit.onPicked = this::pick;
         bricks = new SettingsBricks(kit, perms, look, samples, preview, undo);
         if (kept != null) bricks.adopt(kept.undo);
@@ -270,7 +270,6 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Colors.alpha(kit.ui.pal().sheet, 0xF0), kit.ui.pal().sheet}) : new ColorDrawable(kit.ui.pal().scrim));
         int side = kit.ui.dp(wiz ? 20 : 16), top = kit.ui.dp(!wiz ? 12 : page.preview ? 16 : 20);
         kit.box.setPadding(side, top, side, kit.ui.dp(24));
-        padBottom();
         back.setContentDescription(kit.ui.tr("Back"));
         bricks.track(page == Page.HOMESCREEN);
         title.setText(kit.ui.tr(page.title));
@@ -311,9 +310,6 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         sv.scrollTo(0, y);
         SettingsKit.afterLayout(sv, () -> sv.scrollTo(0, y));
     }
-
-    /** The page ends clear of the navigation bar, unless the wizard's bar sits over it. */
-    private void padBottom() { sv.setPadding(0, 0, 0, wizBar.getVisibility() == View.VISIBLE ? 0 : bottomInset); }
 
     @Override
     public void onRequestPermissionsResult(int req, String[] names, int[] res) {

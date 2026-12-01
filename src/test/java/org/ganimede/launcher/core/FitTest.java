@@ -51,6 +51,8 @@ public class FitTest {
         eq(Integer.valueOf(-2), Fit.saveBack(-6, 0, 3f), "limited by 2 dp: the real offset in dp");
         eq(Integer.valueOf(12), Fit.saveBack(36, 90, 3f), "limited far: the real offset in dp, rounded");
         eq(Integer.valueOf(1), Fit.saveBack(4, 12, 3f), "rounded to the nearest dp");
+        eq(Integer.valueOf(-37), Fit.saveBack(-98, -105, 2.625f), "a physical top limit can stop between four-dp arrow steps");
+        eq(Integer.valueOf(38), Fit.saveBack(100, 105, 2.625f), "a physical bottom limit is saved to the nearest real dp");
     }
 
     public static void testAPartMovedWithRoomToSpareLeavesTheOthersWhereTheyAre() {

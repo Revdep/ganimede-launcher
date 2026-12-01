@@ -47,24 +47,20 @@ public final class SettingsArrowsFlow {
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         onView(withId(chip)).perform(scrollTo(), click());
         onView(withId(R.id.settings_position_down)).perform(scrollTo());
+        SettingsPress.awaitReady(withId(R.id.settings_position_down));
     }
 
     private void arrows(int chip, String key, int direction) {
         open(chip, key);
         int arrow = direction < 0 ? R.id.settings_position_up : R.id.settings_position_down;
         int start = ganimede.prefs().getInt(key, 0);
-        onView(withId(arrow)).perform(click());
+        onView(withId(arrow)).perform(SettingsPress.tap());
         awaitValue(key, value -> value == start + direction * Bricks.STEP);
-        onView(withId(arrow)).perform(click());
+        onView(withId(arrow)).perform(SettingsPress.tap());
         awaitValue(key, value -> value == start + direction * 2 * Bricks.STEP);
         int beforeHold = ganimede.prefs().getInt(key, 0);
-        PressHold held = new PressHold();
-        onView(withId(arrow)).perform(held.down());
-        try {
-            awaitValue(key, value -> direction * (value - beforeHold) >= 3 * Bricks.STEP);
-        } finally {
-            onView(withId(arrow)).perform(held.up());
-        }
+        onView(withId(arrow)).perform(SettingsPress.repeat());
+        awaitValue(key, value -> direction * (value - beforeHold) >= 3 * Bricks.STEP);
         int afterHold = ganimede.prefs().getInt(key, 0);
         assertTrue("hold repeats more than once", direction * (afterHold - beforeHold) > Bricks.STEP);
         assertEquals("whole four-dp steps", 0, (afterHold - start) % Bricks.STEP);
@@ -84,7 +80,7 @@ public final class SettingsArrowsFlow {
             onView(withId(R.id.settings_position_down)).perform(held.up());
         }
         assertEquals(limit, ganimede.prefs().getInt("alpha_y", -1));
-        onView(withId(R.id.settings_position_down)).perform(click());
+        onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
         assertEquals("another step never exceeds the limit", limit, ganimede.prefs().getInt("alpha_y", -1));
         assertDisplayedMatchesMemory("alpha_y");
     }

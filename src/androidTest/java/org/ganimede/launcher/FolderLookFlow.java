@@ -14,12 +14,15 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.ListView;
+import android.widget.SeekBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -220,6 +223,34 @@ public final class FolderLookFlow {
         leaveSettings(); assertEquals("Uno inherits general size", u0, folderRow(0));
     }
 
+    @Test public void folderSizeViewportAvoidsSystemGesturesAndConsecutiveTapsSaveBothSteps() {
+        ganimede.seed().putInt("icon_size", 72).commit();
+        folderSettings();
+        Matcher<View> less = control(R.id.folder_icon_control, R.id.settings_slider_less);
+        onView(less).perform(scrollTo());
+        SettingsPress.awaitReady(less);
+        onView(less).check((view, missing) -> {
+            if (missing != null) throw missing;
+            View viewport = view;
+            while (!(viewport instanceof ScrollView) && viewport.getParent() instanceof View parent) viewport = parent;
+            assertTrue("folder controls are in the settings scroll viewport", viewport instanceof ScrollView);
+            View window = view.getRootView();
+            Insets safe = Insets.max(window.getRootWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()),
+                    window.getRootWindowInsets().getInsets(WindowInsets.Type.mandatorySystemGestures()));
+            Rect bounds = WidgetPanelKit.bounds(viewport), frame = WidgetPanelKit.bounds(window);
+            assertTrue("viewport stays above the navigation and mandatory gesture area", bounds.bottom <= frame.bottom - safe.bottom);
+            assertTrue("viewport stays below the status bar and cutout", bounds.top >= frame.top + safe.top);
+        });
+        onView(less).perform(SettingsPress.tap(), SettingsPress.tap());
+        View slider = WidgetPanelKit.capture(control(R.id.folder_icon_control, R.id.settings_slider));
+        ViewConditionIdlingResource.await("two consecutive taps save both four-dp steps", slider,
+                view -> ganimede.prefs().getInt("folder_icon", -1) == 64 && ((SeekBar) view).getProgress() == 11 && !view.isLayoutRequested());
+        onView(control(R.id.folder_icon_control, R.id.settings_slider_value)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("shown value matches both saved steps", "64", ((TextView) view).getText().toString());
+        });
+    }
+
     private static String folder(String name, String apps) { return "{\"name\":\"" + name + "\",\"where\":\"fav\",\"apps\":[" + apps + "]}"; }
     private void launchHome() {
         if (home != null) WidgetPanelKit.destroyForRelaunch(home);
@@ -257,7 +288,25 @@ public final class FolderLookFlow {
     private void closeCustomization() { View content = WidgetPanelKit.capture(R.id.folder_look_content); pressBack(); ViewConditionIdlingResource.await("folder settings closed", content, v -> !v.isAttachedToWindow()); }
     private static Matcher<View> control(int parent, int id) { return allOf(withId(id), isDescendantOfA(withId(parent))); }
     private static void pick(int id) { onView(withId(id)).perform(scrollTo(), click()); }
-    private static void step(int parent, boolean more, int count) { for (int i = 0; i < count; i++) onView(control(parent, more ? R.id.settings_slider_more : R.id.settings_slider_less)).perform(scrollTo(), click()); }
+    private static void step(int parent, boolean more, int count) {
+        for (int i = 0; i < count; i++) {
+            Matcher<View> arrow = control(parent, more ? R.id.settings_slider_more : R.id.settings_slider_less);
+            onView(arrow).perform(scrollTo());
+            SettingsPress.awaitReady(arrow);
+            SeekBar slider = (SeekBar) WidgetPanelKit.capture(control(parent, R.id.settings_slider));
+            int expected = Math.max(0, Math.min(slider.getMax(), slider.getProgress() + (more ? 1 : -1)));
+            onView(arrow).perform(SettingsPress.tap());
+            int[] afterUp = new int[1];
+            onView(control(parent, R.id.settings_slider)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                assertSame("a slider step keeps the real control attached", slider, view);
+                assertTrue(view.isAttachedToWindow());
+                afterUp[0] = slider.getProgress();
+            });
+            ViewConditionIdlingResource.await("one slider tap saves exactly one step: expected=" + expected + ", after UP=" + afterUp[0], slider,
+                    v -> slider.getProgress() == expected && !v.isLayoutRequested());
+        }
+    }
     private static void checked(int id) { onView(withId(id)).check((v, e) -> { if (e != null) throw e; assertTrue("selected colour", v.createAccessibilityNodeInfo().isChecked()); }); }
     private static Matcher<View> entry(int index) { return at(R.id.folder_entry, R.id.folder_card, index); }
     private static Matcher<View> label(int index) { return allOf(withId(R.id.entry_label), isDescendantOfA(entry(index))); }

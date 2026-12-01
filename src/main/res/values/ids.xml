@@ -20,6 +20,7 @@
     <item type="id" name="settings_slider_more" />
     <item type="id" name="settings_slider_reset" />
     <item type="id" name="settings_slider_title" />
+    <item type="id" name="settings_slider_value" />
     <item type="id" name="folder_background_lavender" />
     <item type="id" name="folder_background_sky" />
     <item type="id" name="folder_background_theme_light" />

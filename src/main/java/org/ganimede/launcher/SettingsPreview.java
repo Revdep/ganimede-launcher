@@ -57,8 +57,6 @@ final class SettingsPreview extends FrameLayout {
     private final List<Apps.Item> items = new ArrayList<>();
     private List<Apps.Item> visible = new ArrayList<>();
     private String pack;
-    /** Called once the apps and their icons are read and the preview shows them (it has already refreshed itself). */
-    private Runnable onIcons;
     /** Called after each layout, once positions are fitted (Settings shows the values that really apply). */
     private Runnable afterFit;
 
@@ -167,8 +165,6 @@ final class SettingsPreview extends FrameLayout {
         super.onDetachedFromWindow();
     }
 
-    void onIcons(Runnable r) { onIcons = r; }
-
     void afterFit(Runnable r) { afterFit = r; }
 
     /** How tall the miniature is on screen: it keeps the phone's shape. */
@@ -213,8 +209,7 @@ final class SettingsPreview extends FrameLayout {
             post(() -> {
                 if (items.isEmpty()) for (Apps.Item a : apps) { all.put(a.key, a); items.add(a); }
                 if (!want.equals(pack)) return;
-                refresh();
-                if (onIcons != null) onIcons.run();
+                refresh(); // Keep controls attached while an icon load completes during a press.
             });
         }).start();
     }
