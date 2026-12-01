@@ -109,6 +109,15 @@ final class WidgetPanelKit implements AutoCloseable {
         throw new AssertionError("the Pixel Clock Stopwatch widget fixture is not installed");
     }
 
+    static AppWidgetProviderInfo fixtureProvider(String name) {
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        android.content.ComponentName component = new android.content.ComponentName(
+                "org.ganimede.fixture", "org.ganimede.fixture." + name);
+        for (AppWidgetProviderInfo info : AppWidgetManager.getInstance(app).getInstalledProvidersForProfile(Process.myUserHandle()))
+            if (component.equals(info.provider)) return info;
+        throw new AssertionError("install the e2e fixture APK containing " + name);
+    }
+
     @Override public void close() {
         if (host != null) for (int id : allocated) host.deleteAppWidgetId(id);
     }
