@@ -175,7 +175,7 @@ final class Folders {
         rows.add(item("check", ui.tr("Choose apps"), () -> chooseApps(id)));
         rows.add(item(R.id.menu_add_widget, "widget", ui.tr("Add widget"), () -> widgets.pick(id)));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose("f:" + id)));
-        rows.add(item("gear", ui.tr("Customize folder"), () -> customize(id)));
+        rows.add(item(R.id.menu_customize_folder, "gear", ui.tr("Customize folder"), () -> customize(id)));
         rows.add(item("edit", ui.tr("Rename"), () -> {
             EditText input = new EditText(ui.dialogContext());
             input.setText(layout.folder(id).optString("name"));
@@ -205,6 +205,7 @@ final class Folders {
             JSONObject f = layout.folder(id);
             int[] d = FolderControls.defaults(ui.prefs, ui.light());
             LinearLayout card = kit.card();
+            card.setId(R.id.folder_look_content);
             FolderControls.add(kit, card,
                     value(f, BG, d[0]), value(f, ALPHA, d[1]), value(f, COLUMNS, d[2]),
                     v -> { saveLook(id, BG, v); draw[0].run(); }, v -> saveLook(id, ALPHA, v), v -> saveLook(id, COLUMNS, v));

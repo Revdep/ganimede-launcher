@@ -5,6 +5,7 @@ import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.swipeLeft;
 import static androidx.test.espresso.action.ViewActions.swipeRight;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
@@ -262,9 +263,13 @@ public final class WidgetPanelFlow {
         home = WidgetPanelKit.launchHome();
         View old = WidgetPanelKit.openFromEmptyHome();
 
-        home.onActivity(activity -> { // both in one main-thread turn: the close animation cannot have ended yet
-            old.findViewById(R.id.widget_panel_dismiss_page).performClick();
-            ((MainActivity) activity).showWidgets();
+        onView(withId(R.id.widget_panel_dismiss_page)).perform(new ViewAction() {
+            @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "close and immediately reopen the panel in one UI turn"; }
+            @Override public void perform(androidx.test.espresso.UiController ui, View view) {
+                click().perform(ui, view);
+                ((MainActivity) view.getContext()).showWidgets();
+            }
         });
         ViewConditionIdlingResource.await("the old panel closing", old, v -> !v.isAttachedToWindow());
         View carousel = WidgetPanelKit.captureInDialog(R.id.widget_panel_carousel);
@@ -464,13 +469,13 @@ public final class WidgetPanelFlow {
             if (missing != null) throw missing;
             assertEquals("only the opacity slider: no columns", 1, WidgetPanelKit.descendantsWithId(look, R.id.settings_slider).size());
         });
-        onView(tile(0)).check((first, missing) -> {
+        onView(withId(R.id.folder_background_automatic)).check((first, missing) -> {
             if (missing != null) throw missing;
             assertTrue("the first tile (Automatic) is not the chosen one", lastLabel(first).startsWith("\u2713"));
         });
         int before = pageBackground(carousel);
 
-        onView(tile(1)).perform(click());
+        onView(withId(R.id.folder_background_sky)).perform(scrollTo(), click());
         int picked = ganimede.prefs().getInt("panel_bg", 0);
         assertNotEquals("the colour was not saved", 0, picked >>> 24);
         assertEquals("the panel did not take the colour", picked & 0xFFFFFF, pageBackground(carousel) & 0xFFFFFF);
@@ -481,10 +486,6 @@ public final class WidgetPanelFlow {
         int alpha = ganimede.prefs().getInt("panel_alpha", -1);
         assertTrue("the opacity was not saved lower: " + alpha, alpha >= 0 && alpha < 90);
         assertEquals("the panel did not take the opacity", Math.round(alpha * 2.55f), pageBackground(carousel) >>> 24);
-    }
-
-    private static org.hamcrest.Matcher<View> tile(int index) {
-        return allOf(withId(R.id.settings_tile), withParentIndex(index), isDescendantOfA(withId(R.id.widget_panel_look)));
     }
 
     private static String lastLabel(View tile) {

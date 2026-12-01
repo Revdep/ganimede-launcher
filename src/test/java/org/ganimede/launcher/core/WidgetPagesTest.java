@@ -7,6 +7,18 @@ import java.util.List;
 import java.util.Map;
 
 public class WidgetPagesTest {
+    public static void testReorderOfASpilledPageReplacesOnlyItsSavedSlotsAndKeepsHeights() {
+        List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1:60,2,3:90|4:40");
+        List<List<WidgetPages.Widget>> shown = WidgetPages.spill(saved, Map.of("2", 100), 160);
+        eq("1:60,2|3:90|4:40", WidgetPages.serialize(shown), "saved page 1,2,3 is shown as [1,2][3]");
+        List<WidgetPages.Widget> before = shown.get(0);
+        List<WidgetPages.Widget> after = WidgetPages.reorderAt(List.of(before), "1", 150, Map.of("2", 100)).get(0);
+        eq("2,1:60,3:90|4:40", WidgetPages.serialize(WidgetPages.reorderShownPage(saved, before, after)),
+                "the visible reorder keeps the overflow widget and the saved page boundary");
+        eq("1:60,2,3:90|4:40", WidgetPages.serialize(saved), "merging does not mutate the saved model");
+        eq("1:60,2|3:90|4:40", WidgetPages.serialize(shown), "merging does not mutate the displayed model");
+    }
+
     public static void testDropBelowTheSecondWidgetReordersOnlyItsPageAndKeepsHeights() {
         List<List<WidgetPages.Widget>> saved = WidgetPages.parse("1:80,2:160|3:90");
         eq("2:160,1:80|3:90", WidgetPages.serialize(WidgetPages.reorderAt(saved, "1", 230, Map.of())),

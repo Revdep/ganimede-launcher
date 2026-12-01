@@ -38,8 +38,17 @@ final class FolderControls {
         int[] ids = {R.id.folder_background_automatic, R.id.folder_background_white,
                 R.id.folder_background_amoled, R.id.folder_background_dark_blue};
         for (int i = 0; i < ids.length; i++) strip.getChildAt(i).setId(ids[i]);
+        for (int i = ids.length; i < colors.length; i++) {
+            if (colors[i] == org.ganimede.launcher.core.Colors.ACCENT) strip.getChildAt(i).setId(R.id.folder_background_lavender);
+            if (colors[i] == 0xFF8AB4F8) strip.getChildAt(i).setId(R.id.folder_background_sky);
+            if (colors[i] == 0xFFF0F0F0) strip.getChildAt(i).setId(R.id.folder_background_theme_light);
+        }
         kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
-        if (setColumns != null) kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
+        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_alpha_control);
+        if (setColumns != null) {
+            kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
+            card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_columns_control);
+        }
     }
 
     /** The panel gear and Settings share the same background and opacity controls. */
@@ -58,6 +67,7 @@ final class FolderControls {
     /** The icon size of a level ({@code own}, null when it inherits {@code inherited}); reset makes it inherit again. */
     static void iconSize(SettingsKit kit, LinearLayout card, Integer own, int inherited, IntConsumer set, Runnable reset) {
         kit.inheritingSlider(card, kit.ui.tr("Icon size"), own, inherited, Bricks.ICON_MIN, Bricks.ICON_MAX, Bricks.STEP, set, reset);
+        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_icon_control);
     }
 
     private FolderControls() {}

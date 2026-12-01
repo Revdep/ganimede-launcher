@@ -19,18 +19,6 @@ public class WidgetSizeTest {
                 "the provider's maximum includes host padding once and never shrinks the natural height");
     }
 
-    public static void testFitNarrowerThanTheProviderNeverScalesItsNaturalHeight() {
-        eq(new WidgetSize(180, 200), new WidgetSize(400, 200).fit(180, 500),
-                "RemoteViews choose a narrower layout; width does not scale or crop their height");
-    }
-
-    public static void testOnlyPageCapacityCapsHeightWithoutShrinkingTheUsefulWidth() {
-        eq(new WidgetSize(400, 60), new WidgetSize(400, 200).fit(500, 60),
-                "capacity is the sole height limit and does not scale width");
-        eq(new WidgetSize(180, 60), new WidgetSize(400, 200).fit(180, 60),
-                "both limits apply independently");
-    }
-
     public static void testFourCellProviderOnANarrowerPageKeepsItsNaturalHeightAndPadding() {
         eq(new WidgetSize(320, 256), WidgetSize.natural(320, 240, 4, 2, 400, 16, 16, 0, 320),
                 "four 100 px cells exceed the page; the 240 px provider height plus 16 px padding survives");

@@ -154,9 +154,14 @@ final class SettingsKit {
             button[0].setVisibility(View.VISIBLE);
         });
         button[0] = glyphButton("reset", 0, title + ": " + ui.tr("Default size"));
+        button[0].setId(R.id.settings_slider_reset);
         button[0].setVisibility(own != null ? View.VISIBLE : View.INVISIBLE); // invisible, not gone: the slider keeps its width
-        button[0].setOnClickListener(v -> Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
-                .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show());
+        button[0].setOnClickListener(v -> {
+            android.app.AlertDialog dialog = Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
+                    .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show();
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setId(R.id.ask_positive);
+            dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);
+        });
         line.addView(button[0]);
     }
 
@@ -169,7 +174,9 @@ final class SettingsKit {
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
-        head.addView(text(title, 17, ui.pal().text), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView heading = text(title, 17, ui.pal().text);
+        heading.setId(R.id.settings_slider_title);
+        head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         TextView value = text(String.valueOf(current), 15, ui.accentText());
         head.addView(value);
         r.addView(head);
@@ -191,6 +198,8 @@ final class SettingsKit {
         LinearLayout line = new LinearLayout(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
+        less.setId(R.id.settings_slider_less);
+        more.setId(R.id.settings_slider_more);
         repeating(less, () -> bar.setProgress(bar.getProgress() - 1));
         repeating(more, () -> bar.setProgress(bar.getProgress() + 1));
         line.addView(less);

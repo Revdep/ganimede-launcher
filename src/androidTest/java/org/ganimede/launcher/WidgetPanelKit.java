@@ -122,8 +122,15 @@ final class WidgetPanelKit implements AutoCloseable {
     }
 
     static View openFromEmptyHome() {
+        awaitHomeFocus();
         onView(withId(R.id.home_screen)).perform(SWIPE_LEFT_FROM_EMPTY_HOME);
         return awaitPanel();
+    }
+
+    static View awaitHomeFocus() {
+        View home = capture(R.id.home_screen);
+        ViewConditionIdlingResource.await("Home window regained focus", home, View::hasWindowFocus);
+        return home;
     }
 
     static boolean atRightEdge(View panel) {
@@ -157,8 +164,12 @@ final class WidgetPanelKit implements AutoCloseable {
     }
 
     static View capture(int id) {
+        return capture(withId(id));
+    }
+
+    static View capture(Matcher<View> matcher) {
         View[] result = new View[1];
-        onView(withId(id)).check((view, missing) -> {
+        onView(matcher).check((view, missing) -> {
             if (missing != null) throw missing;
             result[0] = view;
         });

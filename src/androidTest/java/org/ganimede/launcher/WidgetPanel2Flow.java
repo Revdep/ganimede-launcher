@@ -137,6 +137,38 @@ public final class WidgetPanel2Flow {
         chooseBackground(R.id.folder_background_white, 0xFFFFFFFF, "Bianco", 1);
     }
 
+    @Test public void theThemeLightColourHasADistinctNameAndKeepsItsSavedValue() {
+        ganimede.seed().putString("fav", "").commit();
+        home = WidgetPanelKit.launchHome();
+        WidgetPanelKit.openFromEmptyHome();
+        onView(withId(R.id.widget_panel_settings)).perform(click());
+        onView(withId(R.id.folder_background_theme_light)).perform(scrollTo(), click()).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the theme light colour is distinct from Bianco", "Grigio chiaro", String.valueOf(view.getContentDescription()));
+            assertEquals("renaming never changes the saved colour", 0xFFF0F0F0,
+                    ganimede.prefs().getInt(WidgetPages.BACKGROUND_KEY, 0));
+        });
+    }
+
+    @Test public void aDisabledPanelDoesNotOfferTheHomeTalkBackWidgetsAction() {
+        ganimede.seed().putBoolean(Preferences.WIDGET_PANEL_KEY, false).commit();
+        home = WidgetPanelKit.launchHome();
+        onView(withId(R.id.home_screen)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            for (AccessibilityNodeInfo.AccessibilityAction action : view.createAccessibilityNodeInfo().getActionList())
+                assertTrue("disabled widgets action must not be offered", action.getId() != R.id.action_widgets);
+        });
+    }
+
+    @Test public void theEnabledWidgetCategoryUsesAccesoToMatchSpento() {
+        ganimede.seed().putBoolean(Preferences.WIDGET_PANEL_KEY, true).commit();
+        openSettings(false);
+        onView(withId(R.id.settings_widgets)).perform(scrollTo()).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("symmetric enabled/disabled wording", "Widget. Acceso", String.valueOf(view.getContentDescription()));
+        });
+    }
+
     @Test public void choosingNeroAmoledByIdSetsAndKeepsPureBlackOnThePanel() {
         chooseBackground(R.id.folder_background_amoled, 0xFF000000, "Nero AMOLED", 2);
     }
@@ -265,6 +297,24 @@ public final class WidgetPanel2Flow {
 
     private static ArrayList<SizeF> providerSizes(AppWidgetManager manager, int id) {
         return manager.getAppWidgetOptions(id).getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+    }
+
+    @Test public void talkBackMoveDownAndUpSaveTheStackAndReorderTheRealBounds() {
+        List<Integer> ids = openTwoWidgets();
+        int first = ids.get(0), second = ids.get(1);
+        onView(WidgetPanelKit.cell(first)).perform(WidgetPanelKit.accessibility(R.id.action_move_down));
+        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        WidgetPanelKit.awaitOrFail("TalkBack moved the first widget down", carousel,
+                v -> (second + ":160," + first + ":112").equals(ganimede.prefs().getString("stack", null))
+                        && secondIsAboveFirst(v, first, second), v -> ganimede.prefs().getString("stack", null));
+        onView(WidgetPanelKit.cell(first)).perform(WidgetPanelKit.accessibility(R.id.action_move_up));
+        WidgetPanelKit.awaitOrFail("TalkBack moved it back up", carousel,
+                v -> (first + ":112," + second + ":160").equals(ganimede.prefs().getString("stack", null))
+                        && secondIsAboveFirst(v, second, first), v -> ganimede.prefs().getString("stack", null));
+        onView(WidgetPanelKit.widget(first)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("TalkBack preserved the chosen height", Math.round(112 * view.getResources().getDisplayMetrics().density), view.getHeight());
+        });
     }
 
     @Test public void draggingTheFirstWidgetBelowTheSecondSavesTheOrderAndSwapsTheirBounds() {

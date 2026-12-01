@@ -128,6 +128,7 @@ final class AppList {
         bar.addView(gear);
         pane.addView(bar);
         list = new ListView(ui.a);
+        list.setId(R.id.app_list);
         list.setDivider(null);
         list.setVerticalScrollBarEnabled(false);
         list.setClipToPadding(false);

@@ -79,6 +79,7 @@ final class SettingsPages {
         for (Page k : Page.CATEGORIES) {
             if (k.group != null) c = kit.card(k.group);
             LinearLayout row = kit.link(c, k.glyph, kit.ui.tr(k.title), summary(k), () -> kit.open(k));
+            if (k == Page.HOMESCREEN) row.setId(R.id.settings_customize);
             if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
         }
     }

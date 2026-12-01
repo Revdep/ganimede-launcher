@@ -130,6 +130,13 @@ final class SettingsBricks {
             String name = kit.ui.tr(title);
             boolean on = id.equals(picked);
             TextView chip = kit.text(name, 15, on ? kit.ui.pal().text : kit.ui.pal().subText);
+            switch (id) {
+                case "folders" -> chip.setId(R.id.settings_folders);
+                case "clock" -> chip.setId(R.id.settings_brick_clock);
+                case "line" -> chip.setId(R.id.settings_brick_line);
+                case "apps" -> chip.setId(R.id.settings_brick_apps);
+                case "alpha" -> chip.setId(R.id.settings_brick_alpha);
+            }
             chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             chip.setGravity(Gravity.CENTER);
             chip.setMinHeight(kit.ui.dp(48));
@@ -243,6 +250,7 @@ final class SettingsBricks {
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(kit.text(kit.ui.tr("Position"), 17, kit.ui.pal().text));
         TextView value = kit.text("", 14, kit.ui.pal().subText);
+        value.setId(R.id.settings_position_value);
         col.addView(value);
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         Runnable show = () -> value.setText(String.format(java.util.Locale.ROOT, "x %+d · y %+d dp", (b.x(kit.prefs()) - b.xdef) * right, b.y(kit.prefs())));
@@ -264,6 +272,9 @@ final class SettingsBricks {
                 preview.refresh();
             };
             View button = kit.glyphButton((String) k[0], (float) k[1], name + ": " + kit.ui.tr((String) k[4]));
+            if (dy < 0) button.setId(R.id.settings_position_up);
+            if (dy > 0) button.setId(R.id.settings_position_down);
+            if (dx == 0 && dy == 0) button.setId(R.id.settings_position_reset);
             if (dx == 0 && dy == 0) button.setOnClickListener(v -> step.run()); else kit.repeating(button, step);
             r.addView(button);
         }

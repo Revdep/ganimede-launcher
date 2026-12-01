@@ -16,7 +16,8 @@ import java.util.function.Predicate;
 
 /** An event-driven Espresso wait for a state reached while a view lays out, animates, or detaches. */
 final class ViewConditionIdlingResource implements IdlingResource, View.OnAttachStateChangeListener,
-        ViewTreeObserver.OnPreDrawListener, ViewTreeObserver.OnGlobalLayoutListener, AutoCloseable {
+        ViewTreeObserver.OnPreDrawListener, ViewTreeObserver.OnGlobalLayoutListener,
+        ViewTreeObserver.OnWindowFocusChangeListener, AutoCloseable {
     private final String name;
     private final View view;
     private final Predicate<View> condition;
@@ -62,6 +63,8 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
 
     @Override public void onGlobalLayout() { transitionIfReady(); }
 
+    @Override public void onWindowFocusChanged(boolean hasFocus) { transitionIfReady(); }
+
     @Override public void onViewAttachedToWindow(View v) { listen(); transitionIfReady(); }
 
     @Override public void onViewDetachedFromWindow(View v) { transitionIfReady(); }
@@ -73,6 +76,7 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
             if (observer.isAlive()) {
                 observer.removeOnPreDrawListener(this);
                 observer.removeOnGlobalLayoutListener(this);
+                observer.removeOnWindowFocusChangeListener(this);
             }
         });
     }
@@ -84,6 +88,8 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
             observer.removeOnGlobalLayoutListener(this);
             observer.addOnPreDrawListener(this);
             observer.addOnGlobalLayoutListener(this);
+            observer.removeOnWindowFocusChangeListener(this);
+            observer.addOnWindowFocusChangeListener(this);
         }
     }
 

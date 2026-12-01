@@ -1,5 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <item type="id" name="settings_customize" />
+    <item type="id" name="settings_folders" />
+    <item type="id" name="settings_brick_clock" />
+    <item type="id" name="settings_brick_line" />
+    <item type="id" name="settings_brick_apps" />
+    <item type="id" name="settings_brick_alpha" />
+    <item type="id" name="settings_position_value" />
+    <item type="id" name="settings_position_up" />
+    <item type="id" name="settings_position_down" />
+    <item type="id" name="settings_position_reset" />
+    <item type="id" name="folder_alpha_control" />
+    <item type="id" name="folder_columns_control" />
+    <item type="id" name="folder_icon_control" />
+    <item type="id" name="settings_slider_less" />
+    <item type="id" name="settings_slider_more" />
+    <item type="id" name="settings_slider_reset" />
+    <item type="id" name="settings_slider_title" />
+    <item type="id" name="folder_background_lavender" />
+    <item type="id" name="folder_background_sky" />
+    <item type="id" name="folder_background_theme_light" />
+    <item type="id" name="menu_customize_folder" />
+    <item type="id" name="folder_look_content" />
+    <item type="id" name="app_entry" />
+    <item type="id" name="app_list" />
     <item type="id" name="folder_background_automatic" />
     <item type="id" name="folder_background_white" />
     <item type="id" name="folder_background_amoled" />

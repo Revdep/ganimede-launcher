@@ -10,6 +10,16 @@ public final class WidgetPages {
     public static final String BACKGROUND_KEY = "panel_bg", ALPHA_KEY = "panel_alpha";
     public static final int HANDLE_STEP_DP = 4, HANDLE_MIN_DP = 48;
 
+    /** R3 scaffold: mirrors today's Layout merge; Tempo 2 will delegate there and remove the shell copy. */
+    public static List<List<Widget>> reorderShownPage(List<List<Widget>> saved, List<Widget> before, List<Widget> after) {
+        Set<String> visible = new java.util.HashSet<>(ids(List.of(before)));
+        List<List<Widget>> out = copy(saved);
+        int next = 0;
+        for (List<Widget> page : out) for (int i = 0; i < page.size(); i++)
+            if (visible.contains(page.get(i).id)) page.set(i, after.get(next++));
+        return out;
+    }
+
     /**
      * Reorders within the source's page. dropY is relative to the page content;
      * insertion compares it with the other widgets' midpoints at their current positions, before removing the source.
