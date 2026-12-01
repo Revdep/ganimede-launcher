@@ -73,6 +73,7 @@ final class SettingsLook {
                     kit.prefs().edit().remove(FolderLook.ICON_KEY).apply();
                     kit.render();
                 });
+        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, kit.ui.pal().subText).setId(R.id.folder_hint);
     }
 
     /** Theme controls reused by the Customize page's Themes pill. */

@@ -80,6 +80,7 @@ final class SettingsPages {
             if (k.group != null) c = kit.card(k.group);
             LinearLayout row = kit.link(c, k.glyph, kit.ui.tr(k.title), summary(k), () -> kit.open(k));
             if (k == Page.HOMESCREEN) row.setId(R.id.settings_customize);
+            if (k == Page.CALENDAR) row.setId(R.id.settings_calendar);
             if (k == Page.BUTTON) row.setId(R.id.settings_button);
             if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
         }
@@ -408,7 +409,6 @@ final class SettingsPages {
         c = kit.card("Smart lists");
         kit.toggle(c, kit.ui.tr("Suggest often-used apps under favourites"), null, "suggest", false, null);
         kit.toggle(c, kit.ui.tr("Sort the app list by usage within each letter"), null, "smart_sort", false, null);
-        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, kit.ui.pal().subText);
     }
 
     void search() {
