@@ -68,4 +68,27 @@ public class ColorsTest {
         eq(Colors.WHITE, Colors.lineIcon(indigo, Colors.WHITE), "indigo on a dark wallpaper falls back to the white text colour");
         eq(Colors.INK, Colors.lineIcon(Colors.ACCENT, Colors.INK), "lavender on a light wallpaper falls back to the ink text colour");
     }
+
+    private static final int SKY = 0xFF8AB4F8; // SettingsLook.accents()[1], the light blue of issue 162
+
+    public static void testCardAccentOfLightAccentOnLightCardIsDarkened() {
+        int a = Colors.cardAccent(SKY, Colors.INK);
+        eq(Colors.onLight(SKY), a, "ink text on the card means a light card: the accent is darkened like the Edit link");
+        yes(a != SKY, "the raw light blue is not used on a light card");
+        yes(Colors.contrast(a, 0xFFF6F2FB) >= 4.5, "the darkened accent reads on the card");
+    }
+
+    public static void testCardAccentOnDarkCardIsLiftedForDarkSheet() {
+        eq(Colors.onDark(0xFF3F2B96), Colors.cardAccent(0xFF3F2B96, Colors.WHITE), "white text means a dark card: a dark accent is lifted");
+        eq(SKY, Colors.cardAccent(SKY, Colors.WHITE), "a light blue already reads on a dark card");
+    }
+
+    public static void testLineIconOfCardAccentIsTheAccentNotTheText() {
+        int onLightCard = Colors.cardAccent(SKY, Colors.INK);
+        eq(onLightCard, Colors.lineIcon(onLightCard, Colors.INK), "light card: the line icon keeps the darkened accent");
+        yes(Colors.lineIcon(onLightCard, Colors.INK) != Colors.INK, "light card: the line icon is not the ink");
+        int onDarkCard = Colors.cardAccent(SKY, Colors.WHITE);
+        eq(onDarkCard, Colors.lineIcon(onDarkCard, Colors.WHITE), "dark card: the line icon keeps the lifted accent");
+        yes(Colors.lineIcon(onDarkCard, Colors.WHITE) != Colors.WHITE, "dark card: the line icon is not the white text");
+    }
 }

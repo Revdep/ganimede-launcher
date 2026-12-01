@@ -333,7 +333,9 @@ final class Folders {
         card.setCornerRadius(ui.dp(22));
         box.setBackground(card);
         int homeText = ui.fg;
+        int homeAccent = ui.accent;
         ui.fg = look.text(); // the title and entries built below read the card's text colour
+        ui.accent = Colors.cardAccent(homeAccent, look.text()); // and its accent, readable on the card
         TextView title = ui.text(16, true);
         title.setText(name(id, f));
         title.setSingleLine(true);
@@ -385,12 +387,13 @@ final class Folders {
         }
         TextView edit = ui.text(13, true);
         edit.setText(ui.tr("✎ Edit pop-up"));
-        edit.setTextColor(look.text() == Colors.WHITE ? Colors.onDark(ui.accent) : Colors.onLight(ui.accent)); // the accent, readable on this pop-up
+        edit.setTextColor(ui.accent);
         edit.setMinHeight(ui.dp(48)); // a touch target
         edit.setGravity(Gravity.CENTER_VERTICAL);
         edit.setOnClickListener(v -> { dlg[0].dismiss(); menu(id); });
         box.addView(edit);
         ui.fg = homeText;
+        ui.accent = homeAccent;
         return box;
     }
 
