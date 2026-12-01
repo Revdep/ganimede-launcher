@@ -20,6 +20,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- A third launcher entry with an opaque two-tone old-style icon (issue 158: its tones in the light theme). -->
+        <activity-alias android:name=".TwoTone" android:targetActivity=".Open" android:exported="true"
+            android:label="Fixture due toni" android:icon="@drawable/two_tone_icon">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <!-- Behaves like phone Clock apps that accept SHOW_ALARMS only from callers holding SET_ALARM. -->
         <activity android:name=".Alarms" android:exported="true" android:label="Sveglie fixture"
             android:permission="com.android.alarm.permission.SET_ALARM">

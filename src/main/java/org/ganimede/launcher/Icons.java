@@ -11,7 +11,6 @@ import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -32,6 +31,7 @@ import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.IconMask;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.IconSet;
+import org.ganimede.launcher.core.IconTone;
 import org.ganimede.launcher.core.IconSource;
 import org.ganimede.launcher.core.LimitedInputStream;
 import org.xmlpull.v1.XmlPullParser;
@@ -182,8 +182,8 @@ final class Icons {
                 Drawable placeholder = copy(layer != null ? layer : icon); // the monochrome layer already looks as it will
                 if (layer != null) placeholder.setTint(tint);
                 return placeholder;
-            }, colours.alpha(), user, idOf(icon) + "|" + user + "|" + source + "|" + fit + "|" + tintGreys + "|" + tint + "|" + px,
-                    () -> styled(icon, layer, fit, tint, tintGreys, px));
+            }, colours.alpha(), user, idOf(icon) + "|" + user + "|" + source + "|" + fit + "|" + tintGreys + "|" + tint + "|" + colours.ground() + "|" + px,
+                    () -> styled(icon, layer, fit, tint, colours.ground(), tintGreys, px));
         }
         if (look.plated()) v.setBackground(plate(look.container(), colours, px));
     }
@@ -293,7 +293,7 @@ final class Icons {
      * container ({@code fit}) it is drawn again centred on its pixels, 26/48 of the side, as the built-in glyphs
      * (GlyphFit). Runs on the render thread.
      */
-    private static Bitmap styled(Drawable icon, Drawable mono, boolean fit, int tint, boolean themed, int size) {
+    private static Bitmap styled(Drawable icon, Drawable mono, boolean fit, int tint, int ground, boolean themed, int size) {
         Drawable foreground = icon instanceof AdaptiveIconDrawable ? ((AdaptiveIconDrawable) icon).getForeground() : null;
         Drawable layer = mono != null ? mono : foreground != null ? foreground : icon;
         boolean oversize = mono == null && foreground != null;
@@ -313,15 +313,7 @@ final class Icons {
         if (source != IconSource.GREYS) {
             for (int i = 0; i < pixels.length; i++) pixels[i] = (pixels[i] & 0xFF000000) | (tint & 0xFFFFFF);
         } else {
-            int tr = Color.red(tint), tg = Color.green(tint), tb = Color.blue(tint);
-            for (int i = 0; i < pixels.length; i++) {
-                int p = pixels[i];
-                int light = (Color.red(p) * 54 + Color.green(p) * 183 + Color.blue(p) * 19) >> 8;
-                int r = themed ? light * tr / 255 : light;
-                int g = themed ? light * tg / 255 : light;
-                int b = themed ? light * tb / 255 : light;
-                pixels[i] = (p & 0xFF000000) | (r << 16) | (g << 8) | b;
-            }
+            for (int i = 0; i < pixels.length; i++) pixels[i] = themed ? IconTone.map(pixels[i], tint, ground) : IconTone.map(pixels[i], Colors.WHITE, 0xFF000000);
         }
         return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
     }
