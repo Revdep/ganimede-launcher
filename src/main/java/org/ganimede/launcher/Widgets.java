@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
@@ -113,22 +114,24 @@ final class Widgets {
         return v;
     }
 
-    Map<String, Integer> naturalHeightsDp(List<List<WidgetPages.Widget>> pages) {
+    /** The natural height in dp of every widget in the pages whose provider is still installed. */
+    static Map<String, Integer> naturalHeightsDp(Context context, AppWidgetManager manager,
+                                                 List<List<WidgetPages.Widget>> pages) {
         Map<String, Integer> heights = new HashMap<>();
         for (List<WidgetPages.Widget> page : pages) for (WidgetPages.Widget widget : page) {
-            AppWidgetProviderInfo info = awm.getAppWidgetInfo(id(widget.id));
-            if (info != null) heights.put(widget.id, naturalHeightDp(a, info));
+            AppWidgetProviderInfo info = manager.getAppWidgetInfo(id(widget.id));
+            if (info != null) heights.put(widget.id, naturalHeightDp(context, info));
         }
         return heights;
     }
 
-    private static int naturalHeightPx(Activity activity, AppWidgetProviderInfo info) {
-        return Math.min(Math.max(info.minHeight, Math.round(110 * activity.getResources().getDisplayMetrics().density)),
-                Math.round(280 * activity.getResources().getDisplayMetrics().density));
+    private static int naturalHeightPx(Context context, AppWidgetProviderInfo info) {
+        float density = context.getResources().getDisplayMetrics().density;
+        return Math.min(Math.max(info.minHeight, Math.round(110 * density)), Math.round(280 * density));
     }
 
-    static int naturalHeightDp(Activity activity, AppWidgetProviderInfo info) {
-        return Math.max(1, Math.round(naturalHeightPx(activity, info) / activity.getResources().getDisplayMetrics().density));
+    static int naturalHeightDp(Context context, AppWidgetProviderInfo info) {
+        return Math.max(1, Math.round(naturalHeightPx(context, info) / context.getResources().getDisplayMetrics().density));
     }
 
     static int panelCapacityDp(Activity activity) {
@@ -233,13 +236,12 @@ final class Widgets {
         pending = -1;
         target = ui.prefs.getString("pending_widget_for", target);
         ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
-        int page = WidgetPages.pageOf(target);
-        if (page >= 0) {
+        if (WidgetPages.isStack(target)) {
             List<List<WidgetPages.Widget>> pages = layout.widgetPages();
-            Map<String, Integer> heights = naturalHeightsDp(pages);
+            Map<String, Integer> heights = naturalHeightsDp(a, awm, pages);
             AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
             if (info != null) heights.put(String.valueOf(id), naturalHeightDp(a, info));
-            layout.addStackWidget(page, String.valueOf(id), heights, panelCapacityDp(a));
+            layout.addStackWidget(Math.max(0, WidgetPages.pageOf(target)), String.valueOf(id), heights, panelCapacityDp(a));
         } else {
             JSONObject f = layout.folder(target);
             List<String> w = Layout.strings(f.optJSONArray("widgets"));

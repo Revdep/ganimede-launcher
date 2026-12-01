@@ -180,7 +180,9 @@ final class HomeScreen {
                 if (a == null) return false;
                 boolean alphabetColumn = alpha.inColumn(a.getRawX());
                 boolean notificationRow = ui.touchOnSwipeRow; // that row has its own sideways swipe
-                if (Gestures.opensWidgetPanel(vx, vy, activity.listMode, alphabetColumn, notificationRow)) {
+                float dp = activity.getResources().getDisplayMetrics().density;
+                if (!notificationRow && Gestures.opensWidgetPanel((e.getRawX() - a.getRawX()) / dp,
+                        (e.getRawY() - a.getRawY()) / dp, vx / dp, activity.listMode, alphabetColumn)) {
                     activity.showWidgets();
                     return true;
                 }

@@ -42,7 +42,7 @@ public class WidgetPagesTest {
 
     public static void testAddRemoveAndMoveDeleteEmptyPages() {
         List<List<WidgetPages.Widget>> pages = WidgetPages.parse("1,2|3");
-        pages = WidgetPages.add(pages, 1, "4");
+        pages = WidgetPages.add(pages, 1, "4", Map.of(), 1000);
         eq("1,2|3,4", WidgetPages.serialize(pages), "added to the requested page");
         pages = WidgetPages.remove(pages, "1");
         eq("2|3,4", WidgetPages.serialize(pages), "removed from a non-empty page");
@@ -156,7 +156,7 @@ public class WidgetPagesTest {
 
     public static void testAWidgetThatTheDisplaySpillsOntoAFollowingPageIsShownThere() {
         Map<String, Integer> heights = Map.of("1", 100, "2", 100, "9", 100);
-        List<List<WidgetPages.Widget>> added = WidgetPages.add(WidgetPages.parse("1,2"), 0, "9");
+        List<List<WidgetPages.Widget>> added = WidgetPages.parse("1,2,9"); // saved together on page 1, as an old add would
         eq(1, WidgetPages.shownPageOf(WidgetPages.spill(added, heights, 250), "9"), "saved on page 1, displayed on page 2");
     }
 

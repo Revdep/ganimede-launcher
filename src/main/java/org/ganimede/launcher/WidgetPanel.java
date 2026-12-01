@@ -105,7 +105,7 @@ final class WidgetPanel {
         pagesRow.addView(dismiss, new LinearLayout.LayoutParams(screenWidth, -1));
 
         List<List<WidgetPages.Widget>> saved = layout.widgetPages();
-        Map<String, Integer> heights = widgets.naturalHeightsDp(saved);
+        Map<String, Integer> heights = Widgets.naturalHeightsDp(ui.a, android.appwidget.AppWidgetManager.getInstance(ui.a), saved);
         List<List<WidgetPages.Widget>> shown = WidgetPages.spill(saved, heights, Widgets.panelCapacityDp(ui.a));
         if (shown.isEmpty()) shown = new ArrayList<>(List.of(new ArrayList<>()));
         for (int page = 0; page < shown.size(); page++) {

@@ -104,10 +104,6 @@ final class Layout {
         return WidgetPages.parse(prefs.getString("stack", ""));
     }
 
-    void addStackWidget(int page, String id) {
-        saveWidgetPages(WidgetPages.add(widgetPages(), page, id));
-    }
-
     void addStackWidget(int page, String id, java.util.Map<String, Integer> naturalHeights, int capacity) {
         saveWidgetPages(WidgetPages.add(widgetPages(), page, id, naturalHeights, capacity));
     }

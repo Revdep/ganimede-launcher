@@ -15,7 +15,6 @@ import android.os.UserHandle;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -162,14 +161,7 @@ public class PinActivity extends Activity {
             if (!req.accept(extras)) { abandonWidget(); return; }
         } catch (RuntimeException expired) { abandonWidget(); return; }
         List<List<WidgetPages.Widget>> pages = layout.widgetPages();
-        Map<String, Integer> heights = new HashMap<>();
-        AppWidgetManager manager = AppWidgetManager.getInstance(this);
-        for (List<WidgetPages.Widget> page : pages) for (WidgetPages.Widget widget : page) {
-            AppWidgetProviderInfo present;
-            try { present = manager.getAppWidgetInfo(Integer.parseInt(widget.id)); }
-            catch (NumberFormatException badId) { continue; }
-            if (present != null) heights.put(widget.id, Widgets.naturalHeightDp(this, present));
-        }
+        Map<String, Integer> heights = Widgets.naturalHeightsDp(this, AppWidgetManager.getInstance(this), pages);
         heights.put(String.valueOf(pendingWidget), Widgets.naturalHeightDp(this, info));
         layout.addStackWidget(0, String.valueOf(pendingWidget), heights, Widgets.panelCapacityDp(this));
         pendingWidget = -1;
