@@ -4,11 +4,13 @@ import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
+import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -71,6 +73,17 @@ final class HomeScreen {
         // Home column, low on the screen so a thumb reaches everything.
         home = new LinearLayout(activity);
         home.setId(R.id.home_screen);
+        home.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_widgets, ui.tr("Widget")));
+            }
+            @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                if (action != R.id.action_widgets) return super.performAccessibilityAction(host, action, args);
+                activity.showWidgets();
+                return true;
+            }
+        });
         home.setOrientation(LinearLayout.VERTICAL);
         home.setGravity(Gravity.BOTTOM);
         home.setPaddingRelative(ui.dp(40), 0, ui.dp(72), ui.dp(64)); // start 40dp, end 72dp, bottom 64dp
@@ -175,17 +188,24 @@ final class HomeScreen {
                 return false;
             }
 
+            @Override public boolean onScroll(MotionEvent a, MotionEvent e, float dx, float dy) {
+                return openWidgets(a, e, 0);
+            }
+
+            private boolean openWidgets(MotionEvent a, MotionEvent e, float vx) {
+                if (a == null || ui.touchHasGesture) return false;
+                float dp = activity.getResources().getDisplayMetrics().density;
+                if (!Gestures.opensWidgetPanel((e.getRawX() - a.getRawX()) / dp,
+                        (e.getRawY() - a.getRawY()) / dp, vx / dp, activity.listMode, alpha.inColumn(a.getRawX()))) return false;
+                activity.showWidgets();
+                ui.touchHasGesture = true;
+                return true;
+            }
+
             @Override
             public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
-                if (a == null) return false;
-                boolean alphabetColumn = alpha.inColumn(a.getRawX());
-                boolean notificationRow = ui.touchOnSwipeRow; // that row has its own sideways swipe
-                float dp = activity.getResources().getDisplayMetrics().density;
-                if (!notificationRow && Gestures.opensWidgetPanel((e.getRawX() - a.getRawX()) / dp,
-                        (e.getRawY() - a.getRawY()) / dp, vx / dp, activity.listMode, alphabetColumn)) {
-                    activity.showWidgets();
-                    return true;
-                }
+                if (a == null || ui.touchHasGesture) return false;
+                if (openWidgets(a, e, vx)) return true;
                 if (Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
                 if (activity.listMode) { // in the app list: a flick down anywhere (not on the letters) goes home
                     if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())) activity.showHome();

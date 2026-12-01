@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item type="id" name="action_notifications" />
+    <item type="id" name="action_widgets" />
+    <item type="id" name="action_remove_widget" />
+    <item type="id" name="widget_picker_preview" />
+    <item type="id" name="widget_panel_move_earlier" />
+    <item type="id" name="widget_panel_move_later" />
     <item type="id" name="action_grow" />
     <item type="id" name="action_shrink" />
     <item type="id" name="action_open_date" />
@@ -9,6 +14,11 @@
     <item type="id" name="home_screen" />
     <item type="id" name="home_alphabet" />
     <item type="id" name="home_notice_row" />
+    <item type="id" name="favourite_row" />
+    <item type="id" name="entry_label" />
+    <item type="id" name="entry_badge" />
+    <item type="id" name="app_search" />
+    <item type="id" name="notification_panel" />
     <item type="id" name="ganimede_button" />
     <item type="id" name="widget_panel" />
     <item type="id" name="widget_panel_carousel" />

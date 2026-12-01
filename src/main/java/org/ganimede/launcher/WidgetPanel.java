@@ -3,9 +3,13 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.Morph;
+import org.ganimede.launcher.core.PanelFrame;
+import org.ganimede.launcher.core.Snap;
 import org.ganimede.launcher.core.WidgetPages;
 
 import android.content.ClipData;
+import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.widget.ScrollView;
 import android.graphics.drawable.GradientDrawable;
@@ -18,6 +22,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.ViewGroup;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -25,58 +30,72 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /** The fixed-page widget carousel shown by {@link Motion#side}. */
 final class WidgetPanel {
-    static final int HEADER_DP = 72, BAR_DP = 64;
-    private static final int GAP_DP = 20, TOUCH_DP = WidgetPages.HANDLE_MIN_DP, HANDLE_BAR_DP = 28;
+    static final int HEADER_DP = 72, BAR_DP = 64, GAP_DP = 20, CONTENT_PADDING_DP = 16;
+    private static final int TOUCH_DP = WidgetPages.HANDLE_MIN_DP, HANDLE_BAR_DP = 28;
 
     private final Ui ui;
     private final Layout layout;
     private final Widgets widgets;
+    private final QuickButton button;
     private Motion motion;
     private FrameLayout panel;
-    private HorizontalScrollView carousel;
+    private Carousel carousel;
     private LinearLayout pagesRow;
     private View firstHeader;
-    private int screenWidth, firstOffset;
-    private View edge;
+    private int screenWidth, firstOffset, currentPage, capacityDp;
+    private View earlierEdge, laterEdge;
+    private List<List<WidgetPages.Widget>> shownPages = List.of();
+    private Map<String, Integer> naturalHeights;
+    private String focusWidget;
     /** The widget being edited (long-pressed): it alone shows the remove button and the height handle. */
     private FrameLayout editing;
 
-    WidgetPanel(Ui ui, Layout layout, Widgets widgets) {
+    WidgetPanel(Ui ui, Layout layout, Widgets widgets, QuickButton button) {
         this.ui = ui;
         this.layout = layout;
         this.widgets = widgets;
+        this.button = button;
     }
 
     void show() {
         if (motion != null && motion.isShowing() && !motion.closing()) return;
-        build();
-        Motion m = Motion.side(ui, panel, firstHeader).themed().onBack(() -> {
-            if (editing == null) return false;
-            exitEdit();
-            return true;
-        });
-        motion = m;
-        m.setOnDismissListener(d -> { if (motion == m) detach(); }); // a newer panel's own motion is not this one's to tear down
-        m.show();
+        android.os.Trace.beginSection("WidgetPanel.open");
+        try {
+            build();
+            Motion m = Motion.side(ui, panel, firstHeader).themed().onBack(() -> {
+                if (editing == null) return false;
+                exitEdit();
+                return true;
+            });
+            motion = m;
+            m.frame(Widgets.panelFrame(ui.a));
+            button.covered(true);
+            m.setOnDismissListener(d -> { if (motion == m) detach(); }); // the old closing motion cannot tear down a new panel
+            m.show();
+        } finally { android.os.Trace.endSection(); }
     }
 
     void refreshIfOpen() {
-        if (motion != null && motion.isShowing() && !motion.closing()) rebuild();
+        if (motion != null && motion.isShowing() && !motion.closing()) {
+            motion.frame(Widgets.panelFrame(ui.a));
+            rebuild();
+        }
     }
 
     private void build() {
-        screenWidth = ui.a.getResources().getDisplayMetrics().widthPixels;
+        currentPage = 0;
+        shownPages = List.of();
+        editing = null;
         panel = new FrameLayout(ui.a);
         panel.setId(R.id.widget_panel);
         panel.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
 
-        carousel = new HorizontalScrollView(ui.a);
+        carousel = new Carousel();
         carousel.setId(R.id.widget_panel_carousel);
         carousel.setHorizontalScrollBarEnabled(false);
         carousel.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -85,23 +104,44 @@ final class WidgetPanel {
         pagesRow.setOrientation(LinearLayout.HORIZONTAL);
         carousel.addView(pagesRow, new HorizontalScrollView.LayoutParams(-2, -1));
         panel.addView(carousel, new FrameLayout.LayoutParams(-1, -1));
-        edge = edgeStrip();
-        panel.addView(edge, new FrameLayout.LayoutParams(ui.dp(32), -1, Gravity.END));
+        earlierEdge = edgeStrip(-1);
+        laterEdge = edgeStrip(1);
+        panel.addView(earlierEdge, new FrameLayout.LayoutParams(ui.dp(32), -1, Gravity.LEFT));
+        panel.addView(laterEdge, new FrameLayout.LayoutParams(ui.dp(32), -1, Gravity.RIGHT));
         rebuild();
-
-        //noinspection ClickableViewAccessibility: it only chooses the nearest fixed page after the scroll view swiped
-        carousel.setOnTouchListener((v, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_UP) v.post(this::snap);
-            return false;
-        });
-        carousel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r > l && (ol == or || r - l != or - ol)) carousel.scrollTo(firstOffset, 0);
+        FrameLayout builtPanel = panel;
+        panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (panel != builtPanel || !builtPanel.isAttachedToWindow()) return;
+            View content = builtPanel.findViewById(R.id.widget_panel_content);
+            int room = Math.max(1, (int) (content.getHeight() / ui.a.getResources().getDisplayMetrics().density));
+            if (r > l && (r - l != screenWidth || room != capacityDp)) builtPanel.post(() -> {
+                if (panel == builtPanel) rebuild(r - l, room);
+            });
         });
     }
 
     private void rebuild() {
+        FrameLayout.LayoutParams frame = Widgets.panelFrame(ui.a);
+        int width = ui.a.getResources().getDisplayMetrics().widthPixels;
+        if (android.os.Build.VERSION.SDK_INT >= 30)
+            width = ui.a.getWindowManager().getCurrentWindowMetrics().getBounds().width();
+        int room = contentCapacity(frame.height);
+        if (panel.getHeight() == frame.height && panel.getWidth() == width && pagesRow.getChildCount() > 1) {
+            View content = pagesRow.getChildAt(1).findViewById(R.id.widget_panel_content);
+            room = Math.max(1, (int) (content.getHeight() / ui.a.getResources().getDisplayMetrics().density));
+        }
+        rebuild(width, room);
+    }
+
+    private void rebuild(int width, int room) {
+        String edited = editing == null ? null : (String) editing.getTag();
+        String anchor = currentPage < shownPages.size() && !shownPages.get(currentPage).isEmpty()
+                ? shownPages.get(currentPage).get(0).id : null;
         editing = null;
         pagesRow.removeAllViews();
+        screenWidth = width;
+        capacityDp = room;
+        widgets.panelCapacity(capacityDp);
         int gap = ui.dp(GAP_DP);
         firstOffset = Math.max(0, screenWidth - gap);
 
@@ -113,17 +153,48 @@ final class WidgetPanel {
         pagesRow.addView(dismiss, new LinearLayout.LayoutParams(screenWidth, -1));
 
         List<List<WidgetPages.Widget>> saved = layout.widgetPages();
-        Map<String, Integer> heights = Widgets.naturalHeightsDp(ui.a, android.appwidget.AppWidgetManager.getInstance(ui.a), saved);
-        List<List<WidgetPages.Widget>> shown = WidgetPages.spill(saved, heights, Widgets.panelCapacityDp(ui.a));
-        if (shown.isEmpty()) shown = new ArrayList<>(List.of(new ArrayList<>()));
-        for (int page = 0; page < shown.size(); page++) {
-            int savedPage = savedPage(saved, shown.get(page));
-            View built = page(shown.get(page), page, shown.size(), savedPage);
-            int width = page == 0 ? screenWidth - gap : screenWidth;
-            pagesRow.addView(built, new LinearLayout.LayoutParams(width, -1));
+        naturalHeights = Widgets.naturalHeightsDp(ui.a, android.appwidget.AppWidgetManager.getInstance(ui.a), saved);
+        List<List<WidgetPages.Widget>> present = WidgetPages.keepOnly(saved, naturalHeights.keySet());
+        if (!WidgetPages.serialize(saved).equals(WidgetPages.serialize(present))) {
+            layout.saveWidgetPages(present);
+            saved = present;
+        }
+        shownPages = WidgetPages.spill(saved, naturalHeights, capacityDp);
+        if (shownPages.isEmpty()) shownPages = List.of(List.of());
+        String added = widgets.takeAddedPanelWidget();
+        String focus = added != null ? added : focusWidget != null ? focusWidget : anchor;
+        int destination = WidgetPages.shownPageOf(shownPages, focus);
+        focusWidget = null;
+        if (destination >= 0) currentPage = destination;
+        currentPage = Math.max(0, Math.min(currentPage, shownPages.size() - 1));
+        for (int page = 0; page < shownPages.size(); page++) {
+            int savedPage = savedPage(saved, shownPages.get(page));
+            View built = page(shownPages.get(page), page, shownPages.size(), savedPage);
+            int pageWidth = page == 0 ? screenWidth - gap : screenWidth;
+            pagesRow.addView(built, new LinearLayout.LayoutParams(pageWidth, -1));
+        }
+        if (motion != null && !motion.closing()) motion.header(firstHeader);
+        if (edited != null) for (int i = 1; i < pagesRow.getChildCount(); i++) {
+            ViewGroup content = pagesRow.getChildAt(i).findViewById(R.id.widget_panel_content);
+            for (int c = 0; c < content.getChildCount(); c++)
+                if (edited.equals(content.getChildAt(c).getTag())) enter((FrameLayout) content.getChildAt(c));
         }
         applyLook();
-        carousel.post(() -> carousel.scrollTo(firstOffset, 0));
+        Carousel builtCarousel = carousel;
+        builtCarousel.post(() -> {
+            if (carousel == builtCarousel) builtCarousel.place(pageStart(currentPage), false);
+        });
+    }
+
+    private int contentCapacity(int panelHeight) {
+        return PanelFrame.capacityDp((int) (panelHeight / ui.a.getResources().getDisplayMetrics().density), HEADER_DP, BAR_DP);
+    }
+
+    private int pageStart(int page) { return firstOffset + page * screenWidth; }
+
+    private void showPage(int page) {
+        currentPage = Math.max(0, Math.min(page, shownPages.size() - 1));
+        carousel.place(pageStart(currentPage), true);
     }
 
     private static int savedPage(List<List<WidgetPages.Widget>> saved, List<WidgetPages.Widget> shown) {
@@ -155,9 +226,9 @@ final class WidgetPanel {
         LinearLayout content = new EditableContent();
         content.setId(R.id.widget_panel_content);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPaddingRelative(ui.dp(16), 0, ui.dp(16), 0);
+        content.setPaddingRelative(ui.dp(CONTENT_PADDING_DP), 0, ui.dp(CONTENT_PADDING_DP), 0);
         for (WidgetPages.Widget widget : widgetPage) {
-            View view = widgets.panelView(widget);
+            View view = widgets.panelView(widget, capacityDp);
             if (view != null) content.addView(cell(widget.id, view));
         }
         content.setOnClickListener(v -> exitEdit());
@@ -170,18 +241,21 @@ final class WidgetPanel {
         dots.setId(R.id.widget_panel_dots);
         dots.setGravity(Gravity.CENTER);
         for (int i = 0; i < count; i++) {
-            View dot = new View(ui.a);
+            TextView dot = ui.plain(18, true, look().text());
             dot.setId(R.id.widget_panel_dot);
             dot.setSelected(i == page);
-            GradientDrawable shape = new GradientDrawable();
-            shape.setShape(GradientDrawable.OVAL);
-            shape.setColor(i == page ? ui.accent : 0x66999999);
-            dot.setBackground(shape);
-            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(ui.dp(8), ui.dp(8));
-            dotLp.setMargins(ui.dp(5), 0, ui.dp(5), 0);
-            dots.addView(dot, dotLp);
+            dot.setText(i == page ? "●" : "○");
+            dot.setGravity(Gravity.CENTER);
+            dot.setContentDescription(String.format(ui.tr("Page %d of %d"), i + 1, count));
+            int destination = i;
+            dot.setOnClickListener(v -> showPage(destination));
+            dots.addView(dot, new LinearLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP)));
         }
-        bar.addView(dots, new LinearLayout.LayoutParams(0, -1, 1));
+        HorizontalScrollView indicators = new HorizontalScrollView(ui.a);
+        indicators.setHorizontalScrollBarEnabled(false);
+        indicators.setFillViewport(true);
+        indicators.addView(dots, new FrameLayout.LayoutParams(-2, -1));
+        bar.addView(indicators, new LinearLayout.LayoutParams(0, -1, 1));
         ImageView add = button("plus", ui.tr("Add widget"));
         add.setId(R.id.widget_panel_add);
         int targetPage = savedPage + 1;
@@ -199,7 +273,12 @@ final class WidgetPanel {
         cell.setId(R.id.widget_panel_cell);
         cell.setTag(id);
         cell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        widget.setLayoutParams(new FrameLayout.LayoutParams(-1, widget.getLayoutParams().height));
+        if (android.os.Build.VERSION.SDK_INT >= 28) cell.setScreenReaderFocusable(true);
+        cell.setFocusable(true);
+        if (widget instanceof android.appwidget.AppWidgetHostView host)
+            cell.setContentDescription(host.getAppWidgetInfo().loadLabel(ui.a.getPackageManager()));
+        widget.setLayoutParams(new FrameLayout.LayoutParams(widget.getLayoutParams().width,
+                widget.getLayoutParams().height, Gravity.CENTER_HORIZONTAL));
         cell.addView(widget);
         cell.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override
@@ -208,6 +287,8 @@ final class WidgetPanel {
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_grow, ui.tr("Taller")));
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_shrink, ui.tr("Shorter")));
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_later, ui.tr("Move to the next page")));
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_earlier, ui.tr("Move to the previous page")));
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_remove_widget, ui.tr("Remove widget")));
             }
 
             @Override
@@ -215,7 +296,9 @@ final class WidgetPanel {
                 if (action == R.id.action_grow || action == R.id.action_shrink) {
                     FrameLayout c = (FrameLayout) host;
                     resize(c, heightDp(c) + (action == R.id.action_grow ? 1 : -1) * WidgetPages.HANDLE_STEP_DP, true);
-                } else if (action == R.id.action_move_later) moveToNewPage(host);
+                } else if (action == R.id.action_move_later) move(host, 1);
+                else if (action == R.id.action_move_earlier) move(host, -1);
+                else if (action == R.id.action_remove_widget) confirmRemove((FrameLayout) host);
                 else return super.performAccessibilityAction(host, action, args);
                 return true;
             }
@@ -235,10 +318,13 @@ final class WidgetPanel {
         for (int i = 0; i < page.getChildCount(); i++)
             if (page.getChildAt(i) != cell) others += heightDp((FrameLayout) page.getChildAt(i));
         // the page's real room: the stop is the bottom of what is drawn, whatever the system bars take
-        int room = (int) (page.getHeight() / cell.getResources().getDisplayMetrics().density);
+        int room = capacityDp;
         int height = WidgetPages.handleHeight(requestedDp, others, room);
-        setHeightDp(cell, height);
-        if (save) layout.resizeStackWidget((String) cell.getTag(), height);
+        setHeightDp(cell, WidgetPages.shownHeight(height, Math.max(1, room - others)));
+        if (save) {
+            layout.resizeStackWidget((String) cell.getTag(), height);
+            if (height + others > room) rebuild();
+        }
     }
 
     private void setHeightDp(FrameLayout cell, int dp) {
@@ -248,9 +334,16 @@ final class WidgetPanel {
         widget.setLayoutParams(lp);
     }
 
-    private void moveToNewPage(View cell) {
-        layout.moveStackWidgetToNewPage((String) cell.getTag());
-        cell.post(this::rebuild);
+    private void move(View cell, int direction) {
+        focusWidget = (String) cell.getTag();
+        layout.moveStackWidget(focusWidget, direction, naturalHeights, capacityDp);
+        rebuild();
+    }
+
+    private void confirmRemove(FrameLayout cell) {
+        ui.ask().setMessage(ui.tr("Remove this widget from the panel?"))
+                .setNegativeButton(ui.tr("Cancel"), null)
+                .setPositiveButton(ui.tr("Remove"), (d, which) -> remove(cell)).show();
     }
 
     private void enter(FrameLayout cell) {
@@ -261,10 +354,19 @@ final class WidgetPanel {
         ImageView remove = glyphView("close", ui.tr("Remove widget"), 12, 12);
         remove.setId(R.id.widget_panel_remove);
         remove.setBackground(pageBackground(false));
-        remove.setOnClickListener(v -> ui.ask().setMessage(ui.tr("Remove this widget from the panel?"))
-                .setNegativeButton(ui.tr("Cancel"), null)
-                .setPositiveButton(ui.tr("Remove"), (d, which) -> remove(cell)).show());
+        remove.setOnClickListener(v -> confirmRemove(cell));
         cell.addView(remove, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END));
+        for (int direction : new int[]{-1, 1}) {
+            ImageView move = glyphView("down", ui.tr(direction < 0 ? "Move to the previous page" : "Move to the next page"), 12, 12);
+            move.setId(direction < 0 ? R.id.widget_panel_move_earlier : R.id.widget_panel_move_later);
+            // The same arrow points along the page direction; the label stays upright for TalkBack.
+            move.setRotation(direction < 0 ? 90 : -90);
+            move.setBackground(pageBackground(false));
+            move.setOnClickListener(v -> move(cell, direction));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END);
+            lp.setMarginEnd(ui.dp(TOUCH_DP * (direction < 0 ? 2 : 1)));
+            cell.addView(move, lp);
+        }
         View handle = new View(ui.a);
         handle.setId(R.id.widget_panel_handle);
         handle.setBackground(new InsetDrawable(handleLook(), 0, ui.dp(TOUCH_DP - HANDLE_BAR_DP), 0, 0)); // the bar sits at the bottom
@@ -293,8 +395,7 @@ final class WidgetPanel {
     private void exitEdit() {
         if (editing == null) return;
         editing.setForeground(null);
-        editing.removeViewAt(2);
-        editing.removeViewAt(1);
+        editing.removeViews(1, editing.getChildCount() - 1);
         editing = null;
     }
 
@@ -319,17 +420,23 @@ final class WidgetPanel {
         return g;
     }
 
-    /** The strip along the right edge that a widget being dragged is dropped on to get a page of its own. */
-    private View edgeStrip() {
+    /** A drag at either edge previews the neighbouring page; dropping uses the same rule as the move buttons. */
+    private View edgeStrip(int direction) {
         View strip = new View(ui.a);
         strip.setVisibility(View.GONE); // shown only while a widget is dragged, before the drag starts so it hears of it
         strip.setOnDragListener((v, e) -> {
-            if (!(e.getLocalState() instanceof FrameLayout)) return false;
+            if (!(e.getLocalState() instanceof FrameLayout dragged)) return false;
             switch (e.getAction()) {
                 case DragEvent.ACTION_DRAG_STARTED:
                 case DragEvent.ACTION_DRAG_EXITED: v.setBackgroundColor(Colors.alpha(ui.accent, 0x40)); break;
-                case DragEvent.ACTION_DRAG_ENTERED: v.setBackgroundColor(Colors.alpha(ui.accent, 0xA0)); break;
-                case DragEvent.ACTION_DROP: moveToNewPage((View) e.getLocalState()); break;
+                case DragEvent.ACTION_DRAG_ENTERED:
+                    v.setBackgroundColor(Colors.alpha(ui.accent, 0xA0));
+                    showPage(currentPage + direction);
+                    break;
+                case DragEvent.ACTION_DROP:
+                    // Finish the system drag before replacing its source view's parent.
+                    v.post(() -> move(dragged, direction));
+                    break;
                 case DragEvent.ACTION_DRAG_ENDED:
                     v.setVisibility(View.GONE);
                     ((View) e.getLocalState()).setAlpha(1);
@@ -341,10 +448,14 @@ final class WidgetPanel {
     }
 
     private void drag(FrameLayout cell) {
-        edge.setVisibility(View.VISIBLE);
+        earlierEdge.setVisibility(View.VISIBLE);
+        laterEdge.setVisibility(View.VISIBLE);
         if (cell.startDragAndDrop(ClipData.newPlainText("widget", (String) cell.getTag()), new View.DragShadowBuilder(cell), cell, 0))
             cell.setAlpha(0.25f);
-        else edge.setVisibility(View.GONE);
+        else {
+            earlierEdge.setVisibility(View.GONE);
+            laterEdge.setVisibility(View.GONE);
+        }
     }
 
     /**
@@ -359,14 +470,18 @@ final class WidgetPanel {
         EditableContent() {
             super(ui.a);
             detector = new GestureDetector(ui.a, new GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onDown(MotionEvent e) { return true; }
                 @Override
                 public void onLongPress(MotionEvent e) {
                     for (int i = 0; i < getChildCount(); i++) {
                         View child = getChildAt(i);
-                        if (e.getY() < child.getTop() || e.getY() >= child.getBottom()) continue;
+                        if (e.getY() < child.getTop() || e.getY() >= child.getBottom()
+                                || e.getX() < child.getLeft() || e.getX() >= child.getRight()) continue;
                         if (ui.haptics()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         enter((FrameLayout) child);
                         held = (FrameLayout) child;
+                        // Remote widget children can disallow interception on DOWN; the held press now belongs here.
+                        requestDisallowInterceptTouchEvent(false);
                         getParent().requestDisallowInterceptTouchEvent(true);
                         return;
                     }
@@ -374,10 +489,15 @@ final class WidgetPanel {
             });
         }
 
+        @Override public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { held = null; downX = e.getRawX(); downY = e.getRawY(); }
+            // Exactly one stream, including when padding handles DOWN or a widget disallows interception.
+            detector.onTouchEvent(e);
+            return super.dispatchTouchEvent(e);
+        }
+
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            detector.onTouchEvent(e);
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { held = null; downX = e.getRawX(); downY = e.getRawY(); }
             return held != null; // the long-press is taken: the widget's own view gets a cancel and no click
         }
 
@@ -398,7 +518,10 @@ final class WidgetPanel {
     /** A Glyph in the panel's text colour (applyLook recolours it), padded {@code h} dp sideways and {@code v} up and down. */
     private ImageView glyphView(String name, String description, int h, int v) {
         ImageView view = new ImageView(ui.a);
-        view.setImageDrawable(new Glyph(name, look().text()));
+        Glyph glyph = new Glyph(name, look().text());
+        glyph.setHalo(true);
+        view.setImageDrawable(glyph);
+        view.setLayerType(View.LAYER_TYPE_SOFTWARE, null); // Paint shadows on paths need software rendering
         view.setPadding(ui.dp(h), ui.dp(v), ui.dp(h), ui.dp(v));
         view.setContentDescription(description);
         return view;
@@ -443,47 +566,99 @@ final class WidgetPanel {
             View page = pagesRow.getChildAt(i);
             page.setBackground(pageBackground(i == 1));
             TextView title = page.findViewById(R.id.widget_panel_title);
-            if (title != null) title.setTextColor(look.text());
-            for (int id : new int[]{R.id.widget_panel_add, R.id.widget_panel_settings, R.id.widget_panel_remove}) {
+            if (title != null) textLook(title, look.text());
+            ViewGroup dots = page.findViewById(R.id.widget_panel_dots);
+            for (int d = 0; d < dots.getChildCount(); d++) textLook((TextView) dots.getChildAt(d), look.text());
+            for (int id : new int[]{R.id.widget_panel_add, R.id.widget_panel_settings, R.id.widget_panel_remove,
+                    R.id.widget_panel_move_earlier, R.id.widget_panel_move_later}) {
                 ImageView glyph = page.findViewById(id);
                 if (glyph != null) ((Glyph) glyph.getDrawable()).setColor(look.text());
             }
         }
     }
 
+    private void textLook(TextView text, int color) {
+        text.setTextColor(color);
+        text.setShadowLayer(ui.dp(3), 0, 0, Colors.on(color));
+    }
+
     private GradientDrawable pageBackground(boolean rounded) {
         GradientDrawable background = new GradientDrawable();
         background.setColor(look().color());
         if (rounded) {
-            float r = ui.dp(28);
+            float r = ui.dp(PanelFrame.CORNER_DP);
             background.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r});
         }
         return background;
     }
 
-    private void snap() {
-        int x = carousel.getScrollX();
-        int closest = 0, distance = Math.abs(x);
+    private void snap(float velocity) {
+        if (carousel == null || motion == null || motion.closing()) return;
         int[] starts = new int[Math.max(1, pagesRow.getChildCount())];
         starts[0] = 0;
-        if (starts.length > 1) starts[1] = firstOffset;
-        for (int i = 2; i < starts.length; i++) starts[i] = screenWidth + (screenWidth - ui.dp(GAP_DP)) + (i - 2) * screenWidth;
-        for (int start : starts) if (Math.abs(x - start) < distance) {
-            closest = start;
-            distance = Math.abs(x - start);
+        for (int i = 1; i < starts.length; i++) starts[i] = pageStart(i - 1);
+        int min = ViewConfiguration.get(ui.a).getScaledMinimumFlingVelocity();
+        // A flick turns one page from where it began, even if the finger has already crossed the midpoint.
+        int x = Math.abs(velocity) > min ? carousel.downScrollX : carousel.getScrollX();
+        int destination = Snap.page(starts, x, velocity, min);
+        if (destination == 0) motion.dismiss();
+        else showPage(destination - 1);
+    }
+
+    private final class Carousel extends HorizontalScrollView {
+        int downScrollX;
+        boolean flung;
+        ValueAnimator settling;
+
+        Carousel() { super(ui.a); }
+
+        void place(int x, boolean animate) {
+            if (settling != null) settling.cancel();
+            settling = null;
+            if (!animate || !Anim.on() || x == getScrollX()) { scrollTo(x, 0); return; }
+            settling = Anim.run(getScrollX(), x, Morph.SNAP_MS, Anim.EASE,
+                    value -> scrollTo(Math.round(value), 0), () -> settling = null);
+            settling.start();
         }
-        if (closest == 0) motion.dismiss();
-        else carousel.smoothScrollTo(closest, 0);
+
+        @Override public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                if (settling != null) settling.cancel();
+                settling = null;
+                downScrollX = pageStart(currentPage);
+            }
+            return super.dispatchTouchEvent(e);
+        }
+
+        @Override public void fling(int velocityX) {
+            flung = true;
+            snap(velocityX);
+        }
+
+        //noinspection ClickableViewAccessibility: page swipes; dots provide the corresponding accessible clicks
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            flung = false;
+            boolean handled = super.onTouchEvent(e);
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && !flung) {
+                int distance = getScrollX() - downScrollX;
+                int min = ViewConfiguration.get(ui.a).getScaledMinimumFlingVelocity();
+                snap(Math.abs(distance) >= ui.dp(48) ? Math.copySign(min + 1, distance) : 0);
+            } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) snap(0);
+            return handled;
+        }
     }
 
     private void detach() {
         if (pagesRow != null) pagesRow.removeAllViews();
         motion = null;
-        edge = null;
+        earlierEdge = laterEdge = null;
+        widgets.panelCapacity(0);
+        button.covered(false);
         editing = null;
         panel = null;
         carousel = null;
         pagesRow = null;
         firstHeader = null;
+        shownPages = List.of();
     }
 }

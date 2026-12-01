@@ -163,7 +163,6 @@ public class MainActivity extends Activity implements Actions.Home {
         notices = new Notices(ui, apps, root, launcher::launch);
         entries = new Entries(ui, apps, layout, launcher, notices, id -> folders.show(id), e -> menus.forEntry(e));
         widgets = new Widgets(this, ui, layout, handler, this::refreshAll);
-        widgetPanel = new WidgetPanel(ui, layout, widgets);
         icons = new IconPicker(ui, sheets, handler, entries::name, this::refreshAll, this::loadApps);
         drag = new DragDrop(ui, sheets, layout, apps, launcher, notices, handler, e -> menus.forFavourite(e),
                 this::refreshAll);
@@ -173,6 +172,7 @@ public class MainActivity extends Activity implements Actions.Home {
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode);
         fab = new QuickButton(ui, handler, this);
+        widgetPanel = new WidgetPanel(ui, layout, widgets, fab);
         screen = new HomeScreen(this, prefs, handler, ui, menus, media, list, fab, drag, root);
         View content = screen.build();
         look = new HomeLook(this, prefs, ui, media, list, fab, screen, () -> listMode);
@@ -241,9 +241,15 @@ public class MainActivity extends Activity implements Actions.Home {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); ui.touchOnSwipeRow = false; }
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { ui.touchX = e.getRawX(); ui.touchY = e.getRawY(); ui.touchHasGesture = false; }
         if (dispatchOppositeAlphabetEdge(e)) return true;
-        screen.gestures.onTouchEvent(e);
+        if (screen.gestures.onTouchEvent(e)) {
+            MotionEvent cancel = MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            return true;
+        }
         return super.dispatchTouchEvent(e);
     }
 
@@ -306,7 +312,10 @@ public class MainActivity extends Activity implements Actions.Home {
             Motion.dismissThemed();
             sheets.reshow();
             refreshAll();
-        } else folders.reshowIfChanged();
+        } else {
+            folders.reshowIfChanged();
+            widgetPanel.refreshIfOpen();
+        }
     }
 
     private void applyLook() { look.apply(); }

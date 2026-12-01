@@ -96,6 +96,7 @@ final class AppList {
         LinearLayout bar = new LinearLayout(ui.a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         search = new EditText(ui.a);
+        search.setId(R.id.app_search);
         search.setHint(ui.tr("Search apps, contacts, shortcuts…"));
         search.setSingleLine(true);
         search.setImeOptions(EditorInfo.IME_ACTION_GO);

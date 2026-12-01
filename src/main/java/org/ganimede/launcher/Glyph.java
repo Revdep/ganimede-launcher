@@ -21,6 +21,7 @@ final class Glyph extends Drawable {
 
     private final String name;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean halo;
 
     Glyph(String name, int color) {
         this.name = name;
@@ -32,7 +33,14 @@ final class Glyph extends Drawable {
 
     void setColor(int color) {
         paint.setColor(color);
+        if (halo) paint.setShadowLayer(1.5f, 0, 0, org.ganimede.launcher.core.Colors.on(color));
         invalidateSelf();
+    }
+
+    void setHalo(boolean halo) {
+        this.halo = halo;
+        if (!halo) paint.clearShadowLayer();
+        setColor(paint.getColor());
     }
 
     static boolean has(String name) {

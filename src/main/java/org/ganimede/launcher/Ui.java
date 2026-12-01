@@ -36,7 +36,7 @@ final class Ui {
     IconLook look = IconLook.of(null, null, null, null);
     /** Where the last touch on this screen began: a pop-up opens from the thing under it. */
     float touchX = -1, touchY = -1;
-    boolean touchOnSwipeRow; // this touch went down on a row with the notifications swipe
+    boolean touchHasGesture; // the button or a row already owns this touch
 
     Ui(Activity a, SharedPreferences prefs) {
         this.a = a;

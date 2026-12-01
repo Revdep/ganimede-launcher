@@ -116,11 +116,11 @@ final class Layout {
         saveWidgetPages(WidgetPages.resize(widgetPages(), id, heightDp));
     }
 
-    void moveStackWidgetToNewPage(String id) {
-        saveWidgetPages(WidgetPages.moveToNewPage(widgetPages(), id));
+    void moveStackWidget(String id, int direction, java.util.Map<String, Integer> naturalHeights, int capacity) {
+        saveWidgetPages(WidgetPages.moveToNeighbour(widgetPages(), id, direction, naturalHeights, capacity));
     }
 
-    private void saveWidgetPages(List<List<WidgetPages.Widget>> pages) {
+    void saveWidgetPages(List<List<WidgetPages.Widget>> pages) {
         prefs.edit().putString("stack", WidgetPages.serialize(pages)).apply();
     }
 

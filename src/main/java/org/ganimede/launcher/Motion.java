@@ -40,7 +40,7 @@ final class Motion extends Dialog {
     private final Ui ui;
     private final View card;
     private final boolean sheet, side;
-    private final View header;
+    private View header;
     private final ColorDrawable dim = new ColorDrawable(Color.BLACK);
     private final Rect origin = new Rect();
     private View from;
@@ -130,7 +130,7 @@ final class Motion extends Dialog {
             @Override
             public boolean onPreDraw() {
                 card.getViewTreeObserver().removeOnPreDrawListener(this);
-                if (!closing) go(1, Morph.OPEN_MS);
+                if (!closing) go(1, side ? Morph.SNAP_MS : Morph.OPEN_MS);
                 return true;
             }
         });
@@ -173,7 +173,7 @@ final class Motion extends Dialog {
         card.setLayerType(View.LAYER_TYPE_HARDWARE, null); // drawn once, then only moved and faded
         at(p);
         // A new window reaches the screen a few frames after its first drawing: an opening waits for it, folded.
-        if (!opened) run.setStartDelay(48);
+        if (!opened && !side) run.setStartDelay(48);
         opened = true;
         run.start();
     }
@@ -194,6 +194,17 @@ final class Motion extends Dialog {
     Motion onBack(java.util.function.BooleanSupplier handled) {
         this.handled = handled;
         return this;
+    }
+
+    /** A side panel with its own frame includes the system-bar gaps in that frame. */
+    Motion frame(FrameLayout.LayoutParams frame) {
+        ((View) card.getParent()).setFitsSystemWindows(false);
+        card.setLayoutParams(frame);
+        return this;
+    }
+
+    void header(View header) {
+        this.header = header;
     }
 
     @Override
@@ -282,7 +293,7 @@ final class Motion extends Dialog {
         final float slop = ViewConfiguration.get(ui.a).getScaledTouchSlop(), flick = 800 * ui.a.getResources().getDisplayMetrics().density;
         final Rect headerBounds = new Rect();
         float startX, startY;
-        boolean pulling, fromHeader;
+        boolean pulling, fromHeader, directionChosen;
         VelocityTracker vt;
 
         Pull() {
@@ -295,15 +306,18 @@ final class Motion extends Dialog {
                 startX = e.getRawX();
                 startY = e.getRawY();
                 pulling = false;
+                directionChosen = false;
                 if (header == null) fromHeader = true;
                 else if (header.getGlobalVisibleRect(headerBounds))
-                    fromHeader = startY >= headerBounds.top && startY < headerBounds.bottom;
-                else {
-                    getGlobalVisibleRect(headerBounds); // a rebuilt carousel has a new header at the same top band
-                    fromHeader = startY >= headerBounds.top && startY < headerBounds.top + header.getHeight();
-                }
-            } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && fromHeader && !pulling && !closing && !canScrollVertically(-1)
-                    && e.getRawY() > startY && Gestures.startsDrag(e.getRawY() - startY, e.getRawX() - startX, slop)) {
+                    fromHeader = headerBounds.contains((int) startX, (int) startY);
+                else fromHeader = false;
+            } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && fromHeader && !pulling && !closing && !canScrollVertically(-1)) {
+                float dx = e.getRawX() - startX, dy = e.getRawY() - startY;
+                if (side) {
+                    if (directionChosen || Math.max(Math.abs(dx), Math.abs(dy)) <= slop) return false;
+                    directionChosen = true;
+                    if (dy <= 0 || !Gestures.startsDrag(dy, dx * 2, slop)) return false;
+                } else if (dy <= 0 || !Gestures.startsDrag(dy, dx, slop)) return false;
                 pulling = true;
                 pullingDown = side;
                 Motion.this.measure(); // side opens on X, but its pull uses the sheet's Y geometry
@@ -315,14 +329,14 @@ final class Motion extends Dialog {
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            return startsPull(e) || ((header == null || fromHeader) && super.onInterceptTouchEvent(e));
+            return startsPull(e) || (!side && (header == null || fromHeader) && super.onInterceptTouchEvent(e));
         }
 
         //noinspection ClickableViewAccessibility: a pull to close (Back does the same); every other touch goes to super
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             // Touches on plain text reach here directly, without passing onInterceptTouchEvent first.
-            if (!pulling && !startsPull(e)) return super.onTouchEvent(e);
+            if (!pulling && !startsPull(e)) return side || super.onTouchEvent(e);
             if (vt == null) vt = VelocityTracker.obtain();
             MotionEvent onScreen = MotionEvent.obtain(e);
             onScreen.setLocation(e.getRawX(), e.getRawY()); // the sheet moves with the finger: measure on the screen

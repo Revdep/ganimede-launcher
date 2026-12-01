@@ -114,6 +114,8 @@ final class T {
         it("Taller", "Più alto");
         it("Shorter", "Più basso");
         it("Move to the next page", "Sposta alla pagina successiva");
+        it("Move to the previous page", "Sposta alla pagina precedente");
+        it("Page %d of %d", "Pagina %d di %d");
         it("Create pop-up folder", "Crea cartella pop-up");
         it("Notifications", "Notifiche");
         it("Wallpaper", "Sfondo");
