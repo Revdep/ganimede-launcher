@@ -157,6 +157,15 @@ final class WidgetPanelKit implements AutoCloseable {
         return result[0];
     }
 
+    static View captureInDialog(int id) {
+        View[] result = new View[1];
+        onView(withId(id)).inRoot(isDialog()).check((view, missing) -> {
+            if (missing != null) throw missing;
+            result[0] = view;
+        });
+        return result[0];
+    }
+
     static Rect bounds(View view) {
         int[] xy = new int[2];
         view.getLocationOnScreen(xy);

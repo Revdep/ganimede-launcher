@@ -6,6 +6,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
@@ -87,12 +88,12 @@ public final class WidgetEditFlow {
         onView(widget(ids.get(0))).perform(longClick());
 
         onView(withId(R.id.widget_panel_remove)).perform(click());
-        onView(withId(R.id.ask_negative)).perform(click());
+        onView(withId(R.id.ask_negative)).inRoot(isDialog()).perform(click());
         assertEquals("Cancel removed something", stack, ganimede.prefs().getString("stack", null));
         onView(widget(ids.get(0))).check(matches(isDisplayed()));
 
         onView(withId(R.id.widget_panel_remove)).perform(click());
-        onView(withId(R.id.ask_positive)).perform(click());
+        onView(withId(R.id.ask_positive)).inRoot(isDialog()).perform(click());
         assertEquals("Confirm did not take the widget off the stack", String.valueOf(ids.get(1)),
                 ganimede.prefs().getString("stack", null));
         onView(widget(ids.get(0))).check(doesNotExist());
@@ -401,7 +402,7 @@ public final class WidgetEditFlow {
             assertTrue("no remove action", actions.contains(remove));
         });
         onView(cell(id)).perform(accessibility(remove));
-        onView(withId(R.id.ask_positive)).perform(click()); // the same confirmation as the button
+        onView(withId(R.id.ask_positive)).inRoot(isDialog()).perform(click()); // the same confirmation as the button
         assertEquals("the confirmed action did not take the widget off", "", ganimede.prefs().getString("stack", null));
     }
 

@@ -267,7 +267,7 @@ public final class WidgetPanelFlow {
             ((MainActivity) activity).showWidgets();
         });
         ViewConditionIdlingResource.await("the old panel closing", old, v -> !v.isAttachedToWindow());
-        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        View carousel = WidgetPanelKit.captureInDialog(R.id.widget_panel_carousel);
         assertEquals("the new panel was emptied when the old one finished closing", 1,
                 WidgetPanelKit.descendants(carousel, AppWidgetHostView.class).size());
     }
