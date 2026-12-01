@@ -30,10 +30,8 @@ public record IconLook(String glyph, String container, String fill, String color
     private static final String[][] VALUES = {GLYPHS, CONTAINERS, FILLS, COLORS};
     private static final int SOFT_PLATE = 0x38, TEXT_NO_PLATE = 0xD0, DUOTONE_FILL = 0x52; // 32% of 255 = 82 // 22% of 255 = 56; today's Monochrome alpha
 
-    /** The colours to draw with: plate 0 = no plate, border 0 = no border; alpha is the glyph's opacity (0-255); fill 0 = no fill of closed shapes. */
-    public record Colours(int plate, int border, int glyph, int alpha, int fill) {
-        Colours(int plate, int border, int glyph, int alpha) { this(plate, border, glyph, alpha, 0); }
-    }
+    /** The colours to draw with: plate 0 = no plate, border 0 = no border; alpha is the glyph's opacity (0-255); fill 0 = no fill of closed shapes; ground is the screen the icon is read on (the plate, or the theme's ink or white). */
+    public record Colours(int plate, int border, int glyph, int alpha, int fill, int ground) { }
 
     /** The stroke of a built-in glyph in 48-grid units; caps and joins named as Android's Paint.Cap and Paint.Join. */
     public record Stroke(float width, Cap cap, Join join, boolean fillsClosed, float outline) {
@@ -133,13 +131,14 @@ public record IconLook(String glyph, String container, String fill, String color
     /** One rule for every glyph, with C the accent or the text colour (fg). */
     public Colours colours(int accent, int fg) {
         int c = color.equals("text") ? fg : accent;
-        if (glyph.equals("dot")) return new Colours(0, 0, c, 0xFF); // the dot is C, as it always was
+        if (glyph.equals("dot")) return new Colours(0, 0, c, 0xFF, 0, Colors.on(fg)); // the dot is C, as it always was
+        int ground = Colors.on(fg); // the wallpaper or a soft plate, as lineIcon reads them
         int line = Colors.lineIcon(c, fg); // a glyph on the wallpaper or on a 22% plate: issue 077's 3:1 rule
         boolean solid = plated() && !fill.equals("soft");
         int closed = glyph.equals("duotone") ? Colors.alpha(solid ? Colors.on(c) : c, DUOTONE_FILL) : 0; // issue 080
-        if (!plated()) return new Colours(0, 0, line, color.equals("text") && !glyph.equals("original") ? TEXT_NO_PLATE : 0xFF, closed);
-        if (!solid) return new Colours(Colors.alpha(c, SOFT_PLATE), line, line, 0xFF, closed);
-        return new Colours(c, 0, Colors.on(c), 0xFF, closed);
+        if (!plated()) return new Colours(0, 0, line, color.equals("text") && !glyph.equals("original") ? TEXT_NO_PLATE : 0xFF, closed, ground);
+        if (!solid) return new Colours(Colors.alpha(c, SOFT_PLATE), line, line, 0xFF, closed, ground);
+        return new Colours(c, 0, Colors.on(c), 0xFF, closed, c);
     }
 
     /** Line, Bold, Sharp, Duotone and Hollow set width, cap and join of every stroked path (the set's own are not used); others draw as Line. */
