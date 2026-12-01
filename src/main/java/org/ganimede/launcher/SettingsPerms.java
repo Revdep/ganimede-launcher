@@ -152,8 +152,8 @@ final class SettingsPerms {
     }
 
     /** The two rows every setup page shows; why: what it is for, on that page. */
-    void homeRow(LinearLayout c, String why) { kit.perm(c, isHome(), kit.ui.tr("Default home app"), kit.ui.tr(why), this::fixHome); }
-    void notifRow(LinearLayout c, String why) { kit.perm(c, notifAllowed(), kit.ui.tr("Notification access"), kit.ui.tr(why), this::fixNotif); }
+    void homeRow(LinearLayout c, String why) { kit.perm(c, isHome(), kit.ui.tr("Default home app"), kit.ui.tr(why), this::fixHome).setId(R.id.settings_permission_home); }
+    void notifRow(LinearLayout c, String why) { kit.perm(c, notifAllowed(), kit.ui.tr("Notification access"), kit.ui.tr(why), this::fixNotif).setId(R.id.settings_permission_notifications); }
 
     void fixLock() { explain(Kind.LOCK, null); }
 

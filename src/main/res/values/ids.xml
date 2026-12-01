@@ -156,4 +156,35 @@
     <item type="id" name="ask_list" />
     <item type="id" name="forecast_day" />
     <item type="id" name="home_weather" />
+    <item type="id" name="settings_toggle" />
+    <item type="id" name="settings_choice" />
+    <item type="id" name="settings_preset" />
+    <item type="id" name="settings_weather" />
+    <item type="id" name="settings_gestures" />
+    <item type="id" name="settings_wellbeing" />
+    <item type="id" name="settings_privacy" />
+    <item type="id" name="settings_backup" />
+    <item type="id" name="settings_language" />
+    <item type="id" name="settings_about" />
+    <item type="id" name="settings_themes_title" />
+    <item type="id" name="settings_brick_screen" />
+    <item type="id" name="settings_button_link" />
+    <item type="id" name="settings_button_double" />
+    <item type="id" name="settings_action_popup" />
+    <item type="id" name="settings_shortcut_add" />
+    <item type="id" name="shortcut_name" />
+    <item type="id" name="settings_backup_create" />
+    <item type="id" name="settings_backup_restore" />
+    <item type="id" name="settings_wizard_restart" />
+    <item type="id" name="settings_language_note" />
+    <item type="id" name="settings_hidden_none" />
+    <item type="id" name="settings_permission_calendar" />
+    <item type="id" name="settings_permission_contacts" />
+    <item type="id" name="settings_permission_home" />
+    <item type="id" name="settings_permission_notifications" />
+    <item type="id" name="settings_app_info" />
+    <item type="id" name="wizard_title" />
+    <item type="id" name="media_previous" />
+    <item type="id" name="media_play_pause" />
+    <item type="id" name="media_next" />
 </resources>

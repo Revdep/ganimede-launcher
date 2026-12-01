@@ -353,6 +353,8 @@ final class SettingsKit {
             p.edit().putBoolean(key, sw.isChecked()).apply();
             if (after != null) after.run();
         });
+        r.setId(R.id.settings_toggle);
+        r.setTag(key);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.leftMargin = ui.dp(12);
         r.addView(sw, lp);
@@ -369,7 +371,7 @@ final class SettingsKit {
     }
 
     /** Single choice as rows with a check mark; faces/subs optional (each row drawn in its own typeface). */
-    List<LinearLayout> radios(LinearLayout card, String[] names, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
+    List<LinearLayout> radios(LinearLayout card, String[] names, String[] values, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
         List<LinearLayout> rows = new ArrayList<>();
         for (int i = 0; i < names.length; i++) {
             int k = i;
@@ -379,6 +381,8 @@ final class SettingsKit {
                 if (sub != null) sub.setTypeface(faces[i]);
             }
             LinearLayout r = row(card, null, 0, name, sub, () -> pick.accept(k));
+            r.setId(R.id.settings_choice);
+            r.setTag(values[i]);
             TextView check = text("✓", 20, ui.accentText());
             check.setVisibility(i == sel ? View.VISIBLE : View.INVISIBLE);
             r.addView(check);
@@ -451,16 +455,17 @@ final class SettingsKit {
     }
 
     /** The language, as rows (the settings and the wizard's first step). */
-    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
+    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, T.LANGS, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
-    void perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
+    LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
         LinearLayout r = row(card, ok ? "✓" : "!", ui.systemDark() ? (ok ? GOOD : BAD) : Colors.onLight(ok ? GOOD : BAD), text(title, 17, ui.pal().text), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
         if (!ok) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
             pl.setMarginStart(ui.dp(12));
             r.addView(pill(ui.tr("Allow"), fix), pl);
         }
+        return r;
     }
 
     TextView pill(String s, Runnable click) {

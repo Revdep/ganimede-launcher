@@ -66,6 +66,7 @@ final class SettingsWizard {
         il.setMargins(kit.ui.dp(6), 0, 0, kit.ui.dp(18));
         if (!compact) kit.box.addView(icon, il);
         TextView h = kit.text(title, compact ? 24 : 30, kit.ui.pal().text);
+        h.setId(R.id.wizard_title);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(10));
         if (Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);

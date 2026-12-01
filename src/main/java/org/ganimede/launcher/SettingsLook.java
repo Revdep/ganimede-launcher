@@ -79,7 +79,7 @@ final class SettingsLook {
 
     /** Theme controls reused by the Customize page's Themes pill. */
     void themes() {
-        kit.label("Themes");
+        kit.label("Themes").setId(R.id.settings_themes_title);
         LinearLayout grid = null;
         for (int i = 0; i < Preferences.PRESETS.length; i++) {
             if (i % 2 == 0) {
@@ -135,7 +135,7 @@ final class SettingsLook {
             samples[i] = "12:30 · Aa Bb Cc 123";
         }
         String selected = kit.prefs().getString("font", "sans-serif");
-        kit.radios(c, kit.tr(Fonts.NAMES), Choices.index(Fonts.FAMILIES, selected), faces, samples,
+        kit.radios(c, kit.tr(Fonts.NAMES), Fonts.FAMILIES, Choices.index(Fonts.FAMILIES, selected), faces, samples,
                 i -> kit.put("font", Fonts.FAMILIES[i]));
     }
 
@@ -188,7 +188,7 @@ final class SettingsLook {
         ids.add(IconSet.PACK);
         names.add(kit.ui.tr("Arcticons (built-in)"));
         for (Map.Entry<String, String> e : IconPacks.packs(kit.activity()).entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
-        List<LinearLayout> rows = kit.radios(c, names.toArray(new String[0]), ids.indexOf(kit.prefs().getString("icon_pack", "")), null, null,
+        List<LinearLayout> rows = kit.radios(c, names.toArray(new String[0]), ids.toArray(new String[0]), ids.indexOf(kit.prefs().getString("icon_pack", "")), null, null,
                 i -> choosePack(ids.get(i)));
         rows.get(0).setId(R.id.settings_pack_none);
         rows.get(1).setId(R.id.settings_pack_builtin);
@@ -283,6 +283,7 @@ final class SettingsLook {
             if (action.startsWith("sc:") || action.startsWith("link:")) glyph = "shortcut";
             LinearLayout row = kit.link(c, glyph, kit.ui.tr(Actions.GESTURE_NAMES[i]), Actions.name(kit.activity(), action), () -> chooseAction(g));
             if (i == 0) row.setId(R.id.settings_button_tap);
+            if (i == 1) row.setId(R.id.settings_button_double);
         }
         kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, kit.ui.pal().subText);
@@ -293,7 +294,7 @@ final class SettingsLook {
         for (String[] b : Actions.BUILT_IN) {
             String id = b[0];
             if (id.equals("widgets") && !Prefs.widgetPanelEnabled(kit.prefs())) continue;
-            rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : android.view.View.NO_ID,
+            rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : id.equals("popup") ? R.id.settings_action_popup : android.view.View.NO_ID,
                     b[2], kit.ui.tr(b[1]), () -> kit.put(gesture, id)));
         }
         rows.add(Sheets.item("apps", kit.ui.tr("Open an app…"), () -> pickApp(app -> kit.put(gesture, "app:" + app.key))));
