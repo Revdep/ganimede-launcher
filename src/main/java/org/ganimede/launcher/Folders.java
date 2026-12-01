@@ -387,6 +387,7 @@ final class Folders {
                 box.addView(e);
             }
             TextView edit = ui.text(13, true);
+            edit.setId(R.id.folder_edit);
             edit.setText(ui.tr("✎ Edit pop-up"));
             edit.setTextColor(ui.accent);
             edit.setMinHeight(ui.dp(48)); // a touch target
