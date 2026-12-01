@@ -141,11 +141,15 @@ jobs:
         with: { name: "e2e-shard-${{ strategy.job-index }}", path: e2e/out/emulator-5554/ }
   # The instrumented tests (src/androidTest, tools/instrument.sh) on one emulator from the same snapshot, beside the shards.
   # A dispatch with ONLY (a shell section) runs them only when TESTS asks: a one-section rerun starts no second emulator.
+  # Split in shards by AndroidJUnitRunner's numShards/shardIndex: the whole suite on one emulator outgrew the 30 min limit.
   instrumented:
     needs: [plan, build] # plan: the AVD snapshot exists
     if: github.event_name == 'push' || inputs.only == '' || inputs.only == '.*' || inputs.tests != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2] }
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -168,7 +172,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: false # instrument.sh turns them off, and puts them back
-          script: bash tools/instrument.sh emulator-5554 ${CLASS:+-e class "$CLASS"}
+          script: bash tools/instrument.sh emulator-5554 -e numShards 3 -e shardIndex ${{ matrix.shard }} ${CLASS:+-e class "$CLASS"}
   result:
     needs: [shard, instrumented]
     if: always()
