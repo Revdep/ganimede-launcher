@@ -252,7 +252,7 @@ public final class WidgetPanelFlow {
         ViewConditionIdlingResource.await("second widget page snap", second, WidgetPanelFlow::fillsScreenWidth);
 
         onView(WidgetPanelKit.cell(ids.get(1))).perform(WidgetPanelKit.accessibility(R.id.action_move_later)); // rebuilds the pages
-        assertTrue("the rebuild went back to page 1", fillsScreenWidth(page(1, 3)));
+        assertTrue("the rebuild went back to page 1", fillsScreenWidth(page(1, 2)));
     }
 
     @Test

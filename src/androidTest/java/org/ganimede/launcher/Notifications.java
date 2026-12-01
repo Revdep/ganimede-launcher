@@ -6,7 +6,7 @@ package org.ganimede.launcher;
  */
 final class Notifications {
     static final String FIXTURE = "org.ganimede.fixture";
-    private static final String LISTENER = GanimedeRule.PKG + "/" + GanimedeRule.PKG + ".NotifService";
+    static final String LISTENER = GanimedeRule.PKG + "/" + GanimedeRule.PKG + ".NotifService";
 
     private Notifications() {}
 
