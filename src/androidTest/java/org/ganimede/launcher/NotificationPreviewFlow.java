@@ -1,6 +1,5 @@
 package org.ganimede.launcher;
 
-import static org.junit.Assert.assertTrue;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
@@ -14,6 +13,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.View;
@@ -82,10 +82,12 @@ public final class NotificationPreviewFlow {
     @Test
     public void favouriteSwipeOpensTheNotifications() throws Exception {
         ganimede.seed().putString("fav", "com.google.android.deskclock/com.android.deskclock.DeskClock").commit();
+        Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
         Shell.run("cmd notification allow_listener " + Notifications.LISTENER);
-        Shell.run("am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true");
         try (ActivityScenario<Activity> scenario = WidgetPanelKit.launchHome()) {
             View homeView = WidgetPanelKit.capture(R.id.home_screen);
+            ViewConditionIdlingResource.await("notification listener binding", homeView, v -> NotifService.connected);
+            Shell.run("am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true");
             ViewConditionIdlingResource.await("the real timer badge", homeView, v -> v.findViewById(R.id.entry_badge) != null);
             onView(allOf(withId(R.id.entry_badge), isDisplayed())).check(matches(isDisplayed()));
             onView(allOf(withId(R.id.entry_label), isDisplayed())).check(matches(isDisplayed()));
