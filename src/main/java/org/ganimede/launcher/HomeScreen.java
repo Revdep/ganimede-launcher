@@ -143,6 +143,7 @@ final class HomeScreen {
                 super.onMeasure(w, Positions.fixedHeightSpec(h, max));
             }
         };
+        favScroll.setId(R.id.home_favourites_panel);
         // The panel's empty part is the home too: the list fills the panel so a long-press there reaches it
         // (a scroll view itself never reports long-presses).
         favScroll.setFillViewport(true);

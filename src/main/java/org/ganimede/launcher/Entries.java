@@ -305,14 +305,14 @@ final class Entries {
     /** A row of the app list, a folder or the suggestions (List mode): no swipe there, so always with its preview. */
     View appRow(Item it, boolean big) {
         View row = view(it.key, big, !(big && hideLabels()), true);
-        if (row != null) row.setId(R.id.app_entry);
+        if (row != null) row.setId("com.android.settings".equals(it.pkg) ? R.id.settings_app_entry : R.id.app_entry);
         return row;
     }
 
     /** A favourite's row: its preview only if chosen in Settings; a swipe on it shows the messages (DragDrop). */
     View favouriteRow(Item it) {
         View row = view(it.key, true, !hideLabels(), ui.prefs.getBoolean("notif_preview", false));
-        row.setId(R.id.favourite_row);
+        row.setId("com.android.settings".equals(it.pkg) ? R.id.settings_favourite_row : R.id.favourite_row);
         return row;
     }
 

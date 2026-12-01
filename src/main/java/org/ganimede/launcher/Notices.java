@@ -86,6 +86,7 @@ final class Notices {
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView who = ui.plain(13, true, ui.pal().text);
+        who.setId(R.id.home_notice_title);
         who.setSingleLine(true);
         who.setEllipsize(TextUtils.TruncateAt.END);
         who.setText(title == null ? apps.label(it) : title);
@@ -300,6 +301,7 @@ final class Notices {
             text.addView(top);
             if (body != null && body.length() > 0) {
                 TextView b = ui.plain(14, false, ui.pal().subText);
+                b.setId(R.id.notification_card_body);
                 b.setText(body);
                 b.setPaddingRelative(0, ui.dp(4), 0, 0);
                 // The whole message, scrolling inside its own card when it's long (up to about eight lines tall).

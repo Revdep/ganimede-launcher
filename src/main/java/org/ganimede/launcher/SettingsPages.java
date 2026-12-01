@@ -84,6 +84,7 @@ final class SettingsPages {
             if (k == Page.CALENDAR) row.setId(R.id.settings_calendar);
             if (k == Page.BUTTON) row.setId(R.id.settings_button);
             if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
+            if (k == Page.HIDDEN) row.setId(R.id.settings_hidden_apps);
         }
     }
 
@@ -504,10 +505,13 @@ final class SettingsPages {
         for (String key : hidden) {
             String label = Apps.labelOf(kit.activity(), key); // null once uninstalled: show its id
             LinearLayout r = kit.row(c, null, label == null ? key : label, null, null);
-            r.addView(kit.pill(kit.ui.tr("Unhide"), () -> {
+            r.setId(R.id.settings_hidden_app);
+            TextView unhide = kit.pill(kit.ui.tr("Unhide"), () -> {
                 new Layout(kit.activity(), kit.prefs()).toggleSet("hidden", key); // it is in the set: this takes it out
                 kit.render();
-            }));
+            });
+            unhide.setId(R.id.settings_unhide);
+            r.addView(unhide);
         }
     }
 

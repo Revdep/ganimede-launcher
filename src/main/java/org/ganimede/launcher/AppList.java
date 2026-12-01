@@ -305,6 +305,7 @@ final class AppList {
             else if (r instanceof FolderRow) v = entries.folderRow(((FolderRow) r).id, false);
             else {
                 TextView h = ui.text(15, true);
+                if (ui.tr("Hidden").equals(r)) h.setId(R.id.app_hidden_section);
                 h.setTextColor(ui.accent);
                 h.setText((String) r);
                 h.setPaddingRelative(ui.dp(14), ui.dp(18), 0, ui.dp(4));

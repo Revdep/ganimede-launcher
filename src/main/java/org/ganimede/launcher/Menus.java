@@ -104,14 +104,14 @@ final class Menus {
         List<Sheets.Row> rows = new ArrayList<>();
         if (inFolder != null) rows.add(removeFromFolder(it.key, inFolder)); // where it was pressed: first
         // Always the same seven first, in the same order.
-        rows.add(item("star", isFav ? ui.tr("Remove from favourites") : ui.tr("Add to favourites"), () -> {
+        rows.add(item(R.id.menu_favourite, "star", isFav ? ui.tr("Remove from favourites") : ui.tr("Add to favourites"), () -> {
             if (isFav) fav.remove(it.key); else fav.add(it.key);
             saveFavourites(fav);
         }));
         rows.add(item("folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key)));
         rows.add(item("edit", ui.tr("Rename"), () -> rename(it)));
         rows.add(item("image", ui.tr("App icon…"), () -> icons.choose(it.key)));
-        rows.add(item("eyeoff", hidden ? ui.tr("Unhide") : ui.tr("Hide"), () -> {
+        rows.add(item(R.id.menu_hide, "eyeoff", hidden ? ui.tr("Unhide") : ui.tr("Hide"), () -> {
             Set<String> h = new HashSet<>(apps.hidden());
             if (!h.remove(it.key)) { h.add(it.key); fav.remove(it.key); }
             ui.prefs.edit().putStringSet("hidden", h).apply();
@@ -206,7 +206,7 @@ final class Menus {
         List<Sheets.Row> rows = new ArrayList<>();
         rows.add(item("check", ui.tr("Choose favourites"), this::chooseFavourites));
         rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null)));
-        rows.add(item("bell", ui.tr("Notifications"), () -> notices.show(null)));
+        rows.add(item(R.id.menu_notifications, "bell", ui.tr("Notifications"), () -> notices.show(null)));
         rows.add(item("image", ui.tr("Wallpaper"), () -> ui.open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), ui.tr("Wallpaper")))));
         rows.add(item(R.id.menu_settings, "gear", ui.tr("Ganimede settings"), ui::settings));
         sheets.show("Ganimede", rows);

@@ -1,26 +1,35 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.action.MotionEvents;
+import androidx.test.espresso.action.Press;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.UiDevice;
 
+import org.hamcrest.Matcher;
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * Review of b15: the favourites panel keeps its chosen height and scrolls (HomeScreen: favScroll). Rows past it are not drawn
- * outside it, and a touch outside it opens nothing, even on a row scrolled half or almost entirely out of it.
- */
+/** The favourites panel clips drawing and touch targets at each of its scroll positions. */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector
 public final class FavouritePanelFlow {
     private static final String FAV = String.join("\n",
             "com.google.android.calendar/com.android.calendar.AllInOneActivity", "com.google.android.deskclock/com.android.deskclock.DeskClock",
@@ -31,99 +40,138 @@ public final class FavouritePanelFlow {
             "com.google.android.apps.youtube.music/.activities.MusicActivity", "com.google.android.dialer/.extensions.GoogleDialtactsActivity");
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Finger finger = new Finger();
+    private ActivityScenario<Activity> scenario;
+    private View panel;
 
-    /** The favourites in a panel of `share` % of the screen, too small for them: it scrolls. */
-    private void home(int icon, int share) throws InterruptedException {
-        ganimede.seed().putString("fav", FAV).putInt("icon_size", icon).putInt("fav_gap", 0).putBoolean("hide_labels", true).putInt("list_apps_h", share).commit();
-        ganimede.launchHome();
-        Windows.until(() -> "the home never got the window focus", Windows::activityFocused);
-        PreviewFrame.settled(() -> PreviewFrame.bounds(PreviewFrame.describedOne(Windows.activityWindow(), "Calendar")));
+    @After public void closeHome() {
+        if (scenario != null) scenario.close();
     }
 
-    /** Main thread: the scrolling panel, two levels above a row (row, column, panel). */
-    private static ViewGroup panel() {
-        return (ViewGroup) PreviewFrame.describedOne(Windows.activityWindow(), "Calendar").getParent().getParent();
-    }
-
-    private static ViewGroup column() {
-        return (ViewGroup) panel().getChildAt(0);
+    /** The favourites in a panel of {@code share}% of the screen, too small for them: it scrolls. */
+    private void home(int icon, int share) {
+        assertTrue(ganimede.seed().putString("fav", FAV).putInt("icon_size", icon).putInt("fav_gap", 0)
+                .putBoolean("hide_labels", true).putInt("list_apps_h", share).commit());
+        scenario = WidgetPanelKit.launchHome();
+        panel = WidgetPanelKit.capture(R.id.home_favourites_panel);
+        ViewConditionIdlingResource.await("favourites panel laid out", panel, view -> {
+            View favourites = view.findViewById(R.id.home_favourites);
+            return view.hasWindowFocus() && view.isLaidOut() && view.getWidth() > 0 && view.getHeight() > 0
+                    && favourites instanceof ViewGroup && ((ViewGroup) favourites).getChildCount() == 12;
+        });
     }
 
     @Test
-    public void noFavouriteIsDrawnOutsideThePanel() throws Exception {
+    public void noFavouriteIsDrawnOutsideThePanel() {
         home(56, 20);
-        for (int scroll : new int[]{0, 1, 2}) { // top, a row and a half down, the end
+        for (int scroll : new int[]{0, 1, 2}) {
             String where = scroll == 0 ? "at the top" : scroll == 1 ? "scrolled a row and a half" : "scrolled to the end";
-            int changed = Windows.onMain(() -> {
-                ViewGroup p = panel();
-                p.scrollTo(0, scroll == 0 ? 0 : scroll == 1 ? column().getChildAt(1).getTop() + column().getChildAt(1).getHeight() / 2 : column().getHeight() - p.getHeight());
-                return drawnOutside(p);
-            });
-            assertEquals("pixels drawn outside the panel by the favourites, " + where, 0, changed);
+            int[] changed = new int[1];
+            onView(withId(R.id.home_favourites_panel)).perform(inspectOutside(scroll, changed));
+            assertEquals("pixels drawn outside the panel by the favourites, " + where, 0, changed[0]);
         }
     }
 
     @Test
-    public void aTapJustOutsideThePanelOpensNothingOnARowHalfOutOfIt() throws Exception {
+    public void aTapJustOutsideThePanelOpensNothingOnARowHalfOutOfIt() {
         home(56, 20);
-        float[] at = Windows.onMain(() -> { // row 3 straddles the panel's top edge, its upper half outside
-            ViewGroup p = panel();
-            View row = column().getChildAt(3);
-            p.scrollTo(0, row.getTop() + row.getHeight() / 2);
-            int[] pa = new int[2], ra = new int[2];
-            p.getLocationOnScreen(pa);
-            row.getLocationOnScreen(ra);
-            return new float[]{ra[0] + row.getWidth() / 2f, pa[1] - 6 * p.getResources().getDisplayMetrics().density};
-        });
-        opensNothing(at[0], at[1], "6 dp above the panel, over a row half scrolled out of it");
+        float[] at = new float[2];
+        onView(withId(R.id.home_favourites_panel)).perform(placeRowOutside(false, at));
+        opensNothing(at, "6 dp above the panel, over a row half scrolled out of it");
     }
 
     @Test
-    public void aRowScrolledAlmostOutHasNoTouchTargetOutsideThePanel() throws Exception {
-        home(20, 10); // rows of 22 dp: the 48 dp target of a row reaches 13 dp past it
-        float[] at = Windows.onMain(() -> { // the last row has one pixel left inside the panel's bottom edge
-            ViewGroup p = panel();
-            View row = column().getChildAt(column().getChildCount() - 1);
-            p.scrollTo(0, row.getTop() - p.getHeight() + 1);
-            int[] pa = new int[2], ra = new int[2];
-            p.getLocationOnScreen(pa);
-            row.getLocationOnScreen(ra);
-            return new float[]{ra[0] + row.getWidth() / 2f, pa[1] + p.getHeight() + 20 * p.getResources().getDisplayMetrics().density};
+    public void aRowScrolledAlmostOutHasNoTouchTargetOutsideThePanel() {
+        home(20, 10);
+        float[] at = new float[2];
+        onView(withId(R.id.home_favourites_panel)).perform(placeRowOutside(true, at));
+        opensNothing(at, "20 dp under the panel, next to a row with one pixel in it");
+    }
+
+    private void opensNothing(float[] at, String where) {
+        onView(withId(R.id.home_screen)).perform(clickAt(at[0], at[1]));
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        device.waitForIdle(1_000);
+        assertEquals("a tap " + where + " opened another app", GanimedeRule.PKG, device.getCurrentPackageName());
+        ViewConditionIdlingResource.await("Home stayed focused after a clipped-row tap", panel,
+                view -> view.isAttachedToWindow() && view.hasWindowFocus());
+        onView(withId(R.id.home_screen)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("a tap " + where + " left the Home", view.isShown() && view.hasWindowFocus());
         });
-        opensNothing(at[0], at[1], "20 dp under the panel, next to a row with one pixel in it");
     }
 
-    private void opensNothing(float x, float y, String where) {
-        Shell.run("logcat -c");
-        finger.tap(x, y);
-        Shell.run("log -t TapBarrier done"); // the log is in arrival order: once this line is read, a START the tap caused is before it
-        Shell.until(() -> "the log never showed the barrier", () -> Shell.run("logcat -d -s TapBarrier:I").contains("done"));
-        String started = Shell.run("logcat -d -s ActivityTaskManager:I");
-        assertTrue("a tap " + where + " started an app: " + started, !started.contains("START u0"));
+    private static ViewAction inspectOutside(int scroll, int[] changed) {
+        return action("inspect favourites clipping", (ui, view) -> {
+            ViewGroup column = view.findViewById(R.id.home_favourites);
+            int y = scroll == 0 ? 0 : scroll == 1
+                    ? column.getChildAt(1).getTop() + column.getChildAt(1).getHeight() / 2
+                    : column.getHeight() - view.getHeight();
+            view.scrollTo(0, y);
+            ui.loopMainThreadUntilIdle();
+            changed[0] = drawnOutside(view);
+        });
     }
 
-    /** Main thread: how many pixels outside the panel's bounds differ between the window drawn as it is and drawn without the panel. */
+    private static ViewAction placeRowOutside(boolean last, float[] at) {
+        return action("scroll a favourite row across the panel edge", (ui, view) -> {
+            ViewGroup column = view.findViewById(R.id.home_favourites);
+            View row = column.getChildAt(last ? column.getChildCount() - 1 : 3);
+            view.scrollTo(0, last ? row.getTop() - view.getHeight() + 1 : row.getTop() + row.getHeight() / 2);
+            ui.loopMainThreadUntilIdle();
+            int[] pa = new int[2], ra = new int[2];
+            view.getLocationOnScreen(pa);
+            row.getLocationOnScreen(ra);
+            float dp = view.getResources().getDisplayMetrics().density;
+            at[0] = ra[0] + row.getWidth() / 2f;
+            at[1] = last ? pa[1] + view.getHeight() + 20 * dp : pa[1] - 6 * dp;
+        });
+    }
+
+    private static ViewAction clickAt(float x, float y) {
+        return action("tap the requested point on Home", (ui, view) -> {
+            float[] point = {x, y};
+            MotionEvent down = MotionEvents.sendDown(ui, point, Press.FINGER.describePrecision()).down;
+            assertTrue("Espresso injected the tap", MotionEvents.sendUp(ui, down, point));
+            down.recycle();
+        });
+    }
+
+    private interface Action { void perform(UiController ui, View view); }
+
+    private static ViewAction action(String description, Action action) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return description; }
+            @Override public void perform(UiController ui, View view) { action.perform(ui, view); }
+        };
+    }
+
+    /** Colours are read from view rendering, never from a screenshot of the display. */
     private static int drawnOutside(View panel) {
         View root = panel.getRootView();
         Bitmap with = draw(root);
         panel.setVisibility(View.INVISIBLE);
-        Bitmap without = draw(root);
-        panel.setVisibility(View.VISIBLE);
+        Bitmap without;
+        try {
+            without = draw(root);
+        } finally {
+            panel.setVisibility(View.VISIBLE);
+        }
         int[] at = new int[2];
         panel.getLocationInWindow(at);
         int changed = 0;
         for (int y = 0; y < with.getHeight(); y++)
             for (int x = 0; x < with.getWidth(); x++) {
-                boolean inside = x >= at[0] && x < at[0] + panel.getWidth() && y >= at[1] && y < at[1] + panel.getHeight();
+                boolean inside = x >= at[0] && x < at[0] + panel.getWidth()
+                        && y >= at[1] && y < at[1] + panel.getHeight();
                 if (!inside && with.getPixel(x, y) != without.getPixel(x, y)) changed++;
             }
         return changed;
     }
 
     private static Bitmap draw(View root) {
-        Bitmap b = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
-        root.draw(new Canvas(b));
-        return b;
+        Bitmap bitmap = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(bitmap));
+        return bitmap;
     }
 }

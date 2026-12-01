@@ -105,4 +105,16 @@
     <item type="id" name="settings_preview_favourites" />
     <item type="id" name="settings_preview_favourite_rows" />
     <item type="id" name="menu_settings" />
+    <item type="id" name="home_favourites_panel" />
+    <item type="id" name="settings_app_entry" />
+    <item type="id" name="settings_favourite_row" />
+    <item type="id" name="app_hidden_section" />
+    <item type="id" name="menu_favourite" />
+    <item type="id" name="menu_hide" />
+    <item type="id" name="menu_notifications" />
+    <item type="id" name="settings_hidden_apps" />
+    <item type="id" name="settings_hidden_app" />
+    <item type="id" name="settings_unhide" />
+    <item type="id" name="home_notice_title" />
+    <item type="id" name="notification_card_body" />
 </resources>
