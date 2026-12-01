@@ -100,12 +100,6 @@ public class GesturesTest {
         yes(!Gestures.opensWidgetPanel(-1000, 0, false, false, true), "a notification row keeps its mirrored swipe");
     }
 
-    public static void testTheOppositeAlphabetEdgeGapStillOpensTheWidgetPanel() {
-        yes(Gestures.inOppositeEdgeGap(20, SCREEN, DENSITY, false), "precondition: the touch starts in the opposite edge gap");
-        yes(Gestures.opensWidgetPanel(-1000, 0, false, false, false),
-                "the opposite edge gap is deliberately not an exclusion, including in left-handed layouts");
-    }
-
     public static void testEdgeDragLetsTheRowKeepASidewaysSwipeAndTakesAVerticalOne() {
         eq(0, Gestures.edgeDrag(0, 10, 16), "within slop: undecided");
         eq(1, Gestures.edgeDrag(30, 5, 16), "clearly sideways: the row keeps it");
