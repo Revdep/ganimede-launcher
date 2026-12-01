@@ -331,12 +331,12 @@ public final class WidgetEditFlow {
         int id = open(1).get(0);
         onView(widget(id)).perform(longClick());
 
+        int title = ((TextView) WidgetPanelKit.capture(R.id.widget_panel_title)).getCurrentTextColor() & 0xFFFFFF; // not inside a check: it runs on the main thread
         onView(withId(R.id.widget_panel_remove)).check((remove, missing) -> {
             if (missing != null) throw missing;
             Glyph glyph = WidgetPanelKit.glyphOf(remove);
             assertNotNull("the remove button draws a Glyph, not a text mark", glyph);
             assertFalse("the remove button also has text", remove instanceof TextView t && t.getText().length() > 0);
-            int title = ((TextView) WidgetPanelKit.capture(R.id.widget_panel_title)).getCurrentTextColor() & 0xFFFFFF;
             assertEquals("the glyph is not in the panel's text colour", title, WidgetPanelKit.glyphColor(glyph));
         });
     }

@@ -51,6 +51,7 @@ final class Motion extends Dialog {
     private boolean opened, closing, placed, pullingDown;
     /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
     private boolean themed;
+    private java.util.function.BooleanSupplier handled;
 
     /** A card that grows out of `from` (null: what was last touched), centred unless it brings its own layout. */
     static Motion pop(Ui ui, View card, View from) {
@@ -187,6 +188,17 @@ final class Motion extends Dialog {
         else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
         dim.setAlpha(Math.round(DIM * p));
+    }
+
+    /** Back first asks this: when it answers true it handled the Back and the pop-up stays. */
+    Motion onBack(java.util.function.BooleanSupplier handled) {
+        this.handled = handled;
+        return this;
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (handled == null || !handled.getAsBoolean()) super.onBackPressed();
     }
 
     /** Marks this pop-up or sheet as one that closes when the system theme changes (dismissThemed). */

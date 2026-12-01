@@ -30,6 +30,11 @@ final class Glyph extends Drawable {
         paint.setColor(color);
     }
 
+    void setColor(int color) {
+        paint.setColor(color);
+        invalidateSelf();
+    }
+
     static boolean has(String name) {
         if (name == null) return false;
         for (String n : NAMES) if (n.equals(name)) return true;

@@ -9,6 +9,7 @@ import android.content.ClipData;
 import android.graphics.Color;
 import android.widget.ScrollView;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Bundle;
 import android.view.DragEvent;
 import android.view.GestureDetector;
@@ -20,6 +21,7 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,7 +32,7 @@ import java.util.Map;
 /** The fixed-page widget carousel shown by {@link Motion#side}. */
 final class WidgetPanel {
     static final int HEADER_DP = 72, BAR_DP = 64;
-    private static final int GAP_DP = 20;
+    private static final int GAP_DP = 20, TOUCH_DP = WidgetPages.HANDLE_MIN_DP, HANDLE_BAR_DP = 28;
 
     private final Ui ui;
     private final Layout layout;
@@ -54,9 +56,14 @@ final class WidgetPanel {
     void show() {
         if (motion != null && motion.isShowing() && !motion.closing()) return;
         build();
-        motion = Motion.side(ui, panel, firstHeader).themed();
-        motion.setOnDismissListener(d -> detach());
-        motion.show();
+        Motion m = Motion.side(ui, panel, firstHeader).themed().onBack(() -> {
+            if (editing == null) return false;
+            exitEdit();
+            return true;
+        });
+        motion = m;
+        m.setOnDismissListener(d -> { if (motion == m) detach(); }); // a newer panel's own motion is not this one's to tear down
+        m.show();
     }
 
     void refreshIfOpen() {
@@ -101,6 +108,7 @@ final class WidgetPanel {
         View dismiss = new View(ui.a);
         dismiss.setId(R.id.widget_panel_dismiss_page);
         dismiss.setBackgroundColor(Color.TRANSPARENT);
+        dismiss.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); // Back closes it for screen readers
         dismiss.setOnClickListener(v -> motion.dismiss());
         pagesRow.addView(dismiss, new LinearLayout.LayoutParams(screenWidth, -1));
 
@@ -174,12 +182,12 @@ final class WidgetPanel {
             dots.addView(dot, dotLp);
         }
         bar.addView(dots, new LinearLayout.LayoutParams(0, -1, 1));
-        TextView add = button("+", ui.tr("Add widget"));
+        ImageView add = button("plus", ui.tr("Add widget"));
         add.setId(R.id.widget_panel_add);
         int targetPage = savedPage + 1;
         add.setOnClickListener(v -> widgets.pick(targetPage == 1 ? "stack" : "stack:" + targetPage));
         bar.addView(add, new LinearLayout.LayoutParams(ui.dp(56), -1));
-        TextView settings = button("⚙", ui.tr("Settings"));
+        ImageView settings = button("gear", ui.tr("Settings"));
         settings.setId(R.id.widget_panel_settings);
         settings.setOnClickListener(v -> showLook());
         bar.addView(settings, new LinearLayout.LayoutParams(ui.dp(56), -1));
@@ -229,11 +237,15 @@ final class WidgetPanel {
         // the page's real room: the stop is the bottom of what is drawn, whatever the system bars take
         int room = (int) (page.getHeight() / cell.getResources().getDisplayMetrics().density);
         int height = WidgetPages.handleHeight(requestedDp, others, room);
+        setHeightDp(cell, height);
+        if (save) layout.resizeStackWidget((String) cell.getTag(), height);
+    }
+
+    private void setHeightDp(FrameLayout cell, int dp) {
         View widget = cell.getChildAt(0);
         ViewGroup.LayoutParams lp = widget.getLayoutParams();
-        lp.height = ui.dp(height);
+        lp.height = ui.dp(dp);
         widget.setLayoutParams(lp);
-        if (save) layout.resizeStackWidget((String) cell.getTag(), height);
     }
 
     private void moveToNewPage(View cell) {
@@ -246,19 +258,16 @@ final class WidgetPanel {
         exitEdit();
         editing = cell;
         cell.setForeground(outline());
-        TextView remove = ui.text(18, true);
+        ImageView remove = glyphView("close", ui.tr("Remove widget"), 12, 12);
         remove.setId(R.id.widget_panel_remove);
-        remove.setGravity(Gravity.CENTER);
-        remove.setText("✕");
-        remove.setContentDescription(ui.tr("Remove widget"));
         remove.setBackground(pageBackground(false));
         remove.setOnClickListener(v -> ui.ask().setMessage(ui.tr("Remove this widget from the panel?"))
                 .setNegativeButton(ui.tr("Cancel"), null)
                 .setPositiveButton(ui.tr("Remove"), (d, which) -> remove(cell)).show());
-        cell.addView(remove, new FrameLayout.LayoutParams(ui.dp(40), ui.dp(40), Gravity.TOP | Gravity.END));
+        cell.addView(remove, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END));
         View handle = new View(ui.a);
         handle.setId(R.id.widget_panel_handle);
-        handle.setBackground(handleLook());
+        handle.setBackground(new InsetDrawable(handleLook(), 0, ui.dp(TOUCH_DP - HANDLE_BAR_DP), 0, 0)); // the bar sits at the bottom
         //noinspection ClickableViewAccessibility: a drag; Taller and Shorter are its accessibility actions
         handle.setOnTouchListener(new View.OnTouchListener() {
             private float downY;
@@ -271,13 +280,14 @@ final class WidgetPanel {
                     downY = e.getRawY();
                     startDp = heightDp(cell);
                     v.getParent().requestDisallowInterceptTouchEvent(true);
-                } else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)
+                } else if (action == MotionEvent.ACTION_CANCEL) setHeightDp(cell, startDp); // the system took the gesture: nothing saved
+                else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)
                     resize(cell, startDp + Math.round((e.getRawY() - downY) / v.getResources().getDisplayMetrics().density),
                             action == MotionEvent.ACTION_UP);
                 return true;
             }
         });
-        cell.addView(handle, new FrameLayout.LayoutParams(-1, ui.dp(28), Gravity.BOTTOM));
+        cell.addView(handle, new FrameLayout.LayoutParams(-1, ui.dp(TOUCH_DP), Gravity.BOTTOM));
     }
 
     private void exitEdit() {
@@ -385,11 +395,17 @@ final class WidgetPanel {
         }
     }
 
-    private TextView button(String glyph, String description) {
-        TextView button = ui.text(28, false);
-        button.setGravity(Gravity.CENTER);
-        button.setText(glyph);
-        button.setContentDescription(description);
+    /** A Glyph in the panel's text colour (applyLook recolours it), padded {@code h} dp sideways and {@code v} up and down. */
+    private ImageView glyphView(String name, String description, int h, int v) {
+        ImageView view = new ImageView(ui.a);
+        view.setImageDrawable(new Glyph(name, look().text()));
+        view.setPadding(ui.dp(h), ui.dp(v), ui.dp(h), ui.dp(v));
+        view.setContentDescription(description);
+        return view;
+    }
+
+    private ImageView button(String glyph, String description) {
+        ImageView button = glyphView(glyph, description, 16, 20);
         button.setBackground(ui.a.getDrawable(android.R.drawable.list_selector_background));
         return button;
     }
@@ -426,9 +442,11 @@ final class WidgetPanel {
         for (int i = 1; i < pagesRow.getChildCount(); i++) {
             View page = pagesRow.getChildAt(i);
             page.setBackground(pageBackground(i == 1));
-            for (int id : new int[]{R.id.widget_panel_title, R.id.widget_panel_add, R.id.widget_panel_settings}) {
-                TextView text = page.findViewById(id);
-                if (text != null) text.setTextColor(look.text());
+            TextView title = page.findViewById(R.id.widget_panel_title);
+            if (title != null) title.setTextColor(look.text());
+            for (int id : new int[]{R.id.widget_panel_add, R.id.widget_panel_settings, R.id.widget_panel_remove}) {
+                ImageView glyph = page.findViewById(id);
+                if (glyph != null) ((Glyph) glyph.getDrawable()).setColor(look.text());
             }
         }
     }
