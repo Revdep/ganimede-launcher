@@ -1,8 +1,10 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
@@ -36,6 +38,7 @@ import android.widget.ImageView;
 import android.view.WindowInsets;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.DataInteraction;
 import androidx.test.espresso.IdlingPolicies;
 import androidx.test.espresso.IdlingRegistry;
 import androidx.test.espresso.IdlingResource;
@@ -164,6 +167,13 @@ final class WidgetPanelKit implements AutoCloseable {
             result[0] = view;
         });
         return result[0];
+    }
+
+    /** A row in the widget picker, restricted to the dialog that owns the picker's real list. */
+    static DataInteraction pickerRow(Matcher<Object> row) {
+        return onData(row)
+                .inRoot(allOf(isDialog(), withDecorView(hasDescendant(withId(R.id.widget_picker_list)))))
+                .inAdapterView(withId(R.id.widget_picker_list));
     }
 
     static Rect bounds(View view) {

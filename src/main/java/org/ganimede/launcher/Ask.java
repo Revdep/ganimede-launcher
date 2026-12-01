@@ -73,7 +73,12 @@ final class Ask {
     }
 
     Ask setAdapter(ListAdapter adapter, DialogInterface.OnClickListener listener) {
+        return setAdapter(View.NO_ID, adapter, listener);
+    }
+
+    Ask setAdapter(int listId, ListAdapter adapter, DialogInterface.OnClickListener listener) {
         ListView list = list(adapter);
+        list.setId(listId);
         list.setOnItemClickListener((p, v, i, id) -> { listener.onClick(dlg, i); dlg.dismiss(); });
         return this;
     }

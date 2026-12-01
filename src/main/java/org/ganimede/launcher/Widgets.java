@@ -301,7 +301,7 @@ final class Widgets {
                     }
                 };
                 ui.ask().setTitle(ui.tr("Add widget"))
-                        .setAdapter(adapter, (d, w) -> bind(adapter.getItem(w), forTarget)).show();
+                        .setAdapter(R.id.widget_picker_list, adapter, (d, w) -> bind(adapter.getItem(w), forTarget)).show();
             });
         }).start();
     }
