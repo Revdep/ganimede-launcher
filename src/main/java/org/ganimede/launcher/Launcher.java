@@ -44,7 +44,7 @@ final class Launcher {
         return firstImage(v);
     }
 
-    static View markedIcon(View v) {
+    private static View markedIcon(View v) {
         if (v.getTag() == Entries.LAUNCH_ICON) return v;
         if (!(v instanceof ViewGroup)) return null;
         for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {

@@ -73,8 +73,8 @@ public final class BlocksAndWidgetsFlow {
                 return row != null && WidgetPanelKit.descendants(row, ImageView.class).size() == APPS.size();
             });
             onView(withId(R.id.folder_row)).perform(longClick());
-            awaitMenu();
-            onView(withId(R.id.menu_add_widget)).inRoot(dialogWith(R.id.menu_sheet)).perform(click());
+            WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+            onView(withId(R.id.menu_add_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet)).perform(click());
             WidgetPanelKit.pickerRow(provider(WidgetPanelKit.stopwatchProvider())).perform(click());
 
             JSONArray savedWidgets = savedFolder().getJSONArray("widgets");
@@ -90,10 +90,10 @@ public final class BlocksAndWidgetsFlow {
             assertWidget(widgetId);
 
             // The fixture's app order is Calendar, Clock, Contacts; selection uses the real entry's id and identity.
-            onView(allOf(withId(R.id.folder_entry), is(contacts))).inRoot(dialogWith(R.id.folder_popup))
+            onView(allOf(withId(R.id.folder_entry), is(contacts))).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup))
                     .perform(scrollTo(), longClick());
-            awaitMenu();
-            onView(withId(R.id.menu_remove_from_folder)).inRoot(dialogWith(R.id.menu_sheet)).perform(click());
+            WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+            onView(withId(R.id.menu_remove_from_folder)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet)).perform(click());
 
             ViewConditionIdlingResource.await("the open folder rebuilt without Contacts", popup, v -> {
                 View rebuilt = v.findViewById(R.id.folder_card);
@@ -107,17 +107,6 @@ public final class BlocksAndWidgetsFlow {
         }
     }
 
-    private static Matcher<androidx.test.espresso.Root> dialogWith(int id) {
-        return allOf(isDialog(), withDecorView(hasDescendant(withId(id))));
-    }
-
-    private static void awaitMenu() {
-        View menu = WidgetPanelKit.captureInDialog(R.id.menu_sheet);
-        View motion = (View) menu.getParent(); // Motion.sheet animates its ScrollView, which contains the menu.
-        ViewConditionIdlingResource.await("folder menu opening", motion, v -> v.hasWindowFocus()
-                && v.isLaidOut() && v.getScaleX() == 1 && v.getScaleY() == 1 && v.getTranslationY() == 0);
-    }
-
     private JSONObject savedFolder() throws JSONException {
         return new JSONObject(ganimede.prefs().getString("folder:wid", "{}"));
     }
@@ -126,7 +115,7 @@ public final class BlocksAndWidgetsFlow {
     private View assertApps(List<String> expected) throws JSONException {
         assertEquals("the folder keeps exactly the expected apps", new JSONArray(expected).toString(), savedFolder().getJSONArray("apps").toString());
         View[] last = new View[1];
-        onView(withId(R.id.folder_card)).inRoot(dialogWith(R.id.folder_popup)).check((card, missing) -> {
+        onView(withId(R.id.folder_card)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check((card, missing) -> {
             if (missing != null) throw missing;
             List<View> entries = WidgetPanelKit.descendantsWithId(card, R.id.folder_entry);
             assertEquals("all saved apps are in the open folder", expected.size(), entries.size());
@@ -143,7 +132,7 @@ public final class BlocksAndWidgetsFlow {
             }
             last[0] = entries.get(entries.size() - 1);
         });
-        onView(allOf(withId(R.id.folder_entry), is(last[0]))).inRoot(dialogWith(R.id.folder_popup))
+        onView(allOf(withId(R.id.folder_entry), is(last[0]))).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup))
                 .perform(scrollTo()).check(matches(isDisplayed()));
         return last[0];
     }
@@ -152,8 +141,8 @@ public final class BlocksAndWidgetsFlow {
     private static void assertWidget(int widgetId) {
         View host = WidgetPanelKit.captureInDialog(R.id.folder_widget);
         ViewConditionIdlingResource.await("the Stopwatch's remote content laid out", host, BlocksAndWidgetsFlow::contentSized);
-        onView(withId(R.id.folder_widget)).inRoot(dialogWith(R.id.folder_popup)).perform(scrollTo()).check(matches(isDisplayed()));
-        onView(withId(R.id.folder_widget)).inRoot(dialogWith(R.id.folder_popup)).check((view, missing) -> {
+        onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check((view, missing) -> {
             if (missing != null) throw missing;
             AppWidgetHostView widget = (AppWidgetHostView) view;
             assertEquals("the saved widget is displayed", widgetId, widget.getAppWidgetId());

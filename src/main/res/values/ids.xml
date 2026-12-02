@@ -62,6 +62,7 @@
     <item type="id" name="folder_card" />
     <item type="id" name="folder_edit" />
     <item type="id" name="folder_entry" />
+    <item type="id" name="entry_key" />
     <item type="id" name="folder_widget" />
     <item type="id" name="menu_sheet" />
     <item type="id" name="menu_add_widget" />
@@ -106,8 +107,6 @@
     <item type="id" name="settings_preview_favourite_rows" />
     <item type="id" name="menu_settings" />
     <item type="id" name="home_favourites_panel" />
-    <item type="id" name="settings_app_entry" />
-    <item type="id" name="settings_favourite_row" />
     <item type="id" name="app_hidden_section" />
     <item type="id" name="menu_favourite" />
     <item type="id" name="menu_hide" />
@@ -120,14 +119,9 @@
     <item type="id" name="notification_dismiss" />
     <item type="id" name="notification_detail" />
     <item type="id" name="notification_open_link" />
-    <item type="id" name="notification_open" />
     <item type="id" name="voice_player" />
     <item type="id" name="voice_player_button" />
     <item type="id" name="voice_player_time" />
-    <item type="id" name="folder_first_entry_icon" />
-    <item type="id" name="folder_calendar_icon" />
-    <item type="id" name="folder_clock_icon" />
-    <item type="id" name="folder_contacts_icon" />
     <item type="id" name="settings_themes" />
     <item type="id" name="settings_folders_title" />
     <item type="id" name="settings_icon_glyph" />

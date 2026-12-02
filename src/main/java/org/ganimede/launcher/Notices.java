@@ -373,7 +373,6 @@ final class Notices {
         voice.addRows(s, box);
         Dialog[] d = new Dialog[1];
         TextView open = ui.plain(15, true, Colors.on(ui.accent));
-        open.setId(R.id.notification_open);
         open.setText(ui.tr("Open"));
         open.setGravity(Gravity.CENTER);
         open.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));

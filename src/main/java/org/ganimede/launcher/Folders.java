@@ -363,11 +363,7 @@ final class Folders {
             });
             for (String k : Layout.strings(f.optJSONArray("apps"))) {
                 View v = folderEntry(id, k, look.columns(), icon, dlg, drag);
-                if (v != null) {
-                    if (id.equals("long") && appViews.isEmpty())
-                        Launcher.markedIcon(v).setId(R.id.folder_first_entry_icon);
-                    appViews.add(v);
-                }
+                if (v != null) appViews.add(v);
             }
             if (look.columns() == 1) {
                 for (View v : appViews) box.addView(v);
@@ -412,11 +408,6 @@ final class Folders {
         if (!key.startsWith("s:") && apps.find(key) == null) return null;
         View v = columns > 1 ? entries.cell(key, icon, FolderLook.LABEL_SP, GAP_DP) : entries.row(key, icon);
         v.setId(R.id.folder_entry);
-        String pkg = key.split("/", 2)[0];
-        View iconView = Launcher.markedIcon(v);
-        if (pkg.equals("com.google.android.calendar")) iconView.setId(R.id.folder_calendar_icon);
-        else if (pkg.equals("com.google.android.deskclock")) iconView.setId(R.id.folder_clock_icon);
-        else if (pkg.equals("com.google.android.contacts")) iconView.setId(R.id.folder_contacts_icon);
         v.setOnClickListener(x -> { dlg[0].dismiss(); entries.open(key, x); });
         drag.add(v, key);
         return v;

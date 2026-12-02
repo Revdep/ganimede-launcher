@@ -135,17 +135,20 @@ public final class SettingsPagesFlow {
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
         tap(withId(R.id.settings_brick_screen));
         present(toggle("left_handed"));
+        onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
         onView(isRoot()).check((root, missing) -> {
             if (missing != null) throw missing;
-            for (View toggle : WidgetPanelKit.descendantsWithId(root, R.id.settings_toggle))
+            for (View toggle : WidgetPanelKit.<View>descendantsWithId(root, R.id.settings_toggle))
                 assertTrue("Customize has a second switch for the button: " + toggle.getTag(), !String.valueOf(toggle.getTag()).startsWith("fab"));
+            for (TextView text : WidgetPanelKit.descendants(root, TextView.class))
+                assertTrue("Customize still has the old “Pulsante rapido” section", !"Pulsante rapido".contentEquals(text.getText()));
         });
         tap(withId(R.id.settings_button_link));
-        present(toggle("fab"));
+        present(withId(R.id.settings_button_toggle));
         backHome();
 
-        open(withId(R.id.settings_button), toggle("fab"));
-        changes("fab", true, () -> tap(toggle("fab")));
+        open(withId(R.id.settings_button), withId(R.id.settings_button_toggle));
+        changes("fab", true, () -> tap(withId(R.id.settings_button_toggle)));
         changes("fab_double", "popup", () -> {
             tap(withId(R.id.settings_button_double));
             onView(withId(R.id.settings_action_popup)).perform(click());
@@ -238,7 +241,7 @@ public final class SettingsPagesFlow {
             onView(withId(R.id.shortcut_name)).perform(typeText("Rotta"));
             rebuilt("settings put system font_scale 1.15");
             page = rebuilt(restore(scale));
-            formShown(page);
+            formShown();
             onView(withId(R.id.shortcut_name)).check(text("Rotta"));
         } finally {
             Shell.run(restore(scale));
@@ -269,8 +272,8 @@ public final class SettingsPagesFlow {
         open(withId(R.id.settings_hidden_apps), withId(R.id.settings_unhide));
         onView(withId(R.id.settings_hidden_app)).check((row, missing) -> {
             if (missing != null) throw missing;
-            assertTrue("Chrome is not listed: " + ((TextView) ((ViewGroup) row).getChildAt(0)).getText(),
-                    ((TextView) ((ViewGroup) row).getChildAt(0)).getText().toString().startsWith("Chrome"));
+            CharSequence name = WidgetPanelKit.descendants(row, TextView.class).get(0).getText(); // the row's title, before its Unhide pill
+            assertTrue("Chrome is not listed: " + name, name.toString().startsWith("Chrome"));
         });
         tap(withId(R.id.settings_unhide));
         present(withId(R.id.settings_hidden_none));
@@ -404,9 +407,10 @@ public final class SettingsPagesFlow {
         return in != null && in.isVisible(WindowInsets.Type.ime());
     }
 
-    /** The shortcut form built again by Android, once it has the focus. */
-    private static void formShown(Activity page) {
-        ViewConditionIdlingResource.await("the shortcut form never got the focus", page.getWindow().getDecorView(), v -> !v.hasWindowFocus());
+    /** The shortcut form built again by Android, once its own window has the focus. */
+    private static void formShown() {
+        ViewConditionIdlingResource.await("the shortcut form never got the focus", WidgetPanelKit.captureInDialog(R.id.shortcut_name),
+                View::hasWindowFocus);
     }
 
     /** The restore question, shown in a focused window. */
@@ -446,10 +450,10 @@ public final class SettingsPagesFlow {
         });
     }
 
-    /** Back, one level up: the settings home, its hint. */
+    /** Back, one level up: the settings home, at the scroll it was left at, its hint scrolled to. */
     private static void back() {
         pressBack();
-        onView(withId(R.id.settings_hint)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_hint)).perform(Pictures.centred()).check(matches(isDisplayed()));
     }
 
     /** Back from a page opened from another page: twice, the settings home again. */

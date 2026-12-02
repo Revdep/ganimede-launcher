@@ -29,6 +29,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
@@ -53,12 +54,12 @@ import java.util.regex.Pattern;
  * Built-in Arcticons pack: offered in the Icon pack card                       builtinPackOffered
  *   choosing it stores icon_pack=builtin:arcticons                               icon_pack is builtin:arcticons
  *   choosing the built-in set keeps the icon style Original                      icon_glyph unset or original
- *   with the built-in set the Icons card still offers Original                   the Original tile is shown
+ *   with the built-in set the Icons card still offers Original                   the Original tile shown, named “Stile delle icone: Originale”
  *   (a ko) the built-in set: no Category icons row                               the Category icons row is clicked (Espresso fails without it)
  *   a tap on Category icons saves icon_category = false                          icon_category is false
  *   back to no pack: the icon style is still Original                            icon_pack is "", icon_glyph unset or original
  * Icons card: tiles differ and a tap saves                                      tilesDifferAndATapSaves
- *   sees the $tile tile (6)                                                      the tile's icon drawn, once final
+ *   sees the $tile tile (6)                                                      its accessible name “Stile delle icone: $tile”; its icon drawn, once final
  *   Icon style: no Cutout tile                                                   no Cutout/Ritaglio text on the whole page
  *   Original, Line, Bold, Sharp, Duotone, Hollow tiles all differ                6 different pictures
  *   built-in glyph centred on its plate                                          assertCentred on the Line tile
@@ -76,6 +77,8 @@ import java.util.regex.Pattern;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class IconsCardFlow {
+    private static final String S = "Stile delle icone: ", P = "Piastra: ", C = "Colore: ";
+    private static final String[] STYLES = {"Originale", "Linea", "Marcato", "Spigoloso", "Bicolore", "Contorno"};
     private static final Pattern CUTOUT = Pattern.compile("(?i)Cutout|Ritaglio");
     private static final Pattern OLD = Pattern.compile("(?i)Cutout|Ritaglio|Colorata|Monocromatica|Tinted|Monochrome");
 
@@ -89,7 +92,7 @@ public final class IconsCardFlow {
         tap(withId(R.id.settings_pack_builtin));
         ganimede.awaitPref("icon_pack", BUILTIN);
         assertTrue("choosing the built-in set changed icon_glyph to " + pref("icon_glyph"), originalKept());
-        onView(glyphTile("original")).perform(centred()).check(matches(isDisplayed()));
+        onView(glyphTile("original")).perform(centred()).check(matches(isDisplayed())).check(named(S + "Originale"));
         tap(withId(R.id.settings_icon_category));
         ganimede.awaitPref("icon_category", false);
         tap(withId(R.id.settings_pack_none));
@@ -102,7 +105,10 @@ public final class IconsCardFlow {
         ganimede.launchHome();
         themes(ganimede);
         List<Bitmap> tiles = new ArrayList<>();
-        for (int i = 0; i < 6; i++) tiles.add(tileIcon(IconLook.GLYPHS[i]));
+        for (int i = 0; i < 6; i++) {
+            onView(glyphTile(IconLook.GLYPHS[i])).perform(centred()).check(named(S + STYLES[i]));
+            tiles.add(tileIcon(IconLook.GLYPHS[i]));
+        }
         assertFalse("a Cutout tile is still offered", pageHas(CUTOUT));
         int different = 0;
         for (int i = 0; i < tiles.size(); i++) {
@@ -120,13 +126,13 @@ public final class IconsCardFlow {
         onView(withId(R.id.settings_icon_fill)).check(doesNotExist()); // the rule: IconLookTest; this is the rendering
         onView(withId(R.id.settings_icon_color)).check(doesNotExist());
 
-        tap(glyphTile("bold"));
+        tapNamed(glyphTile("bold"), S + "Marcato");
         ganimede.awaitPref("icon_glyph", "bold");
-        tap(tile(R.id.settings_icon_container, IconLook.CONTAINERS, "none"));
+        tapNamed(tile(R.id.settings_icon_container, IconLook.CONTAINERS, "none"), P + "Nessuna piastra");
         ganimede.awaitPref("icon_container", "none");
-        tap(tile(R.id.settings_icon_color, IconLook.COLORS, "text"));
+        tapNamed(tile(R.id.settings_icon_color, IconLook.COLORS, "text"), C + "Colore del testo");
         ganimede.awaitPref("icon_color", "text");
-        tap(glyphTile("dot"));
+        tapNamed(glyphTile("dot"), S + "Puntini (minimal)");
         ganimede.awaitPref("icon_glyph", "dot");
         assertFalse("an old icon style is still offered", pageHas(OLD));
     }
@@ -137,6 +143,19 @@ public final class IconsCardFlow {
         tap(withId(R.id.settings_customize));
         tap(withId(R.id.settings_themes));
         onView(withId(R.id.settings_pack_none)).perform(centred()).check(matches(isDisplayed()));
+    }
+
+    /** A tile is named for TalkBack "group: choice" (rows share their choices' names): its accessible name is checked, then it is tapped. */
+    private static void tapNamed(Matcher<View> tile, String name) {
+        onView(tile).perform(centred()).check(named(name));
+        tap(tile);
+    }
+
+    private static ViewAssertion named(String name) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the tile's accessible name", name, String.valueOf(view.getContentDescription()));
+        };
     }
 
     static void tap(Matcher<View> view) {
@@ -157,20 +176,6 @@ public final class IconsCardFlow {
                 return ((ViewGroup) view.getParent()).indexOfChild(view) == index;
             }
             @Override public void describeTo(Description description) { description.appendText("child " + index); }
-        });
-    }
-
-    /** Logical occurrence among the views with that id inside the view with the scope id. */
-    static Matcher<View> nth(int id, int scope, int index) {
-        return allOf(withId(id), new TypeSafeMatcher<View>() {
-            @Override protected boolean matchesSafely(View view) {
-                View root = view;
-                while (root.getId() != scope && root.getParent() instanceof View parent) root = parent;
-                if (root.getId() != scope) return false;
-                List<View> peers = WidgetPanelKit.descendantsWithId(root, id);
-                return peers.size() > index && peers.get(index) == view;
-            }
-            @Override public void describeTo(Description description) { description.appendText("view " + id + " number " + index + " in " + scope); }
         });
     }
 

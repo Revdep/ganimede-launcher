@@ -49,7 +49,7 @@ import java.util.zip.DeflaterOutputStream;
  * Each check of the shell section, and the assertion that replaced it:
  * <pre>
  * Icon choosers: only the button icon is offered
- *   the page offers the 4 tiles Default, Gray, Colours, Your own image                         choosersOfferOnlyTheButtonIcon: the tiles shown
+ *   the tile is named 'Icona del pulsante: Predefinita|Grigia|Colori|Immagine personale…' (4)  choosersOfferOnlyTheButtonIcon: each tile shown, its name read
  *   the page offers Icona del pulsante                                                        ... its title shown
  *   the page has no Icona dell'app chooser                                                    ... no other tile on the whole page
  * Ganimede button icon: gray image replaces the star; default restores it
@@ -76,7 +76,7 @@ import java.util.zip.DeflaterOutputStream;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 29) // MediaStore.Downloads
 public final class FabIconFlow {
-    private static final String BUTTON = "Pulsante Ganimede", STAR = "✳";
+    private static final String BUTTON = "Pulsante Ganimede", STAR = "✳", GROUP = "Icona del pulsante: ";
     private static final String PICKED = "ganimede-fab-test-picked.png", LARGE = "ganimede-fab-test-large.png";
     private static final int PICKED_COLOUR = 0xFF18C89A;
 
@@ -87,7 +87,14 @@ public final class FabIconFlow {
         ganimede.seed().commit();
         ganimede.launchHome();
         buttonPage();
-        for (String choice : ButtonIcon.VALUES) onView(tile(choice)).perform(scrollTo()).check(matches(isDisplayed()));
+        String[] names = {"Predefinita", "Grigia", "Colori", "Immagine personale…"};
+        for (int i = 0; i < ButtonIcon.VALUES.length; i++) {
+            String name = GROUP + names[i];
+            onView(tile(ButtonIcon.VALUES[i])).perform(scrollTo()).check(matches(isDisplayed())).check((tile, missing) -> {
+                if (missing != null) throw missing;
+                assertEquals("the tile's accessible name", name, String.valueOf(tile.getContentDescription()));
+            });
+        }
         onView(withId(R.id.settings_button_icon_title)).perform(scrollTo()).check(matches(isDisplayed()));
         // the whole page's views, not only the screen: no chooser of the app's icon anywhere on it
         onView(isRoot()).check((root, missing) -> {

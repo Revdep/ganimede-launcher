@@ -9,15 +9,12 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
-import androidx.test.espresso.action.MotionEvents;
-import androidx.test.espresso.action.Press;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
@@ -28,7 +25,22 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** The favourites panel clips drawing and touch targets at each of its scroll positions. */
+/**
+ * Review of b15: the favourites panel keeps its chosen height and scrolls (HomeScreen: favScroll). Rows past it are not drawn
+ * outside it, and a touch outside it opens nothing, even on a row scrolled half or almost entirely out of it. Each check, and
+ * the assertion that replaced it:
+ * <pre>
+ * No favourite is drawn outside the panel                                    noFavouriteIsDrawnOutsideThePanel
+ *   at the top, a row and a half down, at the end                            the window drawn with and without the panel differs nowhere outside it
+ * A tap just outside the panel opens nothing on a row half out of it        aTapJustOutsideThePanelOpensNothingOnARowHalfOutOfIt
+ *   no app started                                                           the log's barrier read, no START in ActivityTaskManager before it
+ *   the Home is still the app on screen, focused                             the current package is Ganimede's; the Home window has the focus
+ * A row scrolled almost out has no touch target outside the panel           aRowScrolledAlmostOutHasNoTouchTargetOutsideThePanel
+ *   the same two, 20 dp under the panel                                      as above
+ * </pre>
+ * The tap's effect has no state of its own to wait for: the barrier is a line the test logs after the tap; the log is in order,
+ * so a START the tap caused is before it.
+ */
 @RunWith(AndroidJUnit4.class)
 public final class FavouritePanelFlow {
     private static final String FAV = String.join("\n",
@@ -53,10 +65,12 @@ public final class FavouritePanelFlow {
                 .putBoolean("hide_labels", true).putInt("list_apps_h", share).commit());
         scenario = WidgetPanelKit.launchHome();
         panel = WidgetPanelKit.capture(R.id.home_favourites_panel);
+        // the tests need the fourth row at most: a favourite of this list the device lacks is left out of the column
         ViewConditionIdlingResource.await("favourites panel laid out", panel, view -> {
             View favourites = view.findViewById(R.id.home_favourites);
             return view.hasWindowFocus() && view.isLaidOut() && view.getWidth() > 0 && view.getHeight() > 0
-                    && favourites instanceof ViewGroup && ((ViewGroup) favourites).getChildCount() == 12;
+                    && favourites instanceof ViewGroup && ((ViewGroup) favourites).getChildCount() >= 4
+                    && !view.getRootView().isLayoutRequested();
         });
     }
 
@@ -88,10 +102,15 @@ public final class FavouritePanelFlow {
     }
 
     private void opensNothing(float[] at, String where) {
-        onView(withId(R.id.home_screen)).perform(clickAt(at[0], at[1]));
-        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-        device.waitForIdle(1_000);
-        assertEquals("a tap " + where + " opened another app", GanimedeRule.PKG, device.getCurrentPackageName());
+        Shell.run("logcat -c");
+        onView(withId(R.id.home_screen)).perform(WidgetPanelKit.clickAt(at[0], at[1]));
+        Shell.run("log -t TapBarrier done"); // the log is in arrival order: once this line is read, a START the tap caused is before it
+        Notifications.awaitSystem(() -> "the log never showed the barrier",
+                () -> Shell.run("logcat -d -s TapBarrier:I").contains("done"));
+        String started = Shell.run("logcat -d -s ActivityTaskManager:I");
+        assertTrue("a tap " + where + " started an app: " + started, !started.contains("START u0"));
+        assertEquals("a tap " + where + " opened another app", GanimedeRule.PKG,
+                UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).getCurrentPackageName());
         ViewConditionIdlingResource.await("Home stayed focused after a clipped-row tap", panel,
                 view -> view.isAttachedToWindow() && view.hasWindowFocus());
         onView(withId(R.id.home_screen)).check((view, missing) -> {
@@ -124,15 +143,6 @@ public final class FavouritePanelFlow {
             float dp = view.getResources().getDisplayMetrics().density;
             at[0] = ra[0] + row.getWidth() / 2f;
             at[1] = last ? pa[1] + view.getHeight() + 20 * dp : pa[1] - 6 * dp;
-        });
-    }
-
-    private static ViewAction clickAt(float x, float y) {
-        return action("tap the requested point on Home", (ui, view) -> {
-            float[] point = {x, y};
-            MotionEvent down = MotionEvents.sendDown(ui, point, Press.FINGER.describePrecision()).down;
-            assertTrue("Espresso injected the tap", MotionEvents.sendUp(ui, down, point));
-            down.recycle();
         });
     }
 

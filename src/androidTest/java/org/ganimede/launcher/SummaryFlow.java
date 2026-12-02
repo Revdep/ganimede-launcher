@@ -2,13 +2,13 @@ package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.longClick;
-import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.ganimede.launcher.NotificationKit.awaitClosed;
+import static org.ganimede.launcher.NotificationKit.close;
+import static org.ganimede.launcher.NotificationKit.open;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -35,7 +35,24 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
-/** F25: chosen apps are held out of the system list and pop-up; a held chat keeps both voice notes. */
+/**
+ * F25, the notification summary holding posts back (was e2e/sections/13-popup.sh, its two summary steps). Each check of the
+ * shell steps, and the assertion that replaced it:
+ * <pre>
+ * Summary on: a non-urgent post of a chosen app is held back, other apps are not      holdsAChosenAppsPostNotOthers
+ *   the post was snoozed for the summary (counter +1)                                awaitState(summary_count == c0 + 1)
+ *   it left the active list                                                          until the system no longer lists it
+ *   sees “CLOCK” (Clock is not in summary_apps: shown at once)                       an app-name label “CLOCK” in the pop-up
+ *   the held post is absent from the pop-up                                          no TitoloRiep in that pop-up
+ *   the held key is stored in the prefs                                              awaitState(summary_held holds "|tag|")
+ * Summary holds a chat with voice notes: they are kept before it is snoozed           holdsAChatAfterKeepingItsNotes
+ *   the chat was held for the summary                                                awaitState(summary_count == c0 + 1)
+ *   both its notes were kept before it was snoozed                                   the keeper's completion callback, then 2 notes kept, no .part left
+ * </pre>
+ * Not here, as before: a re-post of a held key (Android keeps a snoozed key silent; `cmd notification unsnooze` is denied to
+ * the shell: core's SummaryTest.testNotificationNotSnoozedTwice), an alarm-category post (the shell can't set a category), the
+ * chat app cancelling a held chat (Android lists it as snoozed until the hold ends).
+ */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class SummaryFlow {
@@ -65,8 +82,7 @@ public final class SummaryFlow {
             assertTrue("Clock is missing from the pop-up", hasPrefix(view, R.id.notification_app_name, "CLOCK"));
             assertFalse("the held post is shown", hasPrefix(view, View.NO_ID, "TitoloRiep"));
         });
-        pressBack();
-        awaitClosed(popup);
+        close(popup);
         awaitState("held key stored in preferences", () -> ganimede.prefs().getStringSet("summary_held", Set.of()).stream()
                 .anyMatch(key -> key.contains("|" + tag + "|")));
     }
@@ -80,8 +96,8 @@ public final class SummaryFlow {
         Notifications.fixture("--es shape s --ei id " + (System.currentTimeMillis() / 1000 % 1_000_000));
         awaitState("chat counted for the summary", () -> ganimede.prefs().getInt("summary_count", 0) == c0 + 1);
         awaitVoiceCopies();
-        assertEquals("both voice notes kept before snoozing", 2, kept());
-        File[] partial = voiceDirectory().listFiles(f -> f.getName().endsWith(".part"));
+        assertEquals("both voice notes kept before snoozing", 2, NotificationKit.kept());
+        File[] partial = NotificationKit.voiceDir().listFiles(f -> f.getName().endsWith(".part"));
         assertTrue("both copies completed", partial == null || partial.length == 0);
     }
 
@@ -102,32 +118,15 @@ public final class SummaryFlow {
         Notifications.awaitSystem(() -> "fixture notifications left after Clear all",
                 () -> !Notifications.active(Notifications.FIXTURE, -1) && !Notifications.listed("summary-setup"));
         awaitVoiceCopies();
-        if (kept() > 0) {
+        if (NotificationKit.kept() > 0) {
             Notifications.listenerOff();
             awaitState("listener disconnected", () -> !NotifService.connected);
             awaitVoiceCopies();
-            assertEquals("kept notes removed after access off", 0, kept());
+            assertEquals("kept notes removed after access off", 0, NotificationKit.kept());
             Notifications.listenerOn();
         }
-        assertEquals("no kept notes before the test", 0, kept());
+        assertEquals("no kept notes before the test", 0, NotificationKit.kept());
         assertTrue(ganimede.prefs().edit().putBoolean("summary", true).commit());
-    }
-
-    private View open() {
-        WidgetPanelKit.awaitHomeFocus();
-        // The default long press on the real Ganimede button opens the notification panel.
-        onView(withId(R.id.ganimede_button)).perform(longClick());
-        View popup = WidgetPanelKit.captureInDialog(R.id.notification_panel);
-        View frame = (View) popup.getParent(); // Motion.sheet animates its ScrollView, not the content.
-        ViewConditionIdlingResource.await("notification panel open", frame,
-                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getTranslationY() == 0);
-        return popup;
-    }
-
-    private void awaitClosed(View popup) {
-        ViewConditionIdlingResource.await("notification panel closed", popup, v -> !v.isAttachedToWindow());
-        onView(withId(R.id.notification_panel)).check(doesNotExist());
-        WidgetPanelKit.awaitHomeFocus();
     }
 
     /** Wake the existing resource on app events as well as view frames. */
@@ -171,15 +170,6 @@ public final class SummaryFlow {
                 IdlingRegistry.getInstance().unregister(idle);
             }
         }
-    }
-
-    private static File voiceDirectory() {
-        return new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getNoBackupFilesDir(), "voice");
-    }
-
-    private static int kept() {
-        File[] files = voiceDirectory().listFiles();
-        return files == null ? 0 : files.length;
     }
 
     private static boolean hasPrefix(View view, int id, String prefix) {

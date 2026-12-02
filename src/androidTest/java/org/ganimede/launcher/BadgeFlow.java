@@ -14,7 +14,6 @@ import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -25,12 +24,31 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Notification badges keep their geometry and folders expose the sum of their apps. */
+/**
+ * F12, notification badges on the home (was e2e/sections/09-notices.sh, its last three steps). The rules (what counts, the
+ * sum, the cap) are core's BadgeTest; here the real cells' clipping, TalkBack's description, and a folder following the posts.
+ * Each check of the shell steps, and the assertion that replaced it:
+ * <pre>
+ * A folder's badge is the sum of its apps' (Fixture + Clock); it drops when one is dismissed, none at zero   folderBadgeIsTheSumOfItsApps
+ *   fixture app built and installed                                                tools/instrument.sh installs it
+ *   (no count on Clock in the pop-up)                                              k read from the description of Clock's entry (by its key) in the folder's pop-up
+ *   the folder counts Clock's k                                                    until the folder row is described “Somma, k notific…”
+ *   two fixture posts: the folder says k+2                                         until “Somma, k+2 notific…”
+ *   the folder's badge shows k+2                                                   a badge “k+2” on the home
+ *   one dismissed: the folder drops to k+1                                         until “Somma, k+1 notific…”
+ *   the home started again: the folder row still says k+1                          home recreated: until “Somma, k+1 notific…”
+ *   nothing left: the folder has no count                                          fixture cancelled, Clock cleared: until described “Somma”
+ * Two digits fit their pill and leave the name                                      twoDigitBadgeFitsItsPillAndLeavesTheName
+ *   the text “12” is not wider than its pill, the pill is on the screen             the badge's line width, its bounds inside the window
+ *   the pill does not cover the Fixture name                                        the row's name label and the pill do not intersect
+ * The badge stays on one line at font scale 1.3 and icon size 20                    badgeStaysOnOneLineAtFontScale13
+ *   one line, its text no taller than its pill                                      the badge's line count and layout height
+ * </pre>
+ * The shell waited for the app's “badges shown n” log line; here for the badges themselves.
+ */
 @RunWith(AndroidJUnit4.class)
 public final class BadgeFlow {
     private static final String DESKCLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
@@ -51,16 +69,16 @@ public final class BadgeFlow {
         start(ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open"));
         for (int id = 1; id <= 12; id++) Notifications.fixture("--ei id " + id);
         TextView badge = awaitBadge("12");
-        Rect pill = rect(badge), window = rect(badge.getRootView());
+        Rect pill = WidgetPanelKit.bounds(badge), window = WidgetPanelKit.bounds(badge.getRootView());
         assertTrue("the text “12” is wider than its pill: " + badge.getLayout().getLineWidth(0)
                         + " of " + badge.getWidth() + " px",
                 badge.getLayout().getLineWidth(0) <= badge.getWidth());
         assertTrue("the pill " + pill + " leaves the screen " + window, window.contains(pill));
         onView(withId(R.id.favourite_row)).check((row, missing) -> {
             if (missing != null) throw missing;
-            for (TextView name : BadgeFlow.<TextView>views(row, R.id.entry_label))
-                assertTrue("the pill " + pill + " covers the name " + rect(name),
-                        !"Fixture".contentEquals(name.getText()) || !Rect.intersects(pill, rect(name)));
+            for (TextView name : WidgetPanelKit.<TextView>descendantsWithId(row, R.id.entry_label))
+                assertTrue("the pill " + pill + " covers the name " + WidgetPanelKit.bounds(name),
+                        !"Fixture".contentEquals(name.getText()) || !Rect.intersects(pill, WidgetPanelKit.bounds(name)));
         });
     }
 
@@ -95,11 +113,10 @@ public final class BadgeFlow {
         onView(withId(R.id.folder_row)).perform(click());
         View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
         ViewConditionIdlingResource.await("folder pop-up focused", popup,
-                view -> view.hasWindowFocus() && view.findViewById(R.id.folder_clock_icon) != null);
+                view -> view.hasWindowFocus() && !WidgetPanelKit.descendantsWithId(view, R.id.folder_entry).isEmpty());
         int[] count = new int[1];
-        onView(withId(R.id.folder_clock_icon)).check((clock, missing) -> {
+        onView(WidgetPanelKit.entry(R.id.folder_entry, DESKCLOCK)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check((entry, missing) -> {
             if (missing != null) throw missing;
-            View entry = entryOf(clock);
             Matcher match = CLOCK_COUNT.matcher(description(entry));
             assertTrue("no count on Clock in the pop-up: " + description(entry), match.matches());
             count[0] = Integer.parseInt(match.group(1));
@@ -140,7 +157,7 @@ public final class BadgeFlow {
     private TextView awaitBadge(String text) {
         TextView[] found = new TextView[1];
         ViewConditionIdlingResource.await("badge “" + text + "” on Home", homeView, view -> {
-            for (TextView badge : BadgeFlow.<TextView>views(view, R.id.entry_badge))
+            for (TextView badge : WidgetPanelKit.<TextView>descendantsWithId(view, R.id.entry_badge))
                 if (badge.isShown() && text.contentEquals(badge.getText())) {
                     found[0] = badge;
                     return true;
@@ -165,29 +182,5 @@ public final class BadgeFlow {
 
     private static String description(View view) {
         return view == null || view.getContentDescription() == null ? "" : view.getContentDescription().toString();
-    }
-
-    private static View entryOf(View view) {
-        for (View current = view; ; current = (View) current.getParent())
-            if (current.getId() == R.id.folder_entry) return current;
-    }
-
-    private static Rect rect(View view) {
-        int[] at = new int[2];
-        view.getLocationOnScreen(at);
-        return new Rect(at[0], at[1], at[0] + view.getWidth(), at[1] + view.getHeight());
-    }
-
-    private static <T extends View> List<T> views(View root, int id) {
-        List<T> found = new ArrayList<>();
-        collect(root, id, found);
-        return found;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T extends View> void collect(View view, int id, List<T> found) {
-        if (view.getId() == id) found.add((T) view);
-        if (view instanceof ViewGroup group)
-            for (int i = 0; i < group.getChildCount(); i++) collect(group.getChildAt(i), id, found);
     }
 }

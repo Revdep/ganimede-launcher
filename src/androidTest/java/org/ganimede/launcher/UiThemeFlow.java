@@ -4,11 +4,9 @@ import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static org.ganimede.launcher.IconsCardFlow.nth;
 import static org.hamcrest.Matchers.anything;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -27,6 +25,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.test.espresso.ViewAssertion;
+import androidx.test.espresso.ViewInteraction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -71,7 +70,7 @@ public final class UiThemeFlow {
         onView(withId(R.id.settings_customize)).check(themed("night: Settings did not turn dark with light text", true, false));
         ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.night(false));
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click()); // a page with section labels, in the accent colour
-        onView(withId(R.id.settings_folders)).perform(click());
+        onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
         onView(withId(R.id.settings_folders_title)).check(readable("day: the section label “CARTELLE” is under 4.5:1 on the page", 2));
     }
 
@@ -81,14 +80,12 @@ public final class UiThemeFlow {
             assertTrue(ganimede.seed().putString("text_color", textColour).commit());
             ganimede.night(false);
             ganimede.launchHome();
-            WidgetPanelKit.awaitHomeFocus();
-            onView(withId(R.id.home_screen)).perform(longClick());
-            View menu = awaitMenu();
-            onView(withId(R.id.menu_notifications)).check(themed("day, " + textColour + " text: the menu is not light with dark text", false, true));
+            View menu = WidgetPanelKit.openHomeMenu();
+            onMenu(R.id.menu_notifications).check(themed("day, " + textColour + " text: the menu is not light with dark text", false, true));
             ganimede.night(true); // the open menu, without restarting Ganimede
             ViewConditionIdlingResource.await("the menu is made again in the night theme", menu, v -> !v.isAttachedToWindow());
-            menu = awaitMenu();
-            onView(withId(R.id.menu_notifications)).check(themed("night, " + textColour + " text: the open menu stayed light", true, true));
+            menu = WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+            onMenu(R.id.menu_notifications).check(themed("night, " + textColour + " text: the open menu stayed light", true, true));
             pressBack();
             ViewConditionIdlingResource.await("the menu closed", menu, v -> !v.isAttachedToWindow());
         }
@@ -124,7 +121,7 @@ public final class UiThemeFlow {
         ganimede.night(false); // "Automatic" (folder_bg unset) with the default light home text
         ganimede.launchHome();
         WidgetPanelKit.awaitHomeFocus();
-        onView(nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
+        onView(WidgetPanelKit.nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
         View title = awaitPopup();
         onView(withId(R.id.folder_title)).check(themed("day: Automatic is not a light pop-up", false, false));
         onView(withId(R.id.folder_edit)).check(readable("day: the accent “Modifica pop-up” is under 4.5:1 on the light pop-up", 2));
@@ -207,7 +204,7 @@ public final class UiThemeFlow {
                 .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit());
         ganimede.launchHome();
         View home = WidgetPanelKit.awaitHomeFocus();
-        onView(nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
+        onView(WidgetPanelKit.nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
         awaitPopup();
         onView(withId(R.id.folder_edit)).perform(click());
         onView(withId(row)).perform(click());
@@ -216,12 +213,8 @@ public final class UiThemeFlow {
         return home;
     }
 
-    /** The home's menu, open, focused and at rest. */
-    private static View awaitMenu() {
-        View menu = WidgetPanelKit.captureInDialog(R.id.menu_sheet);
-        ViewConditionIdlingResource.await("home menu open", (View) menu.getParent(),
-                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getTranslationY() == 0);
-        return menu;
+    private static ViewInteraction onMenu(int id) {
+        return onView(withId(id)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet));
     }
 
     /** The folder's pop-up, open, focused and at rest; returns its title. */

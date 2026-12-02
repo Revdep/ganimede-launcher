@@ -12,7 +12,6 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.ganimede.launcher.IconRenderTest.BUILTIN;
-import static org.ganimede.launcher.IconsCardFlow.nth;
 import static org.ganimede.launcher.IconsCardFlow.tap;
 import static org.ganimede.launcher.IconsCardFlow.themes;
 import static org.ganimede.launcher.Pictures.diff;
@@ -103,11 +102,11 @@ public final class IconPickerFlow {
         assertTrue(ganimede.seed().putString("fav", shortcut).putString(key, OKAY).commit());
         assertEquals("the seeded pick is not stored", OKAY, pref(key));
         ganimede.launchHome();
-        onView(firstFavourite()).perform(longClick());
-        onView(withId(R.id.menu_favourite)).perform(click());
+        onView(WidgetPanelKit.entry(View.NO_ID, shortcut)).perform(longClick());
+        onView(withId(R.id.menu_favourite)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet)).perform(click());
         ViewConditionIdlingResource.await("the shortcut is still in the list", WidgetPanelKit.awaitHomeFocus(),
-                home -> WidgetPanelKit.descendantsWithId(home, R.id.favourite_row).isEmpty());
-        onView(withId(R.id.favourite_row)).check(doesNotExist());
+                home -> WidgetPanelKit.entryIn(home, View.NO_ID, shortcut) == null);
+        onView(WidgetPanelKit.entry(View.NO_ID, shortcut)).check(doesNotExist());
         ganimede.awaitPref(key, "the picked icon is still stored after Rimuovi dai preferiti", v -> v == null);
     }
 
@@ -191,7 +190,7 @@ public final class IconPickerFlow {
 
     /** Calendar's favourite row, the first of the seeded favourites. */
     private static Matcher<View> firstFavourite() {
-        return nth(R.id.favourite_row, R.id.home_screen, 0);
+        return WidgetPanelKit.nth(R.id.favourite_row, R.id.home_screen, 0);
     }
 
     /** The first favourite as it draws itself once its final icon is shown. */

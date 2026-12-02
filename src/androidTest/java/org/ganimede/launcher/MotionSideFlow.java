@@ -110,7 +110,7 @@ public final class MotionSideFlow {
             panel.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
                 @Override public boolean onPreDraw() {
                     panel.getViewTreeObserver().removeOnPreDrawListener(this);
-                    copy(bounds(panel), first);
+                    copy(WidgetPanelKit.bounds(panel), first);
                     return true;
                 }
             });
@@ -126,7 +126,7 @@ public final class MotionSideFlow {
     private void assertGeometry(Shown shown) {
         onView(withId(panelId)).check((view, missing) -> {
             if (missing != null) throw missing;
-            Rect panel = bounds(view);
+            Rect panel = WidgetPanelKit.bounds(view);
             View root = view.getRootView();
             WindowInsets insets = root.getRootWindowInsets();
             assertTrue("the side panel did not start outside the right edge: " + shown.first[0]
@@ -140,7 +140,7 @@ public final class MotionSideFlow {
     }
 
     private static boolean atRightEdge(View panel) {
-        Rect bounds = bounds(panel);
+        Rect bounds = WidgetPanelKit.bounds(panel);
         return panel.isAttachedToWindow() && bounds.left < bounds.right
                 && bounds.right == panel.getRootView().getWidth();
     }
@@ -152,12 +152,6 @@ public final class MotionSideFlow {
 
     private static void await(View view, String name, java.util.function.Predicate<View> condition) {
         ViewConditionIdlingResource.await(name, view, condition);
-    }
-
-    private static Rect bounds(View view) {
-        int[] xy = new int[2];
-        view.getLocationOnScreen(xy);
-        return new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight());
     }
 
     private static void copy(Rect from, int[] to) {
