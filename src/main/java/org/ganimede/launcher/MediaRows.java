@@ -3,6 +3,8 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.Apps.Item;
 
 import android.content.ComponentName;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -17,6 +19,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import java.util.Set;
+import java.util.function.Function;
 
 /** The media player under the clock, and the music apps that appear while headphones or speakers are connected. */
 final class MediaRows {
@@ -50,7 +53,6 @@ final class MediaRows {
         this.handler = handler;
         media = new MediaRow(ui.a, R.id.home_media_row);
         music = new LinearLayout(ui.a);
-        music.setPaddingRelative(0, ui.dp(4), 0, ui.dp(4));
     }
 
     void register() {
@@ -93,33 +95,49 @@ final class MediaRows {
     }
 
     private void checkHeadphones() {
-        boolean aids = ui.prefs.getBoolean("music_hearing_aids", false), on = false;
-        for (AudioDeviceInfo d : ui.a.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-            int t = d.getType();
-            if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
-                    || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_USB_HEADSET
-                    || (Build.VERSION.SDK_INT >= 31 && t == AudioDeviceInfo.TYPE_BLE_HEADSET)
-                    || (aids && Build.VERSION.SDK_INT >= 28 && t == AudioDeviceInfo.TYPE_HEARING_AID)) on = true;
-        }
+        boolean on = headphones(ui.a, ui.prefs);
         if (on != headphones) {
             headphones = on;
             updateMusic();
         }
     }
 
+    /** The same connected audio outputs decide whether music apps take room on either surface. */
+    static boolean headphones(Context c, SharedPreferences p) {
+        boolean aids = p.getBoolean("music_hearing_aids", false), on = false;
+        for (AudioDeviceInfo d : c.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            int t = d.getType();
+            if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                    || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_USB_HEADSET
+                    || (Build.VERSION.SDK_INT >= 31 && t == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                    || (aids && Build.VERSION.SDK_INT >= 28 && t == AudioDeviceInfo.TYPE_HEARING_AID)) on = true;
+        }
+        return on;
+    }
+
     /** Music apps appear above the favourites while headphones or speakers are connected. */
     void updateMusic() {
+        showMusic(music, ui.prefs, headphones, k -> {
+            Item it = apps.find(k);
+            if (it == null) return null;
+            ImageView iv = ui.icon(it, ui.dp(46), ui.look);
+            iv.setContentDescription(apps.label(it));
+            iv.setOnClickListener(v -> launcher.launch(it, v));
+            return iv;
+        });
+    }
+
+    static void showMusic(LinearLayout music, SharedPreferences p, boolean headphones, Function<String, ImageView> icon) {
+        float dp = music.getResources().getDisplayMetrics().density;
+        music.setPaddingRelative(0, Math.round(4 * dp), 0, Math.round(4 * dp));
         music.removeAllViews();
-        if (headphones && ui.prefs.getBoolean("music_on_headset", true)) {
-            int size = ui.dp(46);
-            for (String k : ui.prefs.getStringSet("music_apps", Set.of())) {
-                Item it = apps.find(k);
-                if (it == null) continue;
-                ImageView iv = ui.icon(it, size, ui.look);
-                iv.setContentDescription(apps.label(it));
-                iv.setOnClickListener(v -> launcher.launch(it, v));
+        if (headphones && p.getBoolean("music_on_headset", true)) {
+            int size = Math.round(46 * dp);
+            for (String k : p.getStringSet("music_apps", Set.of())) {
+                ImageView iv = icon.apply(k);
+                if (iv == null) continue;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-                lp.setMarginEnd(ui.dp(14));
+                lp.setMarginEnd(Math.round(14 * dp));
                 music.addView(iv, lp);
             }
         }

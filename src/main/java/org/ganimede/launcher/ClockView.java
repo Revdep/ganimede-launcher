@@ -97,10 +97,19 @@ public class ClockView extends View {
         return super.onTouchEvent(e);
     }
 
+    private int measureRoom;
+
     @Override
     protected void onMeasure(int w, int h) {
         int height = resolveSize(Math.round(baseHeight() * scale), h), room = MeasureSpec.getSize(w);
+        measureRoom = room;
         setMeasuredDimension(MeasureSpec.getMode(w) == MeasureSpec.EXACTLY ? room : drawnWidth(room, height), height);
+    }
+
+    /** A minute can change the drawing width in either direction, within the original parent constraints. */
+    void tick() {
+        if (drawnWidth(measureRoom, getMeasuredHeight()) != getMeasuredWidth()) requestLayout();
+        invalidate();
     }
 
     private float baseHeight() {

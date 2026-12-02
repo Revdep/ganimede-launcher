@@ -389,14 +389,12 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void updateClock() {
-        screen.clock.invalidate();
-        String s = Outlook.dateLine(this, prefs, screen.clock.drawsDate());
-        screen.date.setText(s);
-        screen.date.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+        screen.clock.tick();
+        screen.line.updateDate(prefs, screen.clock.drawsDate());
     }
 
     private void updateWeather() {
-        screen.outlook.updateWeather();
+        screen.line.updateWeather(prefs);
         updateClock();
     }
 

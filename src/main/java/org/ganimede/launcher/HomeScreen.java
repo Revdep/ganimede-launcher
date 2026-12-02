@@ -14,7 +14,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Gestures;
@@ -35,7 +34,7 @@ final class HomeScreen {
     LinearLayout home, favBox;
     ScrollView favScroll;
     ClockView clock;
-    TextView date, weather;
+    DateWeatherLine line;
     EventSection events;
     AlphabetView alpha;
     GestureDetector gestures;
@@ -117,27 +116,19 @@ final class HomeScreen {
         clock.setId(R.id.home_clock);
         home.addView(clock, new LinearLayout.LayoutParams(-2, -2)); // as wide as its drawing, so it moves as a whole
 
-        LinearLayout line = new LinearLayout(activity);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        date = ui.text(18, true);
-        weather = ui.text(18, true);
-        weather.setId(R.id.home_weather);
-        weather.setPaddingRelative(ui.dp(14), ui.dp(4), ui.dp(8), ui.dp(4));
-        line.addView(date);
-        line.addView(weather);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(ui.dp(4), ui.dp(6), 0, ui.dp(6));
-        home.addView(line, lp);
+        line = new DateWeatherLine(activity);
+        line.weather.setId(R.id.home_weather);
+        home.addView(line);
 
-        home.addView(media.media);
+        home.addView(media.media, new LinearLayout.LayoutParams(-2, -2));
         home.addView(media.music, new LinearLayout.LayoutParams(-2, -2));
 
         events = new EventSection(ui.a, R.id.home_event_list);
         home.addView(events, new LinearLayout.LayoutParams(-2, -2));
-        outlook = new Outlook(ui, handler, weather, events);
+        outlook = new Outlook(ui, handler, events);
         clock.setClockTapListener(ui, outlook);
-        date.setOnClickListener(v -> outlook.onDateTap());
-        weather.setOnClickListener(v -> outlook.onWeatherTap());
+        line.date.setOnClickListener(v -> outlook.onDateTap());
+        line.weather.setOnClickListener(v -> outlook.onWeatherTap());
 
         favBox = new LinearLayout(activity);
         favBox.setId(R.id.home_favourites);

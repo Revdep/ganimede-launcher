@@ -41,6 +41,12 @@ public final class Bricks {
                 new Spec("alpha", "Alphabet", "alpha_offset", END, "alpha_y", 160, "alpha_size", 12, 24, 16, 1, " sp", 1)};
     }
 
+    /** The shared defaults and limits of a named part. */
+    public static Spec find(String id) {
+        for (Spec s : of()) if (s.id().equals(id)) return s;
+        throw new IllegalArgumentException("Unknown brick: " + id);
+    }
+
     /**
      * What Customize's strip offers, as {id, title}: the screen first, then the bricks, the themes and the folders in the
      * alphabetical order of their names as shown (name maps a title to it) in the rules of the locale.

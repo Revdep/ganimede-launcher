@@ -14,7 +14,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,12 +53,7 @@ final class HomeLook {
         screen.clock.setContentDescription(ui.tr("Clock, tap for alarms"));
         screen.clock.requestLayout();
         screen.clock.invalidate();
-        for (TextView t : new TextView[]{screen.date, screen.weather}) {
-            t.setTextColor(fg);
-            t.setTextSize(prefs.getInt("line_size", 18));
-            t.setTypeface(Typeface.create(ui.face, Typeface.BOLD));
-            if (ui.light()) t.setShadowLayer(ui.dp(5), 0, ui.dp(1), 0x66000000); else t.setShadowLayer(0, 0, 0, 0);
-        }
+        screen.line.look(prefs, fg, ui.face, ui.light());
         screen.events.look(prefs, fg, Typeface.create(ui.face, Typeface.NORMAL), ui.light(), ui.systemDark());
         list.search.setTextColor(fg);
         list.search.setTypeface(ui.face);
@@ -80,7 +74,7 @@ final class HomeLook {
         // Left-hand use: the whole screen mirrored (alphabet on the left, everything aligned right).
         screen.root.setLayoutDirection(Ui.handDirection(prefs, screen.root.getContext()));
         View[] clockViews = {screen.clock};
-        View[] lineViews = {(View) screen.date.getParent()}, mediaViews = mediaViews();
+        View[] lineViews = {screen.line}, mediaViews = mediaViews();
         // Every part moves on its own, in steps set in Settings (Position): x/y in dp.
         for (View v : clockViews) move(v, 0, prefs.getInt("list_clock_y", 0));
         for (View v : lineViews) move(v, 0, prefs.getInt("list_line_y", 0));
@@ -95,10 +89,10 @@ final class HomeLook {
         int clockX = col[2], lineX = col[3], appsX = col[4];
         for (View v : clockViews) { setStartMargin(v, ui.dp(clockX)); v.setTranslationX(0); }
         for (View v : lineViews) { setStartMargin(v, ui.dp(lineX)); v.setTranslationX(0); }
-        for (View v : mediaViews) { setStartMargin(v, ui.dp(prefs.getInt("media_offset", 40))); v.setTranslationX(0); }
+        for (View v : mediaViews) { setStartMargin(v, ui.dp(prefs.getInt(MediaRow.SPEC.kx(), MediaRow.SPEC.xdef()))); v.setTranslationX(0); }
         setStartMargin(screen.events, ui.dp(prefs.getInt("event_offset", 40)));
         screen.events.setTranslationX(0);
-        ((View) screen.date.getParent()).setVisibility(View.VISIBLE);
+        screen.line.setVisibility(View.VISIBLE);
         screen.clock.setVisibility(View.VISIBLE);
         setStartMargin(screen.favScroll, ui.dp(appsX));
         move(screen.favScroll, 0, prefs.getInt("list_apps_y", 0));
@@ -127,7 +121,7 @@ final class HomeLook {
         View[] clockViews = {screen.clock};
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, clockViews, new View[]{(View) screen.date.getParent()}, mediaViews(), new View[]{screen.events}, new View[]{screen.favScroll});
+        Positions.listBlocks(blocks, keys, clockViews, new View[]{screen.line}, mediaViews(), new View[]{screen.events}, new View[]{screen.favScroll});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) spans.add(span(b));
         float density = activity.getResources().getDisplayMetrics().density;

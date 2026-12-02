@@ -39,15 +39,13 @@ final class Outlook {
 
     private final Ui ui;
     private final Handler handler;
-    private final TextView weather;
     private final EventSection event;
     /** The calendar is read on one background thread: refreshes queue up there instead of piling up threads. */
     static final ExecutorService CALENDAR = Executors.newSingleThreadExecutor();
 
-    Outlook(Ui ui, Handler handler, TextView weather, EventSection event) {
+    Outlook(Ui ui, Handler handler, EventSection event) {
         this.ui = ui;
         this.handler = handler;
-        this.weather = weather;
         this.event = event;
     }
 
@@ -77,17 +75,6 @@ final class Outlook {
     /** The weather next to the date (shared with the settings' preview), or a hint to set it up. */
     static String weatherText(Context c, JSONObject w, boolean fahrenheit) {
         return w == null ? "☁ " + T.t(c, "set weather") : Wx.sym(w.optInt("k", 3)) + " " + Wx.temp(w.optDouble("t"), fahrenheit);
-    }
-
-    void updateWeather() {
-        JSONObject w = WeatherStore.current(ui.prefs);
-        weather.setVisibility(ui.prefs.getBoolean("show_weather", true) ? View.VISIBLE : View.GONE);
-        String t = weatherText(ui.a, w, fahrenheit());
-        // Older than three hours: say when it's from, so an old reading isn't taken for now.
-        if (w != null && Wx.stale(w.optLong("time"), System.currentTimeMillis()))
-            t += " · " + Prefs.time(ui.a, w.optLong("time"));
-        weather.setText(t);
-        weather.setContentDescription(w == null ? null : ui.tr(Wx.txt(w.optInt("k", 3))) + ", " + t);
     }
 
     /** Index of today in the weather's "days" (it may have come days ago). */

@@ -38,6 +38,7 @@ public final class Backup {
             WidgetPages.BACKGROUND_KEY, "i", WidgetPages.ALPHA_KEY, "i",
             EventList.BACKGROUND_KEY, "i", EventList.ALPHA_KEY, "i",
             Preferences.WIDGET_PANEL_KEY, "b",
+            Preferences.CLOCK_PLACED, "b", Preferences.MEDIA_MIGRATED, "b", Preferences.EVENT_MIGRATED, "b",
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
             "label_scale", "i", "show_date", "b",
             "show_battery", "b", "show_weather", "b", "alpha_home", "b", "alpha_tint", "i", "alpha_size", "i",

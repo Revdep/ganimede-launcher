@@ -104,7 +104,8 @@ final class Folders {
         popupLook = looks(popupId);
         release(root);
         root.addView(card(popupId, popupIcon, new Dialog[]{popup}), new FrameLayout.LayoutParams(-1, -2));
-        root.post(() -> scroll(root).scrollTo(0, scrolled));
+        ScrollView scroller = scroll(root);
+        scroller.post(() -> scroller.scrollTo(0, scrolled));
         if (focused != null) popupDrag.focus(focused);
     }
 
