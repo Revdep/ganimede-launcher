@@ -10,7 +10,7 @@ final class MediaKit implements AutoCloseable {
     MediaKit(String title) {
         Notifications.listenerOn();
         Shell.run("am broadcast -n " + Notifications.FIXTURE + "/.Media"
-                + (title == null ? "" : " --es title '" + title.replace("'", "'\\''") + "'"));
+                + (title == null ? "" : " --es title " + title)); // the shell command is split on spaces, with no quoting: no space in a title
     }
 
     /** The home's media row drawn: shown, with its height, and no layout pass pending. */

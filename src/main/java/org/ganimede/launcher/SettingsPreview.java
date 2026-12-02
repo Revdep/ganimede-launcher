@@ -519,8 +519,8 @@ final class SettingsPreview extends FrameLayout {
             if (!on) continue;
             boolean inHome = t.getParent() == home;
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) m.getLayoutParams();
-            int l = zoom.getLeft() + Math.round(((inHome ? home.getLeft() : 0) + t.getLeft() + t.getTranslationX()) * s),
-                    tp = zoom.getTop() + Math.round(((inHome ? home.getTop() : 0) + t.getTop() + t.getTranslationY()) * s),
+            int l = zoom.getLeft() - getPaddingLeft() + Math.round(((inHome ? home.getLeft() : 0) + t.getLeft() + t.getTranslationX()) * s),
+                    tp = zoom.getTop() - getPaddingTop() + Math.round(((inHome ? home.getTop() : 0) + t.getTop() + t.getTranslationY()) * s),
                     w = Math.round(t.getWidth() * s), h = Math.round((t == favs ? contentHeight(favs) : t.getHeight()) * s);
             if (t == fab) {
                 int target = px(Bricks.TARGET);

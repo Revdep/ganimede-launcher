@@ -121,7 +121,8 @@ public final class MediaBrickFlow {
         calendar = new CalendarKit();
         calendar.events(3);
         media = new MediaKit();
-        ganimede.seed().putBoolean("event_preview", true).putInt("list_apps_h", 20).commit();
+        // home_bottom 120: the favourites panel must fit under the moved media row on the Home, whose panel has the badge room inside it
+        ganimede.seed().putBoolean("event_preview", true).putInt("list_apps_h", 20).putInt("home_bottom", 120).commit();
         settings = SettingsPress.openCustomize();
         selectPill();
         View row = WidgetPanelKit.capture(R.id.preview_media), events = WidgetPanelKit.capture(R.id.preview_event);
@@ -204,7 +205,7 @@ public final class MediaBrickFlow {
     }
 
     @Test public void longMediaTitleIsCappedAndEllipsizedOnPreviewAndHome() {
-        media = new MediaKit("Brano inventato ".repeat(40));
+        media = new MediaKit("Brano-inventato-".repeat(40));
         ganimede.seed().commit();
         home = WidgetPanelKit.launchHome();
         View row = WidgetPanelKit.capture(R.id.home_media_row);

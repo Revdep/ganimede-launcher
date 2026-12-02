@@ -1,4 +1,4 @@
-# Settings, second half: the position arrows, List offsets, clock and line. Starts from its own seeds (the first half is 06-settings-a).
+# Settings, second half: the position arrows, List offsets, clock and line. Starts from its own seeds.
 settings_home() { # open Settings → Customize from the home screen ($1: y of an empty spot)
   A shell input keyevent KEYCODE_HOME; wait_until 5 focus
   A shell input swipe 540 "$1" 540 "$1" 1500 # not pg_settings: Settings comes back on the page it was left on

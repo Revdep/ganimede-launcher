@@ -192,7 +192,7 @@ public final class SettingsPagesFlow {
     @Test public void previewButtonCannotLeaveTheWizard() throws Exception {
         assertTrue(ganimede.seed().putBoolean("fab", true).putBoolean("onboarded", false).commit());
         ganimede.startAndAwait(new android.content.Intent().setClassName(GanimedeRule.PKG,
-                GanimedeRule.PKG + ".SettingsActivity").putExtra("wizard", true));
+                GanimedeRule.PKG + ".SettingsActivity").putExtra("wizard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
         for (int i = 0; i < 3; i++) onView(withId(R.id.wizard_next)).perform(click());
         // Every wizard page with a preview, from W_FAVS through W_BUTTON, keeps its wizard navigation.
         for (int step = 3; step <= 7; step++) {
