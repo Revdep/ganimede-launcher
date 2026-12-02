@@ -102,7 +102,7 @@ final class SettingsBricks {
 
     void page() {
         Brick[] all = preview.edit.bricks; // the preview's own, so each knows where it is drawn
-        List<String[]> pills = Bricks.pills();
+        List<String[]> pills = Bricks.pills(kit.ui::tr, T.locale(kit.activity()));
         if (pills.stream().noneMatch(p -> p[0].equals(picked))) picked = Brick.SCREEN; // a pill that is gone
         Brick b = Brick.find(all, picked);
         boolean themes = picked.equals("look"), folders = picked.equals("folders");

@@ -40,13 +40,18 @@ public final class Bricks {
                 new Spec("alpha", "Alphabet", "alpha_offset", END, "alpha_y", 160, "alpha_size", 12, 24, 16, 1, " sp", 1)};
     }
 
-    /** What Customize's strip offers, as {id, title}: the screen, the bricks, then the themes and folders. */
-    public static java.util.List<String[]> pills() {
+    /**
+     * What Customize's strip offers, as {id, title}: the screen first, then the bricks, the themes and the folders in the
+     * alphabetical order of their names as shown (name maps a title to it) in the rules of the locale.
+     */
+    public static java.util.List<String[]> pills(java.util.function.Function<String, String> name, java.util.Locale locale) {
         java.util.List<String[]> pills = new java.util.ArrayList<>();
-        pills.add(new String[]{SCREEN, "Whole screen"});
         for (Spec s : of()) pills.add(new String[]{s.id(), s.title()});
         pills.add(new String[]{"look", "Themes"});
         pills.add(new String[]{"folders", "Folders"});
+        java.text.Collator collator = java.text.Collator.getInstance(locale);
+        pills.sort((a, b) -> collator.compare(name.apply(a[1]), name.apply(b[1])));
+        pills.add(0, new String[]{SCREEN, "Whole screen"});
         return pills;
     }
 
