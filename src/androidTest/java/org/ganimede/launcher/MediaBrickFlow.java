@@ -8,21 +8,16 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
-import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.hamcrest.Matcher;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -39,16 +34,13 @@ public final class MediaBrickFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> settings, home;
     private MediaKit media;
+    private CalendarKit calendar;
 
     @After public void close() {
         if (settings != null) settings.close();
         if (home != null) home.close();
         if (media != null) media.close();
-    }
-
-    private void openCustomize() {
-        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
-        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        if (calendar != null) calendar.close();
     }
 
     private void selectPill() {
@@ -56,31 +48,20 @@ public final class MediaBrickFlow {
         SettingsPress.awaitReady(withId(R.id.settings_position_down));
     }
 
-    private static ViewAssertion picked() {
-        return (view, missing) -> {
-            if (missing != null) throw missing;
-            assertTrue("the media pill is the picked one", view.createAccessibilityNodeInfo().isChecked());
-        };
-    }
-
-    private static Matcher<View> toggle(String key) {
-        return allOf(withId(R.id.settings_toggle), withTagValue(is((Object) key)));
-    }
-
     @Test public void pillSelectsTheMediaPart() {
         ganimede.seed().commit();
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         selectPill();
-        onView(withId(R.id.settings_brick_media)).check(picked());
+        onView(withId(R.id.settings_brick_media)).check(SettingsPress.checked(true));
         onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
     }
 
     /** With no playback the preview draws the dashed placeholder, and its mark takes the tap (the miniature is scaled, Espresso cannot click the row itself). */
     @Test public void tapOnThePreviewSelectsIt() {
         ganimede.seed().commit();
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         onView(withId(R.id.preview_media_mark)).perform(click());
-        onView(withId(R.id.settings_brick_media)).check(picked());
+        onView(withId(R.id.settings_brick_media)).check(SettingsPress.checked(true));
     }
 
     @Test public void arrowMovesTheMediaRowOnThePreviewAndOnTheHome() {
@@ -94,7 +75,7 @@ public final class MediaBrickFlow {
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
 
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         selectPill();
         View preview = WidgetPanelKit.capture(R.id.preview_media);
         MediaKit.awaitPreviewRow(preview);
@@ -116,7 +97,7 @@ public final class MediaBrickFlow {
 
     @Test public void textSizeUsesTheSharedSlider() {
         ganimede.seed().commit();
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         selectPill();
         onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_media_size)))).perform(scrollTo(), click());
         assertEquals("one tap on + is one sp from the 15 sp of today", 16, ganimede.prefs().getInt("media_size", -1));
@@ -127,12 +108,138 @@ public final class MediaBrickFlow {
     /** The player's switch and the music apps' switch are on the media page, and Date and weather's page no longer repeats the player's. */
     @Test public void mediaPageHoldsTheSwitchesAndTheLinePageLosesThem() {
         ganimede.seed().commit();
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         selectPill();
-        onView(toggle("media_player")).check((v, missing) -> { if (missing != null) throw missing; });
-        onView(toggle("music_on_headset")).check((v, missing) -> { if (missing != null) throw missing; });
+        onView(SettingsPress.toggle("media_player")).check((v, missing) -> { if (missing != null) throw missing; });
+        onView(SettingsPress.toggle("music_on_headset")).check((v, missing) -> { if (missing != null) throw missing; });
         onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_down));
-        onView(toggle("media_player")).check(doesNotExist());
+        onView(SettingsPress.toggle("media_player")).check(doesNotExist());
     }
+    @Test public void mediaMovedBelowEventsStaysBelowOnPreviewAndHome() {
+        CalendarKit.grantRead();
+        calendar = new CalendarKit();
+        calendar.events(3);
+        media = new MediaKit();
+        ganimede.seed().putBoolean("event_preview", true).putInt("list_apps_h", 20).commit();
+        settings = SettingsPress.openCustomize();
+        selectPill();
+        View row = WidgetPanelKit.capture(R.id.preview_media), events = WidgetPanelKit.capture(R.id.preview_event);
+        MediaKit.awaitPreviewRow(row);
+        CalendarKit.awaitRead(events);
+        int before = PreviewFrame.bounds(row).top;
+        float screenDp = FavouriteBounds.density(row) * PreviewFrame.scaleOnScreen(row);
+        int steps = (int) Math.ceil((PreviewFrame.bounds(events).bottom - before) / (4 * screenDp)) + 1;
+        assertTrue("fixture: move fits the 600 dp range", steps > 0 && steps * 4 <= 600);
+        for (int i = 0; i < steps; i++) onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
+        assertEquals("the pin keeps the requested offset", steps * 4, ganimede.prefs().getInt("list_media_y", 0));
+        assertTrue("preview media is below the events", PreviewFrame.bounds(row).top >= PreviewFrame.bounds(events).bottom);
+        WidgetPanelKit.destroyForRelaunch(settings);
+        settings = null;
+        home = WidgetPanelKit.launchHome();
+        row = WidgetPanelKit.capture(R.id.home_media_row);
+        events = WidgetPanelKit.capture(R.id.home_event_list);
+        MediaKit.awaitHomeRow(row);
+        CalendarKit.awaitRead(events);
+        assertTrue("Home media is below the events", WidgetPanelKit.bounds(row).top >= WidgetPanelKit.bounds(events).bottom);
+    }
+
+    @Test public void mediaWrapsItsContentAndArrowsMoveItsWholeWidth() {
+        media = new MediaKit();
+        ganimede.seed().putInt("media_offset", 40).commit();
+        home = WidgetPanelKit.launchHome();
+        View row = WidgetPanelKit.capture(R.id.home_media_row);
+        MediaKit.awaitHomeRow(row);
+        assertWrapped(row);
+        int before = row.getLeft(), width = row.getWidth();
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
+        settings = SettingsPress.openCustomize();
+        selectPill();
+        View miniature = WidgetPanelKit.capture(R.id.preview_media);
+        MediaKit.awaitPreviewRow(miniature);
+        assertWrapped(miniature);
+        int previewLeft = PreviewFrame.bounds(miniature).left, previewWidth = miniature.getWidth();
+        float dp = FavouriteBounds.density(miniature), scale = PreviewFrame.scaleOnScreen(miniature);
+        onView(withId(R.id.settings_position_right)).perform(SettingsPress.tap());
+        ViewConditionIdlingResource.await("whole media row moved", miniature,
+                v -> PreviewFrame.bounds(v).left != previewLeft && !v.getRootView().isLayoutRequested());
+        assertEquals("preview moved 4 dp", 4 * dp * scale, PreviewFrame.bounds(miniature).left - previewLeft, 1f);
+        assertEquals("preview width stayed", previewWidth, miniature.getWidth());
+        WidgetPanelKit.destroyForRelaunch(settings);
+        settings = null;
+        home = WidgetPanelKit.launchHome();
+        row = WidgetPanelKit.capture(R.id.home_media_row);
+        MediaKit.awaitHomeRow(row);
+        assertEquals("Home moved 4 dp", 4 * dp, row.getLeft() - before, 1f);
+        assertEquals("Home width stayed", width, row.getWidth());
+    }
+
+    @Test public void wrappedMediaSitsBesideEventsOnPreviewAndHome() {
+        CalendarKit.grantRead();
+        calendar = new CalendarKit();
+        calendar.events(1);
+        media = new MediaKit();
+        ganimede.seed().putInt("list_apps_h", 20).putInt("media_offset", 4).putInt("media_size", 12).putInt("event_offset", 240).commit();
+        settings = SettingsPress.openCustomize();
+        selectPill();
+        View row = WidgetPanelKit.capture(R.id.preview_media), events = WidgetPanelKit.capture(R.id.preview_event);
+        MediaKit.awaitPreviewRow(row);
+        CalendarKit.awaitRead(events);
+        assertTrue("wrapped media leaves a separate column for the events", PreviewFrame.bounds(row).right <= PreviewFrame.bounds(events).left);
+        int eventTop = PreviewFrame.bounds(events).top;
+        float dp = FavouriteBounds.density(row) * PreviewFrame.scaleOnScreen(row);
+        int steps = (int) Math.ceil((eventTop - PreviewFrame.bounds(row).top) / (4 * dp));
+        for (int i = 0; i < steps; i++) onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
+        assertEquals("the invaded vertical band in another column stays put", eventTop, PreviewFrame.bounds(events).top);
+        assertBeside(row, events);
+        WidgetPanelKit.destroyForRelaunch(settings);
+        settings = null;
+        home = WidgetPanelKit.launchHome();
+        row = WidgetPanelKit.capture(R.id.home_media_row);
+        events = WidgetPanelKit.capture(R.id.home_event_list);
+        MediaKit.awaitHomeRow(row);
+        CalendarKit.awaitRead(events);
+        assertBeside(row, events);
+    }
+
+    @Test public void longMediaTitleIsCappedAndEllipsizedOnPreviewAndHome() {
+        media = new MediaKit("Brano inventato ".repeat(40));
+        ganimede.seed().commit();
+        home = WidgetPanelKit.launchHome();
+        View row = WidgetPanelKit.capture(R.id.home_media_row);
+        MediaKit.awaitHomeRow(row);
+        assertCapped(row);
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
+        settings = SettingsPress.openCustomize();
+        row = WidgetPanelKit.capture(R.id.preview_media);
+        MediaKit.awaitPreviewRow(row);
+        assertCapped(row);
+    }
+
+    private static void assertBeside(View row, View events) {
+        android.graphics.Rect r = PreviewFrame.bounds(row), e = PreviewFrame.bounds(events);
+        assertTrue("media and events share a height", r.top < e.bottom && e.top < r.bottom);
+        assertTrue("their horizontal bounds do not overlap", r.right <= e.left || e.right <= r.left);
+    }
+
+    private static void assertCapped(View row) {
+        View parent = (View) row.getParent();
+        assertTrue("a long title stays inside the column", row.getRight() <= parent.getWidth() - parent.getPaddingRight());
+        android.view.ViewGroup children = (android.view.ViewGroup) row;
+        for (int i = 0; i < children.getChildCount(); i++)
+            assertTrue("title and transport controls fit inside the row", children.getChildAt(i).getRight() <= row.getWidth());
+        android.widget.TextView title = (android.widget.TextView) children.getChildAt(0);
+        assertEquals("title is one line", 1, title.getLineCount());
+        assertTrue("long title is ellipsized", title.getLayout().getEllipsisCount(0) > 0);
+    }
+
+    private static void assertWrapped(View row) {
+        View parent = (View) row.getParent();
+        int room = parent.getWidth() - parent.getPaddingRight() - row.getLeft();
+        assertTrue("short playing title leaves room beside the media row", row.getWidth() + 4 * FavouriteBounds.density(row) < room);
+        assertTrue("media row is capped inside its parent", row.getRight() <= parent.getWidth() - parent.getPaddingRight());
+    }
+
 }

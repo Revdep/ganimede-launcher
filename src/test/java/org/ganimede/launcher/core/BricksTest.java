@@ -253,4 +253,12 @@ public class BricksTest {
         eq(30, Bricks.clampSize(l, 99), "size limit");
         eq(12, Bricks.clampSize(l, 1), "size limit");
     }
+    public static void testUndoCoversHearingAidsChangedOnTheMediaPage() {
+        yes(Preferences.UNDO_KEYS.contains("music_hearing_aids"), "Customize Undo must restore hearing aids too");
+    }
+
+    public static void testUndoCoversTheMusicAppsChosenOnTheMediaPage() {
+        yes(Preferences.UNDO_KEYS.contains("music_apps"), "Customize Undo must restore the chosen music app set too");
+    }
+
 }

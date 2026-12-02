@@ -12,7 +12,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.view.View;
 import android.widget.TextView;
 
@@ -48,8 +47,7 @@ public final class ClockArrowsFlow {
     }
 
     private View openClock() {
-        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
-        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        settings = SettingsPress.openCustomize();
         onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
         View mark = WidgetPanelKit.capture(R.id.preview_clock_mark);
@@ -69,7 +67,7 @@ public final class ClockArrowsFlow {
         seed("dayofweek", 40);
         View mark = openClock();
         int left = WidgetPanelKit.bounds(mark).left, width = mark.getWidth();
-        float step = 20 * FavouriteBounds.density(mark) * PreviewFrame.scaleOnScreen(mark);
+        float step = 20 * FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(WidgetPanelKit.capture(R.id.settings_preview));
         press(R.id.settings_position_right, 5, 60, mark, left);
         assertEquals("the box moved 20 dp scaled (px)", step, WidgetPanelKit.bounds(mark).left - left, 1f);
         assertEquals("and kept its width (px)", width, mark.getWidth(), 1f);
@@ -120,7 +118,7 @@ public final class ClockArrowsFlow {
             seed(style, 40);
             View mark = openClock();
             int left = WidgetPanelKit.bounds(mark).left, width = mark.getWidth();
-            float step = 4 * FavouriteBounds.density(mark) * PreviewFrame.scaleOnScreen(mark);
+            float step = 4 * FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(WidgetPanelKit.capture(R.id.settings_preview));
             press(R.id.settings_position_right, 1, 44, mark, left);
             assertEquals(style + ": one arrow is 4 dp scaled (px)", step, WidgetPanelKit.bounds(mark).left - left, 1f);
             assertEquals(style + ": the width stays (px)", width, mark.getWidth(), 1f);
@@ -143,8 +141,7 @@ public final class ClockArrowsFlow {
 
     @Test public void lineSizeSliderIsOnTheLinePage() {
         ganimede.seed().putBoolean(Preferences.CLOCK_PLACED, true).commit();
-        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
-        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        settings = SettingsPress.openCustomize();
         onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
         onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_line_size)))).perform(scrollTo(), click());
@@ -161,4 +158,45 @@ public final class ClockArrowsFlow {
         ViewConditionIdlingResource.await("the line is drawn at 24 sp", weather, v -> Math.abs(((TextView) v).getTextSize() - 24 * sp) < 0.5f);
         assertEquals(24 * sp, ((TextView) weather).getTextSize(), 0.5f);
     }
+    /** Migrated from settings-b: both actual Home bounds, not only the stored arrow values. */
+    @Test public void clockAndLineMoveIndependentlyOnHome() {
+        ganimede.seed().putBoolean(Preferences.CLOCK_PLACED, true).putBoolean("media_player", false)
+                .putBoolean("event_preview", false).commit();
+        android.graphics.Rect[] before = homeClockAndLine();
+        settings = SettingsPress.openCustomize();
+        onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
+        SettingsPress.awaitReady(withId(R.id.settings_position_down));
+        onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap(), SettingsPress.tap());
+        assertEquals(8, ganimede.prefs().getInt("list_line_y", 0));
+        WidgetPanelKit.destroyForRelaunch(settings);
+        settings = null;
+        android.graphics.Rect[] lineMoved = homeClockAndLine();
+        float dp = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getResources().getDisplayMetrics().density;
+        assertEquals("line moved down 8 dp on Home", 8 * dp, lineMoved[1].top - before[1].top, 1f);
+        assertEquals("clock stayed while line moved", before[0].top, lineMoved[0].top);
+        settings = SettingsPress.openCustomize();
+        onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
+        SettingsPress.awaitReady(withId(R.id.settings_position_up));
+        onView(withId(R.id.settings_position_up)).perform(SettingsPress.tap(), SettingsPress.tap());
+        assertEquals(-8, ganimede.prefs().getInt("list_clock_y", 0));
+        WidgetPanelKit.destroyForRelaunch(settings);
+        settings = null;
+        android.graphics.Rect[] clockMoved = homeClockAndLine();
+        assertEquals("clock moved up 8 dp on Home", -8 * dp, clockMoved[0].top - lineMoved[0].top, 1f);
+        assertEquals("line stayed while clock moved", lineMoved[1].top, clockMoved[1].top);
+    }
+
+    private android.graphics.Rect[] homeClockAndLine() {
+        home = WidgetPanelKit.launchHome();
+        View clock = WidgetPanelKit.capture(R.id.home_clock);
+        ViewConditionIdlingResource.await("clock and line laid out", clock,
+                v -> v.getWidth() > 0 && !v.getRootView().isLayoutRequested());
+        android.graphics.Rect[] bounds = {WidgetPanelKit.bounds(clock),
+                WidgetPanelKit.bounds((View) WidgetPanelKit.capture(R.id.home_weather).getParent())};
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
+        return bounds;
+    }
+
 }

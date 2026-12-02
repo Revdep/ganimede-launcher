@@ -8,7 +8,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
@@ -41,11 +40,6 @@ public final class PreviewParityFlow {
         if (media != null) media.close();
     }
 
-    private void openCustomize() {
-        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
-        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
-    }
-
     /**
      * Three events and a playing session: on the Home the weather line, the media row, the events and the apps are
      * read top to bottom; the preview draws the same blocks at the same fractions of its own frame.
@@ -66,7 +60,7 @@ public final class PreviewParityFlow {
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
 
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         View preview = WidgetPanelKit.capture(R.id.settings_preview);
         View pm = WidgetPanelKit.capture(R.id.preview_media), pe = WidgetPanelKit.capture(R.id.preview_event);
         View pa = WidgetPanelKit.capture(R.id.settings_preview_favourite_rows);
@@ -92,7 +86,7 @@ public final class PreviewParityFlow {
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
 
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         View preview = WidgetPanelKit.capture(R.id.settings_preview);
         View mine = WidgetPanelKit.capture(R.id.settings_preview_button);
         ViewConditionIdlingResource.await("the preview's button is drawn", mine, v -> v.isShown() && v.getWidth() > 0 && !v.getRootView().isLayoutRequested());
@@ -102,4 +96,64 @@ public final class PreviewParityFlow {
         assertEquals("same height as the Home's", onHome[3], inPreview[3], 0.03f);
         assertEquals("same side as the Home's", onHome[2], inPreview[2], 0.03f);
     }
+
+    @Test public void noPlaybackPlaceholderTakesNoRoom() { emptyMediaParity(true, java.util.Set.of()); }
+
+    @Test public void disconnectedMusicAppsPlaceholderTakesNoRoom() {
+        emptyMediaParity(false, java.util.Set.of("com.google.android.deskclock/com.android.deskclock.DeskClock"));
+    }
+
+    private void emptyMediaParity(boolean player, java.util.Set<String> musicApps) {
+        CalendarKit.grantRead();
+        calendar = new CalendarKit();
+        calendar.events(3);
+        Notifications.listenerOff();
+        ganimede.seed().putBoolean("media_player", player).putBoolean("music_on_headset", true)
+                .putStringSet("music_apps", musicApps).putBoolean("event_preview", true).commit();
+        home = WidgetPanelKit.launchHome();
+        View events = WidgetPanelKit.capture(R.id.home_event_list);
+        CalendarKit.awaitRead(events);
+        onView(withId(R.id.home_media_row)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("fixture: no playback", View.GONE, row.getVisibility());
+        });
+        float clock = PreviewFrame.onHome(WidgetPanelKit.capture(R.id.home_clock))[1];
+        float event = PreviewFrame.onHome(events)[1];
+        float apps = PreviewFrame.onHome(WidgetPanelKit.capture(R.id.home_favourites_panel))[1];
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
+        settings = SettingsPress.openCustomize();
+        View preview = WidgetPanelKit.capture(R.id.settings_preview);
+        View pe = WidgetPanelKit.capture(R.id.preview_event);
+        CalendarKit.awaitRead(pe);
+        if (player) onView(withId(R.id.preview_media_mark)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
+        float shownClock = PreviewFrame.inPreview(preview, WidgetPanelKit.capture(R.id.preview_clock_mark))[1];
+        assertEquals("no-playback clock top matches Home", clock, shownClock, TOLERANCE);
+        assertEquals("no-playback events top matches Home", event, PreviewFrame.inPreview(preview, pe)[1], TOLERANCE);
+        assertEquals("no-playback apps top matches Home", apps, PreviewFrame.inPreview(preview,
+                WidgetPanelKit.capture(R.id.settings_preview_favourite_rows))[1], TOLERANCE);
+    }
+
+    @Test public void dateAndWeatherLineUsesTheHomesBounds() {
+        for (String style : new String[]{"dayofweek", "basic"}) for (boolean weather : new boolean[]{true, false}) {
+            ganimede.seed().putString("clock_style", style).putBoolean("show_weather", weather)
+                    .putBoolean(org.ganimede.launcher.core.Preferences.CLOCK_PLACED, true)
+                    .putBoolean("media_player", false).putInt("line_size", 18).commit();
+            home = WidgetPanelKit.launchHome();
+            View line = (View) WidgetPanelKit.capture(R.id.home_weather).getParent();
+            android.graphics.Rect actual = WidgetPanelKit.bounds(line);
+            WidgetPanelKit.destroyForRelaunch(home);
+            home = null;
+            settings = SettingsPress.openCustomize();
+            View previewLine = WidgetPanelKit.capture(R.id.preview_line);
+            ViewConditionIdlingResource.await("preview line laid out, including an empty line", previewLine,
+                    v -> v.isAttachedToWindow() && !v.getRootView().isLayoutRequested());
+            assertEquals("same line width, " + style + ", weather=" + weather, actual.width(), previewLine.getWidth(), 1f);
+            assertEquals("same line height, " + style + ", weather=" + weather, actual.height(), previewLine.getHeight(), 1f);
+            WidgetPanelKit.destroyForRelaunch(settings);
+            settings = null;
+        }
+    }
+
 }

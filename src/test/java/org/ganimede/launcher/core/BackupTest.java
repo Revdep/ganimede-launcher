@@ -313,4 +313,38 @@ public class BackupTest {
         eq(76, added.get("line_offset"), "the old clock x is copied to the line");
         eq(-28, added.get("list_line_y"), "and its old y");
     }
+    private static Map<String, Object> roundTrip(Map<String, Object> original) {
+        Map<String, Object> restored = new HashMap<>(Backup.kept(Map.of()));
+        original.forEach((key, value) -> {
+            if (Backup.travels(key) && Backup.restorable(key) && Backup.fits(key, value)) restored.put(key, value);
+        });
+        return restored;
+    }
+
+    public static void testRestoredWeekdayClockIsNotPlacedAgain() {
+        Map<String, Object> restored = roundTrip(Map.of("clock_style", "dayofweek", "clock_offset", 100,
+                Preferences.CLOCK_PLACED, true));
+        eq(Map.of(), Preferences.clockPlaceMigration(restored, 300, 180), "a restored placed clock must not move right a second time");
+        eq("b", Backup.typeOf(Preferences.CLOCK_PLACED), "placement flag travels as a boolean");
+        yes(!Backup.fits(Preferences.CLOCK_PLACED, "true"), "a file cannot bring a text flag");
+    }
+
+    public static void testRestoredMediaDefaultsDoNotInheritTheLinesPositionAgain() {
+        Map<String, Object> restored = roundTrip(Map.of("line_offset", 160, "list_line_y", -40, Preferences.MEDIA_MIGRATED, true));
+        eq(Map.of(), Preferences.mediaMigration(restored), "missing media keys mean defaults after migration, not another copy of the line");
+        eq("b", Backup.typeOf(Preferences.MEDIA_MIGRATED), "media migration flag travels");
+    }
+
+    public static void testRestoredEventDefaultsDoNotInheritTheLinesPositionAgain() {
+        Map<String, Object> restored = roundTrip(Map.of("line_offset", 160, "list_line_y", -40, Preferences.EVENT_MIGRATED, true));
+        eq(Map.of(), Preferences.eventMigration(restored), "missing event keys mean defaults after migration");
+        eq("b", Backup.typeOf(Preferences.EVENT_MIGRATED), "event migration flag travels");
+    }
+
+    public static void testOldBackupsStillMigrateMediaAndEvents() {
+        Map<String, Object> restored = roundTrip(Map.of("line_offset", 76, "list_line_y", -28));
+        eq(Map.of("media_offset", 76, "list_media_y", -28, Preferences.MEDIA_MIGRATED, true), Preferences.mediaMigration(restored), "old file without a flag still migrates media");
+        eq(Map.of("event_offset", 76, "list_event_y", -28, Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(restored), "old file without a flag still migrates events");
+    }
+
 }

@@ -7,16 +7,11 @@ import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
-import static org.hamcrest.Matchers.allOf;
-import static org.hamcrest.Matchers.is;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Intent;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.After;
@@ -46,13 +41,6 @@ public final class SettingsReopenFlow {
         ganimede.startAndAwait(settingsIntent());
     }
 
-    private static ViewAssertion checked(boolean on) {
-        return (view, missing) -> {
-            if (missing != null) throw missing;
-            assertTrue("the pill is " + (on ? "" : "not ") + "the picked one", view.createAccessibilityNodeInfo().isChecked() == on);
-        };
-    }
-
     @Test public void reopenedSettingsStartOnTheFirstPage() throws Exception {
         ganimede.seed().commit();
         ganimede.openSettings();
@@ -70,12 +58,12 @@ public final class SettingsReopenFlow {
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
-        onView(withId(R.id.settings_brick_clock)).check(checked(true));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
         leaveAndReopen();
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
-        onView(withId(R.id.settings_brick_screen)).check(checked(true));
-        onView(withId(R.id.settings_brick_clock)).check(checked(false));
-        onView(allOf(withId(R.id.settings_toggle), withTagValue(is((Object) "left_handed")))).check((v, missing) -> { if (missing != null) throw missing; });
+        onView(withId(R.id.settings_brick_screen)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(false));
+        onView(SettingsPress.toggle("left_handed")).check((v, missing) -> { if (missing != null) throw missing; });
         onView(withId(R.id.settings_position_value)).check(doesNotExist());
     }
 
@@ -87,7 +75,7 @@ public final class SettingsReopenFlow {
         onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
         scenario.recreate();
-        onView(withId(R.id.settings_brick_clock)).check(checked(true));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
         onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
     }
 }

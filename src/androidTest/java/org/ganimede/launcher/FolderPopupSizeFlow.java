@@ -85,9 +85,8 @@ public final class FolderPopupSizeFlow {
                         && !v.getRootView().isLayoutRequested());
     }
 
-    private void withTimer() {
+    private void withTimer(View screen) {
         Notifications.noClock();
-        View screen = WidgetPanelKit.capture(R.id.home_screen);
         Notifications.listenerOn();
         ViewConditionIdlingResource.await("notification listener binding", screen, v -> NotifService.connected);
         Notifications.timer();
@@ -101,7 +100,7 @@ public final class FolderPopupSizeFlow {
                 .putString("folder:quiet", FolderLookFlow.folder("Calma", list(quiet)))
                 .putString("folder:busy", FolderLookFlow.folder("Piena", list(busy))).commit();
         launch();
-        withTimer();
+        withTimer(WidgetPanelKit.capture(R.id.home_screen));
         open(0);
         int quietWidth = popupWidth();
         closePopup();
@@ -119,9 +118,43 @@ public final class FolderPopupSizeFlow {
         open(0);
         int before = popupWidth();
         assertFalse("fixture: no bubble yet", WidgetPanelKit.capture(R.id.folder_popup).findViewById(R.id.home_notice_row) != null);
-        withTimer();
+        withTimer(WidgetPanelKit.captureInDialog(R.id.folder_popup));
         awaitNotice();
         assertEquals("the pop-up did not widen for the bubble (px)", before, popupWidth(), 1f);
+    }
+
+    /** Reproduces release(root) winning the race with a scroll restoration posted during a rebuild. */
+    @Test public void releasedPopupDoesNotCrashItsPendingScrollRestore() {
+        List<String> apps = others(0, 3);
+        ganimede.seed().putString("fav", "f:one")
+                .putString("folder:one", FolderLookFlow.folder("Una", list(apps))).commit();
+        launch();
+        open(0);
+        Activity[] owner = {null};
+        home.onActivity(activity -> owner[0] = activity);
+        onView(withId(R.id.folder_popup)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup))
+                .perform(new androidx.test.espresso.ViewAction() {
+                    @Override public org.hamcrest.Matcher<View> getConstraints() {
+                        return androidx.test.espresso.matcher.ViewMatchers.isDisplayed();
+                    }
+                    @Override public String getDescription() { return "rebuild then release the popup before its posted scroll restore"; }
+                    @Override public void perform(androidx.test.espresso.UiController ui, View view) {
+                        View oldScroll = view.findViewById(R.id.folder_scroll);
+                        ganimede.prefs().edit().putString("rn:" + apps.get(0), "Rinominata").commit();
+                        // Same configuration path as a rotation: it calls reshowIfChanged synchronously.
+                        owner[0].onConfigurationChanged(new android.content.res.Configuration(owner[0].getResources().getConfiguration()));
+                        View scroll = view.findViewById(R.id.folder_scroll);
+                        org.junit.Assert.assertNotSame("fixture: a real rebuild queued its scroll restore", oldScroll, scroll);
+                        // Perform the real hierarchy teardown of release(root) before yielding to the posted callback.
+                        ((android.view.ViewGroup) scroll).removeAllViews();
+                        ((android.view.ViewGroup) view).removeAllViews();
+                        boolean[] drained = {false};
+                        view.post(() -> drained[0] = true);
+                        ViewConditionIdlingResource.await(ui, "pending scroll restore drained", view, v -> drained[0]);
+                        assertEquals("the released root stays empty", 0, ((android.view.ViewGroup) view).getChildCount());
+                    }
+                });
+        closePopup();
     }
 
     /** Renamed apps (a very long name) must not widen the pop-up either: the names are cut. */

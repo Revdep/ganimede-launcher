@@ -12,12 +12,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -46,26 +44,12 @@ public final class CalendarBrickFlow {
 
     private void customize() {
         ganimede.seed().putBoolean("event_preview", true).commit();
-        openCustomize();
-    }
-
-    /** Settings > Customize with the prefs already written. */
-    private void openCustomize() {
-        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
-        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        settings = SettingsPress.openCustomize();
     }
 
     private void selectPill() {
         onView(withId(R.id.settings_brick_event)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
-    }
-
-    /** The pills say which one is picked as TalkBack reads it (SettingsKit.selectable: checkable, checked), not by isSelected. */
-    private static ViewAssertion picked() {
-        return (view, missing) -> {
-            if (missing != null) throw missing;
-            assertTrue("the calendar pill is the picked one", view.createAccessibilityNodeInfo().isChecked());
-        };
     }
 
     /** Three real events and the read permission, for the tests that compare the preview with the home. */
@@ -78,7 +62,7 @@ public final class CalendarBrickFlow {
     @Test public void pillSelectsTheEventPart() {
         customize();
         selectPill();
-        onView(withId(R.id.settings_brick_event)).check(picked());
+        onView(withId(R.id.settings_brick_event)).check(SettingsPress.checked(true));
         onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
     }
 
@@ -90,7 +74,7 @@ public final class CalendarBrickFlow {
     @Test public void tapOnThePreviewSelectsIt() {
         customize();
         onView(withId(R.id.preview_event_mark)).perform(click());
-        onView(withId(R.id.settings_brick_event)).check(picked());
+        onView(withId(R.id.settings_brick_event)).check(SettingsPress.checked(true));
     }
 
     @Test public void arrowMovesFourDp() {
@@ -163,7 +147,7 @@ public final class CalendarBrickFlow {
         int onHome = list.getHeight();
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         View preview = WidgetPanelKit.capture(R.id.preview_event);
         CalendarKit.awaitRead(preview);
         assertEquals("the preview's section is as tall as the home's with the same three events (px)", onHome, preview.getHeight(), 1f);
@@ -177,7 +161,7 @@ public final class CalendarBrickFlow {
     @Test public void homeKeepsThePlaceThePreviewSettled() {
         threeEvents();
         ganimede.seed().putBoolean("event_preview", true).putInt("list_event_y", -400).putString("last_moved", "list_event_y").commit();
-        openCustomize();
+        settings = SettingsPress.openCustomize();
         CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.preview_event));
         int settled = ganimede.prefs().getInt("list_event_y", 0);
         assertTrue("fixture: the preview stopped the section at the top and saved it (" + settled + ")", settled > -400 && settled < 0);

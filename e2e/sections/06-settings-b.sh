@@ -47,34 +47,4 @@ if read -r line_x line_y <<<"$(cx '[^"]*☁ imposta meteo')" && [ -n "$line_x" ]
   wait_until 5 line_undone && ok "Undo restores the line drag and leaves the clock still" || ko "line Undo: list_line_y=$(pref list_line_y), list_clock_y=$(pref list_clock_y)"
 else ko "date/weather row not found in the preview"; fi
 
-step "Settings: List clock and line move independently on home"
-seed
-line_bounds() { bounds "☁ imposta meteo"; }
-read -r _ clock_y0 _ _ <<<"$(clock_bounds)"
-read -r _ line_y0 _ _ <<<"$(line_bounds)"
-settings_home 1500
-tap "Data e meteo"
-if xy=$(find_desc "Data e meteo: Sposta giù") && [ -n "$xy" ]; then
-  set -- $xy; A shell input tap "$1" "$2"; A shell input tap "$1" "$2"
-else ko "Date and weather: no down arrow"; fi
-line8() { [ "$(pref list_line_y)" = 8 ]; }
-wait_until 5 line8 && ok "Date and weather saved +8 dp" || ko "list_line_y = $(pref list_line_y), expected 8"
-A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-read -r _ clock_y1 _ _ <<<"$(clock_bounds)"
-read -r _ line_y1 _ _ <<<"$(line_bounds)"
-near "$clock_y1" "$clock_y0" "$(dp 1)" && ok "moving Date and weather leaves the clock still" \
-  || ko "line move changed clock y $clock_y0 → $clock_y1"
-moved "Date and weather" y "$line_y0" "$line_y1" "$(dp 8)"
-settings_home 1500
-tap "Orologio"
-if xy=$(find_desc "Orologio: Sposta su") && [ -n "$xy" ]; then
-  set -- $xy; A shell input tap "$1" "$2"; A shell input tap "$1" "$2"
-else ko "Clock: no up arrow"; fi
-clock8() { [ "$(pref list_clock_y)" = -8 ]; }
-wait_until 5 clock8 && ok "Clock saved -8 dp" || ko "list_clock_y = $(pref list_clock_y), expected -8"
-A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-read -r _ clock_y2 _ _ <<<"$(clock_bounds)"
-read -r _ line_y2 _ _ <<<"$(line_bounds)"
-near "$line_y2" "$line_y1" "$(dp 1)" && ok "moving Clock leaves Date and weather still" \
-  || ko "clock move changed line y $line_y1 → $line_y2"
-moved "Clock" y "$clock_y1" "$clock_y2" "$(dp -8)"
+# Covered by ClockArrowsFlow.clockAndLineMoveIndependentlyOnHome.

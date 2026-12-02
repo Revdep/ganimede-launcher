@@ -80,11 +80,6 @@ public class FolderLookTest {
         eq(44, FolderLook.icon(null, 45, 54), "a folders' default off the steps (an old backup) lands on one");
     }
 
-    public static void testCellGrowsWithTheIconAndIsTodays72At40() {
-        eq(72, FolderLook.cell(40), "a 40 dp icon keeps the 72 dp cell");
-        eq(88, FolderLook.cell(56), "a 16 dp bigger icon makes a 16 dp wider cell");
-    }
-
     // fitIcon(icon, width, columns, padding, cellPadding): the icon, at most what a cell of the card leaves, all in px
     public static void testIconFitsTheCellOfACappedCard() {
         eq(44, FolderLook.fitIcon(44, 388, 5, 14, 2), "room enough: the chosen size");
@@ -119,11 +114,6 @@ public class FolderLookTest {
             for (int saved : new int[]{0xFF201A33, 0xFFFFF8F0, 0xFF121212, 0xFF000000, 0xFF8AB4F8})
                 eq(saved, FolderLook.resolve(saved, 100, 1, 0, 100, 1, dark).color(), "existing explicit colours remain valid");
         }
-    }
-
-    // issue 106 (a guard, green today): the cell stays 72 dp at a 40 dp icon and fits the pop-up
-    public static void testCellWidthFitsTheLabel() {
-        eq(72, FolderLook.cell(40), "a 40 dp icon keeps the 72 dp cell");
     }
 
     // Issue 173 (user, 2026-12-02): every folder pop-up is 80 % of the screen wide, whatever it holds and however many

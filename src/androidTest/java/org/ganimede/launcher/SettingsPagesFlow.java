@@ -9,7 +9,6 @@ import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
@@ -57,7 +56,7 @@ import java.util.Set;
  *   “Personalizza” opens its page (“Tutto lo schermo”)             open("Personalizza", "Tutto lo schermo")
  *   sees “Uso con la mano sinistra (specchiato)”                      Tutto lo schermo tapped, the row present
  *   Customize has no second switch for the button                     Mostra il pulsante Ganimede, Pulsante rapido doesNotExist (whole page)
- *   Customize has no “Pulsante Ganimede” link                         settings_button_link doesNotExist
+ *   Customize has no “Pulsante Ganimede” link                         only known screen controls, no extra clickable row
  *   “Pulsante Ganimede” opens its page from the settings home         open("Pulsante Ganimede", "Mostra il pulsante Ganimede")
  *   button: toggle: fab = true (not before)                           changes(fab, true)
  *   sees “Doppio tocco”; button: double-tap gesture: fab_double = popup   changes(fab_double, popup): Doppio tocco, Apri il pop-up del pulsante
@@ -117,16 +116,25 @@ public final class SettingsPagesFlow {
         settings(ganimede.seed().putBoolean("fab", false));
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
         tap(withId(R.id.settings_brick_screen));
-        present(toggle("left_handed"));
+        present(SettingsPress.toggle("left_handed"));
         onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
-        onView(withId(R.id.settings_button_link)).check(doesNotExist());
-        onView(isRoot()).check((root, missing) -> {
+        // The real screen controls' card: a link is a clickable row, sliders/toggles have existing ids.
+        onView(SettingsPress.toggle("left_handed")).check((view, missing) -> {
             if (missing != null) throw missing;
-            for (View toggle : WidgetPanelKit.<View>descendantsWithId(root, R.id.settings_toggle))
-                assertTrue("Customize has a second switch for the button: " + toggle.getTag(), !String.valueOf(toggle.getTag()).startsWith("fab"));
-            for (TextView text : WidgetPanelKit.descendants(root, TextView.class)) {
-                assertTrue("Customize still has the old “Pulsante rapido” section", !"Pulsante rapido".contentEquals(text.getText()));
-                assertTrue("Customize still has a “Pulsante Ganimede” row", !"Pulsante Ganimede".contentEquals(text.getText()));
+            ViewGroup card = (ViewGroup) view.getParent();
+            ViewGroup page = (ViewGroup) card.getParent();
+            assertEquals("instruction, screen and wallpaper cards, with their two headings", 5, page.getChildCount());
+            assertEquals("screen card contains one slider and three switches", 4, card.getChildCount());
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            for (View row : WidgetPanelKit.<View>descendantsWithId(page, R.id.settings_toggle))
+                keys.add(String.valueOf(row.getTag()));
+            assertEquals("only the whole-screen switches", Set.of("left_handed", "hide_status_bar", "rotate"), keys);
+            for (View child : WidgetPanelKit.descendants(page, View.class)) {
+                if (!child.isClickable()) continue;
+                assertTrue("Customize has an unexpected clickable row: " + child,
+                        child.getId() == R.id.settings_toggle || child.getId() == R.id.settings_slider_less
+                        || child.getId() == R.id.settings_slider_more || child.getId() == R.id.settings_slider_value
+                        || child.getId() == R.id.settings_tile || child.getId() == R.id.settings_slider);
             }
         });
     }
@@ -151,6 +159,49 @@ public final class SettingsPagesFlow {
         onView(withId(R.id.preview_button_mark)).perform(click()); // the miniature is scaled: the mark takes the tap, as preview_event_mark
         present(withId(R.id.settings_button_toggle));
         onView(withId(R.id.settings_button_toggle)).check(matches(isDisplayed()));
+    }
+
+    @Test public void previewButtonHasACentred48dpTouchTarget() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", true));
+        tap(withId(R.id.settings_customize));
+        View button = WidgetPanelKit.capture(R.id.settings_preview_button);
+        View mark = WidgetPanelKit.capture(R.id.preview_button_mark);
+        SettingsPress.awaitReady(withId(R.id.preview_button_mark));
+        android.graphics.Rect target = PreviewFrame.bounds(mark), drawing = PreviewFrame.bounds(button);
+        float dp = FavouriteBounds.density(mark);
+        assertTrue("button target is at least 48 dp wide", target.width() + 1 >= 48 * dp);
+        assertTrue("button target is at least 48 dp tall", target.height() + 1 >= 48 * dp);
+        assertEquals("target centred horizontally", drawing.exactCenterX(), target.exactCenterX(), 1f);
+        assertEquals("target centred vertically", drawing.exactCenterY(), target.exactCenterY(), 1f);
+        onView(withId(R.id.preview_button_mark)).perform(click());
+        present(withId(R.id.settings_button_toggle));
+    }
+
+    @Test public void previewButtonCannotStackItsOwnPage() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", true));
+        tap(withId(R.id.settings_button));
+        for (int i = 0; i < 2; i++) {
+            SettingsPress.awaitReady(withId(R.id.preview_button_mark));
+            onView(withId(R.id.preview_button_mark)).perform(click());
+        }
+        pressBack();
+        onView(withId(R.id.settings_hint)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
+    }
+
+    @Test public void previewButtonCannotLeaveTheWizard() throws Exception {
+        assertTrue(ganimede.seed().putBoolean("fab", true).putBoolean("onboarded", false).commit());
+        ganimede.startAndAwait(new android.content.Intent().setClassName(GanimedeRule.PKG,
+                GanimedeRule.PKG + ".SettingsActivity").putExtra("wizard", true));
+        for (int i = 0; i < 3; i++) onView(withId(R.id.wizard_next)).perform(click());
+        // Every wizard page with a preview, from W_FAVS through W_BUTTON, keeps its wizard navigation.
+        for (int step = 3; step <= 7; step++) {
+            SettingsPress.awaitReady(withId(R.id.preview_button_mark));
+            onView(withId(R.id.preview_button_mark)).perform(click());
+            onView(withId(R.id.wizard_next)).check(matches(isDisplayed())).perform(click());
+        }
+        onView(withId(R.id.wizard_event_enabled)).perform(androidx.test.espresso.action.ViewActions.scrollTo())
+                .check(matches(isDisplayed()));
     }
 
     /**
@@ -187,24 +238,24 @@ public final class SettingsPagesFlow {
     @Test
     public void weather() throws Exception {
         settings(ganimede.seed());
-        open(withId(R.id.settings_weather), toggle("fahrenheit"));
-        changes("fahrenheit", true, () -> tap(toggle("fahrenheit")));
+        open(withId(R.id.settings_weather), SettingsPress.toggle("fahrenheit"));
+        changes("fahrenheit", true, () -> tap(SettingsPress.toggle("fahrenheit")));
         back();
     }
 
     @Test
     public void calendar() throws Exception {
         settings(ganimede.seed());
-        open(withId(R.id.settings_calendar), toggle("event_preview"));
-        changes("event_preview", false, () -> tap(toggle("event_preview")));
+        open(withId(R.id.settings_calendar), SettingsPress.toggle("event_preview"));
+        changes("event_preview", false, () -> tap(SettingsPress.toggle("event_preview")));
         back();
     }
 
     @Test
     public void gestures() throws Exception {
         settings(ganimede.seed());
-        open(withId(R.id.settings_gestures), toggle("haptics"));
-        changes("haptics", false, () -> tap(toggle("haptics")));
+        open(withId(R.id.settings_gestures), SettingsPress.toggle("haptics"));
+        changes("haptics", false, () -> tap(SettingsPress.toggle("haptics")));
         back();
     }
 
@@ -212,16 +263,16 @@ public final class SettingsPagesFlow {
     public void wellbeing() throws Exception {
         Notifications.listenerOn(); // access granted: the toggles turn on with no explanation
         settings(ganimede.seed());
-        open(withId(R.id.settings_wellbeing), toggle("summary"));
-        changes("summary", true, () -> tap(toggle("summary")));
-        changes("notif_preview", true, () -> tap(toggle("notif_preview")));
+        open(withId(R.id.settings_wellbeing), SettingsPress.toggle("summary"));
+        changes("summary", true, () -> tap(SettingsPress.toggle("summary")));
+        changes("notif_preview", true, () -> tap(SettingsPress.toggle("notif_preview")));
         back();
     }
 
     @Test
     public void searchShortcutsSurviveAFontScaleRebuild() throws Exception {
         settings(ganimede.seed());
-        open(withId(R.id.settings_search), toggle("swipe_search"));
+        open(withId(R.id.settings_search), SettingsPress.toggle("swipe_search"));
         changes("engine", "Brave Search", () -> tap(choice("Brave Search")));
         tap(withId(R.id.settings_shortcuts));
         present(withId(R.id.settings_shortcut_add));
@@ -257,7 +308,7 @@ public final class SettingsPagesFlow {
         // leaving went to the page, and the next one left the search page too)
         ViewConditionIdlingResource.await("the keyboard stayed up after the form closed", settings, v -> !imeShown(v));
         pressBack();
-        present(toggle("swipe_search"));
+        present(SettingsPress.toggle("swipe_search"));
         back();
     }
 
@@ -359,11 +410,6 @@ public final class SettingsPagesFlow {
             Notifications.listenerOff();
             Shell.run("am force-stop " + Notifications.FIXTURE);
         }
-    }
-
-    /** The settings switch of that pref key. */
-    private static Matcher<View> toggle(String key) {
-        return allOf(withId(R.id.settings_toggle), withTagValue(is((Object) key)));
     }
 
     /** The row of a choice among radio rows, by the value it stores. */

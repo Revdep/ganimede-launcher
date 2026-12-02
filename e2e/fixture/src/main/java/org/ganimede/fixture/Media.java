@@ -13,7 +13,8 @@ public final class Media extends BroadcastReceiver {
 
     @Override public void onReceive(Context c, Intent i) {
         if (session == null) session = new MediaSession(c.getApplicationContext(), "e2e");
-        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "Brano e2e").build());
+        String title = i.getStringExtra("title");
+        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title == null ? "Brano e2e" : title).build());
         session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY_PAUSE)
                 .setState(PlaybackState.STATE_PLAYING, 0, 1f).build());
         session.setActive(true);
