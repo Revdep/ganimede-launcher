@@ -42,6 +42,7 @@ import java.util.concurrent.Executors;
 
 /** App-widget hosting, picking and binding for the widget panel and pop-up folders. */
 final class Widgets {
+    static final int REQ_RECONFIGURE = 14;
     private static final int REQ_BIND = 11, REQ_CONF = 12;
     private static final Executor UPDATES = Executors.newSingleThreadExecutor();
 
@@ -337,6 +338,24 @@ final class Widgets {
             }
         }
         add(id);
+    }
+
+    boolean reconfigurable(String stored) {
+        if (Build.VERSION.SDK_INT < 28) return false;
+        AppWidgetProviderInfo info = awm.getAppWidgetInfo(id(stored));
+        return info != null && info.configure != null
+                && (info.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) != 0;
+    }
+
+    boolean reconfigure(String stored) {
+        if (!reconfigurable(stored)) return false;
+        try {
+            host.startAppWidgetConfigureActivityForResult(a, id(stored), 0, REQ_RECONFIGURE, null);
+            return true;
+        } catch (RuntimeException unavailable) {
+            Ui.cantOpen(a);
+            return false;
+        }
     }
 
     private void add(int id) {

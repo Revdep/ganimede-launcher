@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An old-style (not adaptive) icon with no see-through part: a pale square on a deep field, both opaque, so the home cannot
+     take a silhouette from it and recolours its tones (issue 158). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle"><solid android:color="#1A237E" /><size android:width="48dp" android:height="48dp" /></shape></item>
+    <item android:top="14dp" android:bottom="14dp" android:left="14dp" android:right="14dp">
+        <shape android:shape="rectangle"><solid android:color="#C5CAE9" /></shape>
+    </item>
+</layer-list>

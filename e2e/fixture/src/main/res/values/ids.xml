@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item type="id" name="wide_widget_content" />
+    <item type="id" name="choice_widget_value" />
+    <item type="id" name="widget_configuration" />
+    <item type="id" name="configuration_widget_id" />
+    <item type="id" name="configuration_first" />
+    <item type="id" name="configuration_second" />
+    <item type="id" name="configuration_ok" />
+    <item type="id" name="configuration_cancel" />
 </resources>

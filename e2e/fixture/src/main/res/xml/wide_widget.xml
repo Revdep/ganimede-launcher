@@ -4,6 +4,7 @@
     android:minHeight="@dimen/wide_widget_height"
     android:targetCellWidth="4"
     android:initialLayout="@layout/wide_widget"
+    android:widgetFeatures="reconfigurable"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

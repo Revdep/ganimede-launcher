@@ -72,7 +72,8 @@ final class SettingsPages {
             kit.para(c, "⚠  " + kit.ui.tr("Finish setting up"), 18, kit.ui.pal().text).setTypeface(Typeface.DEFAULT_BOLD);
             perms.homeRow(c, "Make Ganimede your home screen");
         }
-        TextView hint = kit.text(kit.ui.tr("Touch a part of the preview to adjust it"), 14, kit.ui.pal().subText);
+        TextView hint = kit.text(kit.ui.tr("Touch a part of the preview to adjust it"), 14, kit.ui.pal().veilText);
+        hint.setId(R.id.settings_hint);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, 0, 0, kit.ui.dp(4));
         kit.box.addView(hint);
@@ -81,6 +82,7 @@ final class SettingsPages {
             if (k.group != null) c = kit.card(k.group);
             LinearLayout row = kit.link(c, k.glyph, kit.ui.tr(k.title), summary(k), () -> kit.open(k));
             if (k == Page.HOMESCREEN) row.setId(R.id.settings_customize);
+            if (k == Page.CALENDAR) row.setId(R.id.settings_calendar);
             if (k == Page.BUTTON) row.setId(R.id.settings_button);
             if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
         }
@@ -418,7 +420,6 @@ final class SettingsPages {
         c = kit.card("Smart lists");
         kit.toggle(c, kit.ui.tr("Suggest often-used apps under favourites"), null, "suggest", false, null);
         kit.toggle(c, kit.ui.tr("Sort the app list by usage within each letter"), null, "smart_sort", false, null);
-        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, kit.ui.pal().subText);
     }
 
     void search() {

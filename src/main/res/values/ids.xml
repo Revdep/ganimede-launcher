@@ -4,6 +4,9 @@
     <item type="id" name="settings_button_tap" />
     <item type="id" name="settings_action_widgets" />
     <item type="id" name="settings_customize" />
+    <item type="id" name="settings_calendar" />
+    <item type="id" name="settings_hint" />
+    <item type="id" name="folder_hint" />
     <item type="id" name="settings_folders" />
     <item type="id" name="settings_brick_clock" />
     <item type="id" name="settings_brick_line" />
@@ -91,6 +94,8 @@
     <item type="id" name="widget_panel_dot" />
     <item type="id" name="widget_panel_add" />
     <item type="id" name="widget_panel_settings" />
+    <item type="id" name="widget_panel_edit" />
+    <item type="id" name="action_edit_widget" />
     <item type="id" name="widget_panel_widget" />
     <item type="id" name="widget_panel_look" />
     <item type="id" name="settings_tile" />

@@ -146,6 +146,12 @@ final class Motion extends Dialog {
         dismiss(false);
     }
 
+    /** The owning Activity is being destroyed: release its window without starting another frame. */
+    void dismissNow() {
+        closing = true;
+        end();
+    }
+
     private void dismiss(boolean pulled) {
         if (closing) return;
         if (side) pullingDown = pulled;

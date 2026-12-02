@@ -54,4 +54,19 @@ public final class UiPaletteTest {
             }
         }
     }
+
+    /** Issue 109: secondary text lying straight on the veil (the Settings hint) reads 4.5:1 on the worst wallpaper, as the labels. */
+    public static void testVeilTextReadsOnTheWorstVeil() {
+        for (boolean n : new boolean[]{true, false}) {
+            UiPalette p = UiPalette.of(n);
+            double c = Colors.contrast(Colors.over(p.veilText, p.scrimWorst), p.scrimWorst);
+            yes(c >= 4.5, (n ? "night" : "day") + ": veil text on the worst veil: " + c);
+        }
+    }
+
+    /** The veil fix must not flatten the hierarchy on sheets: subText stays as before the lot (e763fe0). */
+    public static void testSubTextKeepsItsHierarchy() {
+        eq(0xB3FFFFFF, UiPalette.of(true).subText, "night subtext is 70% white, as before the lot");
+        eq(0xCC1B1820, UiPalette.of(false).subText, "day subtext is 80% ink, as before the lot");
+    }
 }

@@ -52,7 +52,7 @@ final class SettingsWizard {
             lp.setMarginEnd(kit.ui.dp(4));
             bar.addView(seg, lp);
         }
-        TextView count = kit.text((i + 1) + "/" + Page.STEPS.size(), 13, kit.ui.pal().subText);
+        TextView count = kit.text((i + 1) + "/" + Page.STEPS.size(), 13, kit.ui.pal().veilText);
         count.setPadding(kit.ui.dp(8), 0, 0, 0);
         bar.addView(count);
         kit.box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
@@ -69,7 +69,7 @@ final class SettingsWizard {
         h.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(10));
         if (Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
         kit.box.addView(h);
-        TextView s = kit.text(text, 16, kit.ui.pal().subText);
+        TextView s = kit.text(text, 16, kit.ui.pal().veilText);
         s.setLineSpacing(0, 1.25f);
         s.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(24));
         kit.box.addView(s);
