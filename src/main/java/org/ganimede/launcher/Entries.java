@@ -295,7 +295,8 @@ final class Entries {
         badge.setMinWidth(ui.dp(20));
         badge.setPaddingRelative(ui.dp(5), 0, ui.dp(5), 0);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, ui.dp(Badge.HEIGHT_DP), Gravity.TOP | Gravity.END);
-        at.setMargins(0, -out, -out, 0);
+        // Keep the badge within the row's height, even with no spacing between favourites.
+        at.setMargins(0, 0, -out, 0);
         iconBox.addView(badge, at);
     }
 
