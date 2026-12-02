@@ -204,6 +204,12 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         // Already in the wizard (e.g. Android recreated the home screen after "set as default"): carry on, don't restart.
         if (!stack.isEmpty() && stack.peek().step() >= 0) return;
         if (i.getBooleanExtra("wizard", false)) start(Page.W_LANG); // onResume, next, shows it
+        else { // opened anew from the launcher: the first page, and Customize on the whole screen
+            start(Page.HOME);
+            bricks.pick(Brick.SCREEN);
+            scrolls.clear();
+            shown = "";
+        }
     }
 
     /**
