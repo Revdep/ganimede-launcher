@@ -16,6 +16,7 @@ import android.app.Activity;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -35,66 +36,104 @@ public final class BadgeClippingFlow {
     private static final String FIRST = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open";
     private static final String SECOND = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Mono";
 
+    private static final String QUOTA_LISTENER = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Post\\$BadgeListener";
+
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> home;
+    private boolean rtl;
+    private String fontScale; // the device's, put back after the test (null: it was unset)
 
     @After public void clean() {
-        Notifications.fixture("--ei id 1 --ez cancel true");
+        Notifications.fixture("--ez cancelAll true");
+        Shell.run("cmd notification disallow_listener " + QUOTA_LISTENER);
+        Shell.run(fontScale == null ? "settings delete system font_scale" : "settings put system font_scale " + fontScale);
         if (home != null) home.close();
     }
 
-    @Test public void smallestHomeBadgesAreWholeWithNames() { homeBadges(Bricks.ICON_MIN, false); }
-    @Test public void largestHomeBadgesAreWholeWithNames() { homeBadges(Bricks.ICON_MAX, false); }
-    @Test public void smallestHomeBadgesAreWholeWithoutNames() { homeBadges(Bricks.ICON_MIN, true); }
-    @Test public void largestHomeBadgesAreWholeWithoutNames() { homeBadges(Bricks.ICON_MAX, true); }
-    @Test public void smallestFolderListBadgesAreWhole() { folderBadges(Bricks.ICON_MIN, 1); }
-    @Test public void largestFolderListBadgesAreWhole() { folderBadges(Bricks.ICON_MAX, 1); }
-    @Test public void smallestFolderGridBadgesAreWhole() { folderBadges(Bricks.ICON_MIN, 2); }
-    @Test public void largestFolderGridBadgesAreWhole() { folderBadges(Bricks.ICON_MAX, 2); }
-    @Test public void smallestAppListBadgesAreWhole() { appListBadges(Bricks.ICON_MIN); }
-    @Test public void largestAppListBadgesAreWhole() { appListBadges(Bricks.ICON_MAX); }
+    // Home favourites: every slider size we care about (min, 32 where the user saw the clip, a middle one, max), with names and the default
+    // spacing, with names and no spacing, and with the names hidden.
+    @Test public void homeAt20() { homeBadges(Bricks.ICON_MIN, false, 8); }
+    @Test public void homeAt32() { homeBadges(32, false, 8); }
+    @Test public void homeAt44() { homeBadges(44, false, 8); }
+    @Test public void homeAt80() { homeBadges(Bricks.ICON_MAX, false, 8); }
+    @Test public void homeAt20NoSpacing() { homeBadges(Bricks.ICON_MIN, false, 0); }
+    @Test public void homeAt32NoSpacing() { homeBadges(32, false, 0); }
+    @Test public void homeAt44NoSpacing() { homeBadges(44, false, 0); }
+    @Test public void homeAt80NoSpacing() { homeBadges(Bricks.ICON_MAX, false, 0); }
+    @Test public void homeAt20NoNames() { homeBadges(Bricks.ICON_MIN, true, 0); }
+    @Test public void homeAt32NoNames() { homeBadges(32, true, 0); }
+    @Test public void homeAt44NoNames() { homeBadges(44, true, 0); }
+    @Test public void homeAt80NoNames() { homeBadges(Bricks.ICON_MAX, true, 0); }
+    @Test public void folderListAt20() { folderBadges(Bricks.ICON_MIN, 1); }
+    @Test public void folderListAt32() { folderBadges(32, 1); }
+    @Test public void folderListAt44() { folderBadges(44, 1); }
+    @Test public void folderListAt80() { folderBadges(Bricks.ICON_MAX, 1); }
+    @Test public void folderGridAt20() { folderBadges(Bricks.ICON_MIN, 2); }
+    @Test public void folderGridAt32() { folderBadges(32, 2); }
+    @Test public void folderGridAt44() { folderBadges(44, 2); }
+    @Test public void folderGridAt80() { folderBadges(Bricks.ICON_MAX, 2); }
+    @Test public void appListAt20() { appListBadges(Bricks.ICON_MIN); }
+    @Test public void appListAt32() { appListBadges(32); }
+    @Test public void appListAt44() { appListBadges(44); }
+    @Test public void appListAt80() { appListBadges(Bricks.ICON_MAX); }
+    // Right-to-left: the badge sits on the top-start corner (mirrored) and is whole.
+    @Test public void rtlHomeAt20() { rtl = true; homeBadges(Bricks.ICON_MIN, false, 8); }
+    @Test public void rtlHomeAt20NoSpacing() { rtl = true; homeBadges(Bricks.ICON_MIN, false, 0); }
+    @Test public void rtlHomeAt32() { rtl = true; homeBadges(32, false, 8); }
+    @Test public void rtlHomeAt80() { rtl = true; homeBadges(Bricks.ICON_MAX, false, 8); }
 
-    private void start(int size, boolean hideNames, int columns) {
-        assertTrue(ganimede.seed().putInt("icon_size", size).putInt("fav_gap", hideNames ? 0 : 8)
+    /** 100 real notifications (the fixture is a listener, so Android's 50-notification quota does not apply): "99+" on one line, inside its pill. */
+    @Test public void ninetyNinePlusAt20WithLargeFontIsOneLineInsideTheBadge() {
+        fontScale = Shell.run("settings get system font_scale").trim();
+        if (fontScale.equals("null")) fontScale = null;
+        Shell.run("settings put system font_scale 1.3");
+        Shell.run("cmd notification allow_listener " + QUOTA_LISTENER);
+        start(Bricks.ICON_MIN, false, 8, 1);
+        postAndCheck(R.id.home_favourites, 3, 100);
+    }
+
+    private void start(int size, boolean hideNames, int gap, int columns) {
+        assertTrue(ganimede.seed().putInt("icon_size", size).putInt("fav_gap", gap)
                 .putBoolean("hide_labels", hideNames).putInt("folder_cols", columns)
                 .putString("rn:" + FIRST, "Badge fixture one").putString("rn:" + SECOND, "Badge fixture two")
                 .putString("fav", FIRST + "\n" + SECOND + "\nf:bounds")
                 .putString("folder:bounds", "{\"name\":\"Bounds\",\"where\":\"fav\",\"apps\":[\""
                         + FIRST + "\",\"" + SECOND + "\"]}").commit());
         home = WidgetPanelKit.launchHome();
+        if (rtl) home.onActivity(a -> a.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL));
         NotificationKit.cleanStart(WidgetPanelKit.capture(R.id.home_screen));
     }
 
-    private void homeBadges(int size, boolean hideNames) {
-        start(size, hideNames, 1);
+    private void homeBadges(int size, boolean hideNames, int gap) {
+        start(size, hideNames, gap, 1);
         // Two adjacent app icons and the folder's aggregate badge, including the first row at the panel's edge.
-        postAndCheck(R.id.home_favourites, 3);
+        postAndCheck(R.id.home_favourites, 3, 1);
     }
 
     private void folderBadges(int size, int columns) {
-        start(size, false, columns);
+        start(size, false, 8, columns);
         onView(withId(R.id.folder_row)).perform(click());
         WidgetPanelKit.awaitSheet(R.id.folder_popup);
-        postAndCheck(R.id.folder_popup, 2);
+        postAndCheck(R.id.folder_popup, 2, 1);
     }
 
     private void appListBadges(int size) {
-        start(size, false, 1);
+        start(size, false, 8, 1);
         onView(withId(R.id.home_screen)).perform(swipeUp());
         onView(withId(R.id.app_search)).perform(replaceText("Badge fixture"), closeSoftKeyboard());
         View list = WidgetPanelKit.capture(R.id.app_list);
         ViewConditionIdlingResource.await("two fixture app rows laid out", list, view ->
                 WidgetPanelKit.descendantsWithId(view, R.id.app_entry).size() == 2
                         && !view.getRootView().isLayoutRequested());
-        postAndCheck(R.id.app_list, 2);
+        postAndCheck(R.id.app_list, 2, 1);
     }
 
-    private void postAndCheck(int scopeId, int count) {
+    private void postAndCheck(int scopeId, int count, int notifications) {
         View scope = WidgetPanelKit.capture(scopeId);
         // Post after the target views exist: exercise refreshNotifications as well as their layout.
-        Notifications.fixture("--ei id 1");
-        NotificationKit.awaitSnapshot(scope, "fixture notification delivered", all -> all.stream()
-                .anyMatch(notification -> Notifications.FIXTURE.equals(notification.getPackageName())));
+        for (int id = 1; id <= notifications; id++) Notifications.fixture("--ei id " + id + " --ez quiet true");
+        NotificationKit.awaitSnapshot(scope, "fixture notifications delivered", all -> all.stream()
+                .filter(notification -> Notifications.FIXTURE.equals(notification.getPackageName())).count() >= notifications);
         ViewConditionIdlingResource.await("notification badges laid out", scope, view -> {
             List<View> badges = WidgetPanelKit.descendantsWithId(view, R.id.entry_badge);
             return view.hasWindowFocus() && view.getScaleX() == 1 && view.getScaleY() == 1
@@ -111,15 +150,45 @@ public final class BadgeClippingFlow {
                 assertTrue("badge keeps its readable width", badge.getWidth() >= Math.round(20 * density));
                 Rect drawn = WidgetPanelKit.bounds(badge);
                 assertUnclipped(badge, drawn);
+                // Entries puts the real launch icon first in the badge's FrameLayout.
+                Rect icon = WidgetPanelKit.bounds(((ViewGroup) badge.getParent()).getChildAt(0));
+                assertCorner(drawn, icon, density);
+                if (notifications > 1) assertOneLine((TextView) badge);
+                else assertGlyphMostlyUncovered(drawn, icon);
                 for (View other : badges) if (other != badge) {
-                    // Entries puts the real launch icon first in the badge's FrameLayout.
-                    View icon = ((ViewGroup) other.getParent()).getChildAt(0);
-                    Rect neighbour = WidgetPanelKit.bounds(icon);
+                    Rect neighbour = WidgetPanelKit.bounds(((ViewGroup) other.getParent()).getChildAt(0));
                     assertFalse("badge " + drawn + " overlaps a neighbouring icon " + neighbour,
                             Rect.intersects(drawn, neighbour));
                 }
             }
         });
+    }
+
+    /** The designed overhang: the pill is centred on the icon's top-end corner, half its height (10 dp) out on each axis, whatever the icon size. */
+    private void assertCorner(Rect badge, Rect icon, float density) {
+        int overhang = Math.round(Badge.HEIGHT_DP / 2 * density);
+        assertEquals("badge top is " + overhang + " px above the icon's top: " + badge + " on " + icon,
+                overhang, icon.top - badge.top, 1);
+        assertEquals("badge " + (rtl ? "start (left)" : "end (right)") + " is " + overhang + " px past the icon's "
+                + (rtl ? "left" : "right") + " edge: " + badge + " on " + icon,
+                overhang, rtl ? icon.left - badge.left : badge.right - icon.right, 1);
+    }
+
+    /** A 20 px-high pill with one digit covers a quarter of a 20 dp icon: more than 30% would hide the glyph it labels. */
+    private static void assertGlyphMostlyUncovered(Rect badge, Rect icon) {
+        Rect both = new Rect();
+        double covered = both.setIntersect(badge, icon) ? both.width() * (double) both.height() : 0;
+        assertTrue("badge " + badge + " covers " + Math.round(100 * covered / (icon.width() * (double) icon.height()))
+                + "% of the icon " + icon + ", at most 30%", covered <= 0.30 * icon.width() * icon.height());
+    }
+
+    private static void assertOneLine(TextView badge) {
+        assertEquals("99+ on one line", "99+", badge.getText().toString());
+        assertEquals("99+ must not wrap", 1, badge.getLineCount());
+        assertTrue("99+ text (" + badge.getLayout().getLineWidth(0) + " px) fits the pill's " + badge.getWidth() + " px width",
+                badge.getLayout().getLineWidth(0) <= badge.getWidth() - badge.getTotalPaddingLeft() - badge.getTotalPaddingRight());
+        assertTrue("99+ text (" + badge.getLayout().getHeight() + " px) fits the pill's " + badge.getHeight() + " px height",
+                badge.getLayout().getHeight() <= badge.getHeight());
     }
 
     private static void assertUnclipped(View badge, Rect drawn) {

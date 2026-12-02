@@ -36,10 +36,14 @@ import java.io.IOException;
  * while playing.
  */
 public final class Post extends BroadcastReceiver {
+    /** Registered listeners may post over Android's 50-notification quota: exercise a real 99+ badge. */
+    public static final class BadgeListener extends android.service.notification.NotificationListenerService {}
+
     @Override public void onReceive(Context c, Intent i) {
         // SIGKILL leaves the posted notification in Android, unlike force-stop which cancels it and sweeps the copy.
         if (i.getBooleanExtra("die", false)) { android.os.Process.killProcess(android.os.Process.myPid()); return; }
         NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (i.getBooleanExtra("cancelAll", false)) { nm.cancelAll(); return; }
         int id = i.getIntExtra("id", 1);
         if (i.getBooleanExtra("cancel", false)) { nm.cancel(id); return; }
         if (i.getBooleanExtra("duck", false)) { // what a sounding notification asks for; the loss is notified on the request

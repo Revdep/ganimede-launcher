@@ -5,6 +5,20 @@ import static org.ganimede.launcher.Expect.near;
 import static org.ganimede.launcher.Expect.yes;
 
 public class ColorsTest {
+    /** Issue 176: 11 sp badge text needs 4.5:1 on the badge itself, including accents lifted on AMOLED. */
+    public static void testFolderBadgeTextReadsOnEveryThemeAccent() {
+        StringBuilder failures = new StringBuilder();
+        for (int card : FolderLook.palette(Colors.accents()))
+            for (int accent : Colors.accents()) {
+                int badge = Colors.cardAccent(accent, card);
+                double contrast = Colors.contrast(Colors.on(badge), badge);
+                if (contrast < 4.5) failures.append("\ncard #").append(Integer.toHexString(card))
+                        .append(", accent #").append(Integer.toHexString(accent))
+                        .append(", badge #").append(Integer.toHexString(badge)).append(": ").append(contrast);
+            }
+        yes(failures.length() == 0, "folder badge text must reach 4.5:1:" + failures);
+    }
+
     public static void testInkOnLightWhiteOnDark() {
         eq(Colors.INK, Colors.on(0xFFB9A8F5), "lavender takes dark text");
         eq(Colors.INK, Colors.on(0xFFF0F0F0), "white takes dark text");
