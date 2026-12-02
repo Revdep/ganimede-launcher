@@ -121,7 +121,7 @@ final class HomeScreen {
         lp.setMargins(ui.dp(4), ui.dp(6), 0, ui.dp(6));
         home.addView(line, lp);
 
-        events = new EventSection(ui);
+        events = new EventSection(ui.a, R.id.home_event_list);
         home.addView(events, new LinearLayout.LayoutParams(-2, -2));
         outlook = new Outlook(ui, handler, weather, events);
         clock.setClockTapListener(ui, outlook);
@@ -203,12 +203,6 @@ final class HomeScreen {
                 return true;
             }
 
-            /** Whether the touch began on this scroll view and it can still go that way (-1 up, 1 down). */
-            private boolean scrollsAt(View scroll, MotionEvent a, int toward) {
-                Rect r = new Rect();
-                return scroll.getGlobalVisibleRect(r) && r.contains((int) a.getRawX(), (int) a.getRawY()) && scroll.canScrollVertically(toward);
-            }
-
             @Override
             public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
                 if (a == null || ui.touchHasGesture) return false;
@@ -219,8 +213,9 @@ final class HomeScreen {
                     return false;
                 }
                 // A fling that scrolls the favourites is not a "swipe up for search / down for notifications".
-                int toward = vy > 0 ? -1 : 1;
-                if (scrollsAt(favScroll, a, toward) || scrollsAt(events, a, toward)) return false;
+                Rect r = new Rect();
+                favScroll.getGlobalVisibleRect(r);
+                if (r.contains((int) a.getRawX(), (int) a.getRawY()) && favScroll.canScrollVertically(vy > 0 ? -1 : 1)) return false;
                 if (vy > 0) activity.expandNotifications();
                 else if (prefs.getBoolean("swipe_search", true)) activity.showList(true);
                 return true;

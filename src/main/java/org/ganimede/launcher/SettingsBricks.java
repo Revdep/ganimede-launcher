@@ -31,6 +31,7 @@ final class SettingsBricks {
 
     private final SettingsKit kit;
     private final SettingsPerms perms;
+    private final SettingsPages pages;
     private final SettingsLook look;
     private final SettingsSamples samples;
     private final SettingsPreview preview;
@@ -45,9 +46,10 @@ final class SettingsBricks {
     /** The brick whose controls show (a Brick id), or Brick.SCREEN. */
     private String picked = Brick.SCREEN;
 
-    SettingsBricks(SettingsKit kit, SettingsPerms perms, SettingsLook look, SettingsSamples samples, SettingsPreview preview, TextView undo) {
+    SettingsBricks(SettingsKit kit, SettingsPerms perms, SettingsPages pages, SettingsLook look, SettingsSamples samples, SettingsPreview preview, TextView undo) {
         this.kit = kit;
         this.perms = perms;
+        this.pages = pages;
         this.look = look;
         this.samples = samples;
         this.preview = preview;
@@ -178,7 +180,7 @@ final class SettingsBricks {
 
     /** The calendar section: the switch, where it sits, its text size and its background, all on the shared controls. */
     private void event(Brick b) {
-        kit.toggle(kit.card(), kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, null);
+        pages.eventSwitch(kit.card(), R.id.settings_event_enabled, null);
         LinearLayout c = kit.card("Position and size");
         position(c, b);
         kit.slider(c, kit.ui.tr("Text size (sp)"), b.ksize, b.smin, b.smax, b.sdef);

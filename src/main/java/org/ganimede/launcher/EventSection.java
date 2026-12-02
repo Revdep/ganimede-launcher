@@ -1,92 +1,168 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.Wx;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.SpannableString;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
-/** The home's calendar section: one row per event, as high as {@link EventList#rows} rows, scrolling past that. */
-final class EventSection extends ScrollView {
-    private final LinearLayout rows;
-    private final Ui ui;
+/**
+ * The calendar section, one class for the home and its preview: up to {@link EventList#MAX_ROWS} rows, one per event, and
+ * one tap target for the agenda. It reads the calendar itself, so both draw the same rows from the same settings.
+ */
+final class EventSection extends LinearLayout {
+    private final Context c;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private int textColor, sizeSp = 15;
     private Typeface face = Typeface.DEFAULT;
     private float shadow;
+    private String shown;
+    private boolean reading, again;
 
-    EventSection(Ui ui) {
-        super(ui.a);
-        this.ui = ui;
-        setId(R.id.home_event_list);
-        rows = new LinearLayout(ui.a);
-        rows.setOrientation(LinearLayout.VERTICAL);
-        addView(rows);
-        setVerticalScrollBarEnabled(false);
-        setOverScrollMode(OVER_SCROLL_NEVER);
+    EventSection(Context c, int id) {
+        super(c);
+        this.c = c;
+        setId(id);
+        setOrientation(VERTICAL);
+        setGravity(Gravity.CENTER_VERTICAL);
+        setMinimumHeight(dp(Bricks.TARGET)); // one row alone is still a 48 dp target
         setVisibility(GONE);
+        setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                if (host.hasOnClickListeners())
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, T.t(c, "Your agenda")));
+            }
+        });
     }
 
-    /** The section's background as the home and its preview both draw it: colour and opacity from the shared keys. */
-    static int background(SharedPreferences p, boolean systemDark) {
-        return FolderLook.resolve(p.getInt(EventList.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
-                p.getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA), null,
-                FolderLook.DEFAULT_BACKGROUND, EventList.DEFAULT_ALPHA, FolderLook.DEFAULT_COLUMNS, systemDark).color();
+    private int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 
-    /** Text colour, face, shadow and size for every row, now and for rows made later. */
-    void look(int color, Typeface face, boolean shadowed, int sp, int background) {
-        textColor = color;
+    /**
+     * Size, face, colours and background from the section's settings. Over the wallpaper the text is the home's;
+     * once the background covers, it is the colour readable on it, with no shadow ({@link EventList#COVERS}).
+     */
+    void look(SharedPreferences p, int homeText, Typeface face, boolean homeShadow, boolean systemDark) {
+        int alpha = p.getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA);
+        FolderLook back = FolderLook.resolve(p.getInt(EventList.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND), alpha, null,
+                FolderLook.DEFAULT_BACKGROUND, EventList.DEFAULT_ALPHA, FolderLook.DEFAULT_COLUMNS, systemDark);
+        textColor = EventList.textColor(alpha, homeText, back.text());
+        shadow = EventList.shadowed(alpha, homeShadow) ? dp(5) : 0;
         this.face = face;
-        shadow = shadowed ? ui.dp(5) : 0;
-        sizeSp = sp;
+        sizeSp = p.getInt("event_size", 15);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(background);
-        bg.setCornerRadius(ui.dp(12));
+        bg.setColor(back.color());
+        bg.setCornerRadius(dp(12));
         setBackground(bg);
-        for (int i = 0; i < rows.getChildCount(); i++) style((TextView) rows.getChildAt(i));
+        for (int i = 0; i < getChildCount(); i++) style((TextView) getChildAt(i));
         requestLayout();
     }
 
-    /** Replaces the rows; the list scrolls back to its start. */
-    void show(List<CharSequence> texts, List<String> descriptions, Runnable tap) {
-        rows.removeAllViews();
-        for (int i = 0; i < texts.size(); i++) {
-            TextView t = new TextView(ui.a);
-            t.setId(R.id.home_event_row);
-            t.setSingleLine();
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.setPaddingRelative(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
-            t.setIncludeFontPadding(false);
-            t.setText(texts.get(i));
-            t.setContentDescription(descriptions.get(i));
-            t.setOnClickListener(v -> tap.run());
-            style(t);
-            rows.addView(t, new LinearLayout.LayoutParams(-2, -2));
+    /**
+     * Reads the next events off the main thread and shows them (nothing when the section is off or Calendar not allowed);
+     * a read asked for while one runs is repeated once it ends. {@code tap} opens the agenda; null where the section is only drawn.
+     */
+    void update(SharedPreferences p, Runnable tap) {
+        if (!p.getBoolean("event_preview", true) || !Agenda.allowed(c)) {
+            again = false;
+            apply(List.of(), tap);
+            return;
         }
-        scrollTo(0, 0);
-        setVisibility(texts.isEmpty() ? GONE : VISIBLE);
+        if (reading) { again = true; return; }
+        reading = true;
+        Set<String> hidden = p.getStringSet("cal_hidden", Set.of());
+        Outlook.CALENDAR.execute(() -> {
+            if (c instanceof Activity a && a.isDestroyed()) return;
+            List<Agenda.Event> next = Agenda.upcoming(c, EventList.DAYS, hidden);
+            handler.post(() -> {
+                if (c instanceof Activity a && a.isDestroyed()) return;
+                reading = false;
+                if (again) { again = false; update(p, tap); }
+                else if (p.getBoolean("event_preview", true) && Agenda.allowed(c)) apply(next, tap);
+                else apply(List.of(), tap);
+            });
+        });
+    }
+
+    /**
+     * Shows at most {@link EventList#rows} of the events; the tag (rows shown) and the new layout tell whoever waits that a
+     * read was applied. Rows with the same texts are kept: a time tick rebuilds nothing.
+     */
+    private void apply(List<Agenda.Event> read, Runnable tap) {
+        long now = System.currentTimeMillis();
+        SimpleDateFormat day = new SimpleDateFormat("EEE d", T.locale(c));
+        List<CharSequence> texts = new ArrayList<>();
+        List<String> descriptions = new ArrayList<>();
+        for (int i = 0; i < EventList.rows(read.size()); i++) {
+            Agenda.Event e = read.get(i);
+            String when = when(e, now, day);
+            SpannableString s = new SpannableString("● " + when + "  " + e.title);
+            s.setSpan(new ForegroundColorSpan(e.color), 0, 1, 0);
+            texts.add(s);
+            descriptions.add(when + ", " + e.title);
+        }
+        String signature = texts + "|" + descriptions;
+        if (!signature.equals(shown)) {
+            shown = signature;
+            removeAllViews();
+            for (int i = 0; i < texts.size(); i++) {
+                TextView t = new TextView(c);
+                t.setId(R.id.home_event_row);
+                t.setSingleLine();
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
+                t.setIncludeFontPadding(false);
+                t.setText(texts.get(i));
+                t.setContentDescription(descriptions.get(i));
+                style(t);
+                addView(t, new LayoutParams(-1, -2));
+            }
+            setVisibility(texts.isEmpty() ? GONE : VISIBLE);
+        }
+        setOnClickListener(tap == null ? null : v -> tap.run());
+        setClickable(tap != null);
+        setTag(texts.size());
+        requestLayout();
+    }
+
+    /** The words before a title: Now, Today, Tomorrow or the date, and the time unless it is all day or already on. */
+    private String when(Agenda.Event e, long now, SimpleDateFormat day) {
+        String label = EventList.label(e.allDay, e.begin, now);
+        String date = label != null ? T.t(c, label) : Wx.daysBetween(now, e.begin) > 0 ? day.format(new Date(e.begin)) : null;
+        if (e.allDay || "Now".equals(label)) return date;
+        String time = Prefs.time(c, e.begin);
+        return date == null ? time : date + " " + time;
     }
 
     private void style(TextView t) {
         t.setTextColor(textColor);
         t.setTypeface(face);
         t.setTextSize(sizeSp);
-        t.setShadowLayer(shadow, 0, shadow == 0 ? 0 : ui.dp(1), shadow == 0 ? 0 : 0x66000000);
-    }
-
-    /** The section ends with its third row; a shorter list ends with its last. */
-    @Override
-    protected void onMeasure(int widthSpec, int heightSpec) {
-        super.onMeasure(widthSpec, heightSpec);
-        int shown = EventList.rows(rows.getChildCount()), cap = getPaddingTop() + getPaddingBottom();
-        for (int i = 0; i < shown; i++) cap += rows.getChildAt(i).getMeasuredHeight();
-        setMeasuredDimension(getMeasuredWidth(), Math.min(getMeasuredHeight(), cap));
+        t.setShadowLayer(shadow, 0, shadow == 0 ? 0 : dp(1), shadow == 0 ? 0 : 0x66000000);
     }
 }

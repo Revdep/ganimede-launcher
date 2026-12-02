@@ -58,8 +58,7 @@ final class HomeLook {
             t.setTypeface(Typeface.create(ui.face, Typeface.BOLD));
             if (ui.light()) t.setShadowLayer(ui.dp(5), 0, ui.dp(1), 0x66000000); else t.setShadowLayer(0, 0, 0, 0);
         }
-        screen.events.look(fg, Typeface.create(ui.face, Typeface.NORMAL), ui.light(), prefs.getInt("event_size", 15),
-                EventSection.background(prefs, ui.systemDark()));
+        screen.events.look(prefs, fg, Typeface.create(ui.face, Typeface.NORMAL), ui.light(), ui.systemDark());
         list.search.setTextColor(fg);
         list.search.setTypeface(ui.face);
         list.search.setHint(ui.tr("Search apps, contacts, shortcuts…")); // follows a language change at once

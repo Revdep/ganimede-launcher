@@ -25,6 +25,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -138,6 +139,15 @@ final class SettingsPages {
     void widgetSwitch(LinearLayout card, int id) {
         kit.toggle(card, kit.ui.tr("Widget panel"), kit.ui.tr("Swipe left on empty Home space to open widgets"),
                 Preferences.WIDGET_PANEL_KEY, true, null).setId(id);
+    }
+
+    /** The next-event switch of Settings, its Customize page and the first run; turning it on without Calendar access asks for it at once. */
+    void eventSwitch(LinearLayout card, int id, Runnable after) {
+        kit.toggle(card, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, () -> {
+            if (kit.prefs().getBoolean("event_preview", true) && !perms.granted(Manifest.permission.READ_CALENDAR))
+                perms.ask(Manifest.permission.READ_CALENDAR);
+            if (after != null) after.run();
+        }).setId(id);
     }
 
     /** The version this build carries (build.gradle versionName). */
@@ -395,7 +405,7 @@ final class SettingsPages {
         if (!perms.granted(Manifest.permission.READ_CALENDAR))
             kit.perm(c, false, kit.ui.tr("Calendar access"), kit.ui.tr("Needed for the agenda and the next event"), () -> perms.ask(Manifest.permission.READ_CALENDAR));
         kit.toggle(c, kit.ui.tr("Agenda when tapping the date"), null, "agenda", true, null);
-        kit.toggle(c, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, null);
+        eventSwitch(c, View.NO_ID, null);
         int hiddenCals = kit.prefs().getStringSet("cal_hidden", Set.of()).size();
         kit.row(c, "calendar", kit.ui.tr("Choose calendars"), hiddenCals == 0 ? kit.ui.tr("All calendars shown") : kit.ui.f("%d hidden", hiddenCals), this::chooseCalendars);
 

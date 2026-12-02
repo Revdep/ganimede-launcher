@@ -7,6 +7,7 @@ import java.util.Set;
 /** Pure preference migrations applied before a screen reads its settings. */
 public final class Preferences {
     public static final String LINE_MIGRATED = "line_positions_migrated";
+    public static final String EVENT_MIGRATED = "event_positions_migrated";
     public static final String WIDGET_PANEL_KEY = "panel_enabled";
 
     /** Existing installs and backups without a choice keep their widget panel. */
@@ -92,6 +93,16 @@ public final class Preferences {
         copyIfMissing(current, additions, "clock_offset", "line_offset");
         copyIfMissing(current, additions, "list_clock_y", "list_line_y");
         additions.put(LINE_MIGRATED, true);
+        return additions;
+    }
+
+    /** The calendar section starts where the line it used to share a block with was: its own keys copy the line's, once. */
+    public static Map<String, Object> eventMigration(Map<String, ?> current) {
+        if (Boolean.TRUE.equals(current.get(EVENT_MIGRATED))) return Map.of();
+        Map<String, Object> additions = new HashMap<>();
+        copyIfMissing(current, additions, "line_offset", "event_offset");
+        copyIfMissing(current, additions, "list_line_y", "list_event_y");
+        additions.put(EVENT_MIGRATED, true);
         return additions;
     }
 

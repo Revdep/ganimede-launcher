@@ -128,17 +128,9 @@ final class SettingsWizard {
                 hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for folders and settings. Long-press an app for its options."));
                 c = kit.card();
                 pages.widgetSwitch(c, R.id.wizard_widget_panel_enabled);
-                calendarSwitch(c);
+                pages.eventSwitch(c, R.id.wizard_event_enabled, kit::render);
                 kit.row(c, "gear", kit.ui.tr("Everything can be changed in Settings"), kit.ui.tr("Long-press the home screen → Ganimede settings"), null);
         }
-    }
-
-    /** The calendar section's switch; while it is on and Calendar is not allowed, the row that asks for it. */
-    private void calendarSwitch(LinearLayout c) {
-        kit.toggle(c, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, kit::render).setId(R.id.wizard_event_enabled);
-        if (kit.prefs().getBoolean("event_preview", true) && !perms.granted(android.Manifest.permission.READ_CALENDAR))
-            kit.perm(c, false, kit.ui.tr("Calendar access"), kit.ui.tr("Needed for the agenda and the next event"),
-                    () -> perms.ask(android.Manifest.permission.READ_CALENDAR)).setId(R.id.wizard_calendar_permission);
     }
 
     /** Every app with a check box; ticked ones become favourites. A tick changes its own row and the preview, not the page. */

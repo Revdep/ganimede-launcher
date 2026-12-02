@@ -26,7 +26,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -42,9 +41,8 @@ final class Outlook {
     private final Handler handler;
     private final TextView weather;
     private final EventSection event;
-    private boolean eventReading, eventAgain;
     /** The calendar is read on one background thread: refreshes queue up there instead of piling up threads. */
-    private static final ExecutorService CALENDAR = Executors.newSingleThreadExecutor();
+    static final ExecutorService CALENDAR = Executors.newSingleThreadExecutor();
 
     Outlook(Ui ui, Handler handler, TextView weather, EventSection event) {
         this.ui = ui;
@@ -182,63 +180,9 @@ final class Outlook {
 
     // ---- calendar
 
-    /** The next events under the clock, read from the calendar on a background thread (the provider can be slow). */
+    /** The next events under the clock: the section reads the calendar itself, and a tap on it opens the agenda. */
     void updateEvent() {
-        if (!ui.prefs.getBoolean("event_preview", true) || !Agenda.allowed(ui.a)) {
-            eventAgain = false;
-            applied(List.of());
-            return;
-        }
-        if (eventReading) { eventAgain = true; return; }
-        eventReading = true;
-        Set<String> hidden = ui.prefs.getStringSet("cal_hidden", Set.of());
-        CALENDAR.execute(() -> {
-            if (ui.a.isDestroyed()) return;
-            List<Agenda.Event> next = Agenda.upcoming(ui.a, EventList.DAYS, hidden);
-            handler.post(() -> {
-                if (ui.a.isDestroyed()) return;
-                eventReading = false;
-                if (eventAgain) {
-                    eventAgain = false;
-                    updateEvent();
-                } else if (ui.prefs.getBoolean("event_preview", true) && Agenda.allowed(ui.a)) {
-                    applied(next);
-                } else {
-                    applied(List.of());
-                }
-            });
-        });
-    }
-
-    /** One row per event not over; the tag (events read) and the new layout tell whoever waits that a read was applied. */
-    private void applied(List<Agenda.Event> read) {
-        long now = System.currentTimeMillis(), today = Wx.startOfDay(now);
-        long[] begin = new long[read.size()], end = new long[read.size()];
-        boolean[] allDay = new boolean[read.size()];
-        for (int i = 0; i < begin.length; i++) { begin[i] = read.get(i).begin; end[i] = read.get(i).end; allDay[i] = read.get(i).allDay; }
-        SimpleDateFormat day = new SimpleDateFormat("EEE d", T.locale(ui.a));
-        List<CharSequence> rows = new ArrayList<>();
-        List<String> descriptions = new ArrayList<>();
-        for (int i : EventList.keep(begin, end, allDay, now)) {
-            Agenda.Event e = read.get(i);
-            String when = when(e, now, today, day);
-            SpannableString s = new SpannableString("● " + when + "  " + e.title);
-            s.setSpan(new ForegroundColorSpan(e.color), 0, 1, 0);
-            rows.add(s);
-            descriptions.add(when + ", " + e.title);
-        }
-        event.show(rows, descriptions, this::showAgenda);
-        event.setTag(rows.size());
-        event.requestLayout();
-    }
-
-    /** The words before a title: Now, Today, Tomorrow or the date, and the time unless it is all day or already on. */
-    private String when(Agenda.Event e, long now, long today, SimpleDateFormat day) {
-        String label = EventList.label(e.allDay, e.begin, now, today);
-        String date = label != null ? ui.tr(label) : EventList.daysAhead(e.begin, today) > 0 ? day.format(new Date(e.begin)) : null;
-        if (e.allDay || "Now".equals(label)) return date;
-        String time = Prefs.time(ui.a, e.begin);
-        return date == null ? time : date + " " + time;
+        event.update(ui.prefs, this::showAgenda);
     }
 
     /** Whether a tap on the date shows Ganimede's agenda (else the calendar app). */
@@ -270,7 +214,7 @@ final class Outlook {
         Set<String> hidden = ui.prefs.getStringSet("cal_hidden", Set.of());
         CALENDAR.execute(() -> { // the calendar provider can be slow: never on the main thread
             if (ui.a.isDestroyed()) return;
-            List<Agenda.Event> events = Agenda.upcoming(ui.a, 14, hidden);
+            List<Agenda.Event> events = Agenda.upcoming(ui.a, EventList.DAYS, hidden);
             handler.post(() -> { if (!ui.a.isDestroyed()) showAgenda(events); });
         });
     }
@@ -307,6 +251,7 @@ final class Outlook {
                 box.addView(h);
             }
             TextView t = popupText();
+            t.setId(R.id.agenda_event_row);
             t.setTextSize(16);
             String when = e.allDay ? ui.tr("All day") : Prefs.time(ui.a, e.begin)
                     + "–" + Prefs.time(ui.a, e.end);
