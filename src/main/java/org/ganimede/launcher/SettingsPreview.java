@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
@@ -394,10 +395,11 @@ final class SettingsPreview extends FrameLayout {
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(px(FavouriteRow.rowHeightDp(layout.iconSize(), gapDp))); // as the home's row (Entries.view)
-        row.setPadding(0, px(gapDp), 0, px(gapDp));
+        row.setPadding(0, px(FavouriteRow.topPaddingDp(gapDp)), 0, px(gapDp));
         Apps.Item a = all.get(entry);
-        row.addView(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look),
-                new LinearLayout.LayoutParams(size + px(4), size + px(FavouriteRow.CELL_EXTRA_DP)));
+        LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(size + px(4), size + px(FavouriteRow.CELL_EXTRA_DP));
+        cell.topMargin = px(Badge.OVERHANG_DP); // the home's icon box holds the badge's room above the icon
+        row.addView(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look), cell);
         if (labels) {
             TextView name = new TextView(c);
             name.setTextSize(22 * p.getInt("label_scale", 100) / 100f);

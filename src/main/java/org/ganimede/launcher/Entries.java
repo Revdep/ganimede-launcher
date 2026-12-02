@@ -204,7 +204,7 @@ final class Entries {
             int rowDp = FavouriteRow.rowHeightDp(iconDpNow, spaceDp);
             v.setMinimumHeight(ui.dp(big ? rowDp : Bricks.target(rowDp)));
             // The spacing is room around the content, names or not; the badge's room above the icon is part of it.
-            if (big) v.setPadding(0, Math.max(0, ui.dp(spaceDp) - reach), 0, ui.dp(spaceDp));
+            if (big) v.setPadding(0, ui.dp(FavouriteRow.topPaddingDp(spaceDp)), 0, ui.dp(spaceDp));
             FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.START);
             at.setMarginStart(ui.dp(2));
             iconBox.addView(icon, at);

@@ -29,10 +29,5 @@ public final class Badge {
         return count <= 0 ? null : count > CAP ? CAP + "+" : String.valueOf(count);
     }
 
-    /** How far, in dp, the counter moves out past the icon's top-right corner: it covers at most 5/8 of the icon. */
-    public static int overhangDp(int iconDp) {
-        return Math.max(0, HEIGHT_DP - iconDp * 5 / 8);
-    }
-
     private Badge() {}
 }

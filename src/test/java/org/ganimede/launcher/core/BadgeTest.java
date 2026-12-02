@@ -48,11 +48,4 @@ public class BadgeTest {
         yes(Badge.TEXT_SP >= 10, "text of at least 10 sp");
         eq(20, Badge.HEIGHT_DP, "the counter keeps its size");
     }
-
-    public static void testSmallIconsLetItStickOut() {
-        eq(8, Badge.overhangDp(Bricks.ICON_MIN), "on a 20 dp icon the counter sticks out by 8 dp");
-        eq(0, Badge.overhangDp(32), "from 32 dp up it sits inside, as before");
-        eq(0, Badge.overhangDp(48), "a usual icon");
-        for (int d = Bricks.ICON_MIN; d < Bricks.ICON_MAX; d++) yes(Badge.overhangDp(d) >= Badge.overhangDp(d + 1), "never grows with the icon: " + d);
-    }
 }

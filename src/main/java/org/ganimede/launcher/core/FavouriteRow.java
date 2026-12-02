@@ -5,9 +5,14 @@ public final class FavouriteRow {
     /** dp the icon's cell has beyond the icon itself. */
     public static final int CELL_EXTRA_DP = 2;
 
-    /** The row's height in dp: the icon's cell and the chosen spacing above and below. The row is at least this tall, taller if its names are; the 48 dp touch target is not its height. */
+    /** The row's top padding in dp: the spacing, less the badge's room above the icon, which the icon box already holds. */
+    public static int topPaddingDp(int gapDp) {
+        return Math.max(0, gapDp - Badge.OVERHANG_DP);
+    }
+
+    /** The row's height in dp: the padding, and the icon's box (its cell and the badge's room above). The home sets it as the minimum, taller if its names are; the 48 dp touch target is not its height. */
     public static int rowHeightDp(int iconDp, int gapDp) {
-        return iconDp + CELL_EXTRA_DP + 2 * gapDp;
+        return topPaddingDp(gapDp) + Badge.OVERHANG_DP + iconDp + CELL_EXTRA_DP + gapDp;
     }
 
     private FavouriteRow() {}
