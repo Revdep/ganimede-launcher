@@ -27,6 +27,8 @@ import java.io.IOException;
  * (h) one note whose stream never ends (Notes "hang.wav"); (s) a note sent slowly (Notes "slow.wav"), then note A;
  * (x) one note whose provider takes 20 s to fail its open (Notes "block.wav");
  * (g) a reliable pipe held open until source death; (p) the same ordinary pipe; (t) typed-only audio.
+ * (m) a group chat (conversation title, a different sender per message): a text, note A, a text (issue 083, Telegram groups);
+ * (n) as (m), the app revoking the read grant of its earlier notes before each re-post. `--es mime audio/ogg` sets the notes' type.
  * --ez refuseFirst true refuses arrival; --ez die true kills the source without cancelling its notifications.
  * --ei from k omits the first k messages, as a chat discarding older messages does.
  * `--ei id n` posts under another id (default 1); `--ez cancel true` cancels that id instead of posting.
@@ -64,6 +66,7 @@ public final class Post extends BroadcastReceiver {
             case "b" -> new String[]{"Ciao", "30", "40"};
             case "c" -> new String[]{"Ciao", "https://example.com/a", "30", "40"};
             case "d" -> new String[]{link, "30"};
+            case "m", "n" -> new String[]{"Ciao", "30", "Dopo"};
             case "h" -> new String[]{"hang"};
             case "s" -> new String[]{"slow", "30"};
             case "x" -> new String[]{"block"};
@@ -71,18 +74,22 @@ public final class Post extends BroadcastReceiver {
             case "t" -> new String[]{"typed"};
             default -> new String[]{"Ciao", link, "30", "40"};
         };
+        boolean group = "m".equals(shape) || "n".equals(shape);
+        if (group) style.setConversationTitle("Gruppo").setGroupConversation(true);
+        String[] senders = {"Alfa", "Beta", "Gamma"};
         int upto = Math.min(chat.length, i.getIntExtra("upto", chat.length));
         for (int k = Math.max(0, i.getIntExtra("from", 0)); k < upto; k++) {
             boolean note = chat[k].matches("\\d+|hang|slow|block|gated|typed");
             Notification.MessagingStyle.Message m = new Notification.MessagingStyle.Message(
-                    note ? "Nota " + chat[k] : chat[k], now + k, anna);
+                    note ? "Nota " + chat[k] : chat[k], now + k,
+                    group ? new Person.Builder().setName(senders[k % senders.length]).build() : anna);
             if (note) {
                 Uri uri = Uri.parse("content://org.ganimede.fixture.notes/"
                         + (chat[k].matches("\\d+") ? wav(c, Integer.parseInt(chat[k])).getName() : chat[k] + ".wav"));
                 if (chat[k].equals("typed") || "p".equals(shape)) wav(c, 30);
                 if (chat[k].equals("slow") || chat[k].equals("gated")) wav(c, 1); // what Notes streams
-                if ("e".equals(shape) && k < upto - 1) c.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                m.setData("audio/wav", uri);
+                if (("e".equals(shape) || "n".equals(shape)) && k < upto - 1) c.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                m.setData(i.getStringExtra("mime") == null ? "audio/wav" : i.getStringExtra("mime"), uri);
             } else if ("f".equals(shape) && chat[k].equals(link)) {
                 m.setData("image/png", Uri.parse("content://org.ganimede.fixture.notes/preview.png"));
             }

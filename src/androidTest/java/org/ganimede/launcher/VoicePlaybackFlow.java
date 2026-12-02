@@ -84,6 +84,26 @@ public final class VoicePlaybackFlow {
     @Test public void shapeE() { shape("e", "ttnn"); }
     @Test public void shapeF() { shape("f", "ttnn"); }
 
+    // Issue 083, reopened: a group chat (title, a sender per message), the note in the middle, a text after it.
+    @Test public void groupNoteInTheMiddleHasItsPlayer() { group("m", ""); }
+    @Test public void groupNoteWhoseGrantWasRevokedAtTheNextTextStillHasItsPlayer() { group("n", ""); }
+    @Test public void groupNoteTypedAsTelegramDoesHasItsPlayer() { group("m", " --es mime audio/ogg"); }
+
+    private void group(String shape, String extras) {
+        start(ganimede.seed());
+        for (int k = 1; k <= 3; k++) {
+            Notifications.voice("--es shape " + shape + " --ei upto " + k + extras);
+            awaitKept(shape + ", group message " + k, k == 1 ? 0 : 1);
+        }
+        View panel = openExpected(homeView, "FIXTURE");
+        awaitPlayers(panel, 1);
+        playAndPause(shape + ", pop-up", panel, 0, "0:30");
+        View detail = openDetail(panel);
+        awaitPlayers(detail, 1);
+        playAndPause(shape + ", long-press", detail, 0, "0:30");
+        closeBoth(detail, panel);
+    }
+
     private void shape(String shape, String chat) {
         start(ganimede.seed());
         for (int k = 1; k <= chat.length(); k++) {
