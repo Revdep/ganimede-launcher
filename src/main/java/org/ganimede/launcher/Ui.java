@@ -139,11 +139,16 @@ final class Ui {
 
     /** Text on the wallpaper, in the theme's colour and font. */
     TextView text(float sp, boolean bold) {
-        TextView t = new TextView(a);
+        return label(a, sp, bold, fg, face, light());
+    }
+
+    /** The same on any colour, font and light or dark wallpaper: the home's and the preview's. */
+    static TextView label(Context c, float sp, boolean bold, int fg, Typeface face, boolean light) {
+        TextView t = new TextView(c);
         t.setTextColor(fg);
         t.setTextSize(sp);
         t.setTypeface(Typeface.create(face, bold ? Typeface.BOLD : Typeface.NORMAL));
-        if (light()) t.setShadowLayer(dp(5), 0, dp(1), 0x66000000);
+        if (light) t.setShadowLayer(5 * c.getResources().getDisplayMetrics().density, 0, c.getResources().getDisplayMetrics().density, 0x66000000);
         t.setIncludeFontPadding(false);
         return t;
     }

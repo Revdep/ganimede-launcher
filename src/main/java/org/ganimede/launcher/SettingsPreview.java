@@ -17,6 +17,7 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.media.session.MediaController;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -45,10 +46,12 @@ final class SettingsPreview extends FrameLayout {
     private final int screenW, screenH;
     private final ClockView clock;
     private final TextView status, line, fab;
+    /** The media player, as the home draws it (or its outline while nothing plays), and the music apps' outline under it. */
+    private final MediaRow mediaRow, musicRow;
     /** The calendar section, the home's own class: the same rows from the same events and settings. */
     private final EventSection event;
-    /** Blocks switched on but with nothing to show (next event, media player, music apps): dashed outlines over the miniature that take no room. */
-    private final TextView[] holders = new TextView[3];
+    /** The next event, switched on but with nothing to show: a dashed outline over the miniature that takes no room. */
+    private final TextView eventHolder;
     /** See-through views over the miniature that name its parts: it is hidden from accessibility, they are not (the e2e reads their bounds). */
     private final Map<View, View> marks = new LinkedHashMap<>();
     private final LinearLayout home, favs;
@@ -100,6 +103,10 @@ final class SettingsPreview extends FrameLayout {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(px(4), px(6), 0, px(6));
         home.addView(line, lp);
+        mediaRow = new MediaRow(c, R.id.preview_media);
+        home.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));
+        musicRow = new MediaRow(c, View.NO_ID);
+        home.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
         event = new EventSection(c, R.id.preview_event);
         home.addView(event, new LinearLayout.LayoutParams(-2, -2));
         favs = new LinearLayout(c) { // as tall as its apps, up to the chosen share of the screen (then it scrolls)
@@ -120,20 +127,21 @@ final class SettingsPreview extends FrameLayout {
         al.topMargin = in[0];
         al.bottomMargin = in[1];
         stage.addView(alpha, al);
-        for (int i = 0; i < holders.length; i++) {
-            holders[i] = new TextView(c);
-            holders[i].setGravity(Gravity.CENTER_VERTICAL);
-            holders[i].setPadding(px(12), 0, px(12), 0);
-            holders[i].setTextSize(15);
-            stage.addView(holders[i], new FrameLayout.LayoutParams(-2, px(32), Gravity.TOP | Gravity.LEFT));
-            if (i > 0) marks.put(holders[i], new View(c));
-        }
+        eventHolder = new TextView(c);
+        eventHolder.setGravity(Gravity.CENTER_VERTICAL);
+        eventHolder.setPadding(px(12), 0, px(12), 0);
+        eventHolder.setTextSize(15);
+        stage.addView(eventHolder, new FrameLayout.LayoutParams(-2, px(32), Gravity.TOP | Gravity.LEFT));
         View eventMark = new View(c); // on the section, or on its outline while there is nothing to list
         eventMark.setId(R.id.preview_event_mark);
         marks.put(event, eventMark);
         marks.put(favs, new View(c));
         marks.get(favs).setId(R.id.settings_preview_favourites);
         marks.put(clock, new View(c));
+        marks.get(clock).setId(R.id.preview_clock_mark);
+        marks.put(mediaRow, new View(c));
+        marks.get(mediaRow).setId(R.id.preview_media_mark);
+        marks.put(musicRow, new View(c));
         fab = new TextView(c);
         fab.setId(R.id.settings_preview_button);
         fab.setText("✳");
@@ -269,20 +277,19 @@ final class SettingsPreview extends FrameLayout {
         line.setTextSize(p.getInt("line_size", 18));
         line.setPaddingRelative(0, showWeather ? px(4) : 0, 0, showWeather ? px(4) : 0);
         line.setText(s.length() == 0 ? " " : s); // keep an otherwise empty line brick pickable
-        String[][] blocks = {{"Next event", "● "}, {"Media player", "▶  "}, {"Music apps", ""}};
-        boolean[] on = {emptyEvent(), p.getBoolean("media_player", true),
-                p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty()};
-        for (int i = 0; i < holders.length; i++) {
-            style(holders[i], fg, face, false);
-            holders[i].setText(blocks[i][1] + T.t(c, blocks[i][0]));
-            GradientDrawable outline = new GradientDrawable();
-            outline.setCornerRadius(px(8));
-            outline.setStroke(px(1.5f), Colors.alpha(fg, 0x66), px(6), px(4));
-            holders[i].setBackground(outline);
-            holders[i].setAlpha(0.5f);
-            holders[i].setVisibility(on[i] ? VISIBLE : GONE);
-            if (i > 0) marks.get(holders[i]).setContentDescription(T.t(c, "Placeholder: " + blocks[i][0]));
-        }
+        boolean light = fg == Colors.WHITE;
+        MediaController playing = MediaRow.session(c, p);
+        if (playing != null) mediaRow.show(playing, p, fg, face, light, null);
+        else mediaRow.sample("▶  " + T.t(c, "Media player"), p, fg, face, light);
+        mediaRow.setVisibility(p.getBoolean("media_player", true) ? VISIBLE : GONE);
+        marks.get(mediaRow).setContentDescription(T.t(c, playing != null ? "Preview: media player" : "Placeholder: Media player"));
+        musicRow.sample(T.t(c, "Music apps"), p, fg, face, light);
+        musicRow.setVisibility(p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty() ? VISIBLE : GONE);
+        marks.get(musicRow).setContentDescription(T.t(c, "Placeholder: Music apps"));
+        style(eventHolder, fg, face, false);
+        eventHolder.setText("● " + T.t(c, "Next event"));
+        eventHolder.setBackground(MediaRow.outline(fg, dp));
+        eventHolder.setAlpha(0.5f);
         event.look(p, fg, Typeface.create(face, Typeface.NORMAL), fg == Colors.WHITE, Ui.night(c));
         event.update(p, null);
         marks.get(favs).setContentDescription(T.t(c, "Preview: favourites"));
@@ -301,7 +308,9 @@ final class SettingsPreview extends FrameLayout {
         startMargin(clock, px(clockStart));
         startMargin(line, px(col[3]));
         startMargin(event, px(p.getInt("event_offset", 40)));
-        for (View v : new View[]{clock, line, event}) v.setTranslationX(0);
+        startMargin(mediaRow, px(p.getInt("media_offset", 40)));
+        startMargin(musicRow, px(p.getInt("media_offset", 40)));
+        for (View v : new View[]{clock, line, event, mediaRow, musicRow}) v.setTranslationX(0);
         startMargin(favs, px(col[4]));
 
         int tint = p.getInt("alpha_tint", 0);
@@ -452,7 +461,7 @@ final class SettingsPreview extends FrameLayout {
         if (home.getHeight() == 0) return;
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{event}, new View[]{favs});
+        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{mediaRow, musicRow}, new View[]{event}, new View[]{favs});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) {
             int[] v = span(b, true), h = span(b, false);
@@ -466,10 +475,11 @@ final class SettingsPreview extends FrameLayout {
             switch (b.id) {
                 case "clock": box(b, clock); break;
                 case "line": box(b, new View[]{line}); break;
+                case "media": box(b, mediaRow, musicRow); break;
                 case "event": // the section; while there is nothing to list, its outline
                     if (event.getVisibility() == VISIBLE) box(b, event);
                     else {
-                        TextView h = holders[0];
+                        TextView h = eventHolder;
                         b.shown = h.getVisibility() == VISIBLE && h.getHeight() > 0;
                         b.at.set(h.getTranslationX(), h.getTranslationY(), h.getTranslationX() + h.getWidth(), h.getTranslationY() + h.getHeight());
                     }
@@ -496,19 +506,15 @@ final class SettingsPreview extends FrameLayout {
         return n == 0 ? panel.getHeight() : Math.min(panel.getHeight(), panel.getChildAt(n - 1).getBottom());
     }
 
-    /** The empty blocks' outlines hang under the text line over whatever is below: they never move another part. */
+    /** The empty next event's outline hangs under the text line and the media player, over whatever is below: it never moves another part. */
     private void placeHolders() {
-        holders[0].setVisibility(emptyEvent() ? VISIBLE : GONE); // the section's read may have just landed
-        float y = home.getTop() + line.getBottom() + line.getTranslationY();
-        for (TextView h : holders) {
-            if (h.getVisibility() != VISIBLE) continue;
-            h.setTranslationX(home.getLeft() + line.getLeft());
-            h.setTranslationY(y);
-            y += px(36);
-        }
+        eventHolder.setVisibility(emptyEvent() ? VISIBLE : GONE); // the section's read may have just landed
+        View above = musicRow.getVisibility() == VISIBLE ? musicRow : mediaRow.getVisibility() == VISIBLE ? mediaRow : line;
+        eventHolder.setTranslationX(home.getLeft() + line.getLeft());
+        eventHolder.setTranslationY(home.getTop() + above.getBottom() + above.getTranslationY());
         float s = zoom.getScaleOf();
         for (Map.Entry<View, View> e : marks.entrySet()) {
-            View t = e.getKey() == event && event.getVisibility() != VISIBLE ? holders[0] : e.getKey(), m = e.getValue();
+            View t = e.getKey() == event && event.getVisibility() != VISIBLE ? eventHolder : e.getKey(), m = e.getValue();
             if (e.getKey() == event) m.setContentDescription(T.t(getContext(), t == event ? "Preview: next events" : "Placeholder: Next event"));
             boolean on = t.getVisibility() == VISIBLE && t.getHeight() > 0;
             m.setVisibility(on ? VISIBLE : GONE);

@@ -80,10 +80,11 @@ final class HomeLook {
         // Left-hand use: the whole screen mirrored (alphabet on the left, everything aligned right).
         screen.root.setLayoutDirection(Ui.handDirection(prefs, screen.root.getContext()));
         View[] clockViews = {screen.clock};
-        View[] lineViews = lineViews();
+        View[] lineViews = {(View) screen.date.getParent()}, mediaViews = mediaViews();
         // Every part moves on its own, in steps set in Settings (Position): x/y in dp.
         for (View v : clockViews) move(v, 0, prefs.getInt("list_clock_y", 0));
         for (View v : lineViews) move(v, 0, prefs.getInt("list_line_y", 0));
+        for (View v : mediaViews) move(v, 0, prefs.getInt("list_media_y", 0));
         move(screen.events, 0, prefs.getInt("list_event_y", 0));
         // The clock, text line and app column keep their own distance from the edge (never under the
         // alphabet: the column stops before it), and the whole home can be lifted from the bottom.
@@ -94,6 +95,7 @@ final class HomeLook {
         int clockX = col[2], lineX = col[3], appsX = col[4];
         for (View v : clockViews) { setStartMargin(v, ui.dp(clockX)); v.setTranslationX(0); }
         for (View v : lineViews) { setStartMargin(v, ui.dp(lineX)); v.setTranslationX(0); }
+        for (View v : mediaViews) { setStartMargin(v, ui.dp(prefs.getInt("media_offset", 40))); v.setTranslationX(0); }
         setStartMargin(screen.events, ui.dp(prefs.getInt("event_offset", 40)));
         screen.events.setTranslationX(0);
         ((View) screen.date.getParent()).setVisibility(View.VISIBLE);
@@ -115,18 +117,17 @@ final class HomeLook {
         }
     }
 
-    private View[] lineViews() {
-        return new View[]{(View) screen.date.getParent(), media.media, media.music};
+    private View[] mediaViews() {
+        return new View[]{media.media, media.music};
     }
 
     /** Keeps every moved part on screen and off its neighbours, saving back what could really move. */
     void fitMoves() {
         if (screen.home.getHeight() == 0 || listMode.getAsBoolean()) return;
         View[] clockViews = {screen.clock};
-        View[] lineViews = lineViews();
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, clockViews, lineViews, new View[]{screen.events}, new View[]{screen.favScroll});
+        Positions.listBlocks(blocks, keys, clockViews, new View[]{(View) screen.date.getParent()}, mediaViews(), new View[]{screen.events}, new View[]{screen.favScroll});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) spans.add(span(b));
         float density = activity.getResources().getDisplayMetrics().density;

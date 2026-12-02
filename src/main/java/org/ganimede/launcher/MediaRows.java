@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.Apps.Item;
 
 import android.content.ComponentName;
-import android.content.Intent;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -13,12 +12,9 @@ import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Handler;
-import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import java.util.Set;
 
@@ -28,7 +24,8 @@ final class MediaRows {
     private final Apps apps;
     private final Launcher launcher;
     private final Handler handler;
-    final LinearLayout media, music;
+    final MediaRow media;
+    final LinearLayout music;
     private MediaController controller;
     private boolean headphones;
 
@@ -51,9 +48,7 @@ final class MediaRows {
         this.apps = apps;
         this.launcher = launcher;
         this.handler = handler;
-        media = new LinearLayout(ui.a);
-        media.setGravity(Gravity.CENTER_VERTICAL);
-        media.setPaddingRelative(ui.dp(4), ui.dp(6), 0, ui.dp(6));
+        media = new MediaRow(ui.a, R.id.home_media_row);
         music = new LinearLayout(ui.a);
         music.setPaddingRelative(0, ui.dp(4), 0, ui.dp(4));
     }
@@ -86,45 +81,15 @@ final class MediaRows {
     }
 
     void updateMedia() {
-        media.removeAllViews();
-        MediaController found = ui.prefs.getBoolean("media_player", true) && NotifService.connected ? NotifService.media(ui.a) : null;
+        MediaController found = MediaRow.session(ui.a, ui.prefs);
         boolean same = found != null && controller != null && found.getSessionToken().equals(controller.getSessionToken());
         MediaController m = same ? controller : found; // the controller the callback is registered on, so it can be unregistered later
         if (controller != null && !same) controller.unregisterCallback(watch);
         if (m != null && !same) m.registerCallback(watch, handler);
         controller = m;
+        media.removeAllViews();
         media.setVisibility(m == null ? View.GONE : View.VISIBLE);
-        if (m == null) return;
-        MediaMetadata md = m.getMetadata();
-        CharSequence title = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE);
-        CharSequence artist = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
-        boolean playing = m.getPlaybackState() != null && m.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
-        TextView t = ui.text(15, true);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setText("♪ " + (title == null ? "" : title) + (artist == null ? "" : " · " + artist));
-        t.setOnClickListener(v -> {
-            Intent i = ui.a.getPackageManager().getLaunchIntentForPackage(m.getPackageName());
-            if (i != null) ui.open(i);
-        });
-        media.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        String[] glyphs = {"⏮", playing ? "⏸" : "▶", "⏭"};
-        for (int i = 0; i < 3; i++) {
-            TextView b = ui.text(22, true);
-            b.setId(i == 0 ? R.id.media_previous : i == 2 ? R.id.media_next : R.id.media_play_pause);
-            b.setText(glyphs[i]);
-            b.setContentDescription(ui.tr(i == 0 ? "Previous" : i == 2 ? "Next" : playing ? "Pause" : "Play"));
-            b.setGravity(Gravity.CENTER);
-            b.setMinimumWidth(ui.dp(48));
-            b.setMinimumHeight(ui.dp(48));
-            b.setPaddingRelative(ui.dp(12), ui.dp(4), ui.dp(4), ui.dp(4));
-            int k = i;
-            b.setOnClickListener(v -> {
-                MediaController.TransportControls c = m.getTransportControls();
-                if (k == 0) c.skipToPrevious(); else if (k == 2) c.skipToNext(); else if (playing) c.pause(); else c.play();
-            });
-            media.addView(b);
-        }
+        if (m != null) media.show(m, ui.prefs, ui.fg, ui.face, ui.light(), ui::open);
     }
 
     private void checkHeadphones() {

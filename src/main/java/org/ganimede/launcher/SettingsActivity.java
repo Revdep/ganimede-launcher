@@ -143,7 +143,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         preview = new SettingsPreview(this);
         preview.edit.onPicked = this::pick;
         preview.onButton = () -> open(Page.BUTTON);
-        bricks = new SettingsBricks(kit, perms, pages, look, samples, preview, undo);
+        bricks = new SettingsBricks(kit, pages, look, samples, preview, undo);
         if (kept != null) bricks.adopt(kept.undo);
         if (b == null) start(getIntent().getBooleanExtra("wizard", false) ? Page.W_LANG : Page.HOME);
         else { // rebuilt by Android (rotation): back where it was

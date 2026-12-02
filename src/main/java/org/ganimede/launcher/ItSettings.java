@@ -26,6 +26,7 @@ final class ItSettings {
         it("Preview of your home screen", "Anteprima della tua schermata Home");
         it("Preview: favourites", "Anteprima: preferiti");
         it("Preview: clock", "Anteprima: orologio");
+        it("Preview: media player", "Anteprima: lettore musicale");
         it("Preview: next events", "Anteprima: prossimi eventi");
         it("Placeholder: Next event", "Segnaposto: Prossimo evento");
         it("Placeholder: Media player", "Segnaposto: Lettore musicale");

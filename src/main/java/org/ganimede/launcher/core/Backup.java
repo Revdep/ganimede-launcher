@@ -41,7 +41,7 @@ public final class Backup {
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
             "label_scale", "i", "show_date", "b",
             "show_battery", "b", "show_weather", "b", "alpha_home", "b", "alpha_tint", "i", "alpha_size", "i",
-            "alpha_offset", "i", "apps_offset", "i", "clock_offset", "i", "line_offset", "i", "event_offset", "i", "event_size", "i", "home_bottom", "i", "left_handed", "b",
+            "alpha_offset", "i", "apps_offset", "i", "clock_offset", "i", "line_offset", "i", "line_size", "i", "media_offset", "i", "media_size", "i", "event_offset", "i", "event_size", "i", "home_bottom", "i", "left_handed", "b",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
             "fab_y", "f", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
@@ -50,7 +50,7 @@ public final class Backup {
             "quick_lock", "b", "haptics", "b", "notif_preview", "b", "summary", "b", "summary_skip_chats", "b", "summary_silent", "b",
             "summary_apps", "set", "breaker_min", "i", "breaker_apps", "set", "lang", "s", "onboarded", "b",
             "alpha_y", "i", "last_moved", "s", "list_apps_h", "i",
-            "list_clock_y", "i", "list_line_y", "i", "list_event_y", "i", "list_apps_y", "i", "list_clock_size", "i", "fav_gap", "i"};
+            "list_clock_y", "i", "list_line_y", "i", "list_media_y", "i", "list_event_y", "i", "list_apps_y", "i", "list_clock_size", "i", "fav_gap", "i"};
         for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
     }
 

@@ -129,15 +129,15 @@ final class HomeScreen {
         lp.setMargins(ui.dp(4), ui.dp(6), 0, ui.dp(6));
         home.addView(line, lp);
 
+        home.addView(media.media);
+        home.addView(media.music, new LinearLayout.LayoutParams(-2, -2));
+
         events = new EventSection(ui.a, R.id.home_event_list);
         home.addView(events, new LinearLayout.LayoutParams(-2, -2));
         outlook = new Outlook(ui, handler, weather, events);
         clock.setClockTapListener(ui, outlook);
         date.setOnClickListener(v -> outlook.onDateTap());
         weather.setOnClickListener(v -> outlook.onWeatherTap());
-
-        home.addView(media.media);
-        home.addView(media.music);
 
         favBox = new LinearLayout(activity);
         favBox.setId(R.id.home_favourites);

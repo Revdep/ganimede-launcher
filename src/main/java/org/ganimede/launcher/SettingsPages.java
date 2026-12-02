@@ -422,15 +422,19 @@ final class SettingsPages {
         int hiddenCals = kit.prefs().getStringSet("cal_hidden", Set.of()).size();
         kit.row(c, "calendar", kit.ui.tr("Choose calendars"), hiddenCals == 0 ? kit.ui.tr("All calendars shown") : kit.ui.f("%d hidden", hiddenCals), this::chooseCalendars);
 
-        c = kit.card("Music");
-        perms.mediaPlayerToggle(c);
-        kit.toggle(c, kit.ui.tr("Show music apps when headphones or speakers connect"), null, "music_on_headset", true, null);
-        kit.toggle(c, kit.ui.tr("Also for hearing aids"), null, "music_hearing_aids", false, null);
-        apps(c, "music", kit.ui.tr("Choose music apps"), "music_apps", false);
+        music(kit.card("Music"));
 
         c = kit.card("Smart lists");
         kit.toggle(c, kit.ui.tr("Suggest often-used apps under favourites"), null, "suggest", false, null);
         kit.toggle(c, kit.ui.tr("Sort the app list by usage within each letter"), null, "smart_sort", false, null);
+    }
+
+    /** The media player's switches, on its Customize page and here: the player, and the music apps shown with headphones. */
+    void music(LinearLayout c) {
+        perms.mediaPlayerToggle(c);
+        kit.toggle(c, kit.ui.tr("Show music apps when headphones or speakers connect"), null, "music_on_headset", true, null);
+        kit.toggle(c, kit.ui.tr("Also for hearing aids"), null, "music_hearing_aids", false, null);
+        apps(c, "music", kit.ui.tr("Choose music apps"), "music_apps", false);
     }
 
     void search() {

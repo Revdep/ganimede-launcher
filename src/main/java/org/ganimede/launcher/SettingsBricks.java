@@ -30,7 +30,6 @@ final class SettingsBricks {
     private static final Set<String> KEYS = Preferences.UNDO_KEYS;
 
     private final SettingsKit kit;
-    private final SettingsPerms perms;
     private final SettingsPages pages;
     private final SettingsLook look;
     private final SettingsSamples samples;
@@ -46,9 +45,8 @@ final class SettingsBricks {
     /** The brick whose controls show (a Brick id), or Brick.SCREEN. */
     private String picked = Brick.SCREEN;
 
-    SettingsBricks(SettingsKit kit, SettingsPerms perms, SettingsPages pages, SettingsLook look, SettingsSamples samples, SettingsPreview preview, TextView undo) {
+    SettingsBricks(SettingsKit kit, SettingsPages pages, SettingsLook look, SettingsSamples samples, SettingsPreview preview, TextView undo) {
         this.kit = kit;
-        this.perms = perms;
         this.pages = pages;
         this.look = look;
         this.samples = samples;
@@ -116,6 +114,7 @@ final class SettingsBricks {
         switch (b.id) {
             case "clock": clock(b); break;
             case "line": line(b); break;
+            case "media": media(b); break;
             case "event": event(b); break;
             case "apps": apps(b); break;
             default: alphabet(b);
@@ -140,6 +139,7 @@ final class SettingsBricks {
                 case "screen" -> chip.setId(R.id.settings_brick_screen);
                 case "clock" -> chip.setId(R.id.settings_brick_clock);
                 case "line" -> chip.setId(R.id.settings_brick_line);
+                case "media" -> chip.setId(R.id.settings_brick_media);
                 case "event" -> chip.setId(R.id.settings_brick_event);
                 case "apps" -> chip.setId(R.id.settings_brick_apps);
                 case "alpha" -> chip.setId(R.id.settings_brick_alpha);
@@ -175,10 +175,24 @@ final class SettingsBricks {
     }
 
     private void line(Brick b) {
-        position(kit.card("Position and size"), b);
-        LinearLayout c = kit.card("Inside this brick");
-        outlook(c);
-        perms.mediaPlayerToggle(c);
+        LinearLayout c = kit.card("Position and size");
+        position(c, b);
+        textSize(c, b, R.id.settings_line_size);
+        outlook(kit.card("Inside this brick"));
+    }
+
+    /** The media player: where it sits, its text size, and its switches (the player, the music apps). */
+    private void media(Brick b) {
+        LinearLayout c = kit.card("Position and size");
+        position(c, b);
+        textSize(c, b, R.id.settings_media_size);
+        pages.music(kit.card("Music"));
+    }
+
+    /** The text size of a brick on the shared slider; its row is {@code id}. */
+    private void textSize(LinearLayout c, Brick b, int id) {
+        kit.slider(c, kit.ui.tr("Text size (sp)"), b.ksize, b.smin, b.smax, b.sdef);
+        c.getChildAt(c.getChildCount() - 1).setId(id);
     }
 
     /** The calendar section: the switch, where it sits, its text size and its background, all on the shared controls. */
@@ -186,8 +200,7 @@ final class SettingsBricks {
         pages.eventSwitch(kit.card(), R.id.settings_event_enabled, null);
         LinearLayout c = kit.card("Position and size");
         position(c, b);
-        kit.slider(c, kit.ui.tr("Text size (sp)"), b.ksize, b.smin, b.smax, b.sdef);
-        c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_event_size);
+        textSize(c, b, R.id.settings_event_size);
         c = kit.card("Background");
         FolderControls.keyed(kit, c, EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA, kit::refresh);
         c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_event_alpha); // the opacity row, last as no columns follow

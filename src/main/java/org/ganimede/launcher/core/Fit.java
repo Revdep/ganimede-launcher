@@ -4,8 +4,8 @@ import java.util.List;
 
 /** Keeps the parts of the home moved in Settings on the screen and off each other. */
 public final class Fit {
-    /** The fixed List-mode order, top to bottom. */
-    public static final List<String> LIST_ORDER = List.of("list_clock_y", "list_line_y", "list_event_y", "list_apps_y");
+    /** The fixed List-mode order, top to bottom: the order of parts that overlap when nothing is moved. */
+    public static final List<String> LIST_ORDER = List.of("list_clock_y", "list_line_y", "list_media_y", "list_event_y", "list_apps_y");
 
     /** Every part as wide as the others: all of them overlap in x, so each one stacks under the ones above it. */
     public static int[] stack(int[] top, int[] bottom, int[] shift, int lo, int hi, int pinned) {

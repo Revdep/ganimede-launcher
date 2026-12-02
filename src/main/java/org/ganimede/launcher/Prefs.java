@@ -43,12 +43,13 @@ final class Prefs {
         for (String k : IconLook.LEGACY) stale |= p.contains(k);
         for (String k : Preferences.CLASSIC_KEYS) stale |= p.contains(k);
         stale |= Preferences.pendingForClassic(p.getString("pending_widget_for", null));
-        if (p.getBoolean(Preferences.LINE_MIGRATED, false) && p.getBoolean(Preferences.EVENT_MIGRATED, false) && !stale) return; // the common case: no full copy of the settings
+        if (p.getBoolean(Preferences.LINE_MIGRATED, false) && p.getBoolean(Preferences.EVENT_MIGRATED, false) && p.getBoolean(Preferences.MEDIA_MIGRATED, false) && !stale) return; // the common case: no full copy of the settings
         Map<String, ?> all = p.getAll();
         Map<String, Object> additions = new HashMap<>(Preferences.lineMigration(all));
         Map<String, Object> seen = new HashMap<>(all);
-        seen.putAll(additions); // the event copies the line's position, including the one just migrated from the clock
+        seen.putAll(additions); // the event and the media player copy the line's position, including the one just migrated from the clock
         additions.putAll(Preferences.eventMigration(seen));
+        additions.putAll(Preferences.mediaMigration(seen));
         additions.putAll(IconLook.migrate(all));
         additions.putAll(Preferences.classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
         if (additions.isEmpty()) return;
