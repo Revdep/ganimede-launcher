@@ -8,6 +8,8 @@ import java.util.Set;
 public final class Preferences {
     public static final String LINE_MIGRATED = "line_positions_migrated";
     public static final String EVENT_MIGRATED = "event_positions_migrated";
+    public static final String MEDIA_MIGRATED = "media_positions_migrated";
+    public static final String CLOCK_PLACED = "clock_placed_migrated";
     public static final String WIDGET_PANEL_KEY = "panel_enabled";
 
     /** Existing installs and backups without a choice keep their widget panel. */
@@ -22,7 +24,7 @@ public final class Preferences {
 
     /** The settings Customize changes: what its Undo takes back. */
     public static final Set<String> UNDO_KEYS = Set.of("last_moved",
-            "clock_offset", "list_clock_y", "list_clock_size", "line_offset", "list_line_y", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
+            "clock_offset", "list_clock_y", "list_clock_size", "line_offset", "list_line_y", "line_size", "media_offset", "list_media_y", "media_size", "music_on_headset", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
             "event_preview", "event_offset", "list_event_y", "event_size", EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, "media_player",
             "apps_offset", "list_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
             "alpha_home", "alpha_offset", "alpha_y", "alpha_size", "alpha_tint", "home_bottom", "left_handed", "fab",
@@ -98,11 +100,37 @@ public final class Preferences {
 
     /** The calendar section starts where the line it used to share a block with was: its own keys copy the line's, once. */
     public static Map<String, Object> eventMigration(Map<String, ?> current) {
-        if (Boolean.TRUE.equals(current.get(EVENT_MIGRATED))) return Map.of();
+        return copyOnce(current, EVENT_MIGRATED, "event_offset", "list_event_y");
+    }
+
+    /** The media player stops being part of the line's block and starts where the line is, once. */
+    public static Map<String, Object> mediaMigration(Map<String, ?> current) {
+        return copyOnce(current, MEDIA_MIGRATED, "media_offset", "list_media_y");
+    }
+
+    private static Map<String, Object> copyOnce(Map<String, ?> current, String done, String x, String y) {
+        if (Boolean.TRUE.equals(current.get(done))) return Map.of();
         Map<String, Object> additions = new HashMap<>();
-        copyIfMissing(current, additions, "line_offset", "event_offset");
-        copyIfMissing(current, additions, "list_line_y", "list_event_y");
-        additions.put(EVENT_MIGRATED, true);
+        copyIfMissing(current, additions, "line_offset", x);
+        copyIfMissing(current, additions, "list_line_y", y);
+        additions.put(done, true);
+        return additions;
+    }
+
+    /**
+     * The Weekday clock used to be drawn centred in a view as wide as its column (viewDp); now the view is as wide as the
+     * drawing (drawnDp), so its offset becomes where the drawing was, on the arrows' steps and inside the clock's limits.
+     * Other styles were drawn from their edge and keep their offset. Once.
+     */
+    public static Map<String, Object> clockPlaceMigration(Map<String, ?> current, int viewDp, int drawnDp) {
+        if (Boolean.TRUE.equals(current.get(CLOCK_PLACED))) return Map.of();
+        Map<String, Object> additions = new HashMap<>();
+        if ("dayofweek".equals(current.get("clock_style"))) {
+            Bricks.Spec clock = Bricks.of()[0];
+            int offset = current.get(clock.kx()) instanceof Integer i ? i : clock.xdef();
+            additions.put(clock.kx(), Bricks.clampX(clock, Snap.grid(offset + (viewDp - drawnDp) / 2, Bricks.STEP)));
+        }
+        additions.put(CLOCK_PLACED, true);
         return additions;
     }
 

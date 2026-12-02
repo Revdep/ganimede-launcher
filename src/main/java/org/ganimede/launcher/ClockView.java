@@ -99,8 +99,8 @@ public class ClockView extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        int height = Math.round(baseHeight() * scale);
-        setMeasuredDimension(MeasureSpec.getSize(w), resolveSize(height, h));
+        int height = resolveSize(Math.round(baseHeight() * scale), h), room = MeasureSpec.getSize(w);
+        setMeasuredDimension(MeasureSpec.getMode(w) == MeasureSpec.EXACTLY ? room : drawnWidth(room, height), height);
     }
 
     private float baseHeight() {
@@ -140,10 +140,7 @@ public class ClockView extends View {
         RectF bounds = drawingBounds(hs, ms, now, hh, hour, min, w, h);
         float fit = fitScale(bounds);
         float edge = EDGE_DP * d;
-        // Left-hand mode: the clock hugs the right edge, so shift the drawing by the free room on its left.
-        boolean mirror = getLayoutDirection() == LAYOUT_DIRECTION_RTL && !style.equals("dayofweek");
-        float tx = style.equals("dayofweek") ? (w - fit * (bounds.left + bounds.right)) / 2
-                : mirror ? w - edge - bounds.right * fit : edge - bounds.left * fit;
+        float tx = edge - bounds.left * fit; // the view is as wide as the drawing: it starts at the view's start edge
         float ty = getHeight() / scale - edge - bounds.bottom * fit;
         int saved = c.save();
         c.scale(scale, scale);
@@ -157,25 +154,25 @@ public class ClockView extends View {
                 scale * (tx + fit * drawnDate.right), scale * (ty + fit * drawnDate.bottom));
     }
 
-    /** How wide the clock looks on screen now (to keep it inside the screen when it's moved). */
-    float drawnWidth() {
-        if (style.equals("dayofweek")) return getWidth(); // drawn across the middle
+    /** How wide the clock looks, at most {@code room} px: the view is as wide as its drawing, so it moves as a whole. */
+    private int drawnWidth(int room, int height) {
         Calendar now = Calendar.getInstance();
         int hour = now.get(Calendar.HOUR_OF_DAY), min = now.get(Calendar.MINUTE);
         int hh = h24 ? hour : (hour % 12 == 0 ? 12 : hour % 12);
         String hs = h24 ? String.format(Locale.ROOT, "%02d", hh) : String.valueOf(hh);
         RectF bounds = drawingBounds(hs, String.format(Locale.ROOT, "%02d", min), now, hh, hour, min,
-                getWidth() / scale, baseHeight());
+                room / scale, baseHeight());
         if (bounds.isEmpty()) return 0;
-        float fit = fitScale(bounds);
-        return Math.min(getWidth(), (bounds.width() * fit + 2 * EDGE_DP * d) * scale);
+        return Math.min(room, (int) Math.ceil((bounds.width() * fitScale(bounds, room, height) + 2 * EDGE_DP * d) * scale));
     }
 
-    private float fitScale(RectF bounds) {
+    private float fitScale(RectF bounds) { return fitScale(bounds, getWidth(), getHeight()); }
+
+    private float fitScale(RectF bounds, int width, int height) {
         if (bounds.isEmpty()) return 1;
         float edge = 2 * EDGE_DP * d;
-        return ClockFit.scale(bounds.width(), Math.max(0, getWidth() / scale - edge),
-                bounds.height(), Math.max(0, getHeight() / scale - edge));
+        return ClockFit.scale(bounds.width(), Math.max(0, width / scale - edge),
+                bounds.height(), Math.max(0, height / scale - edge));
     }
 
     /** Bounds of every primitive before Canvas clips it; fitting this rectangle keeps all information visible. */

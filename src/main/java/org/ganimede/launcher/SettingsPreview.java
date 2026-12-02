@@ -94,9 +94,9 @@ final class SettingsPreview extends FrameLayout {
         hl.bottomMargin = in[1];
         stage.addView(home, hl);
         clock = new ClockView(c);
-        home.addView(clock, new LinearLayout.LayoutParams(-1, -2));
+        home.addView(clock, new LinearLayout.LayoutParams(-2, -2));
         line = new TextView(c);
-        line.setTextSize(18);
+        line.setId(R.id.preview_line);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(px(4), px(6), 0, px(6));
         home.addView(line, lp);
@@ -252,6 +252,7 @@ final class SettingsPreview extends FrameLayout {
         clock.look(p.getString("clock_style", "overlap"), Prefs.clock24(c, p), fg, accent, face);
         clock.locale = T.locale(c);
         clock.scale = ClockText.scale(p.getInt("list_clock_size", 100));
+        Prefs.placeClock(p, clock, getResources());
         clock.requestLayout();
         clock.invalidate();
 
@@ -265,6 +266,7 @@ final class SettingsPreview extends FrameLayout {
         if (showWeather)
             s.append(s.length() > 0 ? "     " : "").append(Outlook.weatherText(c, WeatherStore.current(p), p.getBoolean("fahrenheit", false)));
         style(line, fg, face, true);
+        line.setTextSize(p.getInt("line_size", 18));
         line.setPaddingRelative(0, showWeather ? px(4) : 0, 0, showWeather ? px(4) : 0);
         line.setText(s.length() == 0 ? " " : s); // keep an otherwise empty line brick pickable
         String[][] blocks = {{"Next event", "● "}, {"Media player", "▶  "}, {"Music apps", ""}};
@@ -535,10 +537,6 @@ final class SettingsPreview extends FrameLayout {
             if (v.getVisibility() != VISIBLE || v.getHeight() == 0) continue;
             if (vertical) { a = Math.min(a, v.getTop()); b = Math.max(b, v.getBottom()); continue; }
             int l = v.getLeft(), r = v.getRight();
-            if (v == clock) {
-                int w = Math.round(clock.drawnWidth());
-                if (clock.getLayoutDirection() == LAYOUT_DIRECTION_RTL) l = r - w; else r = l + w;
-            }
             a = Math.min(a, l + home.getLeft()); b = Math.max(b, r + home.getLeft());
         }
         return a == Integer.MAX_VALUE ? null : new int[]{a, b};

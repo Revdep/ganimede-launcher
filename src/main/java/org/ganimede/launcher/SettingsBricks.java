@@ -168,7 +168,8 @@ final class SettingsBricks {
         position(c, b);
         kit.sub(c, kit.ui.tr("Line it up"));
         kit.tiles(c, 3, -1, kit.tr(new String[]{"Left", "Centre", "Right"}), null, i -> align(b, i));
-        kit.slider(c, kit.ui.tr("Clock size (%)"), b.ksize, b.smin, b.smax, b.sdef);
+        kit.slider(c, kit.ui.tr("Clock size (%)"), b.ksize, b.smin, b.smax, b.sdef, b.sstep);
+        c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_clock_size);
         c = kit.card("Inside this brick");
         look.clockChoices(c);
     }

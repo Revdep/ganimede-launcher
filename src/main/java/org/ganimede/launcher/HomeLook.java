@@ -50,11 +50,13 @@ final class HomeLook {
         screen.clock.locale = T.locale(activity);
         android.util.Log.i("Ganimede", "clock built 24h=" + screen.clock.h24); // the e2e suite waits on it (19-clock-b)
         screen.clock.scale = ClockText.scale(prefs.getInt("list_clock_size", 100));
+        Prefs.placeClock(prefs, screen.clock, activity.getResources());
         screen.clock.setContentDescription(ui.tr("Clock, tap for alarms"));
         screen.clock.requestLayout();
         screen.clock.invalidate();
         for (TextView t : new TextView[]{screen.date, screen.weather}) {
             t.setTextColor(fg);
+            t.setTextSize(prefs.getInt("line_size", 18));
             t.setTypeface(Typeface.create(ui.face, Typeface.BOLD));
             if (ui.light()) t.setShadowLayer(ui.dp(5), 0, ui.dp(1), 0x66000000); else t.setShadowLayer(0, 0, 0, 0);
         }

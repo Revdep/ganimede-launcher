@@ -1,10 +1,13 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.HomeColumn;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Preferences;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
+import android.view.View;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -51,6 +54,21 @@ final class Prefs {
         if (additions.isEmpty()) return;
         SharedPreferences.Editor e = p.edit();
         for (Map.Entry<String, Object> addition : additions.entrySet()) put(e, addition.getKey(), addition.getValue());
+        e.apply();
+    }
+
+    /**
+     * Once: the Weekday clock's offset becomes where its drawing was, now that the clock is as wide as its drawing
+     * (Preferences.clockPlaceMigration). Called with the clock's look and size set, before its offset is read.
+     */
+    static void placeClock(SharedPreferences p, ClockView clock, Resources r) {
+        if (p.getBoolean(Preferences.CLOCK_PLACED, false)) return;
+        float density = r.getDisplayMetrics().density;
+        int viewDp = Math.round(r.getDisplayMetrics().widthPixels / density) - HomeColumn.list(0, 0, 0, 0)[0] - p.getInt("clock_offset", 40);
+        clock.measure(View.MeasureSpec.makeMeasureSpec(Math.round(viewDp * density), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+        SharedPreferences.Editor e = p.edit();
+        for (Map.Entry<String, Object> a : Preferences.clockPlaceMigration(p.getAll(), viewDp, Math.round(clock.getMeasuredWidth() / density)).entrySet())
+            put(e, a.getKey(), a.getValue());
         e.apply();
     }
 

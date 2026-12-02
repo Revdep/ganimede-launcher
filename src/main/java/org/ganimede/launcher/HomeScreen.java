@@ -114,7 +114,8 @@ final class HomeScreen {
         });
 
         clock = new ClockView(activity);
-        home.addView(clock, new LinearLayout.LayoutParams(-1, -2));
+        clock.setId(R.id.home_clock);
+        home.addView(clock, new LinearLayout.LayoutParams(-2, -2)); // as wide as its drawing, so it moves as a whole
 
         LinearLayout line = new LinearLayout(activity);
         line.setGravity(Gravity.CENTER_VERTICAL);
