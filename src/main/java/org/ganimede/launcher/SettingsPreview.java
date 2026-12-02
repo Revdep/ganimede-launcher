@@ -62,6 +62,8 @@ final class SettingsPreview extends FrameLayout {
     private String pack;
     /** Called after each layout, once positions are fitted (Settings shows the values that really apply). */
     private Runnable afterFit;
+    /** A tap on the button drawn in the preview: its page. */
+    Runnable onButton;
 
     /** The layer on top that picks, moves and sizes the bricks of the home screen (off unless Settings turns it on). */
     final BrickOverlay edit;
@@ -140,6 +142,10 @@ final class SettingsPreview extends FrameLayout {
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(px(60), px(60), Gravity.BOTTOM | Gravity.END);
         fp.setMargins(0, 0, px(28), px(36));
         stage.addView(fab, fp);
+        View fabMark = new View(c);
+        fabMark.setId(R.id.preview_button_mark);
+        fabMark.setOnClickListener(v -> { if (onButton != null) onButton.run(); });
+        marks.put(fab, fabMark);
         edit = new BrickOverlay(c, p);
         edit.onChange = this::refresh;
         stage.addView(edit, new FrameLayout.LayoutParams(-1, -1));
@@ -448,6 +454,7 @@ final class SettingsPreview extends FrameLayout {
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) spans.add(span(b, true));
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
+        QuickButton.anchor(fab, p, stage, px(16)); // where the home has it
         placeHolders();
         // Where each brick is now, for the editing layer.
         for (Brick b : edit.bricks) {

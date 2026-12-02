@@ -226,8 +226,6 @@ final class SettingsBricks {
         kit.para(c, kit.ui.tr("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it."), 14, kit.ui.pal().subText);
         c = kit.card("Whole screen");
         kit.slider(c, kit.ui.tr("Bottom edge: lift everything"), "home_bottom", 4, 420, 64);
-        kit.link(c, "button", kit.ui.tr("Ganimede button"), kit.ui.tr("A round button in the bottom corner with its own pop-up"), () -> kit.open(Page.BUTTON))
-                .setId(R.id.settings_button_link);
         kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
         kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);

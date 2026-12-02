@@ -117,15 +117,14 @@ final class QuickButton {
         paint(view, ui.prefs, ui.accent);
         view.setElevation(ui.dp(6));
         show(homeShown);
-        if (!ui.prefs.contains("fab_y")) return;
-        float yFrac = ui.prefs.getFloat("fab_y", 1);
-        boolean left = ui.prefs.getBoolean("fab_left", false);
-        view.post(() -> {
-            View parent = (View) view.getParent();
-            if (parent == null || parent.getWidth() == 0) return;
-            view.setX(left ? ui.dp(16) : parent.getWidth() - view.getWidth() - ui.dp(16));
-            view.setY(yFrac * (parent.getHeight() - view.getHeight()));
-        });
+        view.post(() -> anchor(view, ui.prefs, (View) view.getParent(), ui.dp(16)));
+    }
+
+    /** Puts the button where it was last dropped: on the side it is anchored to, at its fraction of the room; as is when never moved. */
+    static void anchor(View view, SharedPreferences prefs, View parent, int edge) {
+        if (!prefs.contains("fab_y") || parent == null || parent.getWidth() == 0) return;
+        view.setX(prefs.getBoolean("fab_left", false) ? edge : parent.getWidth() - view.getWidth() - edge);
+        view.setY(prefs.getFloat("fab_y", 1) * (parent.getHeight() - view.getHeight()));
     }
 
     /** The one rule for the button's icon (star, gray, colours or the custom image), shared by the home and the preview. */
