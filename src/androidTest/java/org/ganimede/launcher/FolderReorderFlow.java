@@ -26,6 +26,7 @@ import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.ViewInteraction;
 import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.Press;
@@ -91,15 +92,15 @@ public final class FolderReorderFlow {
         int bottom = app.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds().bottom;
 
         HeldDrag drag = new HeldDrag();
-        onView(entry(first)).perform(drag.hold());
+        inPopup(first).perform(drag.hold());
         View menu = awaitEntryMenu();
         int[] at = centre(first);
-        onView(entry(first)).perform(drag.moveTo(at[0], at[1] + 40 * density(), 0, false));
+        inPopup(first).perform(drag.moveTo(at[0], at[1] + 40 * density(), 0, false));
         ViewConditionIdlingResource.await("entry menu closed for the drag", menu, view -> !view.isAttachedToWindow());
-        onView(entry(first)).perform(drag.moveTo(at[0], bottom - 24 * density(), 300, false));
+        inPopup(first).perform(drag.moveTo(at[0], bottom - 24 * density(), 300, false));
         ViewConditionIdlingResource.await("long folder scrolled to its end", popup,
                 view -> !view.canScrollVertically(1));
-        onView(entry(first)).perform(drag.release());
+        inPopup(first).perform(drag.release());
 
         String last = first;
         ganimede.awaitPref("folder:long", "the first entry last", value -> {
@@ -115,7 +116,7 @@ public final class FolderReorderFlow {
             View labelView = moved == null ? null : moved.findViewById(R.id.entry_label);
             return labelView != null && WidgetPanelKit.bounds(labelView).centerY() > card.centerY();
         });
-        onView(entry(first)).check((moved, missing) -> {
+        inPopup(first).check((moved, missing) -> {
             if (missing != null) throw missing;
             assertTrue("“" + label + "” is not in the pop-up's last row",
                     WidgetPanelKit.bounds(moved.findViewById(R.id.entry_label)).centerY() > card.centerY());
@@ -143,7 +144,7 @@ public final class FolderReorderFlow {
         awaitShown(variant, START);
 
         Shell.run("logcat -c");
-        onView(entry(CALENDAR)).perform(click());
+        inPopup(CALENDAR).perform(click());
         Condition<UiDevice, Boolean> launched = device ->
                 Shell.run("logcat -d -s ActivityTaskManager:I").contains("cmp=" + CALENDAR_PKG + "/");
         assertTrue(variant + "a tap on the moved Calendar did not open it",
@@ -171,15 +172,15 @@ public final class FolderReorderFlow {
         List<String> stored = order();
         int[] calendar = centre(CALENDAR), clock = centre(CLOCK);
         HeldDrag cancelled = new HeldDrag();
-        onView(entry(CALENDAR)).perform(cancelled.hold());
+        inPopup(CALENDAR).perform(cancelled.hold());
         View menu = awaitEntryMenu();
-        onView(entry(CALENDAR))
+        inPopup(CALENDAR)
                 .perform(cancelled.moveTo(calendar[0], calendar[1] + 16 * density(), 0, false));
-        onView(entry(CALENDAR))
+        inPopup(CALENDAR)
                 .perform(cancelled.moveTo(clock[0], clock[1], 0, false));
         ViewConditionIdlingResource.await("entry menu closed and folder focus returned", menu,
                 view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
-        onView(entry(CALENDAR)).perform(cancelled.backAndRelease());
+        inPopup(CALENDAR).perform(cancelled.backAndRelease());
         ViewConditionIdlingResource.await("Back closed the folder pop-up", popup,
                 view -> !view.isAttachedToWindow());
         assertEquals(variant + "order after the cancelled drag", stored, order());
@@ -189,7 +190,7 @@ public final class FolderReorderFlow {
                 CALENDAR, CLOCK, CONTACTS);
 
         List<String> still = order();
-        onView(entry(CALENDAR)).perform(longClick());
+        inPopup(CALENDAR).perform(longClick());
         menu = awaitEntryMenu();
         assertEquals(variant + "order after a still long-press", still, order());
         pressBack();
@@ -212,7 +213,7 @@ public final class FolderReorderFlow {
         popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
         ViewConditionIdlingResource.await("folder opened with its entries at rest", popup, view ->
                 view.hasWindowFocus() && WidgetPanelKit.entryIn(view, R.id.folder_entry, CONTACTS) != null && entriesAtRest(view));
-        onView(entry(CONTACTS)).check(matches(isDisplayed()));
+        inPopup(CONTACTS).check(matches(isDisplayed()));
     }
 
     private void openLong() {
@@ -221,7 +222,7 @@ public final class FolderReorderFlow {
         popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
         ViewConditionIdlingResource.await("long folder opened with its first entry", popup, view ->
                 view.hasWindowFocus() && !WidgetPanelKit.descendantsWithId(view, R.id.folder_entry).isEmpty() && entriesAtRest(view));
-        onView(WidgetPanelKit.nth(R.id.folder_entry, R.id.folder_popup, 0)).check(matches(isDisplayed()));
+        onView(WidgetPanelKit.nth(R.id.folder_entry, R.id.folder_popup, 0)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check(matches(isDisplayed()));
     }
 
     private static boolean entriesAtRest(View root) {
@@ -246,9 +247,9 @@ public final class FolderReorderFlow {
 
     private void drag(String from, float toX, float toY) {
         HeldDrag drag = new HeldDrag();
-        onView(entry(from)).perform(drag.hold());
+        inPopup(from).perform(drag.hold());
         View menu = awaitEntryMenu();
-        onView(entry(from)).perform(drag.moveTo(toX, toY, 1_500, true));
+        inPopup(from).perform(drag.moveTo(toX, toY, 1_500, true));
         ViewConditionIdlingResource.await("entry menu closed after drag", menu,
                 view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
     }
@@ -266,7 +267,7 @@ public final class FolderReorderFlow {
 
     private void assertEntries(String failure, String... keys) {
         assertTrue(failure, popup.isAttachedToWindow() && popup.isShown());
-        for (String key : keys) onView(entry(key)).check(matches(isDisplayed()));
+        for (String key : keys) inPopup(key).check(matches(isDisplayed()));
     }
 
     private List<String> shown() {
@@ -277,6 +278,11 @@ public final class FolderReorderFlow {
 
     private static List<View> allEntries(View root) {
         return WidgetPanelKit.descendantsWithId(root, R.id.folder_entry);
+    }
+
+    /** The folder entry in the pop-up's own dialog: a held entry's menu takes the window focus, and Espresso's default root follows it. */
+    private static ViewInteraction inPopup(String key) {
+        return onView(entry(key)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup));
     }
 
     private static Matcher<View> entry(String key) {
@@ -305,7 +311,7 @@ public final class FolderReorderFlow {
 
     private static int[] centre(String key) {
         int[] result = new int[2];
-        onView(entry(key)).check((view, missing) -> {
+        inPopup(key).check((view, missing) -> {
             if (missing != null) throw missing;
             Rect bounds = WidgetPanelKit.bounds(view);
             result[0] = bounds.centerX();
