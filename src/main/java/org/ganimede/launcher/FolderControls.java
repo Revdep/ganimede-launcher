@@ -54,10 +54,14 @@ final class FolderControls {
 
     /** The panel gear and Settings share the same background and opacity controls. */
     static void panel(SettingsKit kit, LinearLayout card, Runnable changed) {
-        add(kit, card, kit.prefs().getInt(WidgetPages.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
-                kit.prefs().getInt(WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(kit.ui.light())), 0,
-                v -> kit.put(WidgetPages.BACKGROUND_KEY, v),
-                v -> { kit.save(WidgetPages.ALPHA_KEY, v); changed.run(); }, null);
+        keyed(kit, card, WidgetPages.BACKGROUND_KEY, WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(kit.ui.light()), changed);
+    }
+
+    /** Background and opacity (no columns) of a part that keeps them under its own two settings. */
+    static void keyed(SettingsKit kit, LinearLayout card, String backgroundKey, String alphaKey, int defaultAlpha, Runnable changed) {
+        add(kit, card, kit.prefs().getInt(backgroundKey, FolderLook.DEFAULT_BACKGROUND), kit.prefs().getInt(alphaKey, defaultAlpha), 0,
+                v -> kit.put(backgroundKey, v),
+                v -> { kit.save(alphaKey, v); changed.run(); }, null);
     }
 
     /** The folders' default icon size, or null while folders follow the general icon size. */

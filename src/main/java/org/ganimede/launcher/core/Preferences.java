@@ -22,7 +22,7 @@ public final class Preferences {
     /** The settings Customize changes: what its Undo takes back. */
     public static final Set<String> UNDO_KEYS = Set.of("last_moved",
             "clock_offset", "list_clock_y", "list_clock_size", "line_offset", "list_line_y", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
-            "event_preview", "media_player",
+            "event_preview", "event_offset", "list_event_y", "event_size", EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, "media_player",
             "apps_offset", "list_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
             "alpha_home", "alpha_offset", "alpha_y", "alpha_size", "alpha_tint", "home_bottom", "left_handed", "fab",
             "hide_status_bar", "rotate", "dim", "dim_home",

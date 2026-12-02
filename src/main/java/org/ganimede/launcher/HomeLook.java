@@ -53,11 +53,13 @@ final class HomeLook {
         screen.clock.setContentDescription(ui.tr("Clock, tap for alarms"));
         screen.clock.requestLayout();
         screen.clock.invalidate();
-        for (TextView t : new TextView[]{screen.date, screen.weather, screen.eventLine}) {
+        for (TextView t : new TextView[]{screen.date, screen.weather}) {
             t.setTextColor(fg);
-            t.setTypeface(Typeface.create(ui.face, t == screen.eventLine ? Typeface.NORMAL : Typeface.BOLD));
+            t.setTypeface(Typeface.create(ui.face, Typeface.BOLD));
             if (ui.light()) t.setShadowLayer(ui.dp(5), 0, ui.dp(1), 0x66000000); else t.setShadowLayer(0, 0, 0, 0);
         }
+        screen.events.look(fg, Typeface.create(ui.face, Typeface.NORMAL), ui.light(), prefs.getInt("event_size", 15),
+                EventSection.background(prefs, ui.systemDark()));
         list.search.setTextColor(fg);
         list.search.setTypeface(ui.face);
         list.search.setHint(ui.tr("Search apps, contacts, shortcuts…")); // follows a language change at once
@@ -81,6 +83,7 @@ final class HomeLook {
         // Every part moves on its own, in steps set in Settings (Position): x/y in dp.
         for (View v : clockViews) move(v, 0, prefs.getInt("list_clock_y", 0));
         for (View v : lineViews) move(v, 0, prefs.getInt("list_line_y", 0));
+        move(screen.events, 0, prefs.getInt("list_event_y", 0));
         // The clock, text line and app column keep their own distance from the edge (never under the
         // alphabet: the column stops before it), and the whole home can be lifted from the bottom.
         screen.home.setGravity(Gravity.BOTTOM);
@@ -90,6 +93,8 @@ final class HomeLook {
         int clockX = col[2], lineX = col[3], appsX = col[4];
         for (View v : clockViews) { setStartMargin(v, ui.dp(clockX)); v.setTranslationX(0); }
         for (View v : lineViews) { setStartMargin(v, ui.dp(lineX)); v.setTranslationX(0); }
+        setStartMargin(screen.events, ui.dp(prefs.getInt("event_offset", 40)));
+        screen.events.setTranslationX(0);
         ((View) screen.date.getParent()).setVisibility(View.VISIBLE);
         screen.clock.setVisibility(View.VISIBLE);
         setStartMargin(screen.favScroll, ui.dp(appsX));
@@ -110,7 +115,7 @@ final class HomeLook {
     }
 
     private View[] lineViews() {
-        return new View[]{(View) screen.date.getParent(), screen.eventLine, media.media, media.music};
+        return new View[]{(View) screen.date.getParent(), media.media, media.music};
     }
 
     /** Keeps every moved part on screen and off its neighbours, saving back what could really move. */
@@ -120,7 +125,7 @@ final class HomeLook {
         View[] lineViews = lineViews();
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, clockViews, lineViews, new View[]{screen.favScroll});
+        Positions.listBlocks(blocks, keys, clockViews, lineViews, new View[]{screen.events}, new View[]{screen.favScroll});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) spans.add(span(b));
         float density = activity.getResources().getDisplayMetrics().density;

@@ -88,7 +88,7 @@ public final class Wx {
         return Math.max(0, daysBetween(received, now));
     }
 
-    private static long startOfDay(long t) {
+    public static long startOfDay(long t) {
         java.util.Calendar d = java.util.Calendar.getInstance();
         d.setTimeInMillis(t);
         d.set(java.util.Calendar.HOUR_OF_DAY, 0);

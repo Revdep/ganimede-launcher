@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.History;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
@@ -113,6 +114,7 @@ final class SettingsBricks {
         switch (b.id) {
             case "clock": clock(b); break;
             case "line": line(b); break;
+            case "event": event(b); break;
             case "apps": apps(b); break;
             default: alphabet(b);
         }
@@ -134,6 +136,7 @@ final class SettingsBricks {
                 case "folders" -> chip.setId(R.id.settings_folders);
                 case "clock" -> chip.setId(R.id.settings_brick_clock);
                 case "line" -> chip.setId(R.id.settings_brick_line);
+                case "event" -> chip.setId(R.id.settings_brick_event);
                 case "apps" -> chip.setId(R.id.settings_brick_apps);
                 case "alpha" -> chip.setId(R.id.settings_brick_alpha);
             }
@@ -170,8 +173,19 @@ final class SettingsBricks {
         position(kit.card("Position and size"), b);
         LinearLayout c = kit.card("Inside this brick");
         outlook(c);
-        kit.toggle(c, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, null);
         perms.mediaPlayerToggle(c);
+    }
+
+    /** The calendar section: the switch, where it sits, its text size and its background, all on the shared controls. */
+    private void event(Brick b) {
+        kit.toggle(kit.card(), kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, null);
+        LinearLayout c = kit.card("Position and size");
+        position(c, b);
+        kit.slider(c, kit.ui.tr("Text size (sp)"), b.ksize, b.smin, b.smax, b.sdef);
+        c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_event_size);
+        c = kit.card("Background");
+        FolderControls.keyed(kit, c, EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA, kit::refresh);
+        c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_event_alpha); // the opacity row, last as no columns follow
     }
 
     private void apps(Brick b) {
@@ -272,6 +286,8 @@ final class SettingsBricks {
                 preview.refresh();
             };
             View button = kit.glyphButton((String) k[0], (float) k[1], name + ": " + kit.ui.tr((String) k[4]));
+            if (dx < 0) button.setId(R.id.settings_position_left);
+            if (dx > 0) button.setId(R.id.settings_position_right);
             if (dy < 0) button.setId(R.id.settings_position_up);
             if (dy > 0) button.setId(R.id.settings_position_down);
             if (dx == 0 && dy == 0) button.setId(R.id.settings_position_reset);

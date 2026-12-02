@@ -35,6 +35,7 @@ public final class Bricks {
         return new Spec[]{
                 new Spec("clock", "Clock", "clock_offset", START, "list_clock_y", 600, "list_clock_size", 40, 160, 100, 5, "%", -1),
                 new Spec("line", "Date and weather", "line_offset", START, "list_line_y", 600, null, 0, 0, 0, 0, null, 0),
+                new Spec("event", "Next events", "event_offset", START, "list_event_y", 600, "event_size", 12, 24, 15, 1, " sp", 0),
                 new Spec("apps", "Apps", "apps_offset", START, "list_apps_y", 600, "icon_size", ICON_MIN, ICON_MAX, IconLook.DEFAULT_SIZE, STEP, " dp", -1),
                 new Spec("alpha", "Alphabet", "alpha_offset", END, "alpha_y", 160, "alpha_size", 12, 24, 16, 1, " sp", 1)};
     }

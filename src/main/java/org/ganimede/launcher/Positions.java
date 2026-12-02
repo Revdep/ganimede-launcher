@@ -11,9 +11,9 @@ import java.util.List;
 /** Where the parts moved in Settings (Position) sit: the same rules for the home screen and its preview. */
 final class Positions {
     /** The one List-mode order used by both the home and its preview. */
-    static void listBlocks(List<View[]> blocks, List<String> keys, View[] clock, View[] line, View[] apps) {
+    static void listBlocks(List<View[]> blocks, List<String> keys, View[] clock, View[] line, View[] event, View[] apps) {
         for (String key : Fit.LIST_ORDER) {
-            blocks.add(key.equals("list_clock_y") ? clock : key.equals("list_line_y") ? line : apps);
+            blocks.add(key.equals("list_clock_y") ? clock : key.equals("list_line_y") ? line : key.equals("list_event_y") ? event : apps);
             keys.add(key);
         }
     }

@@ -293,6 +293,9 @@ final class ItSettings {
         // Home screen: per-mode positions, edges and sizes
         it("Position", "Posizione");
         it("Date and weather", "Data e meteo");
+        it("Next events", "Prossimi eventi");
+        it("Background", "Sfondo");
+        it("Text size (sp)", "Dimensione del testo (sp)");
         it("Widgets", "Widget");
         it("Apps column: most of the screen it takes (%)", "Colonna delle app: quanto schermo può occupare (%)");
         it("Bottom edge: lift everything", "Bordo inferiore: alza tutto");

@@ -5,7 +5,7 @@ import java.util.List;
 /** Keeps the parts of the home moved in Settings on the screen and off each other. */
 public final class Fit {
     /** The fixed List-mode order, top to bottom. */
-    public static final List<String> LIST_ORDER = List.of("list_clock_y", "list_line_y", "list_apps_y");
+    public static final List<String> LIST_ORDER = List.of("list_clock_y", "list_line_y", "list_event_y", "list_apps_y");
     /**
      * Parts stacked top to bottom (their laid-out top/bottom and the shift asked for): the shifts that keep each one
      * inside [lo, hi] and off its neighbours, as close to what was asked as fits. Part `pinned` (the one just moved;

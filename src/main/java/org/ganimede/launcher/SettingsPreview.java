@@ -43,9 +43,9 @@ final class SettingsPreview extends FrameLayout {
     private final float dp;
     private final int screenW, screenH;
     private final ClockView clock;
-    private final TextView status, line, fab;
-    /** Blocks switched on but with nothing to show (next event, media player, music apps): dashed outlines over the miniature that take no room. */
-    private final TextView[] holders = new TextView[3];
+    private final TextView status, line, event, fab;
+    /** Blocks switched on but with nothing to show (media player, music apps): dashed outlines over the miniature that take no room. */
+    private final TextView[] holders = new TextView[2];
     /** See-through views over the miniature that name its parts: it is hidden from accessibility, they are not (the e2e reads their bounds). */
     private final Map<View, View> marks = new LinkedHashMap<>();
     private final LinearLayout home, favs;
@@ -94,6 +94,12 @@ final class SettingsPreview extends FrameLayout {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(px(4), px(6), 0, px(6));
         home.addView(line, lp);
+        event = new TextView(c); // one sample row of the calendar section, which has its own place in the column
+        event.setId(R.id.preview_event);
+        event.setSingleLine();
+        event.setPaddingRelative(px(8), px(4), px(8), px(4));
+        event.setIncludeFontPadding(false);
+        home.addView(event, new LinearLayout.LayoutParams(-2, -2));
         favs = new LinearLayout(c) { // as tall as its apps, up to the chosen share of the screen (then it scrolls)
             @Override
             protected void onMeasure(int w, int h) {
@@ -119,6 +125,7 @@ final class SettingsPreview extends FrameLayout {
             stage.addView(holders[i], new FrameLayout.LayoutParams(-2, px(32), Gravity.TOP | Gravity.LEFT));
             marks.put(holders[i], new View(c));
         }
+        marks.put(event, new View(c));
         marks.put(favs, new View(c));
         marks.put(clock, new View(c));
         fab = new TextView(c);
@@ -214,6 +221,15 @@ final class SettingsPreview extends FrameLayout {
         }).start();
     }
 
+    /** A dashed outline round a sample block, filled with {@code fill}. */
+    private GradientDrawable outline(int fg, int fill) {
+        GradientDrawable outline = new GradientDrawable();
+        outline.setColor(fill);
+        outline.setCornerRadius(px(8));
+        outline.setStroke(px(1.5f), Colors.alpha(fg, 0x66), px(6), px(4));
+        return outline;
+    }
+
     private void style(TextView t, int fg, Typeface face, boolean bold) {
         t.setTextColor(fg);
         t.setTypeface(Typeface.create(face, bold ? Typeface.BOLD : Typeface.NORMAL));
@@ -249,20 +265,23 @@ final class SettingsPreview extends FrameLayout {
         style(line, fg, face, true);
         line.setPaddingRelative(0, showWeather ? px(4) : 0, 0, showWeather ? px(4) : 0);
         line.setText(s.length() == 0 ? " " : s); // keep an otherwise empty line brick pickable
-        String[][] blocks = {{"Next event", "● "}, {"Media player", "▶  "}, {"Music apps", ""}};
-        boolean[] on = {p.getBoolean("event_preview", true), p.getBoolean("media_player", true),
+        String[][] blocks = {{"Media player", "▶  "}, {"Music apps", ""}};
+        boolean[] on = {p.getBoolean("media_player", true),
                 p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty()};
         for (int i = 0; i < holders.length; i++) {
             style(holders[i], fg, face, false);
             holders[i].setText(blocks[i][1] + T.t(c, blocks[i][0]));
-            GradientDrawable outline = new GradientDrawable();
-            outline.setCornerRadius(px(8));
-            outline.setStroke(px(1.5f), Colors.alpha(fg, 0x66), px(6), px(4));
-            holders[i].setBackground(outline);
+            holders[i].setBackground(outline(fg, 0));
             holders[i].setAlpha(0.5f);
             holders[i].setVisibility(on[i] ? VISIBLE : GONE);
             marks.get(holders[i]).setContentDescription(T.t(c, "Placeholder: " + blocks[i][0]));
         }
+        style(event, fg, face, false);
+        event.setTextSize(p.getInt("event_size", 15));
+        event.setText("● " + T.t(c, "Next event"));
+        event.setBackground(outline(fg, EventSection.background(p, Ui.night(c))));
+        event.setVisibility(p.getBoolean("event_preview", true) ? VISIBLE : GONE);
+        marks.get(event).setContentDescription(T.t(c, "Placeholder: Next event"));
         marks.get(favs).setContentDescription(T.t(c, "Preview: favourites"));
         marks.get(clock).setContentDescription(T.t(c, "Preview: clock"));
 
@@ -278,7 +297,8 @@ final class SettingsPreview extends FrameLayout {
         int clockStart = col[2];
         startMargin(clock, px(clockStart));
         startMargin(line, px(col[3]));
-        for (View v : new View[]{clock, line}) v.setTranslationX(0);
+        startMargin(event, px(p.getInt("event_offset", 40)));
+        for (View v : new View[]{clock, line, event}) v.setTranslationX(0);
         startMargin(favs, px(col[4]));
 
         int tint = p.getInt("alpha_tint", 0);
@@ -423,7 +443,7 @@ final class SettingsPreview extends FrameLayout {
         if (home.getHeight() == 0) return;
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{favs});
+        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{event}, new View[]{favs});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) spans.add(span(b, true));
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
@@ -432,6 +452,7 @@ final class SettingsPreview extends FrameLayout {
             switch (b.id) {
                 case "clock": box(b, clock); break;
                 case "line": box(b, new View[]{line}); break;
+                case "event": box(b, event); break;
                 case "apps": box(b, favs); break;
                 default: { // the alphabet: only as tall as its letters, in its 58 dp column
                     b.shown = alpha.getVisibility() == VISIBLE;
@@ -455,9 +476,10 @@ final class SettingsPreview extends FrameLayout {
         return n == 0 ? panel.getHeight() : Math.min(panel.getHeight(), panel.getChildAt(n - 1).getBottom());
     }
 
-    /** The empty blocks' outlines hang under the text line over whatever is below: they never move another part. */
+    /** The empty blocks' outlines hang under the text line (or the calendar section) over whatever is below: they never move another part. */
     private void placeHolders() {
-        float y = home.getTop() + line.getBottom() + line.getTranslationY();
+        View above = event.getVisibility() == VISIBLE ? event : line;
+        float y = home.getTop() + above.getBottom() + above.getTranslationY();
         for (TextView h : holders) {
             if (h.getVisibility() != VISIBLE) continue;
             h.setTranslationX(home.getLeft() + line.getLeft());

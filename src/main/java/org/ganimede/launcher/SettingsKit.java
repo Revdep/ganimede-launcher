@@ -447,13 +447,14 @@ final class SettingsKit {
     void languages(LinearLayout card) { radios(card, T.LANG_NAMES, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
-    void perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
+    LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
         LinearLayout r = row(card, ok ? "✓" : "!", ui.systemDark() ? (ok ? GOOD : BAD) : Colors.onLight(ok ? GOOD : BAD), text(title, 17, ui.pal().text), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
         if (!ok) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
             pl.setMarginStart(ui.dp(12));
             r.addView(pill(ui.tr("Allow"), fix), pl);
         }
+        return r;
     }
 
     TextView pill(String s, Runnable click) {
