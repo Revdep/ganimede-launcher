@@ -13,6 +13,8 @@ public final class Badge {
     /** The highest count shown as it is; above it the badge says "99+". */
     public static final int CAP = 99;
     public static final int HEIGHT_DP = 20, TEXT_SP = 11;
+    /** The badge is centred on the icon's top-end corner: this far, in dp, above the icon and past its end edge. */
+    public static final int OVERHANG_DP = HEIGHT_DP / 2;
 
     /** A folder's count: its apps' groups summed, each once (two icons of one app share its notifications); null = no app. */
     public static int sum(Iterable<String> groups, ToIntFunction<String> count) {

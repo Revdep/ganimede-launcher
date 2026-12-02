@@ -16,7 +16,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Gestures;
 
@@ -161,16 +160,12 @@ final class HomeScreen {
         favScroll.setFadingEdgeLength(ui.dp(24));
         favScroll.setVerticalFadingEdgeEnabled(true);
         favScroll.setClipChildren(false);
-        favBox.setClipChildren(false); // a small icon's counter sticks out of its row
-        int room = ui.dp(Badge.overhangDp(Bricks.ICON_MIN)); // the first row's counter sticks out above it: room inside the panel, not outside
-        favScroll.setPadding(0, room, 0, 0);
-        favScroll.setClipToPadding(false);
         RowTargets targets = new RowTargets(favBox, ui.dp(Bricks.TARGET)); // rows can be shorter than the touch target
         favBox.setTouchDelegate(targets); // below the last row, in the panel
         home.setTouchDelegate(targets); // above the first
         favScroll.addView(favBox);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
-        flp.topMargin = ui.dp(12) - room; // the rows stay where they were
+        flp.topMargin = ui.dp(12);
         home.addView(favScroll, flp);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         home.getViewTreeObserver().addOnGlobalLayoutListener(activity::fitMoves); // after every layout: keep parts in bounds

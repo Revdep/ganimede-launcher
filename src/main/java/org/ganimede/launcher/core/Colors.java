@@ -10,9 +10,10 @@ public final class Colors {
         return (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 255_000f;
     }
 
-    /** Readable text on a colour: ink on light ones, white on dark ones (perceived brightness). */
+    /** Readable text on a colour: ink on light ones, white on dark ones (perceived brightness), the other when that one does not reach 4.5:1 and the other reads better. */
     public static int on(int c) {
-        return luminance(c) > 150_000 / 255_000f ? INK : WHITE;
+        int usual = luminance(c) > 150_000 / 255_000f ? INK : WHITE, other = usual == INK ? WHITE : INK;
+        return contrast(other, c) > Math.max(4.5, contrast(usual, c)) ? other : usual;
     }
 
     /** An accent as text on a dark sheet: mixed toward white until its brightness is at least 0.4. */
