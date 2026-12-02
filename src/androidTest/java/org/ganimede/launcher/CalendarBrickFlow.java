@@ -72,9 +72,61 @@ public final class CalendarBrickFlow {
      * marks), which lets the touch through to the editing layer.
      */
     @Test public void tapOnThePreviewSelectsIt() {
+        threeEvents();
         customize();
+        CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.preview_event));
         onView(withId(R.id.preview_event_mark)).perform(click());
         onView(withId(R.id.settings_brick_event)).check(SettingsPress.checked(true));
+    }
+
+    @Test public void emptyEventsAreAnOverlayOnlyWhileTheirPillIsSelected() {
+        Notifications.listenerOff();
+        ganimede.seed().putBoolean("event_preview", true).putInt("event_offset", 52)
+                .putInt("list_event_y", -24).putInt("list_line_y", -80).commit();
+        settings = SettingsPress.openCustomize();
+        android.graphics.Rect[] before = PlaceholderKit.parts();
+        PlaceholderKit.hidden(R.id.preview_event_mark);
+        selectPill();
+        View mark = PlaceholderKit.shown(R.id.preview_event_mark);
+        android.graphics.Rect at = PreviewFrame.bounds(mark);
+        View preview = WidgetPanelKit.capture(R.id.settings_preview);
+        float dp = FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(preview);
+        float panelTop = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.settings_preview_favourite_rows)).top;
+        assertEquals("natural insertion before the favourites' 12 dp margin, with the stored vertical offset",
+                panelTop - 12 * dp - at.height() - 24 * dp, at.top, 2f);
+        assertEquals("stored horizontal offset", PreviewFrame.frame(preview)[0] + 52 * dp, at.left, 1f);
+        PlaceholderKit.hidden(R.id.preview_media_mark);
+        PlaceholderKit.unchanged(before);
+        PlaceholderKit.move(ganimede, R.id.preview_event_mark, "event_offset", "list_event_y");
+        PlaceholderKit.unchanged(before);
+        onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
+        SettingsPress.awaitReady(withId(R.id.settings_position_down));
+        PlaceholderKit.hidden(R.id.preview_event_mark);
+        PlaceholderKit.unchanged(before);
+        selectPill();
+        android.graphics.Rect restored = PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_event_mark));
+        assertEquals("reselect keeps the saved x", 4 * dp, restored.left - at.left, 1f);
+        assertEquals("reselect keeps the saved y", 4 * dp, restored.top - at.top, 1f);
+    }
+
+    @Test public void emptyEventMarkIsWhereTheHomeWillShowTheEvent() {
+        ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false).putInt("event_offset", 52)
+                .putInt("list_event_y", -24).putInt("list_line_y", -80).putString("last_moved", "list_event_y").commit();
+        settings = SettingsPress.openCustomize();
+        selectPill();
+        float[] placeholder = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview),
+                PlaceholderKit.shown(R.id.preview_event_mark));
+        WidgetPanelKit.destroyForRelaunch(settings);
+        settings = null;
+        CalendarKit.grantRead();
+        calendar = new CalendarKit();
+        calendar.events(1);
+        home = WidgetPanelKit.launchHome();
+        View events = WidgetPanelKit.capture(R.id.home_event_list);
+        CalendarKit.awaitRead(events);
+        float[] actual = PreviewFrame.onHome(events);
+        assertEquals("same left when the event appears", actual[0], placeholder[0], 0.015f);
+        assertEquals("same top when the event appears", actual[1], placeholder[1], 0.015f);
     }
 
     @Test public void arrowMovesFourDp() {

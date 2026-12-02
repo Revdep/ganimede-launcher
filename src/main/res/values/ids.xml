@@ -200,6 +200,7 @@
     <item type="id" name="home_media_row" />
     <item type="id" name="preview_media" />
     <item type="id" name="preview_media_mark" />
+    <item type="id" name="preview_music_mark" />
     <item type="id" name="settings_brick_media" />
     <item type="id" name="settings_media_size" />
     <item type="id" name="preview_line" />

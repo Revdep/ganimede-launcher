@@ -1,7 +1,6 @@
-# The Settings preview draws what the home draws: same favourites (folders included), same places, and a block that is on but
-# empty (next event, media player) is a marked dashed outline that takes the room of the real part. Fictional data only.
-# The clock's place is checked by PreviewParityFlow.mediaAndEventsInTheSameOrderAsHome, with real music and events.
-# The favourites' top and bottom, below the placeholders' room: PreviewParityFlow.favouritesSitWhereTheHomeHasThemBelowThePlaceholders.
+# The Settings preview draws the Home without reserving room for empty parts. Fictional data only.
+# Full bounds parity in the empty state: PreviewParityFlow.favouritesClockAndDateSitWhereTheHomeHasThem.
+# Selected-only placeholder overlays: MediaBrickFlow and CalendarBrickFlow (instrumented).
 # nx: a point as thousandths of its own frame (the whole screen for the home, the miniature's phone for the preview).
 FAV="com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;f:alpha"
 FOLDER='{&quot;name&quot;:&quot;Folder Alpha&quot;,&quot;where&quot;:&quot;fav&quot;,&quot;apps&quot;:[&quot;com.google.android.contacts/com.android.contacts.activities.PeopleActivity&quot;]}'
@@ -32,8 +31,6 @@ wait_until 5 has "Calendar" # the miniature reads the apps off the main thread
 pill "Alfabeto"; tap "Alfabeto"; wait_until 5 settled; preview_frame
 p_apps_left=$(left_of "desc:Anteprima: preferiti")
 parity "favourites start" "$h_apps_left" "$p_apps_left"
-hasd "Segnaposto: Prossimo evento" && hasd "Segnaposto: Lettore musicale" && ok "empty blocks are marked placeholders in the preview" || ko "placeholders not marked"
-nod "Segnaposto: App musicali" && ok "no music placeholder without chosen apps" || ko "music apps placeholder with no apps chosen"
 shot 22-preview
 A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 setp del fav del "folder:alpha"

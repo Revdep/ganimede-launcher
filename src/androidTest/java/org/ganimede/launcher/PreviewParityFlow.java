@@ -1,8 +1,6 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -27,9 +25,6 @@ import org.junit.runner.RunWith;
 public final class PreviewParityFlow {
     /** 1.5 % of the screen's height (the miniature rounds its dp). */
     private static final float TOLERANCE = 0.015f;
-
-    /** The real rows' heights in dp: the media row is 6 + a 48 dp button + 6, the music row 4 + a 46 dp icon + 4. */
-    private static final int MEDIA_ROW_DP = 60, MUSIC_ROW_DP = 54;
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> home, settings;
@@ -102,92 +97,60 @@ public final class PreviewParityFlow {
         assertEquals("same side as the Home's", onHome[2], inPreview[2], 0.03f);
     }
 
-    /**
-     * Issue 168 (decision of 2026-12-02): the dashed placeholder of a media player that is on but plays nothing is always
-     * drawn and takes the room of the real row (MEDIA_ROW_DP), between the clock and the events: no overlap,
-     * and the parts around it sit that much further apart than on the Home, which has nothing there.
-     */
-    @Test public void noPlaybackPlaceholderTakesTheRoomOfTheRow() {
-        View[] shown = placeholderParity(true, java.util.Set.of(), MEDIA_ROW_DP);
-        View preview = shown[0], mark = shown[1], clock = shown[2], pe = shown[3];
-        android.graphics.Rect m = PreviewFrame.bounds(mark);
-        assertTrue("the placeholder is below the clock, not over it", m.top >= PreviewFrame.bounds(clock).bottom - 1);
-        assertTrue("the placeholder is above the events, not over them", m.bottom <= PreviewFrame.bounds(pe).top + 1);
-        float room = MEDIA_ROW_DP * FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(preview);
-        assertTrue("the placeholder is as tall as the media row: " + m.height() + " vs " + room, m.height() >= room - 2);
+    /** Final decision, 2026-12-02: empty parts reserve no room, including with a folder in the favourites. */
+    @Test public void favouritesClockAndDateSitWhereTheHomeHasThem() {
+        emptyHomeParity(true, java.util.Set.of());
     }
 
-    /** The same for the music apps' placeholder (apps chosen, no headphones): it takes the room of the music row. */
-    @Test public void disconnectedMusicAppsPlaceholderTakesTheRoomOfTheRow() {
-        placeholderParity(false, java.util.Set.of("com.google.android.deskclock/com.android.deskclock.DeskClock"), MUSIC_ROW_DP);
+    /** Chosen music apps without headphones reserve no room either. */
+    @Test public void disconnectedMusicAppsDoNotChangeHomeParity() {
+        emptyHomeParity(false, java.util.Set.of("com.google.android.deskclock/com.android.deskclock.DeskClock"));
     }
 
-    /**
-     * No playback on the Home; in the preview a placeholder of {@code expectedDp} sits between the clock and the events, so
-     * their distance is that much larger than the Home's (both measured in px of the preview's scale). Returns the preview,
-     * the media mark, the clock and the events of the preview.
-     */
-    private View[] placeholderParity(boolean player, java.util.Set<String> musicApps, int expectedDp) {
-        CalendarKit.grantRead();
-        calendar = new CalendarKit();
-        calendar.events(3);
+    private void emptyHomeParity(boolean player, java.util.Set<String> musicApps) {
+        String calendar = "com.google.android.calendar/com.android.calendar.AllInOneActivity",
+                clock = "com.google.android.deskclock/com.android.deskclock.DeskClock",
+                contacts = "com.google.android.contacts/com.android.contacts.activities.PeopleActivity";
         Notifications.listenerOff();
-        ganimede.seed().putBoolean("media_player", player).putBoolean("music_on_headset", true)
-                .putStringSet("music_apps", musicApps).putBoolean("event_preview", true).commit();
+        ganimede.seed().putString("fav", calendar + "\n" + clock + "\nf:alpha")
+                .putString("folder:alpha", FolderLookFlow.folder("Folder Alpha", "\"" + contacts + "\""))
+                .putBoolean("event_preview", true).putBoolean("media_player", player)
+                .putBoolean("music_on_headset", true).putStringSet("music_apps", musicApps).commit();
         home = WidgetPanelKit.launchHome();
-        View events = WidgetPanelKit.capture(R.id.home_event_list);
-        CalendarKit.awaitRead(events);
+        int[] onHome = FavouriteBounds.home(WidgetPanelKit.capture(R.id.home_favourites), 3);
+        View homeClock = WidgetPanelKit.capture(R.id.home_clock);
+        View homeLine = (View) WidgetPanelKit.capture(R.id.home_weather).getParent();
+        float[] clockAt = PreviewFrame.onHome(homeClock), lineAt = PreviewFrame.onHome(homeLine);
+        float lineBottom = lineAt[1] + WidgetPanelKit.bounds(homeLine).height() / (float) homeLine.getRootView().getHeight();
         onView(withId(R.id.home_media_row)).check((row, missing) -> {
             if (missing != null) throw missing;
             assertEquals("fixture: no playback", View.GONE, row.getVisibility());
         });
-        float homeDistance = WidgetPanelKit.bounds(events).top - WidgetPanelKit.bounds(WidgetPanelKit.capture(R.id.home_clock)).top;
-        float dp = FavouriteBounds.density(events);
-        WidgetPanelKit.destroyForRelaunch(home);
-        home = null;
-        settings = SettingsPress.openCustomize();
-        View preview = WidgetPanelKit.capture(R.id.settings_preview);
-        View pe = WidgetPanelKit.capture(R.id.preview_event), clock = WidgetPanelKit.capture(R.id.preview_clock_mark);
-        View mark = WidgetPanelKit.capture(R.id.preview_media_mark);
-        CalendarKit.awaitRead(pe);
-        if (player) onView(withId(R.id.preview_media_mark)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
-                androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
-        float scale = PreviewFrame.miniatureScale(preview);
-        float previewDistance = PreviewFrame.bounds(pe).top - PreviewFrame.bounds(clock).top;
-        assertEquals("events top minus clock top: the Home's plus the placeholder's room (px)",
-                homeDistance * scale + expectedDp * dp * scale, previewDistance, 3 * dp * scale);
-        return new View[]{preview, mark, clock, pe};
-    }
-
-    /**
-     * Moved from e2e 22-preview-parity (its "favourites top/bottom" lines), as the decision of 2026-12-02 changed them: with
-     * nothing playing and no event, the media and events placeholders above the favourites make their room in the preview
-     * and the Home has none, so the favourites (a folder's row last) sit where the Home has them, that room lower.
-     */
-    @Test public void favouritesSitWhereTheHomeHasThemBelowThePlaceholders() {
-        String calendar = "com.google.android.calendar/com.android.calendar.AllInOneActivity",
-                clock = "com.google.android.deskclock/com.android.deskclock.DeskClock",
-                contacts = "com.google.android.contacts/com.android.contacts.activities.PeopleActivity";
-        Notifications.listenerOff(); // no playback
-        ganimede.seed().putString("fav", calendar + "\n" + clock + "\nf:alpha")
-                .putString("folder:alpha", FolderLookFlow.folder("Folder Alpha", "\"" + contacts + "\""))
-                .putBoolean("event_preview", true).putBoolean("media_player", true).commit(); // no Calendar access: no event
-        home = WidgetPanelKit.launchHome();
-        int[] onHome = FavouriteBounds.home(WidgetPanelKit.capture(R.id.home_favourites), 3);
+        onView(withId(R.id.home_event_list)).check((events, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("fixture: no events", View.GONE, events.getVisibility());
+        });
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
 
         settings = SettingsPress.openCustomize();
         View preview = WidgetPanelKit.capture(R.id.settings_preview), rows = WidgetPanelKit.capture(R.id.settings_preview_favourite_rows);
         int[] favourites = FavouriteBounds.preview(preview, WidgetPanelKit.capture(R.id.settings_preview_favourites), rows, 3);
-        int[] media = FavouriteBounds.preview(preview, WidgetPanelKit.capture(R.id.preview_media_mark), rows, 3);
-        int[] event = FavouriteBounds.preview(preview, WidgetPanelKit.capture(R.id.preview_event_mark), rows, 3);
-        int room = media[3] - media[1] + event[3] - event[1];
-        assertTrue("fixture: both placeholders are drawn (" + room + " thousandths)", media[3] > media[1] && event[3] > event[1]);
-        String what = " in thousandths of the frame: Home " + onHome[1] + "/" + onHome[3] + ", preview " + favourites[1] + "/"
-                + favourites[3] + ", placeholders' room " + room;
-        assertEquals("favourites top" + what, onHome[1], favourites[1] - room, TOLERANCE * 1000);
-        assertEquals("favourites bottom, the folder row there" + what, onHome[3], favourites[3] - room, TOLERANCE * 1000);
+        assertEquals("favourites top in thousandths of the frame", onHome[1], favourites[1], TOLERANCE * 1000);
+        assertEquals("favourites bottom, including the folder row", onHome[3], favourites[3], TOLERANCE * 1000);
+        float[] clockShown = PreviewFrame.inPreview(preview, WidgetPanelKit.capture(R.id.preview_clock_mark));
+        assertEquals("clock left", clockAt[0], clockShown[0], TOLERANCE);
+        assertEquals("clock top", clockAt[1], clockShown[1], TOLERANCE);
+        assertEquals("clock bottom", 2 * clockAt[3] - clockAt[1], 2 * clockShown[3] - clockShown[1], TOLERANCE);
+        View line = WidgetPanelKit.capture(R.id.preview_line);
+        float[] lineShown = PreviewFrame.inPreview(preview, line);
+        assertEquals("date line left", lineAt[0], lineShown[0], TOLERANCE);
+        assertEquals("date line top", lineAt[1], lineShown[1], TOLERANCE);
+        assertEquals("date line bottom", lineBottom,
+                lineShown[1] + PreviewFrame.bounds(line).height() / PreviewFrame.frame(preview)[3], TOLERANCE);
+        PlaceholderKit.hidden(R.id.preview_media_mark);
+        PlaceholderKit.hidden(R.id.preview_music_mark);
+        PlaceholderKit.hidden(R.id.preview_event_mark);
     }
 
     /** Issue 168: the events' bottom to the favourites panel's top is the same number of dp on the Home and in the preview. */

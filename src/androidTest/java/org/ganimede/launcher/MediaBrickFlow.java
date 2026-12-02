@@ -56,12 +56,110 @@ public final class MediaBrickFlow {
         onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
     }
 
-    /** With no playback the preview draws the dashed placeholder, and its mark takes the tap (the miniature is scaled, Espresso cannot click the row itself). */
+    /** Real media stays selectable from its mark even while another pill is selected. */
     @Test public void tapOnThePreviewSelectsIt() {
+        media = new MediaKit();
         ganimede.seed().commit();
         settings = SettingsPress.openCustomize();
+        MediaKit.awaitPreviewRow(WidgetPanelKit.capture(R.id.preview_media));
         onView(withId(R.id.preview_media_mark)).perform(click());
         onView(withId(R.id.settings_brick_media)).check(SettingsPress.checked(true));
+    }
+
+    @Test public void emptyMediaIsAnOverlayOnlyWhileItsPillIsSelected() {
+        emptyMediaOverlay(true, false);
+    }
+
+    @Test public void disconnectedMusicAppsAreAnOverlayOnlyWhileTheMediaPillIsSelected() {
+        emptyMediaOverlay(false, true);
+    }
+
+    @Test public void emptyMediaAndMusicShareTheOffsetWithoutMovingOtherParts() {
+        emptyMediaOverlay(true, true);
+    }
+
+    private void emptyMediaOverlay(boolean player, boolean music) {
+        Notifications.listenerOff();
+        ganimede.seed().putBoolean("media_player", player).putBoolean("music_on_headset", true)
+                .putStringSet("music_apps", music ? java.util.Set.of("com.google.android.deskclock/com.android.deskclock.DeskClock") : java.util.Set.of())
+                .putInt("media_offset", 52).putInt("list_media_y", -24).putInt("list_line_y", -80).commit();
+        settings = SettingsPress.openCustomize();
+        android.graphics.Rect[] before = PlaceholderKit.parts();
+        PlaceholderKit.hidden(R.id.preview_media_mark);
+        PlaceholderKit.hidden(R.id.preview_music_mark);
+        selectPill();
+        View preview = WidgetPanelKit.capture(R.id.settings_preview);
+        float dp = FavouriteBounds.density(preview) * PreviewFrame.miniatureScale(preview);
+        int id = player ? R.id.preview_media_mark : R.id.preview_music_mark;
+        View mark = PlaceholderKit.shown(id);
+        android.graphics.Rect m = PreviewFrame.bounds(mark);
+        float height = m.height();
+        if (player && music) {
+            android.graphics.Rect apps = PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_music_mark));
+            assertEquals("music follows the media with the shared offset applied once", m.bottom, apps.top, 1f);
+            height += apps.height();
+        }
+        if (!player) PlaceholderKit.hidden(R.id.preview_media_mark);
+        if (!music) PlaceholderKit.hidden(R.id.preview_music_mark);
+        float panelTop = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.settings_preview_favourite_rows)).top;
+        assertEquals("natural insertion before the favourites' 12 dp margin, with the stored vertical offset",
+                panelTop - 12 * dp - height - 24 * dp, m.top, 2f);
+        float frameLeft = PreviewFrame.frame(preview)[0];
+        assertEquals("stored horizontal offset", frameLeft + 52 * dp, m.left, 1f);
+        PlaceholderKit.unchanged(before);
+        android.graphics.Rect musicBefore = music ? PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_music_mark)) : null;
+        PlaceholderKit.move(ganimede, id, "media_offset", "list_media_y");
+        if (player && music) {
+            android.graphics.Rect after = PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_music_mark));
+            assertEquals("music moves right with its media part", 4 * dp, after.left - musicBefore.left, 1f);
+            assertEquals("music moves down with its media part", 4 * dp, after.top - musicBefore.top, 1f);
+        }
+        PlaceholderKit.unchanged(before);
+        onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
+        SettingsPress.awaitReady(withId(R.id.settings_position_down));
+        PlaceholderKit.hidden(R.id.preview_media_mark);
+        PlaceholderKit.hidden(R.id.preview_music_mark);
+        PlaceholderKit.unchanged(before);
+        selectPill();
+        android.graphics.Rect restored = PreviewFrame.bounds(PlaceholderKit.shown(id));
+        assertEquals("reselect keeps the saved x", 4 * dp, restored.left - m.left, 1f);
+        assertEquals("reselect keeps the saved y", 4 * dp, restored.top - m.top, 1f);
+    }
+
+    @Test public void emptyMediaMarkIsWhereTheHomeWillShowThePlayer() {
+        mediaMarkPosition(false);
+    }
+
+    @Test public void emptyMediaMarkUsesTheHomesGeometryWithMovedEvents() {
+        mediaMarkPosition(true);
+    }
+
+    private void mediaMarkPosition(boolean events) {
+        if (events) {
+            CalendarKit.grantRead();
+            calendar = new CalendarKit();
+            calendar.events(3);
+        }
+        Notifications.listenerOff();
+        ganimede.seed().putBoolean("event_preview", events).putInt("media_offset", 52)
+                .putInt("list_media_y", -24).putInt("list_line_y", -180).putInt("list_event_y", -60)
+                .putString("last_moved", "list_media_y").commit();
+        settings = SettingsPress.openCustomize();
+        if (events) CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.preview_event));
+        android.graphics.Rect[] before = PlaceholderKit.parts();
+        selectPill();
+        PlaceholderKit.unchanged(before);
+        float[] placeholder = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview),
+                PlaceholderKit.shown(R.id.preview_media_mark));
+        WidgetPanelKit.destroyForRelaunch(settings);
+        settings = null;
+        media = new MediaKit();
+        home = WidgetPanelKit.launchHome();
+        View row = WidgetPanelKit.capture(R.id.home_media_row);
+        MediaKit.awaitHomeRow(row);
+        float[] actual = PreviewFrame.onHome(row);
+        assertEquals("same left when playback starts", actual[0], placeholder[0], 0.015f);
+        assertEquals("same top when playback starts", actual[1], placeholder[1], 0.015f);
     }
 
     @Test public void arrowMovesTheMediaRowOnThePreviewAndOnTheHome() {
