@@ -305,7 +305,7 @@ final class SettingsPreview extends FrameLayout {
         alpha.setVisibility(p.getBoolean("alpha_home", true) ? VISIBLE : GONE);
         alpha.setTranslationY(px(p.getInt("alpha_y", 0)));
         // Left-hand use mirrors the whole preview, like the home screen.
-        stage.setLayoutDirection(Ui.handDirection(p));
+        stage.setLayoutDirection(Ui.handDirection(p, getContext()));
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);

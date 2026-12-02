@@ -76,7 +76,7 @@ final class HomeLook {
         screen.alpha.requestLayout();
         screen.alpha.invalidate();
         // Left-hand use: the whole screen mirrored (alphabet on the left, everything aligned right).
-        screen.root.setLayoutDirection(Ui.handDirection(prefs));
+        screen.root.setLayoutDirection(Ui.handDirection(prefs, screen.root.getContext()));
         View[] clockViews = {screen.clock};
         View[] lineViews = lineViews();
         // Every part moves on its own, in steps set in Settings (Position): x/y in dp.

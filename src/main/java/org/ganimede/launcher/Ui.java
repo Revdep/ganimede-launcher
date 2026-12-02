@@ -59,9 +59,11 @@ final class Ui {
         return p.getInt("accent", Colors.ACCENT);
     }
 
-    /** Left-hand use mirrors the home (and its preview): alphabet on the left, everything aligned right. */
-    static int handDirection(SharedPreferences p) {
-        return p.getBoolean("left_handed", false) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR;
+    /** Left-hand use mirrors the home (and its preview) against the locale's own direction; otherwise the locale's applies (inherited). */
+    static int handDirection(SharedPreferences p, Context c) {
+        if (!p.getBoolean("left_handed", false)) return View.LAYOUT_DIRECTION_INHERIT;
+        return c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL;
     }
 
     /** The system's night mode is on. */

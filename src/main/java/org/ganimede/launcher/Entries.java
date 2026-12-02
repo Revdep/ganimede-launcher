@@ -297,7 +297,7 @@ final class Entries {
         dot.setStroke(ui.dp(2), 0x66000000);
         badge.setBackground(dot);
         badge.setMinWidth(ui.dp(20));
-        badge.setPaddingRelative(ui.dp(5), 0, ui.dp(5), 0);
+        badge.setPaddingRelative(ui.dp(3), 0, ui.dp(3), 0); // "99+" at a large font still fits the row's icon box
         iconBox.addView(badge, new FrameLayout.LayoutParams(-2, ui.dp(Badge.HEIGHT_DP), Gravity.TOP | Gravity.END));
     }
 
