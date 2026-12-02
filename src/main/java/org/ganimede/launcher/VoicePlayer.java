@@ -6,6 +6,7 @@ import org.ganimede.launcher.core.Safe;
 import org.ganimede.launcher.core.Voice;
 
 import android.content.ContentResolver;
+import android.content.ContentProviderClient;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -24,6 +25,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Parcelable;
 import android.os.Process;
+import android.os.RemoteException;
 import android.util.Log;
 import android.service.notification.StatusBarNotification;
 import android.view.Gravity;
@@ -298,8 +300,10 @@ final class VoicePlayer {
         CancellationSignal stop = new CancellationSignal();
         Runnable cut = stop::cancel;
         watchdog().postDelayed(cut, Voice.COPY_MS);
-        try (AssetFileDescriptor afd = cr.openAssetFileDescriptor(uri, "r", stop)) {
-            if (afd == null) return null;
+        // A stable reference makes Android kill Home when the source process dies.
+        try (ContentProviderClient client = cr.acquireUnstableContentProviderClient(uri);
+             AssetFileDescriptor afd = client == null ? null : client.openAssetFile(uri, "r", stop)) {
+            if (afd == null) throw new IOException("provider unavailable");
             f.getParentFile().mkdirs();
             try (InputStream in = afd.createInputStream(); OutputStream out = new FileOutputStream(f)) {
                 stop.setOnCancelListener(() -> close(in)); // at once if the time is already up
@@ -312,7 +316,7 @@ final class VoicePlayer {
             }
             stop.throwIfCanceled(); // a stream closed under a read may look ended: half a note
             return f;
-        } catch (IOException | RuntimeException refused) { // SecurityException, FileNotFoundException, cancelled, too big
+        } catch (IOException | RemoteException | RuntimeException refused) { // Includes DeadObjectException and cancellation.
             f.delete();
             return null;
         } finally {
