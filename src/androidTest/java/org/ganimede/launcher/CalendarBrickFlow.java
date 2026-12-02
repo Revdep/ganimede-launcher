@@ -63,16 +63,20 @@ public final class CalendarBrickFlow {
         customize();
         selectPill();
         View preview = WidgetPanelKit.capture(R.id.preview_event);
-        int before = left(preview);
-        float dp = preview.getResources().getDisplayMetrics().density;
+        int before = screenLeft(preview);
+        // the miniature is its stage scaled by the zoom: the on-screen step is 4 dp times the scales above the view
+        float scale = scaleOnScreen(preview);
+        float step = 4 * preview.getResources().getDisplayMetrics().density * scale;
         onView(withId(R.id.settings_position_right)).perform(SettingsPress.tap());
-        ViewConditionIdlingResource.await("the preview section moved right", preview, v -> left(v) > before);
+        ViewConditionIdlingResource.await("the preview section moved right", preview, v -> screenLeft(v) > before);
         assertEquals("event_offset moved +4 dp from its 40 dp start", 44, ganimede.prefs().getInt("event_offset", 40));
-        int moved = left(preview) - before;
-        assertTrue("the preview moves 4 dp times its scale (at most 4 dp): " + moved + " px", moved > 0 && moved <= Math.round(4 * dp) + 1);
-        int top = top(preview);
+        int moved = screenLeft(preview) - before;
+        assertTrue("fixture: the preview is scaled down", scale > 0 && scale < 1);
+        assertEquals("4 dp scaled by " + scale + " (px)", step, moved, 1f);
+        int top = screenTop(preview);
         onView(withId(R.id.settings_position_up)).perform(SettingsPress.tap());
-        ViewConditionIdlingResource.await("the preview section moved up", preview, v -> top(v) < top);
+        ViewConditionIdlingResource.await("the preview section moved up", preview, v -> screenTop(v) < top);
+        assertEquals("up is 4 dp scaled (px)", step, top - screenTop(preview), 1f);
         assertEquals("list_event_y moved -4 dp", -4, ganimede.prefs().getInt("list_event_y", 0));
     }
 
@@ -90,7 +94,21 @@ public final class CalendarBrickFlow {
         onView(allOf(withId(R.id.settings_slider_value), isDescendantOfA(withId(R.id.settings_event_alpha)))).check(matches(isDisplayed()));
     }
 
-    private static int left(View v) { return v.getLeft() + Math.round(v.getTranslationX()); }
+    private static int screenLeft(View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return at[0];
+    }
 
-    private static int top(View v) { return v.getTop() + Math.round(v.getTranslationY()); }
+    private static int screenTop(View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return at[1];
+    }
+
+    private static float scaleOnScreen(View v) {
+        float s = 1;
+        for (android.view.ViewParent p = v.getParent(); p instanceof View parent; p = parent.getParent()) s *= parent.getScaleX();
+        return s;
+    }
 }

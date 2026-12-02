@@ -86,8 +86,18 @@ public final class CalendarHomeFlow {
         onView(withId(R.id.ask_positive)).inRoot(isDialog()).check(matches(isDisplayed()));
     }
 
+    /**
+     * Contract for the dev (no AndroidX in the app): once Outlook has applied a read of the CALENDAR thread to the list,
+     * home_event_list's tag is the Integer number of events read (0 included) and the list is laid out again
+     * (requestLayout), so the wait below wakes. Null until the first read ends.
+     */
+    private static void awaitRead(View list) {
+        ViewConditionIdlingResource.await("the calendar read applied to the section", list, v -> v.getTag() instanceof Integer);
+    }
+
     @Test public void hiddenWithoutEvents() {
         View list = open();
+        awaitRead(list);
         onView(withId(R.id.home_event_list)).check(matches(not(isDisplayed())));
         assertEquals("no row for no event", 0, rows(list).size());
     }
@@ -96,6 +106,7 @@ public final class CalendarHomeFlow {
         fiveEvents();
         ganimede.seed().putBoolean("event_preview", false).commit();
         home = WidgetPanelKit.launchHome();
+        awaitRead(WidgetPanelKit.capture(R.id.home_event_list));
         onView(withId(R.id.home_event_list)).check(matches(not(isDisplayed())));
     }
 
