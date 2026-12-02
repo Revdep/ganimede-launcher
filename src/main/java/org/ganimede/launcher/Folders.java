@@ -333,64 +333,71 @@ final class Folders {
         card.setCornerRadius(ui.dp(22));
         box.setBackground(card);
         int homeText = ui.fg;
-        ui.fg = look.text(); // the title and entries built below read the card's text colour
-        TextView title = ui.text(16, true);
-        title.setText(name(id, f));
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        title.setPaddingRelative(0, 0, 0, ui.dp(6));
-        box.addView(title);
-        int content = 0;
-        for (String w : Layout.strings(f.optJSONArray("widgets"))) {
-            View v = widgets.view(w);
-            if (v != null) {
-                v.setId(R.id.folder_widget);
-                box.addView(v);
-                hasWidgets[0] = true;
-                content++;
-            }
-        }
-        List<View> appViews = new ArrayList<>();
-        FolderDrag drag = popupDrag = new FolderDrag(ui, entry -> entryMenu.accept(entry, id), sheets::dismissLast,
-                this::reshowIfChanged, shown -> {
-            layout.editFolderApps(id, a -> { List<String> sorted = FolderOrder.reorderShown(a, shown); a.clear(); a.addAll(sorted); });
-            refresh.run();
-        });
-        for (String k : Layout.strings(f.optJSONArray("apps"))) {
-            View v = folderEntry(id, k, look.columns(), icon, dlg, drag);
-            if (v != null) appViews.add(v);
-        }
-        if (look.columns() == 1) {
-            for (View v : appViews) box.addView(v);
-        } else if (!appViews.isEmpty()) {
-            LinearLayout grid = new LinearLayout(ui.a);
-            grid.setOrientation(LinearLayout.VERTICAL);
-            for (int from = 0; from < appViews.size(); from += look.columns()) {
-                LinearLayout row = new LinearLayout(ui.a);
-                row.setBaselineAligned(false);
-                for (int col = 0; col < look.columns(); col++) {
-                    View v = from + col < appViews.size() ? appViews.get(from + col) : new View(ui.a);
-                    row.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
+        int homeAccent = ui.accent;
+        try {
+            ui.fg = look.text(); // the title and entries built below read the card's text colour
+            ui.accent = Colors.cardAccent(homeAccent, look.color()); // and its accent, readable on the card
+            TextView title = ui.text(16, true);
+            title.setText(name(id, f));
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setPaddingRelative(0, 0, 0, ui.dp(6));
+            box.addView(title);
+            int content = 0;
+            for (String w : Layout.strings(f.optJSONArray("widgets"))) {
+                View v = widgets.view(w);
+                if (v != null) {
+                    v.setId(R.id.folder_widget);
+                    box.addView(v);
+                    hasWidgets[0] = true;
+                    content++;
                 }
-                grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
             }
-            box.addView(grid);
+            List<View> appViews = new ArrayList<>();
+            FolderDrag drag = popupDrag = new FolderDrag(ui, entry -> entryMenu.accept(entry, id), sheets::dismissLast,
+                    this::reshowIfChanged, shown -> {
+                layout.editFolderApps(id, a -> { List<String> sorted = FolderOrder.reorderShown(a, shown); a.clear(); a.addAll(sorted); });
+                refresh.run();
+            });
+            for (String k : Layout.strings(f.optJSONArray("apps"))) {
+                View v = folderEntry(id, k, look.columns(), icon, dlg, drag);
+                if (v != null) appViews.add(v);
+            }
+            if (look.columns() == 1) {
+                for (View v : appViews) box.addView(v);
+            } else if (!appViews.isEmpty()) {
+                LinearLayout grid = new LinearLayout(ui.a);
+                grid.setOrientation(LinearLayout.VERTICAL);
+                for (int from = 0; from < appViews.size(); from += look.columns()) {
+                    LinearLayout row = new LinearLayout(ui.a);
+                    row.setBaselineAligned(false);
+                    for (int col = 0; col < look.columns(); col++) {
+                        View v = from + col < appViews.size() ? appViews.get(from + col) : new View(ui.a);
+                        row.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
+                    }
+                    grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                }
+                box.addView(grid);
+            }
+            content += appViews.size();
+            if (content == 0) {
+                TextView e = ui.text(15, false);
+                e.setText(ui.tr("This pop-up is empty. Add apps or a widget below."));
+                e.setAlpha(0.8f);
+                box.addView(e);
+            }
+            TextView edit = ui.text(13, true);
+            edit.setId(R.id.folder_edit);
+            edit.setText(ui.tr("✎ Edit pop-up"));
+            edit.setTextColor(ui.accent);
+            edit.setMinHeight(ui.dp(48)); // a touch target
+            edit.setGravity(Gravity.CENTER_VERTICAL);
+            edit.setOnClickListener(v -> { dlg[0].dismiss(); menu(id); });
+            box.addView(edit);
+        } finally { // a throw while building must not leave the home with the card's colours
+            ui.fg = homeText;
+            ui.accent = homeAccent;
         }
-        content += appViews.size();
-        if (content == 0) {
-            TextView e = ui.text(15, false);
-            e.setText(ui.tr("This pop-up is empty. Add apps or a widget below."));
-            e.setAlpha(0.8f);
-            box.addView(e);
-        }
-        TextView edit = ui.text(13, true);
-        edit.setText(ui.tr("✎ Edit pop-up"));
-        edit.setTextColor(look.text() == Colors.WHITE ? Colors.onDark(ui.accent) : Colors.onLight(ui.accent)); // the accent, readable on this pop-up
-        edit.setMinHeight(ui.dp(48)); // a touch target
-        edit.setGravity(Gravity.CENTER_VERTICAL);
-        edit.setOnClickListener(v -> { dlg[0].dismiss(); menu(id); });
-        box.addView(edit);
-        ui.fg = homeText;
         return box;
     }
 

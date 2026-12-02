@@ -25,6 +25,16 @@ public final class Colors {
         return c;
     }
 
+    /** The accents a user can pick. */
+    public static int[] accents() {
+        return new int[]{ACCENT, 0xFF8AB4F8, 0xFF9FD3C7, 0xFFA8D672, 0xFFF6C177, 0xFFF28B82, 0xFFE01010, 0xFFF0F0F0};
+    }
+
+    /** An accent readable on a pop-up card (its opaque colour). */
+    public static int cardAccent(int accent, int cardColor) {
+        return readableOn(accent, cardColor);
+    }
+
     /** An accent as text on a light sheet: mixed toward black until it reads at 4.6:1 (the sheet is 0xF6F2FB or lighter). */
     public static int onLight(int c) {
         return readableOn(c, 0xFFF6F2FB);

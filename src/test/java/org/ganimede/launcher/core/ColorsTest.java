@@ -68,4 +68,22 @@ public class ColorsTest {
         eq(Colors.WHITE, Colors.lineIcon(indigo, Colors.WHITE), "indigo on a dark wallpaper falls back to the white text colour");
         eq(Colors.INK, Colors.lineIcon(Colors.ACCENT, Colors.INK), "lavender on a light wallpaper falls back to the ink text colour");
     }
+
+    /** Issue 162: on every card a user can pick (white, AMOLED, dark blue, the theme colours; Automatic is white or black) every accent reads at 4.5:1. */
+    public static void testCardAccentReadsOnEveryCardColour() {
+        for (int card : FolderLook.palette(Colors.accents()))
+            for (int accent : Colors.accents())
+                yes(Colors.contrast(Colors.cardAccent(accent, card), card) >= 4.5,
+                        "accent " + Integer.toHexString(accent) + " on card " + Integer.toHexString(card) + " reaches 4.5:1");
+    }
+
+    /** Issue 162: the line icon of the card's accent is that accent, not the card's text colour. */
+    public static void testLineIconOfCardAccentIsTheAccentNotTheText() {
+        for (int card : FolderLook.palette(Colors.accents()))
+            for (int accent : Colors.accents()) {
+                int a = Colors.cardAccent(accent, card);
+                eq(a, Colors.lineIcon(a, Colors.on(card)),
+                        "accent " + Integer.toHexString(accent) + " on card " + Integer.toHexString(card) + " keeps its line icon");
+            }
+    }
 }
