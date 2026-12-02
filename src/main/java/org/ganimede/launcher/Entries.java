@@ -285,7 +285,8 @@ final class Entries {
         TextView badge = new TextView(ui.a);
         badge.setId(R.id.entry_badge);
         badge.setText(text);
-        badge.setTextSize(Badge.TEXT_SP);
+        // The box caps the pill's width: the text shrinks to fit at any font scale (6 sp still fits "99+" at 2.0) instead of overflowing.
+        badge.setAutoSizeTextTypeUniformWithConfiguration(6, Badge.TEXT_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
         badge.setTextColor(Colors.on(accent));
         badge.setGravity(Gravity.CENTER);
@@ -297,7 +298,7 @@ final class Entries {
         dot.setStroke(ui.dp(2), 0x66000000);
         badge.setBackground(dot);
         badge.setMinWidth(ui.dp(20));
-        badge.setPaddingRelative(ui.dp(3), 0, ui.dp(3), 0); // "99+" at a large font still fits the row's icon box
+        badge.setPaddingRelative(ui.dp(5), 0, ui.dp(5), 0);
         iconBox.addView(badge, new FrameLayout.LayoutParams(-2, ui.dp(Badge.HEIGHT_DP), Gravity.TOP | Gravity.END));
     }
 

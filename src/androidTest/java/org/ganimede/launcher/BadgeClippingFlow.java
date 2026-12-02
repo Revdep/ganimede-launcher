@@ -83,10 +83,15 @@ public final class BadgeClippingFlow {
     @Test public void rtlHomeAt80() { rtl = true; homeBadges(Bricks.ICON_MAX, false, 8); }
 
     /** 100 real notifications (the fixture is a listener, so Android's 50-notification quota does not apply): "99+" on one line, inside its pill. */
-    @Test public void ninetyNinePlusAt20WithLargeFontIsOneLineInsideTheBadge() {
+    @Test public void ninetyNinePlusAt20WithLargeFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(1.3); }
+
+    /** The pill is capped by its icon box: at the largest font scale the text shrinks, it does not overflow. */
+    @Test public void ninetyNinePlusAt20WithTheLargestFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(2.0); }
+
+    private void ninetyNinePlusAt20(double scale) {
         fontScale = Shell.run("settings get system font_scale").trim();
         if (fontScale.equals("null")) fontScale = null;
-        Shell.run("settings put system font_scale 1.3");
+        Shell.run("settings put system font_scale " + scale);
         Shell.run("cmd notification allow_listener " + QUOTA_LISTENER);
         start(Bricks.ICON_MIN, false, 8, 1);
         postAndCheck(R.id.home_favourites, 3, 100);
