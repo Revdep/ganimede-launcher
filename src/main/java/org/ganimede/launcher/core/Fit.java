@@ -86,18 +86,5 @@ public final class Fit {
         return Math.abs(fitPx - wantPx) > density ? Integer.valueOf(Math.round(fitPx / density)) : null;
     }
 
-    /**
-     * The settings preview's placeholder of an empty part takes {@code room} px from {@code at}, after the Home's fit: how
-     * far each part moves down. The parts not wholly above it move together, by the room, or further if one of them
-     * started above it, so none is covered; the others stay.
-     */
-    public static int[] makeRoom(int[] top, int[] bottom, int at, int room) {
-        int push = room;
-        for (int i = 0; i < top.length; i++) if (bottom[i] > at) push = Math.max(push, at + room - top[i]);
-        int[] out = new int[top.length];
-        for (int i = 0; i < top.length; i++) out[i] = bottom[i] > at ? push : 0;
-        return out;
-    }
-
     private Fit() {}
 }
