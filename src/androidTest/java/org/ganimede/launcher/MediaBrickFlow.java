@@ -14,10 +14,12 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import org.ganimede.launcher.core.Fit;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -93,19 +95,15 @@ public final class MediaBrickFlow {
         int id = player ? R.id.preview_media_mark : R.id.preview_music_mark;
         View mark = PlaceholderKit.shown(id);
         android.graphics.Rect m = PreviewFrame.bounds(mark);
-        float height = m.height();
         if (player && music) {
             android.graphics.Rect apps = PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_music_mark));
             assertEquals("music follows the media with the shared offset applied once", m.bottom, apps.top, 1f);
-            height += apps.height();
         }
         if (!player) PlaceholderKit.hidden(R.id.preview_media_mark);
         if (!music) PlaceholderKit.hidden(R.id.preview_music_mark);
-        float panelTop = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.settings_preview_favourite_rows)).top;
-        assertEquals("natural insertion before the favourites' 12 dp margin, with the stored vertical offset",
-                panelTop - 12 * dp - height - 24 * dp, m.top, 2f);
         float frameLeft = PreviewFrame.frame(preview)[0];
         assertEquals("stored horizontal offset", frameLeft + 52 * dp, m.left, 1f);
+        MediaMark reference = mediaMark(player, music);
         PlaceholderKit.unchanged(before);
         android.graphics.Rect musicBefore = music ? PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_music_mark)) : null;
         PlaceholderKit.move(ganimede, id, "media_offset", "list_media_y");
@@ -124,6 +122,7 @@ public final class MediaBrickFlow {
         android.graphics.Rect restored = PreviewFrame.bounds(PlaceholderKit.shown(id));
         assertEquals("reselect keeps the saved x", 4 * dp, restored.left - m.left, 1f);
         assertEquals("reselect keeps the saved y", 4 * dp, restored.top - m.top, 1f);
+        assertMediaMarkAtHomePosition(reference, music);
     }
 
     @Test public void emptyMediaMarkIsWhereTheHomeWillShowThePlayer() {
@@ -149,17 +148,72 @@ public final class MediaBrickFlow {
         android.graphics.Rect[] before = PlaceholderKit.parts();
         selectPill();
         PlaceholderKit.unchanged(before);
-        float[] placeholder = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview),
-                PlaceholderKit.shown(R.id.preview_media_mark));
+        assertMediaMarkAtHomePosition(mediaMark(true, false), false);
+    }
+
+    private record MediaMark(float[] position, int height, int width, float tolerance, int x, int y, String pin) {}
+
+    private MediaMark mediaMark(boolean player, boolean music) {
+        View preview = WidgetPanelKit.capture(R.id.settings_preview);
+        View mark = PlaceholderKit.shown(player ? R.id.preview_media_mark : R.id.preview_music_mark);
+        float scale = PreviewFrame.miniatureScale(preview);
+        android.graphics.Rect block = PreviewFrame.bounds(mark);
+        if (player && music) block.union(PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_music_mark)));
+        return new MediaMark(PreviewFrame.inPreview(preview, mark), Math.round(block.height() / scale),
+                Math.round(block.width() / scale), 2f / PreviewFrame.frame(preview)[3],
+                ganimede.prefs().getInt("media_offset", 40), ganimede.prefs().getInt("list_media_y", 0),
+                ganimede.prefs().getString("last_moved", ""));
+    }
+
+    /** Use the real Home's unshifted bounds, including its available room, rather than the fitted favourites' top. */
+    private void assertMediaMarkAtHomePosition(MediaMark reference, boolean music) {
         WidgetPanelKit.destroyForRelaunch(settings);
         settings = null;
+        // All arrow/save assertions have run; compare the initial mark with the Home under that initial fixture.
+        ganimede.prefs().edit().putInt("media_offset", reference.x).putInt("list_media_y", reference.y)
+                .putString("last_moved", reference.pin).commit();
+
+        home = WidgetPanelKit.launchHome();
+        PlaceholderKit.hidden(R.id.home_media_row);
+        View column = WidgetPanelKit.capture(R.id.home_screen);
+        View[] parts = {WidgetPanelKit.capture(R.id.home_clock),
+                (View) WidgetPanelKit.capture(R.id.home_weather).getParent(), null,
+                WidgetPanelKit.capture(R.id.home_event_list), WidgetPanelKit.capture(R.id.home_favourites_panel)};
+        if (calendar != null) CalendarKit.awaitRead(parts[3]);
+        ViewConditionIdlingResource.await("the Home's reference geometry is laid out", column,
+                v -> v.getHeight() > 0 && !v.getRootView().isLayoutRequested());
+        float dp = FavouriteBounds.density(column);
+        int[][] spans = new int[parts.length][];
+        int roomAbove = -1;
+        for (int i = 0; i < parts.length; i++) {
+            View part = parts[i];
+            if (part == null || part.getVisibility() != View.VISIBLE || part.getHeight() == 0) continue;
+            spans[i] = new int[]{part.getTop(), part.getBottom(), part.getLeft(), part.getRight()};
+            if (roomAbove < 0) roomAbove = Math.max(0, part.getTop()
+                    - ((ViewGroup.MarginLayoutParams) part.getLayoutParams()).topMargin - column.getPaddingTop());
+        }
+        int[] shifts = new int[parts.length];
+        for (int i = 0; i < shifts.length; i++) shifts[i] = Math.round(ganimede.prefs().getInt(Fit.LIST_ORDER.get(i), 0) * dp);
+        View next = spans[3] != null ? parts[3] : parts[4];
+        int end = next.getTop() - ((ViewGroup.MarginLayoutParams) next.getLayoutParams()).topMargin;
+        int left = Math.round(reference.x * dp);
+        int top = Fit.insertionTop(spans, shifts, Math.round(4 * dp), column.getHeight() - Math.round(4 * dp),
+                Fit.LIST_ORDER.indexOf(ganimede.prefs().getString("last_moved", "")), 2, Math.max(0, roomAbove),
+                new int[]{end - reference.height, end, left, left + reference.width});
+        float[] frame = PreviewFrame.onHome(column);
+        assertEquals("the mark is where the Home will fit the whole media part",
+                frame[1] + top / (float) column.getRootView().getHeight(), reference.position[1], reference.tolerance);
+
+        if (music) return; // Disconnected music is virtual; player-only also has an independent playback reference.
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
         media = new MediaKit();
         home = WidgetPanelKit.launchHome();
         View row = WidgetPanelKit.capture(R.id.home_media_row);
         MediaKit.awaitHomeRow(row);
         float[] actual = PreviewFrame.onHome(row);
-        assertEquals("same left when playback starts", actual[0], placeholder[0], 0.015f);
-        assertEquals("same top when playback starts", actual[1], placeholder[1], 0.015f);
+        assertEquals("same left when playback starts", actual[0], reference.position[0], 0.015f);
+        assertEquals("same top when playback starts", actual[1], reference.position[1], 0.015f);
     }
 
     @Test public void arrowMovesTheMediaRowOnThePreviewAndOnTheHome() {

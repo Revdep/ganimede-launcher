@@ -117,11 +117,20 @@ public final class ClockArrowsFlow {
             if (settings != null) { settings.close(); settings = null; }
             seed(style, 40);
             View mark = openClock();
-            int left = WidgetPanelKit.bounds(mark).left, width = mark.getWidth();
             float step = 4 * FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(WidgetPanelKit.capture(R.id.settings_preview));
-            press(R.id.settings_position_right, 1, 44, mark, left);
-            assertEquals(style + ": one arrow is 4 dp scaled (px)", step, WidgetPanelKit.bounds(mark).left - left, 1f);
-            assertEquals(style + ": the width stays (px)", width, mark.getWidth(), 1f);
+            boolean sameMinute = false;
+            for (int attempt = 0; attempt < 3 && !sameMinute; attempt++) {
+                long minute = System.currentTimeMillis() / 60_000;
+                press(R.id.settings_position_right, 1, 44, mark, WidgetPanelKit.bounds(mark).left);
+                int movedLeft = WidgetPanelKit.bounds(mark).left, movedWidth = mark.getWidth();
+                // Refresh the reference too: words can have changed since the preview first measured it.
+                press(R.id.settings_position_left, 1, 40, mark, movedLeft);
+                sameMinute = minute == System.currentTimeMillis() / 60_000;
+                if (!sameMinute) continue; // Only a minute change invalidates this pair of measurements.
+                assertEquals(style + ": one arrow is 4 dp scaled (px)", step, movedLeft - WidgetPanelKit.bounds(mark).left, 1f);
+                assertEquals(style + ": the width stays (px)", mark.getWidth(), movedWidth, 1f);
+            }
+            assertTrue(style + ": measured both positions within the same minute", sameMinute);
         }
     }
 
