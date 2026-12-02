@@ -170,7 +170,8 @@ public class MainActivity extends Activity implements Actions.Home {
                 (entry, folder) -> menus.forEntry(entry, folder));
         menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll);
         media = new MediaRows(ui, apps, launcher, handler);
-        list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode);
+        list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode,
+                () -> { clearAlphabetEdgeDrag(); screen.alpha.setVisibility(View.GONE); });
         fab = new QuickButton(ui, handler, this);
         widgetPanel = new WidgetPanel(ui, layout, widgets, fab);
         screen = new HomeScreen(this, prefs, handler, ui, menus, media, list, fab, drag, root);
@@ -190,6 +191,7 @@ public class MainActivity extends Activity implements Actions.Home {
         // Recreated by a language, font size or display size change (the screen is rebuilt for it): the list stays open.
         if (b != null && b.getBoolean("list")) {
             list.search.setText(b.getString("query", ""));
+            list.searching = b.getBoolean("searching");
             showList(false);
         }
         widgetPanel.restoreState(b);
@@ -203,6 +205,7 @@ public class MainActivity extends Activity implements Actions.Home {
         super.onSaveInstanceState(out);
         out.putBoolean("list", listMode);
         out.putString("query", list.search.getText().toString());
+        out.putBoolean("searching", list.searching);
         widgetPanel.saveState(out);
     }
 
@@ -292,7 +295,7 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     /** The opposite alphabet gesture owns a fixed strip at the window edge. */
-    private boolean inOppositeAlphabetEdgeGap(float rawX) {
+    boolean inOppositeAlphabetEdgeGap(float rawX) {
         View window = getWindow().getDecorView();
         Rect bounds = new Rect();
         return window.getGlobalVisibleRect(bounds) && Gestures.inOppositeEdgeGap(rawX - bounds.left, bounds.width(),
@@ -399,6 +402,7 @@ public class MainActivity extends Activity implements Actions.Home {
     // ---------------------------------------------------------------- home vs list
 
     void onLetter(String l) {
+        if (listMode && list.searching) return;
         if (AlphabetView.STAR.equals(l)) {
             showHome();
             return;
@@ -414,7 +418,8 @@ public class MainActivity extends Activity implements Actions.Home {
         root.setBackgroundColor(Colors.veil(prefs.getInt("dim", 60), !ui.light()));
         screen.home.setVisibility(View.GONE);
         fab.view.setVisibility(View.GONE);
-        screen.alpha.setVisibility(View.VISIBLE);
+        if (typing) list.startSearch(); else list.rebuild();
+        screen.alpha.setVisibility(list.searching ? View.GONE : View.VISIBLE);
         screen.alpha.showLetters = true;
         screen.alpha.invalidate();
         list.pane.setVisibility(View.VISIBLE);
@@ -422,7 +427,7 @@ public class MainActivity extends Activity implements Actions.Home {
             list.search.requestFocus();
             getSystemService(InputMethodManager.class).showSoftInput(list.search, InputMethodManager.SHOW_IMPLICIT);
         } else {
-            list.search.clearFocus(); // browsing: no keyboard until the search field is tapped
+            list.pane.requestFocus(); // browsing: no keyboard until the search field is tapped
             list.list.setSelection(0);
         }
     }
@@ -431,6 +436,7 @@ public class MainActivity extends Activity implements Actions.Home {
         listMode = false;
         root.setBackgroundColor(Colors.veil(prefs.getInt("dim_home", 0), !ui.light()));
         list.search.setText("");
+        list.searching = false;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(list.search.getWindowToken(), 0);
         list.pane.setVisibility(View.GONE);
         screen.home.setVisibility(View.VISIBLE);

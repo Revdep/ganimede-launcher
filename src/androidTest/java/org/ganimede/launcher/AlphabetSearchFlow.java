@@ -100,7 +100,7 @@ public final class AlphabetSearchFlow {
                 SettingsPress.awaitReady(withId(R.id.app_list));
                 int[] before = listPosition();
                 // Start above the first letter: today's active ☆ closes search on ACTION_DOWN.
-                onView(withId(R.id.home_screen)).perform(columnDrag(column[0], left));
+                onView(withId(R.id.app_list_screen)).perform(columnDrag(column[0], left));
                 onView(withId(R.id.app_search)).check(matches(isDisplayed())).check((view, missing) -> {
                     if (missing != null) throw missing;
                     assertEquals("the alphabet must not change the query", "a", ((EditText) view).getText().toString());

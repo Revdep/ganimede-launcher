@@ -213,7 +213,8 @@ final class HomeScreen {
                 if (openWidgets(a, e, vx)) return true;
                 if (Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
                 if (activity.listMode) { // in the app list: a flick down anywhere (not on the letters) goes home
-                    if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())) activity.showHome();
+                    if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())
+                            && !(list.searching && activity.inOppositeAlphabetEdgeGap(a.getRawX()))) activity.showHome();
                     return false;
                 }
                 // A fling that scrolls the favourites is not a "swipe up for search / down for notifications".

@@ -64,6 +64,8 @@ final class AppList {
     private final Launcher launcher;
     private final Handler handler;
     private final BooleanSupplier shown;
+    private final Runnable onSearch;
+    boolean searching;
     final LinearLayout pane;
     final EditText search;
     final ListView list;
@@ -80,7 +82,7 @@ final class AppList {
     /** The query whose contacts are all shown ("Show all" tapped); any other query shows the first few. */
     private String contactsAll = "";
 
-    AppList(Ui ui, Apps apps, Layout layout, Entries entries, Launcher launcher, Handler handler, BooleanSupplier shown) {
+    AppList(Ui ui, Apps apps, Layout layout, Entries entries, Launcher launcher, Handler handler, BooleanSupplier shown, Runnable onSearch) {
         this.ui = ui;
         this.apps = apps;
         this.layout = layout;
@@ -88,8 +90,11 @@ final class AppList {
         this.launcher = launcher;
         this.handler = handler;
         this.shown = shown;
+        this.onSearch = onSearch;
         contacts = new ContactSearch(ui, handler);
         pane = new LinearLayout(ui.a);
+        pane.setId(R.id.app_list_screen);
+        pane.setFocusableInTouchMode(true);
         pane.setOrientation(LinearLayout.VERTICAL);
         pane.setPaddingRelative(ui.dp(Gestures.ALPHABET_ZONE_DP), ui.dp(16), ui.dp(64), 0);
         pane.setVisibility(View.GONE);
@@ -109,9 +114,10 @@ final class AppList {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
             public void afterTextChanged(Editable s) {
-                rebuild();
+                if (!empty()) startSearch(); else rebuild();
             }
         });
+        search.setOnFocusChangeListener((view, focused) -> { if (focused) startSearch(); });
         search.setOnEditorActionListener((v, id, ev) -> { // "Go" opens the first result
             for (Object r : rows) {
                 if (r instanceof Item) { launcher.launch((Item) r, v); return true; }
@@ -151,6 +157,12 @@ final class AppList {
         return search.getText().length() == 0;
     }
 
+    void startSearch() {
+        searching = true;
+        onSearch.run();
+        rebuild();
+    }
+
     void rebuild() {
         rows.clear();
         String q = search.getText().toString().trim();
@@ -175,7 +187,7 @@ final class AppList {
             rows.add(new Extra("⌕", ui.f("Search %s for “%s”", engine[0], q), () -> web(q)));
             // Search shortcuts: my links with %s become "search there for what I typed".
             for (Sunflower.Hit h : Sunflower.searches(ui.a, links, q)) rows.add(new Extra("⌕", h.label, () -> Sunflower.open(ui.a, h)));
-        } else {
+        } else if (!searching) {
             Map<String, String> listFolders = new LinkedHashMap<>(); // id → section letter, each folder read once
             for (String id : layout.folderIds()) {
                 JSONObject f = layout.folder(id);

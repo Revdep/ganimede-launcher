@@ -43,6 +43,7 @@
     <item type="id" name="folder_look_content" />
     <item type="id" name="app_entry" />
     <item type="id" name="app_list" />
+    <item type="id" name="app_list_screen" />
     <item type="id" name="folder_background_automatic" />
     <item type="id" name="folder_background_white" />
     <item type="id" name="folder_background_amoled" />
