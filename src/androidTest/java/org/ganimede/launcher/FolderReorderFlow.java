@@ -48,6 +48,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** Reordering a pop-up folder through its real entry views and Espresso-owned touch streams. */
 @RunWith(AndroidJUnit4.class)
@@ -91,16 +93,16 @@ public final class FolderReorderFlow {
         assertTrue("the folder pop-up has no visible bounds", popup.getGlobalVisibleRect(card));
         int bottom = app.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds().bottom;
 
-        HeldDrag drag = new HeldDrag();
-        inPopup(first).perform(drag.hold());
-        View menu = awaitEntryMenu();
-        int[] at = centre(first);
-        inPopup(first).perform(drag.moveTo(at[0], at[1] + 40 * density(), 0, false));
-        ViewConditionIdlingResource.await("entry menu closed for the drag", menu, view -> !view.isAttachedToWindow());
-        inPopup(first).perform(drag.moveTo(at[0], bottom - 24 * density(), 300, false));
-        ViewConditionIdlingResource.await("long folder scrolled to its end", popup,
-                view -> !view.canScrollVertically(1));
-        inPopup(first).perform(drag.release());
+        inPopup(first).perform(gesture("carry the first entry below the pop-up and hold it there", hand -> {
+            hand.press();
+            hand.awaitMenu();
+            float[] at = hand.at();
+            hand.moveTo(at[0], at[1] + 40 * density(), 0);
+            hand.await("entry menu closed for the drag", hand.menu, view -> !view.isAttachedToWindow());
+            hand.moveTo(at[0], bottom - 24 * density(), 300);
+            hand.await("long folder scrolled to its end", popup, view -> !view.canScrollVertically(1));
+            hand.release();
+        }));
 
         String last = first;
         ganimede.awaitPref("folder:long", "the first entry last", value -> {
@@ -171,16 +173,15 @@ public final class FolderReorderFlow {
 
         List<String> stored = order();
         int[] calendar = centre(CALENDAR), clock = centre(CLOCK);
-        HeldDrag cancelled = new HeldDrag();
-        inPopup(CALENDAR).perform(cancelled.hold());
-        View menu = awaitEntryMenu();
-        inPopup(CALENDAR)
-                .perform(cancelled.moveTo(calendar[0], calendar[1] + 16 * density(), 0, false));
-        inPopup(CALENDAR)
-                .perform(cancelled.moveTo(clock[0], clock[1], 0, false));
-        ViewConditionIdlingResource.await("entry menu closed and folder focus returned", menu,
-                view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
-        inPopup(CALENDAR).perform(cancelled.backAndRelease());
+        inPopup(CALENDAR).perform(gesture("pick Calendar up, then cancel the drag with Back", hand -> {
+            hand.press();
+            hand.awaitMenu();
+            hand.moveTo(calendar[0], calendar[1] + 16 * density(), 0);
+            hand.moveTo(clock[0], clock[1], 0);
+            hand.await("entry menu closed and folder focus returned", hand.menu,
+                    view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
+            hand.backAndRelease();
+        }));
         ViewConditionIdlingResource.await("Back closed the folder pop-up", popup,
                 view -> !view.isAttachedToWindow());
         assertEquals(variant + "order after the cancelled drag", stored, order());
@@ -191,7 +192,7 @@ public final class FolderReorderFlow {
 
         List<String> still = order();
         inPopup(CALENDAR).perform(longClick());
-        menu = awaitEntryMenu();
+        View menu = awaitEntryMenu();
         assertEquals(variant + "order after a still long-press", still, order());
         pressBack();
         ViewConditionIdlingResource.await("entry menu closed", menu,
@@ -246,12 +247,13 @@ public final class FolderReorderFlow {
     }
 
     private void drag(String from, float toX, float toY) {
-        HeldDrag drag = new HeldDrag();
-        inPopup(from).perform(drag.hold());
-        View menu = awaitEntryMenu();
-        inPopup(from).perform(drag.moveTo(toX, toY, 1_500, true));
-        ViewConditionIdlingResource.await("entry menu closed after drag", menu,
-                view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
+        inPopup(from).perform(gesture("drag the entry to its target", hand -> {
+            hand.press();
+            hand.awaitMenu();
+            hand.moveTo(toX, toY, 1_500);
+            hand.release();
+            hand.await("entry menu closed after drag", hand.menu, view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
+        }));
     }
 
     private void awaitOrder(String what, List<String> expected) throws InterruptedException {
@@ -324,75 +326,89 @@ public final class FolderReorderFlow {
         return app.getResources().getDisplayMetrics().density;
     }
 
-    private static final class HeldDrag {
+    /** The whole touch, in one ViewAction: the menu that a long-press opens takes the window focus, and Espresso picks the root once, at the start. */
+    private ViewAction gesture(String description, Consumer<Hand> script) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return description; }
+            @Override public void perform(UiController ui, View entry) { script.accept(new Hand(ui, entry)); }
+        };
+    }
+
+    /** One finger on one folder entry, with Espresso's touch injection; its menu is the window the long-press opened. */
+    private final class Hand {
+        private final UiController ui;
+        private final View entry;
         private MotionEvent down;
         private float[] at;
+        private View menu;
 
-        ViewAction hold() {
-            return new ViewAction() {
-                @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-                @Override public String getDescription() { return "press and hold the folder entry"; }
-                @Override public void perform(UiController ui, View view) {
-                    at = GeneralLocation.CENTER.calculateCoordinates(view);
-                    down = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
-                    assertNotNull("Espresso injected DOWN", down);
-                    ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
-                }
-            };
+        Hand(UiController ui, View entry) {
+            this.ui = ui;
+            this.entry = entry;
         }
 
-        ViewAction moveTo(float x, float y, long duration, boolean release) {
-            return new ViewAction() {
-                @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-                @Override public String getDescription() { return "drag the held folder entry"; }
-                @Override public void perform(UiController ui, View view) {
-                    assertNotNull("there is a held DOWN", down);
-                    int steps = duration == 0 ? 1 : 12;
-                    float[] from = at.clone();
-                    for (int step = 1; step <= steps; step++) {
-                        at = new float[]{from[0] + (x - from[0]) * step / steps,
-                                from[1] + (y - from[1]) * step / steps};
-                        assertTrue("Espresso injected MOVE", MotionEvents.sendMovement(ui, down, at));
-                        if (duration > 0) ui.loopMainThreadForAtLeast(duration / steps);
-                        else ui.loopMainThreadUntilIdle();
-                    }
-                    if (release) release(ui);
-                }
-            };
+        float[] at() { return at.clone(); }
+
+        void press() {
+            at = GeneralLocation.CENTER.calculateCoordinates(entry);
+            down = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
+            assertNotNull("Espresso injected DOWN", down);
+            ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
         }
 
-        ViewAction release() {
-            return new ViewAction() {
-                @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-                @Override public String getDescription() { return "release the held folder entry"; }
-                @Override public void perform(UiController ui, View view) { release(ui); }
-            };
+        /** Waits for the entry's menu: its window focused, with Rimuovi dalla cartella shown. */
+        void awaitMenu() {
+            await("folder entry menu focused", popup, view -> {
+                menu = menuSheet();
+                return menu != null && menu.hasWindowFocus() && menu.findViewById(R.id.menu_remove_from_folder) != null
+                        && menu.findViewById(R.id.menu_remove_from_folder).isShown();
+            });
         }
 
-        ViewAction backAndRelease() {
-            return new ViewAction() {
-                @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-                @Override public String getDescription() { return "cancel the held drag with Back, then release"; }
-                @Override public void perform(UiController ui, View view) {
-                    long now = android.os.SystemClock.uptimeMillis();
-                    try {
-                        assertTrue("Espresso injected Back DOWN", ui.injectKeyEvent(
-                                new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0)));
-                        assertTrue("Espresso injected Back UP", ui.injectKeyEvent(
-                                new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0)));
-                    } catch (androidx.test.espresso.InjectEventSecurityException e) {
-                        throw new AssertionError("Espresso could not inject Back", e);
-                    }
-                    release(ui);
-                }
-            };
+        void await(String what, View anchor, Predicate<View> condition) {
+            ViewConditionIdlingResource.await(ui, what, anchor, condition);
         }
 
-        private void release(UiController ui) {
+        void moveTo(float x, float y, long duration) {
+            assertNotNull("there is a held DOWN", down);
+            int steps = duration == 0 ? 1 : 12;
+            float[] from = at.clone();
+            for (int step = 1; step <= steps; step++) {
+                at = new float[]{from[0] + (x - from[0]) * step / steps, from[1] + (y - from[1]) * step / steps};
+                assertTrue("Espresso injected MOVE", MotionEvents.sendMovement(ui, down, at));
+                if (duration > 0) ui.loopMainThreadForAtLeast(duration / steps);
+                else ui.loopMainThreadUntilIdle();
+            }
+        }
+
+        void backAndRelease() {
+            long now = android.os.SystemClock.uptimeMillis();
+            try {
+                assertTrue("Espresso injected Back DOWN", ui.injectKeyEvent(
+                        new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0)));
+                assertTrue("Espresso injected Back UP", ui.injectKeyEvent(
+                        new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0)));
+            } catch (androidx.test.espresso.InjectEventSecurityException e) {
+                throw new AssertionError("Espresso could not inject Back", e);
+            }
+            release();
+        }
+
+        void release() {
             assertNotNull("there is a held DOWN", down);
             assertTrue("Espresso injected UP", MotionEvents.sendUp(ui, down, at));
             down.recycle();
             down = null;
         }
+    }
+
+    /** The entry menu's content, in whichever window of the app holds it, or null. */
+    private static View menuSheet() {
+        for (View root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+            List<View> sheets = WidgetPanelKit.descendantsWithId(root, R.id.menu_sheet);
+            if (!sheets.isEmpty()) return sheets.get(0);
+        }
+        return null;
     }
 }

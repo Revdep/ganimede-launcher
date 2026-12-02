@@ -2,10 +2,12 @@ package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onIdle;
 
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
 import androidx.test.espresso.IdlingResource;
+import androidx.test.espresso.UiController;
 import androidx.test.espresso.IdlingRegistry;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -25,10 +27,27 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
         this.name = name;
         this.view = view;
         this.condition = condition;
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+        onMain(() -> {
             view.addOnAttachStateChangeListener(this);
             listen();
         });
+    }
+
+    /** The same wait from inside a ViewAction, on the main thread, where Espresso's onIdle is not allowed: the UiController loops until the condition holds. */
+    static void await(UiController ui, String name, View view, Predicate<View> condition) {
+        try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource(name, view, condition)) {
+            IdlingRegistry.getInstance().register(idle);
+            try {
+                ui.loopMainThreadUntilIdle();
+            } finally {
+                IdlingRegistry.getInstance().unregister(idle);
+            }
+        }
+    }
+
+    private static void onMain(Runnable work) {
+        if (Looper.myLooper() == Looper.getMainLooper()) work.run();
+        else InstrumentationRegistry.getInstrumentation().runOnMainSync(work);
     }
 
     static void await(String name, View view, Predicate<View> condition) {
@@ -66,7 +85,7 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
     @Override public void onViewDetachedFromWindow(View v) { transitionIfReady(); }
 
     @Override public void close() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+        onMain(() -> {
             view.removeOnAttachStateChangeListener(this);
             ViewTreeObserver observer = view.getViewTreeObserver();
             if (observer.isAlive()) {
