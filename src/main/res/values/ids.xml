@@ -25,6 +25,8 @@
     <item type="id" name="home_event_row" />
     <item type="id" name="wizard_event_enabled" />
     <item type="id" name="settings_position_value" />
+    <item type="id" name="settings_position_title" />
+    <item type="id" name="settings_position_row" />
     <item type="id" name="settings_position_up" />
     <item type="id" name="settings_position_down" />
     <item type="id" name="settings_position_reset" />
