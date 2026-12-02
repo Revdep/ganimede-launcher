@@ -154,11 +154,12 @@ final class SettingsPages {
 
     /** The next-event switch of Settings, its Customize page and the first run; turning it on without Calendar access asks for it at once. */
     void eventSwitch(LinearLayout card, int id, Runnable after) {
-        kit.toggle(card, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, () -> {
+        View row = kit.toggle(card, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, () -> {
             if (kit.prefs().getBoolean("event_preview", true) && !perms.granted(Manifest.permission.READ_CALENDAR))
                 perms.ask(Manifest.permission.READ_CALENDAR);
             if (after != null) after.run();
-        }).setId(id);
+        });
+        if (id != View.NO_ID) row.setId(id); // otherwise it keeps the settings_toggle id every toggle has
     }
 
     /** The version this build carries (build.gradle versionName). */
