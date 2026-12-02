@@ -8,19 +8,20 @@ import android.widget.TextView;
 
 import org.ganimede.launcher.core.Colors;
 
-/** A selectable part with no content: a faded label in a dashed outline, outside the Home's flow. */
+/** A selectable part with no content: a faded label in a dashed outline, in the preview's flow with the room of the real part. */
 final class Placeholder extends TextView {
     Placeholder(Context c) {
         super(c);
         float dp = getResources().getDisplayMetrics().density;
         setPadding(Math.round(12 * dp), 0, Math.round(12 * dp), 0);
-        setMinHeight(Math.round(32 * dp));
         setGravity(Gravity.CENTER_VERTICAL);
         setAlpha(0.5f);
     }
 
-    void look(String name, float sp, int fg, Typeface face, boolean light) {
+    /** {@code minHeightDp}: the height of the real part it stands for; the text is the user's size. */
+    void look(String name, float sp, int fg, Typeface face, boolean light, int minHeightDp) {
         float dp = getResources().getDisplayMetrics().density;
+        setMinHeight(Math.round(minHeightDp * dp));
         setText(name);
         setTextSize(sp);
         setTextColor(fg);

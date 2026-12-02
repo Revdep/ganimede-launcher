@@ -54,7 +54,7 @@ final class SettingsPreview extends FrameLayout {
     private final LinearLayout musicRow;
     /** The calendar section, the home's own class: the same rows from the same events and settings. */
     private final EventSection event;
-    /** The next event, switched on but with nothing to show: a dashed outline over the miniature that takes no room. */
+    /** A part switched on but with nothing to show (no event, no playback): a dashed outline that takes the real part's room. */
     private final Placeholder eventHolder, mediaHolder, musicHolder;
     /** See-through views over the miniature that name its parts: it is hidden from accessibility, they are not (the e2e reads their bounds). */
     private final Map<View, View> marks = new LinkedHashMap<>();
@@ -107,10 +107,16 @@ final class SettingsPreview extends FrameLayout {
         home.addView(line);
         mediaRow = new MediaRow(c, R.id.preview_media);
         home.addView(mediaRow, new LinearLayout.LayoutParams(-2, -2));
+        mediaHolder = new Placeholder(c); // each placeholder stands in the flow where its part would be
+        home.addView(mediaHolder, new LinearLayout.LayoutParams(-2, -2));
         musicRow = new LinearLayout(c);
         home.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
+        musicHolder = new Placeholder(c);
+        home.addView(musicHolder, new LinearLayout.LayoutParams(-2, -2));
         event = new EventSection(c, R.id.preview_event);
         home.addView(event, new LinearLayout.LayoutParams(-2, -2));
+        eventHolder = new Placeholder(c);
+        home.addView(eventHolder, new LinearLayout.LayoutParams(-2, -2));
         favs = new LinearLayout(c) { // as tall as its apps, up to the chosen share of the screen (then it scrolls)
             @Override
             protected void onMeasure(int w, int h) {
@@ -129,11 +135,6 @@ final class SettingsPreview extends FrameLayout {
         al.topMargin = in[0];
         al.bottomMargin = in[1];
         stage.addView(alpha, al);
-        eventHolder = new Placeholder(c);
-        mediaHolder = new Placeholder(c);
-        musicHolder = new Placeholder(c);
-        for (Placeholder h : new Placeholder[]{eventHolder, mediaHolder, musicHolder})
-            stage.addView(h, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
         View eventMark = new View(c); // on the section, or on its outline while there is nothing to list
         eventMark.setId(R.id.preview_event_mark);
         marks.put(event, eventMark);
@@ -278,13 +279,13 @@ final class SettingsPreview extends FrameLayout {
         MediaController playing = MediaRow.session(c, p);
         mediaRow.setVisibility(playing != null ? VISIBLE : GONE);
         if (playing != null) mediaRow.show(playing, p, fg, face, light, null);
-        mediaHolder.look("▶  " + T.t(c, "Media player"), p.getInt(MediaRow.SPEC.ksize(), MediaRow.SPEC.sdef()), fg, face, light);
+        mediaHolder.look("▶  " + T.t(c, "Media player"), p.getInt(MediaRow.SPEC.ksize(), MediaRow.SPEC.sdef()), fg, face, light, MediaRow.MIN_HEIGHT_DP);
         MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), k -> {
             Apps.Item a = resolved(k);
-            return a == null ? null : iconView(a, look, fg, accent, px(46));
+            return a == null ? null : iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
         });
-        musicHolder.look(T.t(c, "Music apps"), p.getInt(MediaRow.SPEC.ksize(), MediaRow.SPEC.sdef()), fg, face, light);
-        eventHolder.look("● " + T.t(c, "Next event"), EVENT.sdef(), fg, face, light);
+        musicHolder.look(T.t(c, "Music apps"), p.getInt(MediaRow.SPEC.ksize(), MediaRow.SPEC.sdef()), fg, face, light, MediaRows.MUSIC_ROW_DP);
+        eventHolder.look("● " + T.t(c, "Next event"), EVENT.sdef(), fg, face, light, Bricks.TARGET); // an event section is at least a 48 dp target
         marks.get(mediaRow).setContentDescription(T.t(c, playing != null ? "Preview: media player" : "Placeholder: Media player"));
         marks.get(musicRow).setContentDescription(T.t(c, musicRow.getVisibility() == VISIBLE ? "Music apps" : "Placeholder: Music apps"));
         event.look(p, fg, Typeface.create(face, Typeface.NORMAL), fg == Colors.WHITE, Ui.night(c));
@@ -304,10 +305,10 @@ final class SettingsPreview extends FrameLayout {
         int clockStart = col[2];
         startMargin(clock, px(clockStart));
         startMargin(line, px(col[3]));
-        startMargin(event, px(p.getInt("event_offset", 40)));
-        startMargin(mediaRow, px(p.getInt(MediaRow.SPEC.kx(), MediaRow.SPEC.xdef())));
-        startMargin(musicRow, px(p.getInt(MediaRow.SPEC.kx(), MediaRow.SPEC.xdef())));
-        for (View v : new View[]{clock, line, event, mediaRow, musicRow}) v.setTranslationX(0);
+        int mediaX = px(p.getInt(MediaRow.SPEC.kx(), MediaRow.SPEC.xdef())), eventX = px(p.getInt("event_offset", 40));
+        for (View v : new View[]{mediaRow, mediaHolder, musicRow, musicHolder}) startMargin(v, mediaX);
+        for (View v : new View[]{event, eventHolder}) startMargin(v, eventX);
+        for (View v : new View[]{clock, line, event, eventHolder, mediaRow, mediaHolder, musicRow, musicHolder}) v.setTranslationX(0);
         startMargin(favs, px(col[4]));
 
         int tint = p.getInt("alpha_tint", 0);
@@ -328,7 +329,7 @@ final class SettingsPreview extends FrameLayout {
         invalidate();
     }
 
-    /** The next event is switched on but has nothing to list (no event, or no Calendar access): its outline stands in, taking no room. */
+    /** The next event is switched on but has nothing to list (no event, or no Calendar access): its outline stands in, with its room. */
     private boolean emptyEvent() {
         return p.getBoolean("event_preview", true) && event.getVisibility() != VISIBLE;
     }
@@ -455,10 +456,10 @@ final class SettingsPreview extends FrameLayout {
     /** Positions, exactly as MainActivity.fitMoves does them. */
     private void fit() {
         applyInsets();
-        if (home.getHeight() == 0) return;
+        if (home.getHeight() == 0 || showHolders()) return; // a placeholder that came or went lays the column out again
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{mediaRow, musicRow}, new View[]{event}, new View[]{favs});
+        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{mediaRow, mediaHolder, musicRow, musicHolder}, new View[]{event, eventHolder}, new View[]{favs});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) {
             int[] v = span(b, true), h = span(b, false);
@@ -466,7 +467,7 @@ final class SettingsPreview extends FrameLayout {
         }
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
         QuickButton.anchor(fab, p, stage, px(16)); // where the home has it
-        placeHolders();
+        placeMarks();
         // Where each brick is now, for the editing layer.
         for (Brick b : edit.bricks) {
             switch (b.id) {
@@ -496,17 +497,25 @@ final class SettingsPreview extends FrameLayout {
         return n == 0 ? panel.getHeight() : Math.min(panel.getHeight(), panel.getChildAt(n - 1).getBottom());
     }
 
-    /** Empty parts stay pickable over the miniature, without contributing to the Home's spans. */
-    private void placeHolders() {
-        mediaHolder.setVisibility(p.getBoolean("media_player", true) && mediaRow.getVisibility() != VISIBLE ? VISIBLE : GONE);
-        musicHolder.setVisibility(p.getBoolean("music_on_headset", true) && musicRow.getVisibility() != VISIBLE
-                && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty() ? VISIBLE : GONE);
-        eventHolder.setVisibility(emptyEvent() ? VISIBLE : GONE);
-        placeHolder(mediaHolder, line, MediaRow.SPEC, true);
-        View above = mediaRow.getVisibility() == VISIBLE ? mediaRow : mediaHolder.getVisibility() == VISIBLE ? mediaHolder : line;
-        placeHolder(musicHolder, above, MediaRow.SPEC, above == line);
-        above = musicRow.getVisibility() == VISIBLE ? musicRow : musicHolder.getVisibility() == VISIBLE ? musicHolder : above;
-        placeHolder(eventHolder, above, EVENT, true);
+    /** Shows the placeholder of each part that is on but empty; true when one changed, which asks for a new layout. */
+    private boolean showHolders() {
+        boolean changed = false;
+        changed |= setShown(mediaHolder, p.getBoolean("media_player", true) && mediaRow.getVisibility() != VISIBLE);
+        changed |= setShown(musicHolder, p.getBoolean("music_on_headset", true) && musicRow.getVisibility() != VISIBLE
+                && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty());
+        changed |= setShown(eventHolder, emptyEvent());
+        return changed;
+    }
+
+    private static boolean setShown(View v, boolean on) {
+        int now = on ? VISIBLE : GONE;
+        if (v.getVisibility() == now) return false;
+        v.setVisibility(now);
+        return true;
+    }
+
+    /** The marks over the miniature follow their part, or its placeholder while it has nothing to show. */
+    private void placeMarks() {
         float s = zoom.getScaleOf();
         for (Map.Entry<View, View> e : marks.entrySet()) {
             View t = e.getKey(), m = e.getValue();
@@ -533,14 +542,6 @@ final class SettingsPreview extends FrameLayout {
             lp.leftMargin = l; lp.topMargin = tp; lp.width = w; lp.height = h;
             m.setLayoutParams(lp);
         }
-    }
-
-    private void placeHolder(Placeholder holder, View above, Bricks.Spec spec, boolean shifted) {
-        int offset = px(p.getInt(spec.kx(), spec.xdef()));
-        holder.setTranslationX(home.getLeft() + (stage.getLayoutDirection() == LAYOUT_DIRECTION_RTL
-                ? home.getWidth() - home.getPaddingRight() - offset - holder.getWidth() : home.getPaddingLeft() + offset));
-        holder.setTranslationY((above.getParent() == home ? home.getTop() : 0) + above.getBottom() + above.getTranslationY()
-                + (shifted ? px(p.getInt(spec.ky(), 0)) : 0));
     }
 
     private void box(Brick b, View... vs) {

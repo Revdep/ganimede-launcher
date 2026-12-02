@@ -120,19 +120,23 @@ final class MediaRows {
         showMusic(music, ui.prefs, headphones, k -> {
             Item it = apps.find(k);
             if (it == null) return null;
-            ImageView iv = ui.icon(it, ui.dp(46), ui.look);
+            ImageView iv = ui.icon(it, ui.dp(MUSIC_ICON_DP), ui.look);
             iv.setContentDescription(apps.label(it));
             iv.setOnClickListener(v -> launcher.launch(it, v));
             return iv;
         });
     }
 
+    static final int MUSIC_ICON_DP = 46, MUSIC_PAD_DP = 4;
+    /** The music row's height (dp): its icons between its paddings. The preview's placeholder takes the same. */
+    static final int MUSIC_ROW_DP = MUSIC_ICON_DP + 2 * MUSIC_PAD_DP;
+
     static void showMusic(LinearLayout music, SharedPreferences p, boolean headphones, Function<String, ImageView> icon) {
         float dp = music.getResources().getDisplayMetrics().density;
-        music.setPaddingRelative(0, Math.round(4 * dp), 0, Math.round(4 * dp));
+        music.setPaddingRelative(0, Math.round(MUSIC_PAD_DP * dp), 0, Math.round(MUSIC_PAD_DP * dp));
         music.removeAllViews();
         if (headphones && p.getBoolean("music_on_headset", true)) {
-            int size = Math.round(46 * dp);
+            int size = Math.round(MUSIC_ICON_DP * dp);
             for (String k : p.getStringSet("music_apps", Set.of())) {
                 ImageView iv = icon.apply(k);
                 if (iv == null) continue;

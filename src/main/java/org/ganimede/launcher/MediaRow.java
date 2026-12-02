@@ -21,13 +21,16 @@ import java.util.function.Consumer;
  */
 final class MediaRow extends LinearLayout {
     static final Bricks.Spec SPEC = Bricks.find("media");
+    private static final int PAD_DP = 6;
+    /** The row's least height (dp): a 48 dp button between its paddings. The preview's placeholder takes the same. */
+    static final int MIN_HEIGHT_DP = 2 * PAD_DP + Bricks.TARGET;
     private final float dp = getResources().getDisplayMetrics().density;
 
     MediaRow(Context c, int id) {
         super(c);
         setId(id);
         setGravity(Gravity.CENTER_VERTICAL);
-        setPaddingRelative(px(4), px(6), 0, px(6));
+        setPaddingRelative(px(4), px(PAD_DP), 0, px(PAD_DP));
         setVisibility(GONE);
     }
 
@@ -62,8 +65,8 @@ final class MediaRow extends LinearLayout {
             b.setText(glyphs[i]);
             b.setContentDescription(T.t(getContext(), i == 0 ? "Previous" : i == 2 ? "Next" : playing ? "Pause" : "Play"));
             b.setGravity(Gravity.CENTER);
-            b.setMinimumWidth(px(48));
-            b.setMinimumHeight(px(48));
+            b.setMinimumWidth(px(Bricks.TARGET));
+            b.setMinimumHeight(px(Bricks.TARGET));
             b.setPaddingRelative(px(12), px(4), px(4), px(4));
             int k = i;
             if (open != null) b.setOnClickListener(v -> {
