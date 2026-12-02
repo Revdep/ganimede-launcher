@@ -81,4 +81,42 @@ public class FitTest {
         eq(new int[]{0, -8}, Fit.stack(new int[]{10, 40}, new int[]{30, 60}, new int[]{0, -8}, 4, 96, 1), "the line up 8: the clock stays");
         eq(new int[]{8, 0}, Fit.stack(new int[]{10, 40}, new int[]{30, 60}, new int[]{8, 0}, 4, 96, 0), "the clock down 8: the line stays");
     }
+
+    // Issue 169: stack(top, bottom, left, right, shift, lo, hi, pinned). A part only has to clear the parts above it
+    // that it overlaps in x; two parts whose [left, right) do not intersect may share a height.
+
+    public static void testSideBySidePartsDoNotPushEachOther() {
+        // line 100-150 at x 10-100; events 160-260 at x 120-300 asked 60 up (to 100) and pinned
+        eq(new int[]{0, -60}, Fit.stack(new int[]{100, 160}, new int[]{150, 260}, new int[]{10, 120}, new int[]{100, 300},
+                new int[]{0, -60}, 0, 1000, 1), "the events rise to 100 beside the line, which stays");
+    }
+
+    public static void testOverlappingPartsStillStack() {
+        // events now start at x 50: they overlap the line (10-100), so the old rule holds: the line is pushed up by 50
+        eq(new int[]{-50, -60}, Fit.stack(new int[]{100, 160}, new int[]{150, 260}, new int[]{10, 50}, new int[]{100, 300},
+                new int[]{0, -60}, 0, 1000, 1), "overlapping in x: the line makes room");
+    }
+
+    public static void testPartsThatOnlyTouchAtAnEdgeAreSideBySide() {
+        eq(new int[]{0, -60}, Fit.stack(new int[]{100, 160}, new int[]{150, 260}, new int[]{10, 100}, new int[]{100, 300},
+                new int[]{0, -60}, 0, 1000, 1), "right of the line == left of the events: not an overlap");
+    }
+
+    public static void testSideBySideWorksWhicheverPartIsOnTheLeft() {
+        // mirrored: the events (x 10-90) are left of the line (x 100-300)
+        eq(new int[]{0, -60}, Fit.stack(new int[]{100, 160}, new int[]{150, 260}, new int[]{100, 10}, new int[]{300, 90},
+                new int[]{0, -60}, 0, 1000, 1), "the order of the columns does not matter");
+    }
+
+    public static void testAppsStayUnderBothSideBySideParts() {
+        // line 100-150 (x 10-100), events 160-260 asked to 100-200 (x 120-300), apps 300-900 (x 10-300) asked to 50
+        eq(new int[]{0, -60, -100}, Fit.stack(new int[]{100, 160, 300}, new int[]{150, 260, 900}, new int[]{10, 120, 10},
+                new int[]{100, 300, 300}, new int[]{0, -60, -250}, 0, 1000, 1),
+                "the apps stop at 200, the lower of the two bottoms, never under only one of them");
+    }
+
+    public static void testSideBySidePartsEachStayInsideTheLimits() {
+        eq(new int[]{0, 740}, Fit.stack(new int[]{100, 160}, new int[]{150, 260}, new int[]{10, 120}, new int[]{100, 300},
+                new int[]{0, 900}, 0, 1000, 1), "the events stop on the bottom limit (900 + 100); the line is not moved by it");
+    }
 }
