@@ -36,7 +36,7 @@ public final class BadgeClippingFlow {
     private static final String FIRST = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open";
     private static final String SECOND = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Mono";
 
-    private static final String QUOTA_LISTENER = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Post\\$BadgeListener";
+    private static final String QUOTA_LISTENER = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Post$BadgeListener"; // executeShellCommand execs the words as they are, no shell: a backslash would stay in the class name and the grant would fail
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> home;

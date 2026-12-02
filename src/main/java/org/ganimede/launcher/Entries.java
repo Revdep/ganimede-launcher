@@ -205,8 +205,9 @@ final class Entries {
             v.setMinimumHeight(ui.dp(big ? rowDp : Bricks.target(rowDp)));
             // The spacing is room around the content, names or not; the badge's room above the icon is part of it.
             if (big) v.setPadding(0, ui.dp(FavouriteRow.topPaddingDp(spaceDp)), 0, ui.dp(spaceDp));
-            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.START);
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START);
             at.setMarginStart(ui.dp(2));
+            at.topMargin = reach; // the icon starts below the badge's room, as in the Settings preview: the badge's centre is on its corner
             iconBox.addView(icon, at);
             v.addView(iconBox, new LinearLayout.LayoutParams(ui.dp(2) + size + reach, size + ui.dp(FavouriteRow.CELL_EXTRA_DP) + reach));
             addBadge(iconBox, count, ui.accent);
