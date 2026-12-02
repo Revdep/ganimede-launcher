@@ -9,6 +9,7 @@ import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
+import org.ganimede.launcher.core.Fit;
 import org.ganimede.launcher.core.HomeColumn;
 import org.ganimede.launcher.core.Search;
 
@@ -468,7 +469,7 @@ final class SettingsPreview extends FrameLayout {
         }
         // Only real content participates in fitting and saving, exactly as on the Home.
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
-        placeHolders();
+        placeHolders(keys, spans);
         QuickButton.anchor(fab, p, stage, px(16)); // where the home has it
         placeMarks();
         // Where each brick is now, for the editing layer.
@@ -519,30 +520,57 @@ final class SettingsPreview extends FrameLayout {
         return true;
     }
 
-    /** The Home stacks from the bottom: insert before the next real row, without moving that row or borrowing its offset. */
-    private void placeHolders() {
-        int at = before(favs);
-        placeHolder(eventHolder, EVENT, at - eventHolder.getHeight());
-        if (event.getVisibility() == VISIBLE) at = before(event);
-        if (musicRow.getVisibility() == VISIBLE) at = before(musicRow);
-        else if (musicHolder.getVisibility() == VISIBLE) {
-            at -= musicHolder.getHeight();
-            placeHolder(musicHolder, MediaRow.SPEC, at);
-        }
-        placeHolder(mediaHolder, MediaRow.SPEC, at - mediaHolder.getHeight());
+    /** Fit virtual content as the Home would, applying the result only to the overlays. */
+    private void placeHolders(List<String> keys, List<int[]> spans) {
+        placeHolderBlock(EVENT, new View[]{event}, new Placeholder[]{eventHolder}, new int[]{px(Bricks.TARGET)},
+                before(favs), keys, spans);
+        placeHolderBlock(MediaRow.SPEC, new View[]{mediaRow, musicRow}, new Placeholder[]{mediaHolder, musicHolder},
+                new int[]{px(MediaRow.MIN_HEIGHT_DP), px(MediaRows.MUSIC_ROW_DP)},
+                before(event.getVisibility() == VISIBLE ? event : favs), keys, spans);
     }
 
-    private void placeHolder(Placeholder holder, Bricks.Spec spec, int at) {
-        if (holder.getVisibility() != VISIBLE) return;
+    private void placeHolderBlock(Bricks.Spec spec, View[] rows, Placeholder[] holders, int[] heights,
+                                  int end, List<String> keys, List<int[]> spans) {
+        boolean shown = false;
+        int height = 0, left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
         int offset = px(p.getInt(spec.kx(), spec.xdef()));
-        holder.setTranslationX(home.getLeft() + (stage.getLayoutDirection() == LAYOUT_DIRECTION_RTL
-                ? home.getWidth() - home.getPaddingRight() - offset - holder.getWidth() : home.getPaddingLeft() + offset));
-        holder.setTranslationY(at + px(p.getInt(spec.ky(), 0)));
+        for (int i = 0; i < rows.length; i++) {
+            View row = rows[i];
+            Placeholder holder = holders[i];
+            if (row.getVisibility() == VISIBLE) {
+                heights[i] = row.getHeight();
+                left = Math.min(left, home.getLeft() + row.getLeft());
+                right = Math.max(right, home.getLeft() + row.getRight());
+            } else if (holder.getVisibility() == VISIBLE) {
+                shown = true;
+                int x = home.getLeft() + (stage.getLayoutDirection() == LAYOUT_DIRECTION_RTL
+                        ? home.getWidth() - home.getPaddingRight() - offset - holder.getWidth() : home.getPaddingLeft() + offset);
+                holder.setTranslationX(x);
+                left = Math.min(left, x);
+                right = Math.max(right, x + holder.getWidth());
+            } else heights[i] = 0;
+            height += heights[i];
+        }
+        if (!shown) return;
+        int roomAbove = 0;
+        for (int i = 0; i < home.getChildCount(); i++) if (home.getChildAt(i).getVisibility() == VISIBLE) {
+            roomAbove = Math.max(0, before(home.getChildAt(i)) - home.getPaddingTop());
+            break;
+        }
+        int[] shift = new int[keys.size()];
+        for (int i = 0; i < keys.size(); i++) shift[i] = px(p.getInt(keys.get(i), 0));
+        int top = Fit.insertionTop(spans.toArray(new int[0][]), shift, px(4), home.getHeight() - px(4),
+                keys.indexOf(p.getString("last_moved", "")), keys.indexOf(spec.ky()),
+                roomAbove, new int[]{end - height, end, left, right});
+        for (int i = 0; i < holders.length; i++) {
+            if (holders[i].getVisibility() == VISIBLE) holders[i].setTranslationY(home.getTop() + top);
+            top += heights[i];
+        }
     }
 
-    /** Natural insertion point on the stage, before this row's margin and its fitted translation. */
+    /** Natural insertion point in the home column, before this row's margin and its fitted translation. */
     private int before(View v) {
-        return home.getTop() + v.getTop() - ((LinearLayout.LayoutParams) v.getLayoutParams()).topMargin;
+        return v.getTop() - ((LinearLayout.LayoutParams) v.getLayoutParams()).topMargin;
     }
 
     /** The marks over the miniature follow their part, or its placeholder while it has nothing to show. */

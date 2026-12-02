@@ -155,4 +155,69 @@ public class FitTest {
                 new int[]{130, 300}, new int[]{80, 0}, 0, 400, 0), "wrapped media shares events' height in its own column");
     }
 
+    public static void testInsertionUsesTheSameFitAsRealMediaWithMovedEvents() {
+        int[][] spans = {{100, 120, 0, 100}, {130, 150, 0, 100}, null,
+                {200, 300, 0, 100}, {310, 410, 0, 100}};
+        int[] shift = {0, -100, -24, -60, 0};
+        int[] media = {140, 200, 0, 100}; // 60 high: clock and line also rise 60 in the bottom-aligned column
+        int[] real = stack(new int[]{40, 70, 140, 200, 310}, new int[]{60, 90, 200, 300, 410},
+                shift, 0, 600, 3);
+        eq(80, 140 + real[2], "moved events push the media to the nearer side above them");
+        eq(80, Fit.insertionTop(spans, shift, 0, 600, 3, 2, 1000, media),
+                "the mark uses the real fit, rather than natural top + offset (116)");
+        eq(140 + stack(new int[]{40, 70, 140, 200, 310}, new int[]{60, 90, 200, 300, 410},
+                        shift, 0, 600, 2)[2], Fit.insertionTop(spans, shift, 0, 600, 2, 2, 1000, media),
+                "last moved media remains the pin even when absent from the real preview");
+        eq(new int[][]{{100, 120, 0, 100}, {130, 150, 0, 100}, null,
+                {200, 300, 0, 100}, {310, 410, 0, 100}}, spans, "prediction leaves all real spans unchanged");
+        eq(new int[]{0, -100, -24, -60, 0}, shift, "prediction leaves requested offsets unchanged");
+        eq(new int[]{140, 200, 0, 100}, media, "prediction leaves the virtual span unchanged");
+    }
+
+    public static void testEmptyMediaMusicAndEventsKeepTheirNaturalInsertionWhenThereIsRoom() {
+        int[][] spans = {{100, 150, 0, 100}, {170, 190, 0, 100}, null, null, {400, 900, 0, 100}};
+        for (int[] part : new int[][]{{2, 60}, {2, 54}, {2, 114}, {3, 48}}) {
+            int[] shift = {0, -80, 0, 0, 0};
+            shift[part[0]] = -24;
+            eq(400 - part[1] - 24, Fit.insertionTop(spans, shift, 0, 1000, -1, part[0], 1000,
+                    new int[]{400 - part[1], 400, 52, 200}), "one shared offset for the whole inserted block");
+        }
+    }
+
+    public static void testInsertionShrinksFavouritesWhenTheColumnHasNoRoomAbove() {
+        int[][] spans = {{0, 104, 40, 250}, {104, 184, 40, 250}, null,
+                {184, 284, 40, 250}, {296, 896, 40, 250}};
+        int[] shift = {0, -180, -24, -60, 0}; // same moved parts and pin as the failing media flow
+        int[] real = Fit.stack(new int[]{0, 104, 184, 244, 356}, new int[]{104, 184, 244, 344, 896},
+                new int[]{40, 40, 52, 40, 40}, new int[]{250, 250, 250, 250, 250}, shift, 4, 956, 2);
+        eq(160, 184 + real[2], "real media: favourites shrink 60 and the nearer-side fit resolves collisions");
+        eq(160, Fit.insertionTop(spans, shift, 4, 956, 2, 2, 0, new int[]{124, 184, 52, 250}),
+                "predict the measured column, rather than natural insertion + offset (100)");
+        // With 20 px of spare room only 40 px must come from the favourites.
+        int[][] partial = {{20, 124, 40, 250}, {124, 204, 40, 250}, null,
+                {204, 304, 40, 250}, {316, 916, 40, 250}};
+        eq(160, Fit.insertionTop(partial, shift, 4, 976, 2, 2, 20, new int[]{144, 204, 52, 250}),
+                "consume the spare room before shrinking favourites");
+    }
+
+    public static void testInsertionExtendsAnExistingMediaBlockByOnlyTheMissingRowHeight() {
+        int[][] spans = {{100, 120, 0, 100}, null, {200, 254, 0, 100}, null, {266, 600, 0, 100}};
+        int[] shift = {0, 0, -24, 0, 0};
+        eq(116, Fit.insertionTop(spans, shift, 0, 700, 2, 2, 1000, new int[]{140, 254, 0, 100}),
+                "adding media above real music lifts earlier blocks by 60, preserving the shared offset");
+        spans[2] = new int[]{194, 254, 0, 100};
+        eq(116, Fit.insertionTop(spans, shift, 0, 700, 2, 2, 1000, new int[]{140, 254, 0, 100}),
+                "adding music below real media lifts earlier blocks by 54");
+    }
+
+    public static void testInsertionRespectsColumnsAndScreenLimits() {
+        int[][] spans = {null, null, null, {200, 300, 120, 300}, null};
+        eq(116, Fit.insertionTop(spans, new int[]{0, 0, -24, -60, 0}, 4, 600, 3, 2, 1000,
+                new int[]{140, 200, 0, 100}), "beside moved events: no collision");
+        eq(4, Fit.insertionTop(spans, new int[]{0, 0, -500, 0, 0}, 4, 600, 2, 2, 1000,
+                new int[]{140, 200, 0, 100}), "the virtual row stops at the top limit");
+        eq(540, Fit.insertionTop(spans, new int[]{0, 0, 500, 0, 0}, 4, 600, 2, 2, 1000,
+                new int[]{140, 200, 0, 100}), "the virtual row stops at the bottom limit");
+    }
+
 }

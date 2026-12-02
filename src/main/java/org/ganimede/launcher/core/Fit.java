@@ -46,6 +46,37 @@ public final class Fit {
         return out;
     }
 
+    /**
+     * Predict a block's fitted top after inserting content into a bottom-aligned column. Spans are unshifted
+     * {top, bottom, left, right}, null for absent blocks; replacement includes any existing content of the block.
+     * Added height uses roomAbove the column first, then shrinks its final favourites block, as measurement does.
+     * The same stack then runs; inputs are never changed.
+     */
+    public static int insertionTop(int[][] spans, int[] shift, int lo, int hi, int pinned, int block,
+                                   int roomAbove, int[] replacement) {
+        int extra = replacement[1] - replacement[0]
+                - (spans[block] == null ? 0 : spans[block][1] - spans[block][0]);
+        int shrink = Math.max(0, extra - roomAbove);
+        int n = 0;
+        for (int i = 0; i < spans.length; i++) if (i == block || spans[i] != null) n++;
+        int[] top = new int[n], bottom = new int[n], left = new int[n], right = new int[n], wanted = new int[n];
+        int pin = -1, inserted = -1, j = 0;
+        for (int i = 0; i < spans.length; i++) {
+            int[] s = i == block ? replacement : spans[i];
+            if (s == null) continue;
+            int move = i < block ? shrink - extra : shrink;
+            top[j] = s[0] + move;
+            bottom[j] = s[1] + (i == spans.length - 1 ? 0 : move);
+            left[j] = s[2];
+            right[j] = s[3];
+            wanted[j] = shift[i];
+            if (i == pinned) pin = j;
+            if (i == block) inserted = j;
+            j++;
+        }
+        return top[inserted] + stack(top, bottom, left, right, wanted, lo, hi, pin)[inserted];
+    }
+
     /** Keep this part and its pushing ancestors fixed; try the other side if a chain hits an edge. */
     private static int[] settle(int i, int[] t, int[] h, int[] left, int[] right, int lo, int hi, int fixed) {
         for (int j = 0; j < t.length; j++) {
