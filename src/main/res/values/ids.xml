@@ -54,6 +54,7 @@
     <item type="id" name="wizard_next" />
     <item type="id" name="action_notifications" />
     <item type="id" name="action_widgets" />
+    <item type="id" name="action_all_apps" />
     <item type="id" name="action_remove_widget" />
     <item type="id" name="widget_picker_list" />
     <item type="id" name="widget_picker_preview" />
@@ -67,6 +68,7 @@
     <item type="id" name="action_move_up" />
     <item type="id" name="action_move_down" />
     <item type="id" name="home_screen" />
+    <item type="id" name="home_hint" />
     <item type="id" name="home_alphabet" />
     <item type="id" name="home_notice_row" />
     <item type="id" name="favourite_row" />
@@ -134,6 +136,7 @@
     <item type="id" name="notification_open_link" />
     <item type="id" name="voice_player" />
     <item type="id" name="voice_player_button" />
+    <item type="id" name="voice_player_seek" />
     <item type="id" name="voice_player_time" />
     <item type="id" name="settings_themes" />
     <item type="id" name="settings_folders_title" />

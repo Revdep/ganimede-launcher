@@ -302,7 +302,7 @@ final class VoicePlayer {
         watchdog().postDelayed(cut, Voice.COPY_MS);
         // A stable reference makes Android kill Home when the source process dies.
         try (ContentProviderClient client = cr.acquireUnstableContentProviderClient(uri);
-             AssetFileDescriptor afd = client == null ? null : client.openAssetFile(uri, "r", stop)) {
+             AssetFileDescriptor afd = client == null ? null : client.openTypedAssetFileDescriptor(uri, "*/*", null, stop)) {
             if (afd == null) throw new IOException("provider unavailable");
             f.getParentFile().mkdirs();
             try (InputStream in = afd.createInputStream(); OutputStream out = new FileOutputStream(f)) {
@@ -314,6 +314,8 @@ final class VoicePlayer {
                     out.write(buf, 0, n);
                 }
             }
+            // An ordinary pipe reports EOF on source death: check the same provider before accepting the copy.
+            client.getType(uri);
             stop.throwIfCanceled(); // a stream closed under a read may look ended: half a note
             return f;
         } catch (IOException | RemoteException | RuntimeException refused) { // Includes DeadObjectException and cancellation.
@@ -405,6 +407,7 @@ final class VoicePlayer {
             this.uri = uri;
             setId(R.id.voice_player);
             button.setId(R.id.voice_player_button);
+            bar.setId(R.id.voice_player_seek);
             time.setId(R.id.voice_player_time);
             setGravity(Gravity.CENTER_VERTICAL);
             setPaddingRelative(ui.dp(2), 0, ui.dp(12), 0);

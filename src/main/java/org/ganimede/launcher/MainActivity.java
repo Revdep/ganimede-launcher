@@ -365,7 +365,8 @@ public class MainActivity extends Activity implements Actions.Home {
         if (Favourites.showHint(screen.favBox.getChildCount(), !apps.isEmpty())) {
             android.util.Log.i("Ganimede", "fav hint shown"); // the e2e checks it never comes before "apps loaded"
             TextView hint = ui.text(15, false);
-            hint.setText(ui.tr("Long-press any app in the list to add it here.\nSwipe up or touch the letters to see all apps."));
+            hint.setId(R.id.home_hint);
+            hint.setText(ui.tr("Long-press any app in the list to add it here.\nSwipe up to search or touch the letters to see all apps."));
             hint.setAlpha(0.8f);
             screen.favBox.addView(hint);
         }

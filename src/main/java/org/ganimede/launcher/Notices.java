@@ -279,6 +279,7 @@ final class Notices {
             CharSequence t = shown.title(), body = shown.body();
             SwipeCard card = new SwipeCard();
             card.setId(R.id.notification_card);
+            card.setTag(R.id.entry_key, s.getKey());
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setPaddingRelative(ui.dp(16), ui.dp(12), ui.dp(6), ui.dp(12));
             GradientDrawable bg = new GradientDrawable();
