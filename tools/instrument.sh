@@ -49,11 +49,12 @@ for i in $(seq "${REPEAT:-1}"); do
   A logcat -c
   services_path=$(A shell pm path androidx.test.services | tr -d '\r' | sed -n 's/^package://p')
   [ -n "$services_path" ] || { echo "androidx.test.services is not installed" >&2; exit 1; }
+  echo "run $i/${REPEAT:-1}:"
+  # tee: the progress shows while it runs, so a run stopped by the job's timeout still says which test hung
   out=$(A shell CLASSPATH="$services_path" app_process / androidx.test.services.shellexecutor.ShellMain \
     am instrument -w --no-window-animation "$@" \
     -e targetInstrumentation org.ganimede.launcher.test/androidx.test.runner.AndroidJUnitRunner \
-    -e clearPackageData true -e useTestStorageService true androidx.test.orchestrator/.AndroidTestOrchestrator | tr -d '\r')
-  echo "run $i/${REPEAT:-1}:"; echo "$out"
+    -e clearPackageData true -e useTestStorageService true androidx.test.orchestrator/.AndroidTestOrchestrator | tr -d '\r' | tee /dev/stderr)
   grep -qE '^OK \([1-9][0-9]* tests?\)' <<<"$out" || break
 done
 grep -qE '^OK \([1-9][0-9]* tests?\)' <<<"$out" && exit 0
