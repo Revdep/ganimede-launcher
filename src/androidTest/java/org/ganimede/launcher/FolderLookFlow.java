@@ -271,6 +271,10 @@ public final class FolderLookFlow {
     private void launchHome() {
         if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         home = WidgetPanelKit.launchHome();
+        awaitCatalogue();
+    }
+    /** The Home loaded the app catalogue, which builds its rows again, and laid them out: a tap now reaches a row that stays. */
+    static void awaitCatalogue() {
         ListView list = (ListView) WidgetPanelKit.capture(R.id.app_list);
         ViewConditionIdlingResource.await("Home loaded the app catalogue and laid out its rows", WidgetPanelKit.awaitHomeFocus(), v -> {
             for (int i = 0; i < list.getAdapter().getCount(); i++)

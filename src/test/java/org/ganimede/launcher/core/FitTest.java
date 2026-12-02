@@ -155,4 +155,17 @@ public class FitTest {
                 new int[]{130, 300}, new int[]{80, 0}, 0, 400, 0), "wrapped media shares events' height in its own column");
     }
 
+    /** Issue 168 (decision of 2026-12-02): a preview placeholder takes its room after the Home's fit, pushing what is under it. */
+    public static void testAPlaceholderPushesThePartsUnderItByItsRoom() {
+        // clock 0-100, line 100-150, events 150-250, apps 262-900; a 60 high placeholder at the line's bottom (150)
+        eq(new int[]{0, 0, 60, 60}, Fit.makeRoom(new int[]{0, 100, 150, 262}, new int[]{100, 150, 250, 900}, 150, 60),
+                "the parts wholly above stay; the events and the apps move down by the room, keeping their gap");
+    }
+
+    public static void testAPartThePlaceholderLandsOnMovesBelowIt() {
+        // the placeholder (60 high) is put at 120, inside the line 100-150: the line and everything under it clear it
+        eq(new int[]{0, 80, 80, 80}, Fit.makeRoom(new int[]{0, 100, 150, 262}, new int[]{100, 150, 250, 900}, 120, 60),
+                "the line starts at 120 + 60 = 180, and the events and the apps keep their place under it");
+    }
+
 }

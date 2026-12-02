@@ -8,7 +8,7 @@ import android.widget.TextView;
 
 import org.ganimede.launcher.core.Colors;
 
-/** A selectable part with no content: a faded label in a dashed outline, in the preview's flow with the room of the real part. */
+/** A selectable part with no content: a faded label in a dashed outline, as tall as the real part, whose room the preview makes for it. */
 final class Placeholder extends TextView {
     Placeholder(Context c) {
         super(c);

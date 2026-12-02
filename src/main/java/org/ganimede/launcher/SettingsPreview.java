@@ -8,6 +8,7 @@ import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.FavouriteRow;
+import org.ganimede.launcher.core.Fit;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.HomeColumn;
 import org.ganimede.launcher.core.Search;
@@ -107,16 +108,10 @@ final class SettingsPreview extends FrameLayout {
         home.addView(line);
         mediaRow = new MediaRow(c, R.id.preview_media);
         home.addView(mediaRow, new LinearLayout.LayoutParams(-2, -2));
-        mediaHolder = new Placeholder(c); // each placeholder stands in the flow where its part would be
-        home.addView(mediaHolder, new LinearLayout.LayoutParams(-2, -2));
         musicRow = new LinearLayout(c);
         home.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
-        musicHolder = new Placeholder(c);
-        home.addView(musicHolder, new LinearLayout.LayoutParams(-2, -2));
         event = new EventSection(c, R.id.preview_event);
         home.addView(event, new LinearLayout.LayoutParams(-2, -2));
-        eventHolder = new Placeholder(c);
-        home.addView(eventHolder, new LinearLayout.LayoutParams(-2, -2));
         favs = new LinearLayout(c) { // as tall as its apps, up to the chosen share of the screen (then it scrolls)
             @Override
             protected void onMeasure(int w, int h) {
@@ -135,6 +130,12 @@ final class SettingsPreview extends FrameLayout {
         al.topMargin = in[0];
         al.bottomMargin = in[1];
         stage.addView(alpha, al);
+        // Out of the column, which stays the Home's: fit() puts each one where its part would be and makes room for it.
+        eventHolder = new Placeholder(c);
+        mediaHolder = new Placeholder(c);
+        musicHolder = new Placeholder(c);
+        for (Placeholder h : new Placeholder[]{eventHolder, mediaHolder, musicHolder})
+            stage.addView(h, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
         View eventMark = new View(c); // on the section, or on its outline while there is nothing to list
         eventMark.setId(R.id.preview_event_mark);
         marks.put(event, eventMark);
@@ -305,10 +306,10 @@ final class SettingsPreview extends FrameLayout {
         int clockStart = col[2];
         startMargin(clock, px(clockStart));
         startMargin(line, px(col[3]));
-        int mediaX = px(p.getInt(MediaRow.SPEC.kx(), MediaRow.SPEC.xdef())), eventX = px(p.getInt("event_offset", 40));
-        for (View v : new View[]{mediaRow, mediaHolder, musicRow, musicHolder}) startMargin(v, mediaX);
-        for (View v : new View[]{event, eventHolder}) startMargin(v, eventX);
-        for (View v : new View[]{clock, line, event, eventHolder, mediaRow, mediaHolder, musicRow, musicHolder}) v.setTranslationX(0);
+        startMargin(event, px(p.getInt(EVENT.kx(), EVENT.xdef())));
+        startMargin(mediaRow, px(p.getInt(MediaRow.SPEC.kx(), MediaRow.SPEC.xdef())));
+        startMargin(musicRow, px(p.getInt(MediaRow.SPEC.kx(), MediaRow.SPEC.xdef())));
+        for (View v : new View[]{clock, line, event, mediaRow, musicRow}) v.setTranslationX(0);
         startMargin(favs, px(col[4]));
 
         int tint = p.getInt("alpha_tint", 0);
@@ -456,16 +457,18 @@ final class SettingsPreview extends FrameLayout {
     /** Positions, exactly as MainActivity.fitMoves does them. */
     private void fit() {
         applyInsets();
-        if (home.getHeight() == 0 || showHolders()) return; // a placeholder that came or went lays the column out again
+        if (home.getHeight() == 0 || showHolders()) return; // a placeholder that came or went is measured first
         List<View[]> blocks = new ArrayList<>();
         List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{mediaRow, mediaHolder, musicRow, musicHolder}, new View[]{event, eventHolder}, new View[]{favs});
+        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{mediaRow, musicRow}, new View[]{event}, new View[]{favs});
         List<int[]> spans = new ArrayList<>();
         for (View[] b : blocks) {
             int[] v = span(b, true), h = span(b, false);
             spans.add(v == null ? null : new int[]{v[0], v[1], h[0], h[1]});
         }
+        // On the Home's column only, so what it settles and saves is the Home's; the placeholders make their room after.
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
+        placeHolders();
         QuickButton.anchor(fab, p, stage, px(16)); // where the home has it
         placeMarks();
         // Where each brick is now, for the editing layer.
@@ -512,6 +515,37 @@ final class SettingsPreview extends FrameLayout {
         if (v.getVisibility() == now) return false;
         v.setVisibility(now);
         return true;
+    }
+
+    /** Each shown placeholder goes where its part would be, under the part before it, and makes its room (Fit.makeRoom). */
+    private void placeHolders() {
+        List<View> drawn = new ArrayList<>(List.of(clock, line, mediaRow, musicRow, event, favs));
+        placeHolder(mediaHolder, line, MediaRow.SPEC, true, drawn);
+        View above = mediaRow.getVisibility() == VISIBLE ? mediaRow : mediaHolder.getVisibility() == VISIBLE ? mediaHolder : line;
+        placeHolder(musicHolder, above, MediaRow.SPEC, above == line, drawn);
+        above = musicRow.getVisibility() == VISIBLE ? musicRow : musicHolder.getVisibility() == VISIBLE ? musicHolder : above;
+        placeHolder(eventHolder, above, EVENT, true, drawn);
+    }
+
+    private void placeHolder(Placeholder holder, View above, Bricks.Spec spec, boolean shifted, List<View> drawn) {
+        if (holder.getVisibility() != VISIBLE) return;
+        int offset = px(p.getInt(spec.kx(), spec.xdef()));
+        holder.setTranslationX(home.getLeft() + (stage.getLayoutDirection() == LAYOUT_DIRECTION_RTL
+                ? home.getWidth() - home.getPaddingRight() - offset - holder.getWidth() : home.getPaddingLeft() + offset));
+        int at = bottom(above) + (shifted ? px(p.getInt(spec.ky(), 0)) : 0);
+        holder.setTranslationY(at);
+        drawn.removeIf(v -> v.getVisibility() != VISIBLE);
+        int n = drawn.size();
+        int[] top = new int[n], bottom = new int[n];
+        for (int i = 0; i < n; i++) { bottom[i] = bottom(drawn.get(i)); top[i] = bottom[i] - drawn.get(i).getHeight(); }
+        int[] push = Fit.makeRoom(top, bottom, at, holder.getHeight());
+        for (int i = 0; i < n; i++) drawn.get(i).setTranslationY(drawn.get(i).getTranslationY() + push[i]);
+        drawn.add(holder);
+    }
+
+    /** Where a part's drawing ends on the stage. */
+    private int bottom(View v) {
+        return Math.round((v.getParent() == home ? home.getTop() : 0) + v.getBottom() + v.getTranslationY());
     }
 
     /** The marks over the miniature follow their part, or its placeholder while it has nothing to show. */

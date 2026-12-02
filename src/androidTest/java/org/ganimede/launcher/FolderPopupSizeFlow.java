@@ -60,6 +60,7 @@ public final class FolderPopupSizeFlow {
 
     private void launch() {
         home = WidgetPanelKit.launchHome();
+        FolderLookFlow.awaitCatalogue(); // a tap during the rebuild that follows the load lands on a row being removed
     }
 
     private void open(int index) {

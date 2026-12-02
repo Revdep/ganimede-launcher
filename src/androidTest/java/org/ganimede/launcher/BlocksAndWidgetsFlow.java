@@ -4,6 +4,7 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
@@ -141,7 +142,13 @@ public final class BlocksAndWidgetsFlow {
     private static void assertWidget(int widgetId) {
         View host = WidgetPanelKit.captureInDialog(R.id.folder_widget);
         ViewConditionIdlingResource.await("the Stopwatch's remote content laid out", host, BlocksAndWidgetsFlow::contentSized);
-        onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).perform(scrollTo()).check(matches(isDisplayed()));
+        // Issue 173: past 60 % of the height the list scrolls, and scrollTo() leaves a view 90 % shown as it is: the
+        // widget, first in the list, is wholly shown with the list back at its top.
+        View list = WidgetPanelKit.captureInDialog(R.id.folder_scroll);
+        for (int i = 0; i < 10 && list.canScrollVertically(-1); i++)
+            onView(withId(R.id.folder_scroll)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).perform(swipeDown());
+        ViewConditionIdlingResource.await("the pop-up's list at its top", list, v -> !v.canScrollVertically(-1));
+        onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check(matches(isDisplayed()));
         onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check((view, missing) -> {
             if (missing != null) throw missing;
             AppWidgetHostView widget = (AppWidgetHostView) view;

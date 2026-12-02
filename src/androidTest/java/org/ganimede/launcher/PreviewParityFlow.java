@@ -159,6 +159,37 @@ public final class PreviewParityFlow {
         return new View[]{preview, mark, clock, pe};
     }
 
+    /**
+     * Moved from e2e 22-preview-parity (its "favourites top/bottom" lines), as the decision of 2026-12-02 changed them: with
+     * nothing playing and no event, the media and events placeholders above the favourites make their room in the preview
+     * and the Home has none, so the favourites (a folder's row last) sit where the Home has them, that room lower.
+     */
+    @Test public void favouritesSitWhereTheHomeHasThemBelowThePlaceholders() {
+        String calendar = "com.google.android.calendar/com.android.calendar.AllInOneActivity",
+                clock = "com.google.android.deskclock/com.android.deskclock.DeskClock",
+                contacts = "com.google.android.contacts/com.android.contacts.activities.PeopleActivity";
+        Notifications.listenerOff(); // no playback
+        ganimede.seed().putString("fav", calendar + "\n" + clock + "\nf:alpha")
+                .putString("folder:alpha", FolderLookFlow.folder("Folder Alpha", "\"" + contacts + "\""))
+                .putBoolean("event_preview", true).putBoolean("media_player", true).commit(); // no Calendar access: no event
+        home = WidgetPanelKit.launchHome();
+        int[] onHome = FavouriteBounds.home(WidgetPanelKit.capture(R.id.home_favourites), 3);
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
+
+        settings = SettingsPress.openCustomize();
+        View preview = WidgetPanelKit.capture(R.id.settings_preview), rows = WidgetPanelKit.capture(R.id.settings_preview_favourite_rows);
+        int[] favourites = FavouriteBounds.preview(preview, WidgetPanelKit.capture(R.id.settings_preview_favourites), rows, 3);
+        int[] media = FavouriteBounds.preview(preview, WidgetPanelKit.capture(R.id.preview_media_mark), rows, 3);
+        int[] event = FavouriteBounds.preview(preview, WidgetPanelKit.capture(R.id.preview_event_mark), rows, 3);
+        int room = media[3] - media[1] + event[3] - event[1];
+        assertTrue("fixture: both placeholders are drawn (" + room + " thousandths)", media[3] > media[1] && event[3] > event[1]);
+        String what = " in thousandths of the frame: Home " + onHome[1] + "/" + onHome[3] + ", preview " + favourites[1] + "/"
+                + favourites[3] + ", placeholders' room " + room;
+        assertEquals("favourites top" + what, onHome[1], favourites[1] - room, TOLERANCE * 1000);
+        assertEquals("favourites bottom, the folder row there" + what, onHome[3], favourites[3] - room, TOLERANCE * 1000);
+    }
+
     /** Issue 168: the events' bottom to the favourites panel's top is the same number of dp on the Home and in the preview. */
     @Test public void gapAboveTheFavouritesPanelMatchesHome() {
         float[] onHome = homeSpacingDp(), inPreview = previewSpacingDp();
