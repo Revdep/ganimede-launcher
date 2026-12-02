@@ -15,6 +15,9 @@
     <item type="id" name="settings_event_size" />
     <item type="id" name="settings_event_alpha" />
     <item type="id" name="preview_event" />
+    <item type="id" name="preview_event_mark" />
+    <item type="id" name="settings_event_enabled" />
+    <item type="id" name="agenda_event_row" />
     <item type="id" name="home_event_list" />
     <item type="id" name="home_event_row" />
     <item type="id" name="wizard_event_enabled" />

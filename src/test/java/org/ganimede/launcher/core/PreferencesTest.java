@@ -43,6 +43,33 @@ public class PreferencesTest {
                 "resetting either line axis later is not mistaken for an old installation");
     }
 
+    /** Issue 111: the next event used to sit in the line's block (line_offset, list_line_y); its own keys start there. */
+    public static void testFreshInstallOnlyRecordsTheEventMigration() {
+        eq(Map.of(Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(Map.of()),
+                "a fresh install has no line position to copy");
+    }
+
+    public static void testTheCalendarSectionStartsWhereTheLineWas() {
+        eq(Map.of("event_offset", 76, "list_event_y", -28, Preferences.EVENT_MIGRATED, true),
+                Preferences.eventMigration(Map.of("line_offset", 76, "list_line_y", -28)),
+                "an existing List layout keeps its event under the line after the update");
+    }
+
+    public static void testEventMigrationNeverOverwritesItsOwnPosition() {
+        eq(Map.of(Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(Map.of(
+                        "line_offset", 76, "list_line_y", -28, "event_offset", 120, "list_event_y", 44)),
+                "a section already moved on its own stays where it was");
+        eq(Map.of("list_event_y", -28, Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(Map.of(
+                        "line_offset", 76, "list_line_y", -28, "event_offset", 120)),
+                "each missing axis is migrated on its own");
+    }
+
+    public static void testEventMigrationRunsOnlyOnce() {
+        eq(Map.of(), Preferences.eventMigration(Map.of(
+                        "line_offset", 76, "list_line_y", -28, Preferences.EVENT_MIGRATED, true)),
+                "resetting the section later is not mistaken for an old installation");
+    }
+
     public static void testThemeCarriesTheIconModel() {
         java.util.List<String> keys = java.util.List.of(Preferences.THEME_KEYS);
         for (String k : new String[]{"icon_glyph", "icon_container", "icon_fill", "icon_color"})

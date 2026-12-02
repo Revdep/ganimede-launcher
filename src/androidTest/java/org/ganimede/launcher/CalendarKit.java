@@ -6,8 +6,14 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
 import android.provider.CalendarContract;
+import android.view.View;
 
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.Until;
+
+import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertTrue;
 
@@ -23,6 +29,17 @@ final class CalendarKit implements AutoCloseable {
     private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final ContentResolver resolver = app.getContentResolver();
     private long calendar;
+
+    /**
+     * Contract for the dev (no AndroidX in the app): once Outlook (or the Settings preview, on preview_event) has applied a
+     * read of the CALENDAR thread to the section, the section's tag is the Integer number of events read (0 included) and
+     * the section is laid out again (requestLayout). Null until the first read ends. Waits for that read and its layout
+     * (Fit runs after every layout, before this wait wakes: its listener was added first).
+     */
+    static void awaitRead(View section) {
+        ViewConditionIdlingResource.await("the calendar read applied to the section and laid out", section,
+                v -> v.getTag() instanceof Integer && !v.getRootView().isLayoutRequested());
+    }
 
     /** The app may read the calendar: what a person grants from Settings. */
     static void grantRead() {
@@ -47,9 +64,10 @@ final class CalendarKit implements AutoCloseable {
         });
     }
 
-    /** An event starting {@code fromNow} minutes from now (negative: already started) and lasting {@code minutes}. */
-    void event(String title, long fromNow, long minutes) {
+    /** An event starting {@code fromNow} minutes from now (negative: already started) and lasting {@code minutes}: its id. */
+    long event(String title, long fromNow, long minutes) {
         long start = System.currentTimeMillis() + fromNow * MINUTE;
+        long[] id = new long[1];
         asShell(() -> {
             ContentValues v = new ContentValues();
             v.put(CalendarContract.Events.CALENDAR_ID, calendar);
@@ -57,8 +75,30 @@ final class CalendarKit implements AutoCloseable {
             v.put(CalendarContract.Events.DTSTART, start);
             v.put(CalendarContract.Events.DTEND, start + minutes * MINUTE);
             v.put(CalendarContract.Events.EVENT_TIMEZONE, "UTC");
-            assertTrue("the calendar provider refused " + title, resolver.insert(CalendarContract.Events.CONTENT_URI, v) != null);
+            Uri made = resolver.insert(CalendarContract.Events.CONTENT_URI, v);
+            assertTrue("the calendar provider refused " + title, made != null);
+            id[0] = ContentUris.parseId(made);
         });
+        return id[0];
+    }
+
+    /** n events an hour apart from an hour from now, 30 minutes each, titled "Test event 1".."Test event n": their ids. */
+    long[] events(int n) {
+        long[] ids = new long[n];
+        for (int i = 1; i <= n; i++) ids[i - 1] = event("Test event " + i, 60L * i, 30);
+        return ids;
+    }
+
+    /**
+     * The system's Calendar permission request (the permission controller, another app: UI Automator) is on screen;
+     * Back answers it with a refusal, so the next test of the class starts with no dialog over the app.
+     */
+    static void awaitPermissionRequestAndRefuse() {
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        assertTrue("no system permission request opened, the screen was:\n" + Picker.screen(),
+                device.wait(Until.hasObject(By.pkg(Pattern.compile(".*permissioncontroller"))), 10_000));
+        device.pressBack();
+        assertTrue("the permission request did not close", device.wait(Until.gone(By.pkg(Pattern.compile(".*permissioncontroller"))), 10_000));
     }
 
     @Override public void close() {

@@ -19,6 +19,25 @@ public final class Expect {
             throw new AssertionError(what + ": expected " + show(expected) + ", got " + show(actual));
     }
 
+    /** Runs a body with the default time zone changed, and puts it back even when the body throws. */
+    public static void inZone(String zone, Runnable body) {
+        java.util.TimeZone was = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone));
+            body.run();
+        } finally {
+            java.util.TimeZone.setDefault(was);
+        }
+    }
+
+    /** A local time of 2026 in the default time zone (month as java.util.Calendar counts it, from 0). */
+    public static long local(int month, int day, int hour, int minute) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.clear();
+        c.set(2026, month, day, hour, minute, 0);
+        return c.getTimeInMillis();
+    }
+
     public interface Work { void run() throws Exception; }
 
     /** The bytes the current thread allocates while {@code w} runs (HotSpot's count): a test of a memory peak. */
