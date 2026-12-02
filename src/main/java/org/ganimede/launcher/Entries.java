@@ -285,8 +285,7 @@ final class Entries {
         TextView badge = new TextView(ui.a);
         badge.setId(R.id.entry_badge);
         badge.setText(text);
-        // The box caps the pill's width: the text shrinks to fit at any font scale (6 sp still fits "99+" at 2.0) instead of overflowing.
-        badge.setAutoSizeTextTypeUniformWithConfiguration(6, Badge.TEXT_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Badge.TEXT_SP); // dp, not sp: the pill is a fixed-size counter, "99+" fits it at any font scale
         badge.setTypeface(Typeface.DEFAULT_BOLD);
         badge.setTextColor(Colors.on(accent));
         badge.setGravity(Gravity.CENTER);
