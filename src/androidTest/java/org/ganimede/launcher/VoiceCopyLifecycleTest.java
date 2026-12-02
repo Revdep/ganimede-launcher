@@ -75,14 +75,9 @@ public final class VoiceCopyLifecycleTest {
         awaitSnapshot(homeView, "test shell notifications really cancelled", all -> all.stream().noneMatch(VoiceCopyLifecycleTest::shellNote));
         // Read the system's active section once, after its removal callback, rather than a shell command that does not exist.
         String dump = Shell.run("dumpsys notification");
-        boolean active = false, found = false;
-        for (String line : dump.split("\n")) {
-            if (line.startsWith("  Notification List:")) { active = found = true; continue; }
-            if (active && line.matches("  \\S.*")) break;
-            if (active) assertFalse("test shell notification survived cancellation: " + line,
-                    line.contains("pkg=com.android.shell") && (line.contains("tag=voice-survivor ") || line.contains("tag=voice-after ")));
-        }
-        assertTrue("system active notification list missing", found);
+        assertFalse("test shell notification survived cancellation: " + dump,
+                NotificationDump.active(dump, line -> line.contains("pkg=com.android.shell")
+                        && (line.contains("tag=voice-survivor ") || line.contains("tag=voice-after "))));
     }
 
     private static boolean shellNote(android.service.notification.StatusBarNotification note) {
@@ -300,9 +295,12 @@ public final class VoiceCopyLifecycleTest {
         View panel = null;
         try (VoiceFixtureEvents events = new VoiceFixtureEvents()) {
             fixture("--es shape g" + (play ? " --ez refuseFirst true" : ""));
+            awaitSnapshot(homeView, "source-death notification delivered", all -> all.stream()
+                    .anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
             if (play) {
                 events.await("refused");
                 awaitCopies();
+                awaitCopyWorkers();
                 assertEquals("arrival must leave no playable kept note", 0, kept());
                 panel = openExpected(homeView, "FIXTURE");
                 awaitPlayers(panel, 1);

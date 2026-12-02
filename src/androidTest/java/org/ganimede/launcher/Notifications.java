@@ -92,14 +92,8 @@ final class Notifications {
 
     /** The system's active list (not the snoozed or the archived ones) holds a notification of this package, any id (-1) or that one. */
     static boolean active(String pkg, int id) {
-        boolean in = false;
         String want = ".*pkg=" + pkg.replace(".", "\\.") + " user=\\S* id=" + (id < 0 ? "\\S*" : String.valueOf(id)) + " .*";
-        for (String line : Shell.run("dumpsys notification").split("\n")) {
-            if (line.startsWith("  Notification List:")) { in = true; continue; }
-            if (in && line.matches("  \\S.*")) return false; // the next section
-            if (in && line.matches(want)) return true;
-        }
-        return false;
+        return NotificationDump.active(Shell.run("dumpsys notification"), line -> line.matches(want));
     }
 
     /** The fixture's chat notification posted (its extras as above), waited until the system lists one of the fixture's. */
