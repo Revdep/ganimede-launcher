@@ -64,27 +64,6 @@ public class FolderLookTest {
                 "a light folder background gets dark text even when the home text is light");
     }
 
-    // popupWidth(columns, cell, padding, screenMax) = min(columns * cell + 2 * padding, screenMax), all in px
-    public static void testWidthIsColumnsTimesCellPlusBothPaddings() {
-        eq(104, FolderLook.popupWidth(1, 80, 12, 0, 1000), "1 column: 1 x 80 + 2 x 12");
-        eq(184, FolderLook.popupWidth(2, 80, 12, 0, 1000), "2 columns: 2 x 80 + 2 x 12");
-        eq(424, FolderLook.popupWidth(5, 80, 12, 0, 1000), "5 columns: 5 x 80 + 2 x 12");
-    }
-
-    public static void testWidthNeverExceedsTheScreenLimit() {
-        eq(300, FolderLook.popupWidth(5, 80, 12, 0, 300), "5 columns would be 424, capped to the 300 the screen allows");
-        eq(184, FolderLook.popupWidth(2, 80, 12, 0, 184), "exactly the limit stays as is");
-    }
-
-    public static void testWidgetMinimumWidensANarrowCardButNeverPastTheScreen() {
-        eq(240, FolderLook.popupWidth(2, 80, 12, 240, 1000), "2 columns (184) with a widget: the 240 minimum wins");
-        eq(200, FolderLook.popupWidth(2, 80, 12, 240, 200), "a screen below the minimum wins");
-    }
-
-    public static void testNoScreenWidthYieldsZero() {
-        eq(0, FolderLook.popupWidth(2, 80, 12, 0, 0), "a screen not laid out (width 0) gives width 0, never negative");
-    }
-
     // icon(folder, folders, general): the folder's own size, else the folders' default, else the general icon size
     public static void testIconSizeInheritsFolderThenFoldersDefaultThenGeneral() {
         eq(56, FolderLook.icon(null, null, 56), "nothing set for folders: the general icon size");
@@ -145,8 +124,6 @@ public class FolderLookTest {
     // issue 106 (a guard, green today): the cell stays 72 dp at a 40 dp icon and fits the pop-up
     public static void testCellWidthFitsTheLabel() {
         eq(72, FolderLook.cell(40), "a 40 dp icon keeps the 72 dp cell");
-        eq(360, FolderLook.popupWidth(5, 72, 0, 0, 360), "five 72 px cells (360) just fit a 360 px screen");
-        eq(300, FolderLook.popupWidth(5, 72, 0, 0, 300), "never wider than the screen allows");
     }
 
     // Issue 173 (user, 2026-12-02): every folder pop-up is 80 % of the screen wide, whatever it holds and however many

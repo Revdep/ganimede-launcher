@@ -35,10 +35,11 @@ public record FolderLook(int color, int columns, int text) {
         return new FolderLook(Colors.alpha(background, Math.round(opacity * 2.55f)), columns, Colors.on(background));
     }
 
-    /** Width in px of a pop-up of {@code columns} cells of {@code cell} px with {@code padding} px each side, at least {@code minWidth}, at most {@code screenMax}. */
-    public static int popupWidth(int columns, int cell, int padding, int minWidth, int screenMax) {
-        return Math.max(0, Math.min(Math.max(columns * cell + 2 * padding, minWidth), screenMax));
-    }
+    /** Width in px of every pop-up: 80 % of the screen, whatever it holds. */
+    public static int cardWidth(int screenPx) { return Math.round(0.8f * screenPx); }
+
+    /** Height in px of a pop-up whose content is {@code content} px tall in {@code usable} px between the bars: at most 60 % of it. */
+    public static int popupHeight(int content, int usable) { return Math.max(0, Math.min(content, Math.round(0.6f * usable))); }
 
     /**
      * Size in dp of the icons in a folder: its own ({@code folder}), else the folders' default ({@code folders}), else the

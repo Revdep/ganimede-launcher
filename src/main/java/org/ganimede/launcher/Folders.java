@@ -14,7 +14,6 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -46,7 +45,7 @@ final class Folders {
     /** The long-press menu of an entry inside a folder: (entry, folder id). */
     private final BiConsumer<String, String> entryMenu;
     private Motion popup;          // the pop-up last opened
-    private ScrollView popupScroll; // its scroll view, whose position survives a rebuild
+    private FrameLayout popupRoot; // its root, whose card is made again by a rebuild (the list keeps its scroll position)
     private String popupId;        // its folder
     private Set<String> popupLook; // what it shows of each entry (see looks)
     private int popupIcon;         // its icons' size in dp, kept by a rebuild as the window keeps its width
@@ -98,14 +97,14 @@ final class Folders {
         if (!popup.getWindow().getDecorView().hasWindowFocus()) return;
         if (popupDrag.busy() || looks(popupId).equals(popupLook)) return;
         String focused = popupDrag.focused();
-        int scrolled = popupScroll.getScrollY();
-        ScrollView sv = popupScroll; // the same window: only what it holds is made again
+        int scrolled = scroll(popupRoot).getScrollY();
+        FrameLayout root = popupRoot; // the same window: only what it holds is made again
         // first: removing the card under a lifting finger sends its icon ACTION_CANCEL, whose FolderDrag.lifted calls back
-        // here; seeing the new look it returns, instead of adding a second card (ScrollView hosts only one child)
+        // here; seeing the new look it returns, instead of adding a second card
         popupLook = looks(popupId);
-        sv.removeAllViews();
-        sv.addView(card(popupId, popupIcon, new Dialog[]{popup}, new boolean[1]), new ScrollView.LayoutParams(-1, -2));
-        sv.post(() -> sv.scrollTo(0, scrolled));
+        release(root);
+        root.addView(card(popupId, popupIcon, new Dialog[]{popup}), new FrameLayout.LayoutParams(-1, -2));
+        root.post(() -> scroll(root).scrollTo(0, scrolled));
         if (focused != null) popupDrag.focus(focused);
     }
 
@@ -272,46 +271,47 @@ final class Folders {
     }
 
     /** CELL_PAD_DP: the side padding of Entries' small cell, inside which the icon must fit. */
-    private static final int GAP_DP = 3, PAD_DP = 14, CELL_PAD_DP = 2, MIN_WIDGET_DP = 240;
+    private static final int GAP_DP = 3, PAD_DP = 14, CELL_PAD_DP = 2;
+
+    private static ScrollView scroll(View root) { return root.findViewById(R.id.folder_scroll); }
+
+    /** Empties a pop-up: Widgets keeps its host views, so a closed or rebuilt card must not hold them. */
+    private static void release(FrameLayout root) {
+        ScrollView list = scroll(root);
+        if (list != null) list.removeAllViews(); // an older pop-up that ended after its rebuild has no card left
+        root.removeAllViews();
+    }
 
     /** A pop-up: the folder's widgets on top, then its apps. */
     void show(String id) {
         if (popup != null && popup.isShowing()) popup.dismiss(); // "New folder" from inside one must not open a second over it
         Dialog[] dlg = new Dialog[1];
-        boolean[] hasWidgets = new boolean[1];
-        ScrollView sv = new ScrollView(ui.a);
-        sv.setId(R.id.folder_popup);
+        FrameLayout root = new FrameLayout(ui.a);
+        root.setId(R.id.folder_popup);
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
         int icon = FolderLook.icon(number(f, ICON), FolderControls.iconDefault(ui.prefs), layout.iconSize());
         DisplayMetrics screen = ui.a.getResources().getDisplayMetrics();
-        int screenMax = Math.min(screen.widthPixels - ui.dp(48), ui.dp(420));
-        float fontScale = Math.max(1, ui.a.getResources().getConfiguration().fontScale); // bigger text needs wider cells
-        int cell = Math.round(ui.dp(FolderLook.cell(icon)) * fontScale);
-        if (look.columns() > 1) // cells squeezed by the screen's limit draw a smaller icon, never a clipped one (a widget only widens them)
-            icon = (int) (FolderLook.fitIcon(ui.dp(icon), FolderLook.popupWidth(look.columns(), cell, ui.dp(PAD_DP), 0, screenMax),
-                    look.columns(), ui.dp(PAD_DP), ui.dp(CELL_PAD_DP)) / screen.density);
+        int width = FolderLook.cardWidth(screen.widthPixels);
+        if (look.columns() > 1) // cells squeezed by the width draw a smaller icon, never a clipped one
+            icon = (int) (FolderLook.fitIcon(ui.dp(icon), width, look.columns(), ui.dp(PAD_DP), ui.dp(CELL_PAD_DP)) / screen.density);
         popupIcon = icon;
-        sv.addView(card(id, icon, dlg, hasWidgets), new ScrollView.LayoutParams(-1, -2));
-        if (look.columns() > 1) { // a grid needs a definite width; one column keeps Motion.pop's own margins
-            int width = FolderLook.popupWidth(look.columns(), cell, ui.dp(PAD_DP),
-                    hasWidgets[0] ? ui.dp(MIN_WIDGET_DP) : 0, screenMax); // a widget needs room to read
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.CENTER);
-            int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
-            lp.setMargins(m, m, m, m);
-            sv.setLayoutParams(lp);
-        }
-        Motion shown = Motion.pop(ui, sv, null); // out of the folder's icon, back into it
+        root.addView(card(id, icon, dlg), new FrameLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.CENTER);
+        int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
+        lp.setMargins(m, m, m, m);
+        root.setLayoutParams(lp);
+        Motion shown = Motion.pop(ui, root, null); // out of the folder's icon, back into it
         dlg[0] = popup = shown;
         shown.setTitle(name(id, layout.folder(id))); // what TalkBack announces when the window opens
         shown.setOnDismissListener(x -> { // an older pop-up ending after its rebuild must not clear the new one
-            if (sv.getChildAt(0) instanceof ViewGroup) ((ViewGroup) sv.getChildAt(0)).removeAllViews(); // Widgets keeps its host views: a closed card must not hold them
+            release(root);
             if (popup == shown) { popup = null; popupId = null; popupLook = null; popupDrag = null; }
         });
         dlg[0].show();
         popupId = id;
         popupLook = looks(id);
-        popupScroll = sv;
+        popupRoot = root;
         dlg[0].getWindow().getDecorView().getViewTreeObserver()
                 .addOnWindowFocusChangeListener(has -> { if (has) reshowIfChanged(); });
     }
@@ -321,18 +321,49 @@ final class Folders {
         return FolderLook.resolve(number(f, BG), number(f, ALPHA), number(f, COLUMNS), d[0], d[1], d[2], ui.systemDark());
     }
 
-    /** What a pop-up holds: the title, the widgets, the apps ({@code icon} dp icons) and "Edit pop-up". Sets popupDrag; hasWidgets[0] says if a widget is in. */
-    private View card(String id, int icon, Dialog[] dlg, boolean[] hasWidgets) {
+    /**
+     * The card: at most 60 % of the usable height tall, the title and "Edit pop-up" fixed and the widgets and apps between
+     * them scrolling when they do not fit.
+     */
+    private static final class Card extends LinearLayout {
+        private final ScrollView scroll;
+        private final int margin;
+
+        Card(android.content.Context c, ScrollView scroll, int margin) {
+            super(c);
+            this.scroll = scroll;
+            this.margin = margin;
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            scroll.getLayoutParams().height = -2;
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int whole = getMeasuredHeight(), usable = MeasureSpec.getSize(h) + 2 * margin;
+            int capped = usable > 2 * margin ? FolderLook.popupHeight(whole, usable) : whole;
+            if (capped < whole) { // only the list gives way
+                scroll.getLayoutParams().height = Math.max(0, scroll.getMeasuredHeight() - (whole - capped));
+                super.onMeasure(w, h);
+            }
+        }
+    }
+
+    /** What a pop-up holds: the title, the widgets, the apps ({@code icon} dp icons) and "Edit pop-up". Sets popupDrag. */
+    private View card(String id, int icon, Dialog[] dlg) {
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
-        LinearLayout box = new LinearLayout(ui.a);
+        LinearLayout list = new LinearLayout(ui.a); // the widgets, then the apps
+        list.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(ui.a);
+        scroll.setId(R.id.folder_scroll);
+        scroll.addView(list);
+        Card box = new Card(ui.a, scroll, ui.dp(24));
         box.setId(R.id.folder_card);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(PAD_DP), ui.dp(12), ui.dp(PAD_DP), ui.dp(6));
-        GradientDrawable card = new GradientDrawable();
-        card.setColor(look.color());
-        card.setCornerRadius(ui.dp(22));
-        box.setBackground(card);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(look.color());
+        background.setCornerRadius(ui.dp(22));
+        box.setBackground(background);
         int homeText = ui.fg;
         int homeAccent = ui.accent;
         try {
@@ -345,13 +376,13 @@ final class Folders {
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setPaddingRelative(0, 0, 0, ui.dp(6));
             box.addView(title);
+            box.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
             int content = 0;
             for (String w : Layout.strings(f.optJSONArray("widgets"))) {
                 View v = widgets.view(w);
                 if (v != null) {
                     v.setId(R.id.folder_widget);
-                    box.addView(v);
-                    hasWidgets[0] = true;
+                    list.addView(v);
                     content++;
                 }
             }
@@ -366,7 +397,7 @@ final class Folders {
                 if (v != null) appViews.add(v);
             }
             if (look.columns() == 1) {
-                for (View v : appViews) box.addView(v);
+                for (View v : appViews) list.addView(v);
             } else if (!appViews.isEmpty()) {
                 LinearLayout grid = new LinearLayout(ui.a);
                 grid.setOrientation(LinearLayout.VERTICAL);
@@ -379,14 +410,14 @@ final class Folders {
                     }
                     grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
                 }
-                box.addView(grid);
+                list.addView(grid);
             }
             content += appViews.size();
             if (content == 0) {
                 TextView e = ui.text(15, false);
                 e.setText(ui.tr("This pop-up is empty. Add apps or a widget below."));
                 e.setAlpha(0.8f);
-                box.addView(e);
+                list.addView(e);
             }
             TextView edit = ui.text(13, true);
             edit.setId(R.id.folder_edit);
