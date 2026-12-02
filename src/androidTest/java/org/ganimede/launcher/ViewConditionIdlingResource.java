@@ -66,6 +66,7 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
     @Override public boolean isIdleNow() {
         boolean idle = condition.test(view);
         if (idle) transition();
+        else transitioned = false; // busy again (a window losing the focus while it rebuilds): its next idle needs its own message
         return idle;
     }
 
