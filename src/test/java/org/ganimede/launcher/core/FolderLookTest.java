@@ -148,4 +148,22 @@ public class FolderLookTest {
         eq(360, FolderLook.popupWidth(5, 72, 0, 0, 360), "five 72 px cells (360) just fit a 360 px screen");
         eq(300, FolderLook.popupWidth(5, 72, 0, 0, 300), "never wider than the screen allows");
     }
+
+    // Issue 173 (user, 2026-12-02): every folder pop-up is 80 % of the screen wide, whatever it holds and however many
+    // columns it has, and at most 60 % of the usable height tall; past that the apps scroll.
+    public static void testPopupHeightIsCapped() {
+        eq(1320, FolderLook.popupHeight(2000, 2200), "content 2000 in 2200 usable: 60 % = 1320");
+        eq(500, FolderLook.popupHeight(500, 2200), "content under the cap: as tall as its content");
+        eq(1320, FolderLook.popupHeight(1320, 2200), "content exactly at the cap");
+        eq(0, FolderLook.popupHeight(0, 2200), "no content: no height");
+        eq(0, FolderLook.popupHeight(2000, 0), "a window not laid out (usable 0) gives 0, never negative");
+        eq(0, FolderLook.popupHeight(-5, 2200), "negative content gives 0");
+        eq(601, FolderLook.popupHeight(2000, 1001), "60 % of 1001 = 600.6, rounded");
+    }
+
+    public static void testCardWidthIsEightyPercentOfTheScreenWhateverTheContent() {
+        eq(864, FolderLook.cardWidth(1080), "80 % of 1080");
+        eq(865, FolderLook.cardWidth(1081), "80 % of 1081 = 864.8, rounded");
+        eq(0, FolderLook.cardWidth(0), "a screen not laid out gives 0");
+    }
 }
