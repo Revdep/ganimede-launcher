@@ -9,7 +9,8 @@ import static org.ganimede.launcher.NotificationKit.awaitCopies;
 import static org.ganimede.launcher.NotificationKit.awaitFiles;
 import static org.ganimede.launcher.NotificationKit.awaitKept;
 import static org.ganimede.launcher.NotificationKit.awaitPlayers;
-import static org.ganimede.launcher.NotificationKit.awaitPlaying;
+import static org.ganimede.launcher.NotificationKit.awaitCopyWorkers;
+import static org.ganimede.launcher.NotificationKit.playAndPause;
 import static org.ganimede.launcher.NotificationKit.awaitSnapshot;
 import static org.ganimede.launcher.NotificationKit.close;
 import static org.ganimede.launcher.NotificationKit.hasTag;
@@ -48,11 +49,45 @@ public final class VoiceCopyLifecycleTest {
     private View homeView;
 
     @After public void clean() {
-        if (scenario != null) scenario.close();
-        Shell.run("am force-stop " + Notifications.FIXTURE);
-        Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
-        Shell.run("cmd notification cancel voice-survivor");
-        Shell.run("cmd notification cancel voice-after");
+        try {
+            if (homeView != null) {
+                listener(true);
+                cancelShellNotes();
+                Shell.run("am force-stop " + Notifications.FIXTURE);
+                awaitSnapshot(homeView, "fixture notifications removed at teardown", all -> all.stream()
+                        .noneMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+                awaitCopies();
+                awaitCopyWorkers();
+            }
+        } finally {
+            Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
+            if (scenario != null) scenario.close();
+        }
+    }
+
+    private void cancelShellNotes() {
+        long posted = System.currentTimeMillis();
+        Shell.run("cmd notification post -t FixtureCleanup voice-after fixture");
+        awaitSnapshot(homeView, "fresh system snapshot before cleanup", all -> all.stream()
+                .anyMatch(note -> shellNote(note) && "voice-after".equals(note.getTag()) && note.getPostTime() >= posted));
+        for (android.service.notification.StatusBarNotification note : NotifService.all())
+            if (shellNote(note)) NotifService.dismiss(note.getKey());
+        awaitSnapshot(homeView, "test shell notifications really cancelled", all -> all.stream().noneMatch(VoiceCopyLifecycleTest::shellNote));
+        // Read the system's active section once, after its removal callback, rather than a shell command that does not exist.
+        String dump = Shell.run("dumpsys notification");
+        boolean active = false, found = false;
+        for (String line : dump.split("\n")) {
+            if (line.startsWith("  Notification List:")) { active = found = true; continue; }
+            if (active && line.matches("  \\S.*")) break;
+            if (active) assertFalse("test shell notification survived cancellation: " + line,
+                    line.contains("pkg=com.android.shell") && (line.contains("tag=voice-survivor ") || line.contains("tag=voice-after ")));
+        }
+        assertTrue("system active notification list missing", found);
+    }
+
+    private static boolean shellNote(android.service.notification.StatusBarNotification note) {
+        return "com.android.shell".equals(note.getPackageName())
+                && ("voice-survivor".equals(note.getTag()) || "voice-after".equals(note.getTag()));
     }
 
     @Test public void keptNotesLeaveWithTheirNotificationOrWhenItTurnsSecret() {
@@ -88,7 +123,7 @@ public final class VoiceCopyLifecycleTest {
         View panel = openExpected(homeView, "FIXTURE");
         awaitPlayers(panel, 1);
         onView(withId(R.id.notification_open_link)).check(matches(isDisplayed()));
-        playAndPause(panel, "0:30");
+        playAndPause("reconnected", panel, 0, "0:30");
         close(panel);
 
         fixture("--es shape e --ei upto 4");
@@ -102,7 +137,7 @@ public final class VoiceCopyLifecycleTest {
         awaitKept("only B retained", 1);
         panel = openExpected(homeView, "FIXTURE");
         awaitPlayers(panel, 1);
-        playAndPause(panel, "0:40");
+        playAndPause("reconnected", panel, 0, "0:40");
         close(panel);
     }
 
@@ -112,7 +147,7 @@ public final class VoiceCopyLifecycleTest {
         awaitKept("the endless copy started", 1);
         Shell.run("cmd notification post -t FixtureAfter voice-after fixture");
         awaitSnapshot(homeView, "notification delivered during endless copy", all -> hasTag(all, "voice-after"));
-        View panel = openExpected(homeView, "FixtureAfter");
+        View panel = openExpected(homeView, "voice-after");
         close(panel);
         awaitKept("the endless copy cut off", 0, 20_000);
         fixture("");
@@ -144,10 +179,11 @@ public final class VoiceCopyLifecycleTest {
             fixture("");
             awaitSnapshot(homeView, "replacement notes processed while open is stranded", all -> all.stream()
                     .anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)
-                            && NotificationKit.text(note).contains("Nota 40")));
+                            && VoicePlayer.notes(note).size() == 2));
             awaitCopies();
             assertEquals("no second copy while the provider open is stranded", 0, kept());
             events.await("block returned");
+            awaitCopyWorkers();
             fixture("");
             awaitKept("the app's notes after its open returned", 2, 20_000);
         }
@@ -176,6 +212,83 @@ public final class VoiceCopyLifecycleTest {
         sourceDeath(true);
     }
 
+    @Test public void typedProviderIsCopiedOnArrival() { typedProvider(false); }
+
+    @Test public void typedProviderIsCopiedAtPlay() { typedProvider(true); }
+
+    private void typedProvider(boolean play) {
+        start();
+        try (VoiceFixtureEvents events = new VoiceFixtureEvents()) {
+            fixture("--es shape t" + (play ? " --ez refuseFirst true" : ""));
+            awaitSnapshot(homeView, "typed notification delivered", all -> all.stream()
+                    .anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+            if (play) {
+                events.await("refused");
+                awaitCopies();
+                awaitCopyWorkers();
+                assertEquals("arrival refused", 0, kept());
+                View panel = openExpected(homeView, "FIXTURE");
+                awaitPlayers(panel, 1);
+                SettingsPress.awaitReady(withId(R.id.voice_player_button));
+                onView(withId(R.id.voice_player_button)).perform(click());
+                awaitCopyWorkers();
+                assertTrue("Play must use typed */* with cancellation", events.received("typed"));
+                NotificationKit.awaitPlaying(panel, "0:30", "typed-only note plays");
+                close(panel);
+            } else {
+                awaitCopies();
+                awaitCopyWorkers();
+                assertTrue("openTypedAssetFile must receive */* and a CancellationSignal", events.received("typed"));
+                assertEquals("typed-only note retained whole", 1, kept());
+                assertEquals("30 second WAV bytes", 480044, voiceDir().listFiles()[0].length());
+            }
+        }
+    }
+
+    @Test public void ordinaryPipeSourceDeathLeavesNoKeptTruncation() { ordinaryPipeDeath(false); }
+
+    @Test public void ordinaryPipeSourceDeathAtPlayLeavesNoCacheTruncation() { ordinaryPipeDeath(true); }
+
+    private void ordinaryPipeDeath(boolean play) {
+        start();
+        int pid = Process.myPid();
+        View panel = null;
+        try (VoiceFixtureEvents events = new VoiceFixtureEvents()) {
+            long copyingAt = android.os.SystemClock.uptimeMillis();
+            fixture("--es shape p" + (play ? " --ez refuseFirst true" : ""));
+            awaitSnapshot(homeView, "ordinary pipe notification delivered", all -> all.stream()
+                    .anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+            if (play) {
+                events.await("refused");
+                awaitCopies();
+                awaitCopyWorkers();
+                panel = openExpected(homeView, "FIXTURE");
+                awaitPlayers(panel, 1);
+                SettingsPress.awaitReady(withId(R.id.voice_player_button));
+                copyingAt = android.os.SystemClock.uptimeMillis();
+                onView(withId(R.id.voice_player_button)).perform(click());
+            }
+            events.await("streaming");
+            File destination = play ? new File(app().getCacheDir(), "voice") : voiceDir();
+            awaitBytes(destination);
+            fixture("--ez die true");
+            assertTrue("source death must precede the watchdog, otherwise cancellation masks ordinary EOF",
+                    android.os.SystemClock.uptimeMillis() - copyingAt < org.ganimede.launcher.core.Voice.COPY_MS);
+            assertTrue("provider process was killed", Shell.run("pidof " + Notifications.FIXTURE).trim().isEmpty());
+            awaitCopyWorkers();
+            assertEquals("Home survives ordinary-pipe source death", String.valueOf(pid), homePid());
+            assertTrue("notification must remain: cancellation would sweep away the evidence", NotifService.all().stream()
+                    .anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+            File[] files = destination.listFiles();
+            assertEquals("ordinary EOF after source death must not publish a truncated note", 0, files == null ? 0 : files.length);
+            if (play) NotificationKit.awaitPlaying(panel, null, "truncated audio must not play");
+        } finally {
+            if (panel != null) close(panel);
+        }
+        fixture("");
+        awaitKept("BUSY released after ordinary source death", 2);
+    }
+
     private void sourceDeath(boolean play) {
         long started = System.currentTimeMillis();
         start();
@@ -201,6 +314,7 @@ public final class VoiceCopyLifecycleTest {
             Shell.run("am force-stop " + Notifications.FIXTURE);
             assertTrue("source process must actually be gone", Shell.run("pidof " + Notifications.FIXTURE).trim().isEmpty());
             awaitCopies();
+            awaitCopyWorkers();
             awaitFiles("failed copy leaves no partial or playable note", destination, files -> files.length == 0, 15_000);
             awaitKept("source death leaves no kept note or .part", 0, 15_000);
         }
@@ -224,29 +338,18 @@ public final class VoiceCopyLifecycleTest {
         scenario = WidgetPanelKit.launchHome();
         homeView = WidgetPanelKit.capture(R.id.home_screen);
         listener(true);
+        cancelShellNotes();
         awaitCopies();
         awaitKept("before the test", 0);
     }
 
-    private void listener(boolean enabled) {
-        Shell.run("cmd notification " + (enabled ? "allow_listener " : "disallow_listener ") + Notifications.LISTENER);
-        ViewConditionIdlingResource.await("notification listener connected=" + enabled, homeView,
-                view -> NotifService.connected == enabled);
-    }
+    private void listener(boolean enabled) { NotificationKit.listener(homeView, enabled); }
 
     private static void fixture(String extras) { Notifications.fixture(extras); }
 
     private static void awaitBytes(File dir) {
         awaitFiles("copy has received bytes before source is stopped", dir,
                 files -> Arrays.stream(files).anyMatch(file -> file.length() > 0), 5_000);
-    }
-
-    private static void playAndPause(View panel, String duration) {
-        SettingsPress.awaitReady(withId(R.id.voice_player_button));
-        onView(withId(R.id.voice_player_button)).perform(click());
-        awaitPlaying(panel, duration, "reconnected note plays " + duration);
-        onView(withId(R.id.voice_player_button)).perform(click());
-        awaitPlaying(panel, null, "reconnected note pauses");
     }
 
     private static Context app() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }

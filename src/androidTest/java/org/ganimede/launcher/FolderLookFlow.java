@@ -1,6 +1,5 @@
 package org.ganimede.launcher;
 
-import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.*;
@@ -27,7 +26,6 @@ import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.ViewAssertion;
-import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -256,10 +254,10 @@ public final class FolderLookFlow {
         if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         home = WidgetPanelKit.launchHome();
         ListView list = (ListView) WidgetPanelKit.capture(R.id.app_list);
-        Matcher<Object> calendar = calendar();
         ViewConditionIdlingResource.await("Home loaded the app catalogue and laid out its rows", WidgetPanelKit.awaitHomeFocus(), v -> {
             for (int i = 0; i < list.getAdapter().getCount(); i++)
-                if (calendar.matches(list.getAdapter().getItem(i))) return !v.isLayoutRequested();
+                if (list.getAdapter().getItem(i) instanceof Apps.Item item && CALENDAR.equals(item.key))
+                    return !v.isLayoutRequested();
             return false;
         });
     }
@@ -353,24 +351,20 @@ public final class FolderLookFlow {
     private int folderRow(int index) { open(index); int h = WidgetPanelKit.capture(entry(0)).getHeight(); closePopup(); return h; }
     private int drawerRow(String typed) {
         WidgetPanelKit.awaitHomeFocus(); onView(withId(R.id.home_screen)).perform(swipeUp());
-        onView(withId(R.id.app_search)).perform(replaceText(typed), closeSoftKeyboard());
+        onView(withId(R.id.app_search)).perform(replaceText(typed.isEmpty() ? "Calendar" : typed), closeSoftKeyboard());
         int[] height = new int[1];
-        onData(calendar()).inAdapterView(withId(R.id.app_list)).onChildView(withId(R.id.entry_label)).check((v, e) -> {
-            if (e != null) throw e;
-            View row = v;
-            while (row.getId() != R.id.app_entry && row.getParent() instanceof View) row = (View) row.getParent();
-            assertEquals("the real app row", R.id.app_entry, row.getId());
+        View list = WidgetPanelKit.capture(R.id.app_list);
+        ViewConditionIdlingResource.await("Calendar result laid out", list, v -> {
+            View row = WidgetPanelKit.entryIn(v, R.id.app_entry, CALENDAR);
+            return row != null && row.isShown() && row.getHeight() > 0;
+        });
+        onView(WidgetPanelKit.entry(R.id.app_entry, CALENDAR)).check((row, missing) -> {
+            if (missing != null) throw missing;
             height[0] = row.getHeight();
         });
         pressBack();
         ViewConditionIdlingResource.await("Home after search", WidgetPanelKit.capture(R.id.home_screen), v -> v.isShown() && v.hasWindowFocus());
         return height[0];
-    }
-    private static Matcher<Object> calendar() {
-        return new BoundedMatcher<Object, Apps.Item>(Apps.Item.class) {
-            @Override protected boolean matchesSafely(Apps.Item item) { return CALENDAR.equals(item.key); }
-            @Override public void describeTo(Description d) { d.appendText("Calendar component"); }
-        };
     }
     private static void reset(boolean yes) {
         View controlsWindow = WidgetPanelKit.capture(R.id.settings_slider_reset).getRootView();

@@ -32,42 +32,9 @@ if [ -n "$b1y" ] && [ "$last" != "Calendar" ]; then
 else ko "not enough favourites to reorder"; fi
 shot 28-reordered
 
-step "Long-press menu: Sposta su/giù only on a favourite, never in the alphabetical list"
-seed
-open_drawer
-read -r dx dy <<<"$(cx Calendar)"
-hold "$dx" "$dy"
-if expect "Rimuovi dai preferiti"; then   # Calendar is a favourite too: the menu is open, and has no move rows however far it scrolls
-  scroll_find has "Sposta giù"
-  hasnt "Sposta giù" && ok "alphabetical list: no Sposta giù" || ko "alphabetical list: the menu offers Sposta giù"
-  hasnt "Sposta su" && ok "alphabetical list: no Sposta su" || ko "alphabetical list: the menu offers Sposta su"
-fi
-A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-seed
-read -r fx fy <<<"$(cx Calendar)"
-hold "$fx" "$fy"
-if expect "Rimuovi dai preferiti"; then
-  scroll_find has "Sposta giù" && ok "favourite: the menu offers Sposta giù" || ko "favourite: no Sposta giù"
-  hasnt "Sposta su" && ok "first favourite: no Sposta su" || ko "first favourite: Sposta su offered"
-  tap "Sposta giù"
-  below() { read -r _ cy <<<"$(cx Calendar)"; read -r _ ky <<<"$(cx Clock)"; [ -n "$cy" ] && [ -n "$ky" ] && [ "$cy" -gt "$ky" ]; }
-  wait_until 5 below && ok "Sposta giù puts Calendar under Clock" || ko "Calendar did not move under Clock"
-fi
-
-step "Smart sort: an app opened from the drawer rises within its letter after coming back"
-seed boolean smart_sort true
-cy() { bounds "$1" | awk '{print $2}'; }
-open_drawer; expect "Contacts"
-[ "$(cy Calendar)" -lt "$(cy Contacts)" ] && ok "alphabetical before any use" || ko "Calendar is not above Contacts at the start"
-tap "Contacts"; wait_until 10 hasnt "Cerca app"
-A shell input keyevent KEYCODE_HOME; wait_until 5 focus
-# the order rule is SearchTest.OrderIsLetterThenMostUsedThenName: here the launch is counted and the drawer redraws
-launch_counted() { prefs_read && grep -q 'name="use:[^"]*" value="1"' <<<"$PREFS_XML"; }
-wait_until 5 launch_counted && ok "a launch from the drawer is counted" || ko "the launch was not counted"
-# what the user sees: the drawer reopened shows the new order (one use is enough to go above an unused app)
-open_drawer; expect "Contacts"
-[ "$(cy Contacts)" -lt "$(cy Calendar)" ] && ok "the app opened once is first in its letter" || ko "Contacts did not rise after a launch"
-A shell input keyevent KEYCODE_BACK
+# SearchDefectFlow.moveRowsBelongOnlyToTheFavouritesMenu preserves both menu contexts and the actual move.
+# SearchDefectFlow.aLaunchIsCountedAndContactsRisesAboveCalendarInSearchResults preserves history ordering,
+# the exact launch count, and the changed ordering on reopening search.
 
 step "Font: Sottile and Maiuscoletto are chosen in Settings, Monospaziato draws the home and the search"
 # The user's path for each choice: Settings → Personalizza → Temi → the font, Back to the home. Its home is set against the

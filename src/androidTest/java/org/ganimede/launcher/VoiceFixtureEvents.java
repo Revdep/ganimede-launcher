@@ -39,6 +39,8 @@ final class VoiceFixtureEvents implements AutoCloseable {
         else app.registerReceiver(receiver, filter);
     }
 
+    boolean received(String event) { return received.contains(event); }
+
     void await(String event) {
         waiting = new IdlingResource() {
             @Override public String getName() { return "fixture provider: " + event; }

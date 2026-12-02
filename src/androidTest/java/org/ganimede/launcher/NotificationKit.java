@@ -10,11 +10,12 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 
 import android.os.FileObserver;
 import android.service.notification.StatusBarNotification;
 import android.view.View;
-import android.widget.TextView;
+import android.widget.SeekBar;
 
 import androidx.test.espresso.IdlingPolicies;
 import androidx.test.espresso.IdlingPolicy;
@@ -23,7 +24,6 @@ import androidx.test.espresso.IdlingResource;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -71,21 +71,27 @@ final class NotificationKit {
             onView(withId(R.id.notification_clear_all)).perform(click());
             awaitClosed(panel);
         } else close(panel);
-        Notifications.awaitSystem(() -> "the fixture's notifications are still listed after Clear all",
-                () -> !Notifications.active(Notifications.FIXTURE, -1));
+        awaitSnapshot(WidgetPanelKit.capture(R.id.home_screen), "fixture notifications cleared", all -> all.stream()
+                .noneMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+        assertFalse("system still lists fixture notifications after Clear all", Notifications.active(Notifications.FIXTURE, -1));
     }
 
     /** The listener bound, the pop-up cleared, no kept note left: the state a voice-note test starts from. */
     static void cleanStart(View homeView) {
-        Notifications.listenerOn();
-        ViewConditionIdlingResource.await("notification listener binding", homeView, view -> NotifService.connected);
+        listener(homeView, true);
         wipe();
         if (kept() > 0) {
-            Notifications.listenerOff();
+            listener(homeView, false);
             awaitKept("access off", 0);
-            Notifications.listenerOn();
+            listener(homeView, true);
         }
         awaitKept("before the test", 0);
+    }
+
+    static void listener(View homeView, boolean enabled) {
+        Shell.run("cmd notification " + (enabled ? "allow_listener " : "disallow_listener ") + Notifications.LISTENER);
+        ViewConditionIdlingResource.await("notification listener connected=" + enabled, homeView,
+                view -> NotifService.connected == enabled);
     }
 
     /** Idle once the app's snapshot of the system's list satisfies {@code ready}, woken by the listener's own callback. */
@@ -114,33 +120,26 @@ final class NotificationKit {
         return all.stream().anyMatch(notification -> tag.equals(notification.getTag()));
     }
 
-    static String text(StatusBarNotification notification) {
-        android.os.Bundle extras = notification.getNotification().extras;
-        return String.valueOf(extras.getCharSequence("android.title")) + "\n"
-                + String.valueOf(extras.getCharSequence("android.text"));
-    }
-
-    /** The titles and bodies of the cards in the pop-up. */
-    static List<String> cardTexts(View root) {
-        List<String> out = new ArrayList<>();
-        for (int id : new int[]{R.id.notification_card_title, R.id.notification_card_body})
-            for (TextView view : WidgetPanelKit.<TextView>descendantsWithId(root, id)) out.add(view.getText().toString());
-        return out;
-    }
-
-    /** The pop-up once the system's notification (of the fixture when {@code expected} is "FIXTURE", else with that text) reached the app, and shows it. */
-    static View openExpected(View homeView, String expected) {
-        awaitSnapshot(homeView, "notification “" + expected + "” reached the app", all -> all.stream().anyMatch(notification ->
-                expected.equals("FIXTURE") ? notification.getPackageName().equals(Notifications.FIXTURE)
-                        : text(notification).contains(expected)));
+    /** Notification identity comes from package/tag, never from localized card text. */
+    static View openExpected(View homeView, String identity) {
+        awaitSnapshot(homeView, "notification reached the app: " + identity, all -> all.stream().anyMatch(note ->
+                identity.equals("FIXTURE") ? note.getPackageName().equals(Notifications.FIXTURE)
+                        : "com.android.shell".equals(note.getPackageName()) && identity.equals(note.getTag())));
         View panel = open();
         onView(withId(R.id.notification_panel)).check((view, missing) -> {
             if (missing != null) throw missing;
-            boolean shown = expected.equals("FIXTURE")
-                    ? WidgetPanelKit.<TextView>descendantsWithId(view, R.id.notification_app_name).stream()
-                            .anyMatch(label -> "FIXTURE".contentEquals(label.getText()))
-                    : cardTexts(view).stream().anyMatch(text -> text.startsWith(expected));
-            assertTrue("the pop-up doesn't show “" + expected + "”", shown);
+            List<StatusBarNotification> snapshot = NotifService.all();
+            assertEquals("one real card per active notification", snapshot.size(),
+                    WidgetPanelKit.descendantsWithId(view, R.id.notification_card).size());
+            assertEquals("one header per app/profile", snapshot.stream()
+                            .map(note -> NotifService.group(note.getPackageName(), note.getUser())).distinct().count(),
+                    (long) WidgetPanelKit.descendantsWithId(view, R.id.notification_app_name).size());
+            assertEquals("cards preserve notification identity and order", snapshot.stream()
+                            .map(StatusBarNotification::getKey).collect(java.util.stream.Collectors.toList()),
+                    WidgetPanelKit.<View>descendantsWithId(view, R.id.notification_card).stream()
+                            .map(card -> card.getTag(R.id.entry_key)).collect(java.util.stream.Collectors.toList()));
+            assertTrue("notification cards must be attached", WidgetPanelKit.<View>descendantsWithId(view,
+                    R.id.notification_card).stream().allMatch(View::isAttachedToWindow));
         });
         return panel;
     }
@@ -164,21 +163,67 @@ final class NotificationKit {
         awaitPlaying(root, null, where + ": note " + (index + 1) + " did not pause");
     }
 
-    /** The length of the note playing under {@code root} ("0:30"), null when none does. */
+    /** The id-selected player's seek state proves duration and playback, without reading labels or descriptions. */
     static void awaitPlaying(View root, String length, String failure) {
-        ViewConditionIdlingResource.await(failure, root,
-                view -> length == null ? playing(view) == null : length.equals(playing(view)));
-        assertEquals(failure, length, playing(root));
+        int duration = length == null ? 0 : durationMs(length);
+        int seekId = WidgetPanelKit.idNamed("voice_player_seek");
+        assertTrue("declare voice_player_seek in main res/values/ids.xml and set it on the real seek bar", seekId != 0);
+        ViewConditionIdlingResource.await(failure, root, view -> playing(view, duration, seekId));
+        onView(withId(root.getId())).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue(failure, playing(view, duration, seekId));
+        });
     }
 
-    private static String playing(View root) {
+    private static int durationMs(String length) {
+        String[] parts = length.split(":"); // expected fixture duration, never UI text
+        return (Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1])) * 1000;
+    }
+
+    private static boolean playing(View root, int duration, int seekId) {
+        int active = 0;
         for (View row : WidgetPanelKit.descendantsWithId(root, R.id.voice_player)) {
-            View button = row.findViewById(R.id.voice_player_button);
-            if (!"Pausa".contentEquals(button.getContentDescription())) continue;
-            String text = ((TextView) row.findViewById(R.id.voice_player_time)).getText().toString();
-            if (text.contains(" / ")) return text.substring(text.indexOf(" / ") + 3);
+            View seek = row.findViewById(seekId);
+            assertTrue("each real player must expose its seek state by id", seek instanceof SeekBar);
+            SeekBar bar = (SeekBar) seek;
+            if (bar.isEnabled()) {
+                active++;
+                if (duration == 0 || Math.abs(bar.getMax() - duration) > 100 || bar.getProgress() <= 0) return false;
+            }
         }
-        return null;
+        return active == (duration == 0 ? 0 : 1);
+    }
+
+    /** Join the actual copy threads: afterKept alone can precede a stranded open's finally/BUSY.remove. */
+    static void awaitCopyWorkers() {
+        Thread[] workers = Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().equals("voice-keep") || thread.getName().equals("voice"))
+                .toArray(Thread[]::new);
+        AtomicBoolean done = new AtomicBoolean();
+        Thread[] waiter = new Thread[1];
+        IdlingResource idle = new IdlingResource() {
+            @Override public String getName() { return "actual voice copy threads terminated"; }
+            @Override public boolean isIdleNow() { return done.get(); }
+            @Override public void registerIdleTransitionCallback(ResourceCallback value) {
+                waiter[0] = new Thread(() -> {
+                    try {
+                        for (Thread worker : workers) worker.join();
+                        done.set(true);
+                        value.onTransitionToIdle();
+                    } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                }, "test-copy-completion");
+                waiter[0].start();
+            }
+        };
+        IdlingPolicy old = IdlingPolicies.getDynamicIdlingResourceErrorPolicy();
+        IdlingPolicies.setIdlingResourceTimeout(30, TimeUnit.SECONDS);
+        IdlingRegistry.getInstance().register(idle);
+        try { onIdle(); } finally {
+            IdlingRegistry.getInstance().unregister(idle);
+            if (waiter[0] != null) waiter[0].interrupt();
+            IdlingPolicies.setIdlingResourceTimeout(old.getIdleTimeout(), old.getIdleTimeoutUnit());
+        }
+        awaitCopies();
     }
 
     static int kept() {
