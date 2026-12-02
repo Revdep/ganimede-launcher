@@ -130,8 +130,8 @@ final class Menus {
         rows.add(item("trash", ui.tr("Uninstall"), () -> launcher.uninstall(it)));
         rows.add(item(null, ui.tr("More"), null));
         int at = fav.indexOf(it.key);
-        if (Favourites.canMoveUp(onFavourites, at)) rows.add(item("up", ui.tr("Move up"), () -> saveFavourites(FolderOrder.move(fav, at, at - 1))));
-        if (Favourites.canMoveDown(onFavourites, at, fav.size())) rows.add(item("down", ui.tr("Move down"), () -> saveFavourites(FolderOrder.move(fav, at, at + 1))));
+        if (Favourites.canMoveUp(onFavourites, at)) rows.add(item(R.id.action_move_up, "up", ui.tr("Move up"), () -> saveFavourites(FolderOrder.move(fav, at, at - 1))));
+        if (Favourites.canMoveDown(onFavourites, at, fav.size())) rows.add(item(R.id.action_move_down, "down", ui.tr("Move down"), () -> saveFavourites(FolderOrder.move(fav, at, at + 1))));
         rows.add(item("music", (layout.inSet("music_apps", it.key) ? "✓ " : "") + ui.tr("Music app (show with headphones)"), () -> toggleSet("music_apps", it.key)));
         rows.add(item("pause", (layout.inSet("breaker_apps", it.key) ? "✓ " : "") + ui.tr("Break reminder"), () -> {
             toggleSet("breaker_apps", it.key);

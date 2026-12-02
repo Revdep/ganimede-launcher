@@ -74,13 +74,20 @@ final class HomeScreen {
         // The Home area: each part on the box Customize gave it (issue 184).
         home = new MagnetFrame(activity, prefs);
         home.setId(R.id.home_screen);
+        home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        home.setContentDescription(ui.tr("Home screen"));
         home.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_all_apps, ui.tr("All apps")));
                 if (Prefs.widgetPanelEnabled(prefs))
                     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_widgets, ui.tr("Widget")));
             }
             @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                if (action == R.id.action_all_apps) {
+                    activity.showList(false);
+                    return true;
+                }
                 if (action != R.id.action_widgets) return super.performAccessibilityAction(host, action, args);
                 if (!Prefs.widgetPanelEnabled(prefs)) return false;
                 activity.showWidgets();
@@ -200,7 +207,8 @@ final class HomeScreen {
                 if (openWidgets(a, e, vx)) return true;
                 if (Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
                 if (activity.listMode) { // in the app list: a flick down anywhere (not on the letters) goes home
-                    if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())) activity.showHome();
+                    if (vy > 0 && listAtTop && !alpha.inColumn(a.getRawX())
+                            && !(list.searching && activity.inOppositeAlphabetEdgeGap(a.getRawX()))) activity.showHome();
                     return false;
                 }
                 // A fling that scrolls the favourites is not a "swipe up for search / down for notifications".

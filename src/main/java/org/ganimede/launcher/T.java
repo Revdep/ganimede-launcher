@@ -62,10 +62,12 @@ final class T {
 
     static {
         // Home screen, list and search
+        it("Home screen", "Schermata Home");
+        it("All apps", "Tutte le app");
         it("Search apps, contacts, shortcuts…", "Cerca app, contatti, scorciatoie…");
         it("Launcher settings", "Impostazioni launcher");
-        it("Long-press any app in the list to add it here.\nSwipe up or touch the letters to see all apps.",
-                "Tieni premuta un'app nell'elenco per aggiungerla qui.\nScorri in su o tocca le lettere per vedere tutte le app.");
+        it("Long-press any app in the list to add it here.\nSwipe up to search or touch the letters to see all apps.",
+                "Tieni premuta un'app nell'elenco per aggiungerla qui.\nScorri in su per cercare o tocca le lettere per vedere tutte le app.");
         it("Hidden", "Nascoste");
         it("Contacts", "Contatti");
         it("Show all (%d)", "Mostra tutti (%d)");

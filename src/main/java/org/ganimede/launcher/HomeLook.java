@@ -54,8 +54,8 @@ final class HomeLook {
         list.search.setHintTextColor(Colors.alpha(fg, 0xAA));
         screen.alpha.accent = ui.accent;
         screen.alpha.haptics = ui.haptics();
-        // Always there to catch touches inside its column; hidden letters only appear while touched.
-        screen.alpha.setVisibility(View.VISIBLE);
+        // Outside search it also catches touches when the Home letters are hidden.
+        screen.alpha.setVisibility(listMode.getAsBoolean() && list.searching ? View.GONE : View.VISIBLE);
         screen.alpha.showLetters = listMode.getAsBoolean() || prefs.getBoolean("alpha_home", true);
         int tint = prefs.getInt("alpha_tint", 0);
         screen.alpha.setFace(Typeface.create(ui.face, Typeface.BOLD));

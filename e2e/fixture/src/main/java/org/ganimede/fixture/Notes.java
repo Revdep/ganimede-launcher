@@ -2,6 +2,10 @@ package org.ganimede.fixture;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.res.AssetFileDescriptor;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
@@ -22,10 +26,72 @@ import java.util.List;
  */
 public final class Notes extends ContentProvider {
     private static final List<ParcelFileDescriptor> open = new ArrayList<>(); // write ends held: closed, the reader would see the end
+    private static final List<OutputStream> gatedStreams = new ArrayList<>();
+    private static boolean refuseNext;
+    private static boolean ordinaryPipe;
+
+    static synchronized void prepareNote(boolean refuseFirst, boolean ordinary) {
+        refuseNext = refuseFirst;
+        ordinaryPipe = ordinary;
+    }
+
+    private synchronized boolean refuse() {
+        if (!refuseNext) return false;
+        refuseNext = false;
+        signal("refused");
+        return true;
+    }
+
+    @Override public AssetFileDescriptor openTypedAssetFile(Uri uri, String mime, Bundle opts,
+                                                            CancellationSignal stop) throws FileNotFoundException {
+        if (!uri.getPath().endsWith("/typed.wav")) return super.openTypedAssetFile(uri, mime, opts, stop);
+        if (!"*/*".equals(mime) || stop == null) throw new FileNotFoundException("typed open needs */* and cancellation");
+        if (refuse()) throw new FileNotFoundException("retry at Play");
+        signal("typed");
+        File wav = new File(getContext().getFilesDir(), "30.wav");
+        return new AssetFileDescriptor(ParcelFileDescriptor.open(wav, ParcelFileDescriptor.MODE_READ_ONLY), 0, wav.length());
+    }
+
+    private void signal(String event) {
+        getContext().sendBroadcast(new Intent("org.ganimede.fixture.NOTE_EVENT")
+                .setPackage("org.ganimede.launcher").putExtra("event", event));
+    }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        if (uri.getPath().endsWith("/typed.wav")) {
+            if (refuse()) throw new FileNotFoundException("retry at Play");
+            signal("untyped");
+            throw new FileNotFoundException("served only through openTypedAssetFile");
+        }
+        if (uri.getPath().endsWith("/gated.wav")) {
+            if (refuse()) throw new FileNotFoundException("not shared on arrival; retry at Play");
+            try {
+                boolean ordinary = ordinaryPipe;
+                ParcelFileDescriptor[] pipe = ordinary
+                        ? ParcelFileDescriptor.createPipe() : ParcelFileDescriptor.createReliablePipe();
+                OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);
+                synchronized (gatedStreams) { gatedStreams.add(out); }
+                new Thread(() -> {
+                    try (FileInputStream in = new FileInputStream(new File(getContext().getFilesDir(), ordinary ? "30.wav" : "1.wav"))) {
+                        byte[] bytes = new byte[ordinary ? 240044 : 1600];
+                        int count = in.read(bytes);
+                        // Keep the write end open without completing the WAV: only source death ends this stream.
+                        out.write(bytes, 0, count);
+                        signal("streaming");
+                    } catch (IOException failure) {
+                        try { pipe[1].closeWithError(failure.toString()); } catch (IOException ignored) {}
+                    }
+                }, "gated-note").start();
+                return pipe[0];
+            } catch (IOException failure) {
+                throw new FileNotFoundException(failure.toString());
+            }
+        }
         if (uri.getPath().endsWith("/block.wav")) {
+            signal("blocked");
             SystemClock.sleep(20_000); // ignores any cancellation, as a hostile app would
+            Log.i("GanimedeFixture", "block returned"); // the instrumented test waits for it before posting again
+            signal("block returned");
             throw new FileNotFoundException("blocked");
         }
         if (uri.getPath().endsWith("/hang.wav") || uri.getPath().endsWith("/slow.wav")) {

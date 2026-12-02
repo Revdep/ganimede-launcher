@@ -7,32 +7,8 @@ wait_until 5 has "Calendar" && ok "search finds Calendar" || ko "search misses C
 wait_until 5 has "Cerca “cal” con" && hasnt "Camera" && ok "the search filters: the Web row is there, Camera is gone" || ko "no filtering: no Web row, or Camera still listed"
 shot 12-search
 
-step "Back with the keyboard up: the first hides only the keyboard, the second goes home; key and edge swipe"
-# The user's Back is the key or, with gesture navigation, a swipe in from the screen's left edge: the keyboard takes the
-# first one in both cases, the drawer stays (097: an empty search used to close with it).
-for how in key edge; do
-  seed; open_drawer
-  kbd || tap "Cerca app, contatti, scorciatoie…"
-  wait_until 5 kbd || ko "$how: no keyboard on the empty search"
-  user_back $how
-  wait_until 5 eval '! kbd' && ! wait_until 3 hasnt "Cerca app" && has "Calendar" \
-    && ok "$how, empty: first back hides only the keyboard, the apps stay" || ko "$how, empty: first back closed the drawer"
-  user_back $how
-  wait_until 5 hasnt "Cerca app" && ok "$how, empty: second back goes home" || ko "$how, empty: drawer still open after the second back"
-  open_drawer; kbd || tap "Cerca app, contatti, scorciatoie…"; typ "cal"; wait_until 5 kbd || ko "$how: no keyboard while typing"
-  user_back $how
-  wait_until 5 eval '! kbd' && ! wait_until 3 hasnt 'cal"' && has "Calendar" \
-    && ok "$how, text: first back hides the keyboard, results stay" || ko "$how, text: first back left the results"
-  user_back $how
-  wait_until 5 hasnt 'cal"' && ok "$how, text: second back goes home" || ko "$how, text: search still open after the second back"
-done
-
-step "An app's menu over an empty search: the menu takes the keyboard down, the search stays open behind it"
-seed; open_drawer; wait_until 5 kbd || ko "no keyboard on the search"
-read -r mx my <<<"$(cx Calendar)"; A shell input draganddrop "$mx" "$my" "$mx" "$my" 1500 # long-press: the app's menu
-expect "Rimuovi dai preferiti"
-A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Rimuovi dai preferiti"
-wait_until 3 has "Cerca app" && ok "the search is still open after the menu" || ko "the menu closed the search behind it"
+# Back (key/edge, empty/typed) and the app menu over search moved to SearchDefectFlow.
+# Empty search/results/alphabet state is also covered by AlphabetSearchFlow.
 
 CONTACTS=content://com.android.contacts
 emu_only "drawer: test contacts" || return 0
