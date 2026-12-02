@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
-import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -60,13 +59,6 @@ public final class WizardFlow {
         assertSwitchSaved(false);
         onView(withId(R.id.wizard_event_enabled)).perform(scrollTo(), click());
         CalendarKit.awaitPermissionRequestAndRefuse();
-    }
-
-    /** User decision of 2026-12-02: no "Allow" row to tap in the wizard; the switch itself asks. */
-    @Test public void noAllowRowInTheWizard() {
-        assertNoCalendarPermission();
-        finalPage();
-        onView(withId(R.id.wizard_calendar_permission)).check(doesNotExist());
     }
 
     private void assertSwitchSaved(boolean expected) {

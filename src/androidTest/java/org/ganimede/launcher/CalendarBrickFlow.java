@@ -94,9 +94,11 @@ public final class CalendarBrickFlow {
     }
 
     @Test public void arrowMovesFourDp() {
+        threeEvents();
         customize();
         selectPill();
         View preview = WidgetPanelKit.capture(R.id.preview_event);
+        CalendarKit.awaitRead(preview);
         int before = screenLeft(preview);
         // the miniature is its stage scaled by the zoom: the on-screen step is 4 dp times the scales above the view
         float scale = scaleOnScreen(preview);
