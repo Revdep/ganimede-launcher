@@ -53,7 +53,7 @@ import java.util.stream.Collectors;
  * The state every flow starts from, in the app's own process: no activity open, the private button image gone, the prefs
  * written whole with commit() before the home is launched. Ganimede is not the HOME app here, so Android never restarts it
  * behind the test's back; "Home" is the HOME intent delivered to MainActivity (its onNewIntent path).
- * Black box: activities by component name, views by text or description, prefs by file name (the debug APK is minified).
+ * Black box: activities by component name, views by their ids, prefs by file name (the debug APK is minified).
  */
 public final class GanimedeRule extends ExternalResource {
     static final String PKG = "org.ganimede.launcher";
@@ -178,13 +178,7 @@ public final class GanimedeRule extends ExternalResource {
     void launchHome() throws InterruptedException {
         if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         Shell.run("logcat -c");
-        home = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(PKG, MAIN));
-        // its rows are built again once the app list is read: a press or swipe on a row replaced under the finger is lost
-        // (CI: a long-press on a favourite opened no menu, a swipe up opened no search)
-        for (long end = System.currentTimeMillis() + 10_000; ; Thread.sleep(100)) {
-            if (Shell.run("logcat -d -s Ganimede:I").matches("(?s).*apps (loaded|unchanged).*")) return;
-            assertTrue("the home never read its app list", System.currentTimeMillis() < end);
-        }
+        home = WidgetPanelKit.launchHome();
     }
 
     /** Settings opened fresh on its first page (a Settings left on another page is closed first). */

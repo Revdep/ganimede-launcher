@@ -227,6 +227,7 @@ final class Entries {
             notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
             notificationViews.add(new WeakReference<>(iconBox));
         }
+        v.setTag(R.id.entry_key, entry);
         v.setContentDescription(described(name, count));
         v.setOnClickListener(x -> open(entry, x));
         ui.onLongPress(v, x -> { menu.accept(entry); return true; });

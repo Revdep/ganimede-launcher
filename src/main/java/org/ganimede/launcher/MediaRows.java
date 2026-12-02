@@ -111,6 +111,7 @@ final class MediaRows {
         String[] glyphs = {"⏮", playing ? "⏸" : "▶", "⏭"};
         for (int i = 0; i < 3; i++) {
             TextView b = ui.text(22, true);
+            b.setId(i == 0 ? R.id.media_previous : i == 2 ? R.id.media_next : R.id.media_play_pause);
             b.setText(glyphs[i]);
             b.setContentDescription(ui.tr(i == 0 ? "Previous" : i == 2 ? "Next" : playing ? "Pause" : "Play"));
             b.setGravity(Gravity.CENTER);

@@ -35,6 +35,8 @@ final class SettingsSamples {
         for (int i = 2; i < pr.length; i += 2) on &= pr[i + 1].equals(all.get((String) pr[i]));
 
         LinearLayout c = new LinearLayout(kit.activity());
+        c.setId(R.id.settings_preset);
+        c.setTag(pr[0]);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(kit.ui.dp(14), kit.ui.dp(12), kit.ui.dp(14), kit.ui.dp(14));
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, dark

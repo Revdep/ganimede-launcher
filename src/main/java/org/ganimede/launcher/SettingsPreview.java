@@ -70,6 +70,7 @@ final class SettingsPreview extends FrameLayout {
 
     SettingsPreview(Context c) {
         super(c);
+        setId(R.id.settings_preview);
         p = Prefs.of(c);
         layout = new Layout(c, p);
         dp = getResources().getDisplayMetrics().density;
@@ -104,6 +105,7 @@ final class SettingsPreview extends FrameLayout {
                 super.onMeasure(w, Positions.fixedHeightSpec(h, Layout.appsHeight(p, screenH)));
             }
         };
+        favs.setId(R.id.settings_preview_favourite_rows);
         favs.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.topMargin = px(12);
@@ -127,8 +129,10 @@ final class SettingsPreview extends FrameLayout {
         eventMark.setId(R.id.preview_event_mark);
         marks.put(event, eventMark);
         marks.put(favs, new View(c));
+        marks.get(favs).setId(R.id.settings_preview_favourites);
         marks.put(clock, new View(c));
         fab = new TextView(c);
+        fab.setId(R.id.settings_preview_button);
         fab.setText("✳");
         fab.setTextSize(24);
         fab.setGravity(Gravity.CENTER);

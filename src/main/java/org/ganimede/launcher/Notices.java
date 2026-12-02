@@ -86,6 +86,7 @@ final class Notices {
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView who = ui.plain(13, true, ui.pal().text);
+        who.setId(R.id.home_notice_title);
         who.setSingleLine(true);
         who.setEllipsize(TextUtils.TruncateAt.END);
         who.setText(title == null ? apps.label(it) : title);
@@ -230,9 +231,11 @@ final class Notices {
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = ui.plain(22, true, ui.pal().text);
+        title.setId(R.id.notification_title);
         title.setText(all.isEmpty() ? ui.tr("No notifications") : ui.tr("Notifications") + "  ·  " + all.size());
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView clear = ui.plain(15, true, ui.accentText());
+        clear.setId(R.id.notification_clear_all);
         if (!all.isEmpty()) {
             clear.setText(ui.tr("Clear all"));
             clear.setPaddingRelative(ui.dp(12), ui.dp(12), ui.dp(4), ui.dp(12));
@@ -263,6 +266,7 @@ final class Notices {
                     app.addView(ic, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
                 }
                 TextView name = ui.plain(14, true, ui.accentText());
+                name.setId(R.id.notification_app_name);
                 name.setText(appName.toUpperCase(T.locale(ui.a)));
                 name.setLetterSpacing(0.08f);
                 name.setPaddingRelative(ui.dp(10), 0, 0, 0);
@@ -274,6 +278,7 @@ final class Notices {
             Safe.Shown shown = text(s, appName, true, ui.tr("Tap to open"));
             CharSequence t = shown.title(), body = shown.body();
             SwipeCard card = new SwipeCard();
+            card.setId(R.id.notification_card);
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setPaddingRelative(ui.dp(16), ui.dp(12), ui.dp(6), ui.dp(12));
             GradientDrawable bg = new GradientDrawable();
@@ -284,6 +289,7 @@ final class Notices {
             text.setOrientation(LinearLayout.VERTICAL);
             LinearLayout top = new LinearLayout(ui.a);
             TextView tt = ui.plain(16, true, ui.pal().text);
+            tt.setId(R.id.notification_card_title);
             tt.setSingleLine(true);
             tt.setEllipsize(TextUtils.TruncateAt.END);
             tt.setText(t == null ? "" : t);
@@ -295,6 +301,7 @@ final class Notices {
             text.addView(top);
             if (body != null && body.length() > 0) {
                 TextView b = ui.plain(14, false, ui.pal().subText);
+                b.setId(R.id.notification_card_body);
                 b.setText(body);
                 b.setPaddingRelative(0, ui.dp(4), 0, 0);
                 // The whole message, scrolling inside its own card when it's long (up to about eight lines tall).
@@ -309,6 +316,7 @@ final class Notices {
             voice.addRows(s, text); // after passTouches: the players keep their own touches
             if (s.isClearable()) {
                 TextView x = ui.plain(18, false, ui.pal().subText);
+                x.setId(R.id.notification_dismiss);
                 x.setText("✕");
                 x.setGravity(Gravity.CENTER);
                 x.setContentDescription(ui.tr("Dismiss"));
@@ -341,6 +349,7 @@ final class Notices {
      */
     private void showOne(StatusBarNotification s, Item it, String appName, CharSequence title, CharSequence body, Dialog list, View from) {
         SwipeCard box = new SwipeCard();
+        box.setId(R.id.notification_detail);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16));
         GradientDrawable sheet = new GradientDrawable();
@@ -466,6 +475,7 @@ final class Notices {
         for (String url : seen) {
             int fg = ui.accentText();
             TextView b = ui.plain(14, true, fg);
+            b.setId(R.id.notification_open_link);
             Glyph g = new Glyph("link", fg);
             g.setBounds(0, 0, ui.dp(18), ui.dp(18));
             b.setCompoundDrawablesRelative(g, null, null, null);

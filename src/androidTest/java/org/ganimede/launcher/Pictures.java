@@ -1,7 +1,9 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.anyOf;
 import static org.junit.Assert.assertTrue;
 
@@ -10,9 +12,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.Drawable;
 import android.view.View;
-import android.view.inspector.WindowInspector;
+import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.ScrollView;
@@ -35,35 +36,35 @@ final class Pictures {
 
     private Pictures() {}
 
-    /** Main thread: the shown view with this accessible name, in the topmost window that has one, or null. */
-    static View described(String desc) {
-        List<View> roots = WindowInspector.getGlobalWindowViews();
-        for (int i = roots.size() - 1; i >= 0; i--) {
-            List<View> hits = Windows.all(roots.get(i), v -> v.getContentDescription() != null && desc.contentEquals(v.getContentDescription()));
-            if (!hits.isEmpty()) return hits.get(0);
-        }
-        return null;
+    /**
+     * The favourite row at this position of the home (0 is the first), drawn once its icons stay: rendered means the look is
+     * drawn on the app's icon thread (a plate, a glyph treatment, the built-in set), which first shows a placeholder and then a
+     * BitmapDrawable of the drawn picture; otherwise (Original without a plate, an old-style icon) the app's own drawable is
+     * shown at once.
+     */
+    static Bitmap icon(int row, boolean rendered) {
+        View favourites = WidgetPanelKit.capture(R.id.home_favourites);
+        ViewConditionIdlingResource.await("favourite " + row + " with its final icon", favourites,
+                v -> favourite(v, row) != null && settled(favourite(v, row), rendered));
+        Bitmap[] drawn = new Bitmap[1];
+        onView(withId(R.id.home_favourites)).check((v, missing) -> {
+            if (missing != null) throw missing;
+            drawn[0] = draw(favourite(v, row));
+        });
+        return drawn[0];
     }
 
-    /**
-     * Waits for the view named desc to show its icons as they stay, then draws it. rendered: the look is drawn on the app's
-     * icon thread (a plate, a glyph treatment, the built-in set), which first shows a placeholder and then a BitmapDrawable of
-     * the drawn picture; otherwise (Original without a plate, an old-style icon) the app's own drawable is shown at once.
-     */
-    static Bitmap icon(String desc, boolean rendered) throws InterruptedException {
-        Windows.until(() -> "“" + desc + "” is not shown with its final icon", () -> settled(described(desc), rendered));
-        return Windows.onMain(() -> draw(described(desc)));
+    private static View favourite(View favourites, int row) {
+        List<View> rows = WidgetPanelKit.descendantsWithId(favourites, R.id.favourite_row);
+        return rows.size() > row ? rows.get(row) : null;
     }
 
     /** Main thread: every icon in v shows its final drawable, and there is at least one. */
     static boolean settled(View v, boolean rendered) {
-        if (v == null) return false;
-        List<View> icons = Windows.all(v, x -> x instanceof ImageView && ((ImageView) x).getDrawable() != null);
+        List<ImageView> icons = WidgetPanelKit.descendants(v, ImageView.class);
+        icons.removeIf(i -> i.getDrawable() == null);
         if (icons.isEmpty()) return false;
-        for (View i : icons) {
-            Drawable d = ((ImageView) i).getDrawable();
-            if (rendered && !(d instanceof BitmapDrawable)) return false;
-        }
+        for (ImageView i : icons) if (rendered && !(i.getDrawable() instanceof BitmapDrawable)) return false;
         return true;
     }
 
@@ -154,7 +155,15 @@ final class Pictures {
             @Override public String getDescription() { return "scroll to the middle of its scrolling parents"; }
 
             @Override public void perform(UiController uiController, View view) {
-                Tap.toMiddle(view);
+                for (View p = view; p.getParent() instanceof View; p = (View) p.getParent()) {
+                    ViewGroup parent = (ViewGroup) p.getParent();
+                    if (!(parent instanceof ScrollView || parent instanceof HorizontalScrollView)) continue;
+                    Rect r = new Rect();
+                    view.getDrawingRect(r);
+                    parent.offsetDescendantRectToMyCoords(view, r);
+                    if (parent instanceof ScrollView) parent.scrollTo(0, r.centerY() - parent.getHeight() / 2); // scrollTo clamps to the content
+                    else parent.scrollTo(r.centerX() - parent.getWidth() / 2, 0);
+                }
                 uiController.loopMainThreadUntilIdle();
             }
         };

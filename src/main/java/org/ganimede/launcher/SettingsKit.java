@@ -26,6 +26,8 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -241,13 +243,14 @@ final class SettingsKit {
     }
 
     /** Small-caps section label in the accent colour, readable on the veil over any wallpaper. */
-    void label(String en) {
+    TextView label(String en) {
         TextView t = text(ui.tr(en).toUpperCase(T.locale(a)), 13, Colors.readableOn(ui.accent, ui.pal().scrimWorst));
         t.setLetterSpacing(0.12f);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(ui.dp(8), ui.dp(16), ui.dp(8), ui.dp(8));
         if (Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
         box.addView(t);
+        return t;
     }
 
     LinearLayout card(String label) {
@@ -276,11 +279,12 @@ final class SettingsKit {
     }
 
     /** A heading inside a card. */
-    void sub(LinearLayout card, String s) {
+    TextView sub(LinearLayout card, String s) {
         TextView t = text(s, 15, ui.pal().text);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(6));
         card.addView(t);
+        return t;
     }
 
     LinearLayout row(LinearLayout card, String glyph, String title, String summary, Runnable click) {
@@ -349,6 +353,8 @@ final class SettingsKit {
             p.edit().putBoolean(key, sw.isChecked()).apply();
             if (after != null) after.run();
         });
+        r.setId(R.id.settings_toggle);
+        r.setTag(key);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.leftMargin = ui.dp(12);
         r.addView(sw, lp);
@@ -365,7 +371,8 @@ final class SettingsKit {
     }
 
     /** Single choice as rows with a check mark; faces/subs optional (each row drawn in its own typeface). */
-    void radios(LinearLayout card, String[] names, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
+    List<LinearLayout> radios(LinearLayout card, String[] names, String[] values, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
+        List<LinearLayout> rows = new ArrayList<>();
         for (int i = 0; i < names.length; i++) {
             int k = i;
             TextView name = text(names[i], 17, ui.pal().text), sub = summary(subs == null ? null : subs[i]);
@@ -374,11 +381,15 @@ final class SettingsKit {
                 if (sub != null) sub.setTypeface(faces[i]);
             }
             LinearLayout r = row(card, null, 0, name, sub, () -> pick.accept(k));
+            r.setId(R.id.settings_choice);
+            r.setTag(values[i]);
             TextView check = text("✓", 20, ui.accentText());
             check.setVisibility(i == sel ? View.VISIBLE : View.INVISIBLE);
             r.addView(check);
             selectable(r, i == sel);
+            rows.add(r);
         }
+        return rows;
     }
 
     /** Single choice as a sideways strip of tiles, each with a small picture of the choice. */
@@ -444,7 +455,7 @@ final class SettingsKit {
     }
 
     /** The language, as rows (the settings and the wizard's first step). */
-    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
+    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, T.LANGS, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
     LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {

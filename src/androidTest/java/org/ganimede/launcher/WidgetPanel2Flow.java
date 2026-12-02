@@ -389,13 +389,13 @@ public final class WidgetPanel2Flow {
 
     @Test public void aDisabledPanelIsNotOfferedInTheButtonActionPicker() {
         openButtonActionPicker(false);
-        onView(withId(R.id.menu_sheet)).check(matches(isDisplayed()));
-        onView(withId(R.id.settings_action_widgets)).check(doesNotExist());
+        WidgetPanelKit.inFocusedDialog(R.id.menu_sheet).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_action_widgets)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet)).check(doesNotExist());
     }
 
     @Test public void anEnabledPanelCanBeChosenInTheButtonActionPicker() {
         openButtonActionPicker(true);
-        onView(withId(R.id.settings_action_widgets)).perform(click());
+        WidgetPanelKit.tapInSheet(R.id.settings_action_widgets);
         assertEquals("the chosen action is saved", "widgets", ganimede.prefs().getString("fab_tap", null));
     }
 

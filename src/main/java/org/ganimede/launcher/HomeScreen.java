@@ -114,6 +114,7 @@ final class HomeScreen {
         line.setGravity(Gravity.CENTER_VERTICAL);
         date = ui.text(18, true);
         weather = ui.text(18, true);
+        weather.setId(R.id.home_weather);
         weather.setPaddingRelative(ui.dp(14), ui.dp(4), ui.dp(8), ui.dp(4));
         line.addView(date);
         line.addView(weather);
@@ -132,6 +133,7 @@ final class HomeScreen {
         home.addView(media.music);
 
         favBox = new LinearLayout(activity);
+        favBox.setId(R.id.home_favourites);
         favBox.setOrientation(LinearLayout.VERTICAL);
         // The favourites panel keeps its chosen height whatever it holds; past that it scrolls.
         favScroll = new ScrollView(activity) {
@@ -141,6 +143,8 @@ final class HomeScreen {
                 super.onMeasure(w, Positions.fixedHeightSpec(h, max));
             }
         };
+        favScroll.setId(R.id.home_favourites_panel);
+        favScroll.setSaveEnabled(false); // an id would otherwise restore its scroll position into a rebuilt panel
         // The panel's empty part is the home too: the list fills the panel so a long-press there reaches it
         // (a scroll view itself never reports long-presses).
         favScroll.setFillViewport(true);

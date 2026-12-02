@@ -63,7 +63,8 @@ final class SettingsLook {
 
     /** Folder controls: the Customize page's Folders pill. */
     void folders() {
-        LinearLayout c = kit.card("Folders");
+        kit.label("Folders").setId(R.id.settings_folders_title);
+        LinearLayout c = kit.card();
         int[] d = FolderControls.defaults(kit.prefs(), kit.ui.light());
         FolderControls.add(kit, c, d[0], d[1], d[2],
                 v -> kit.put(FolderLook.BACKGROUND_KEY, v), v -> kit.save(FolderLook.ALPHA_KEY, v),
@@ -78,7 +79,7 @@ final class SettingsLook {
 
     /** Theme controls reused by the Customize page's Themes pill. */
     void themes() {
-        kit.label("Themes");
+        kit.label("Themes").setId(R.id.settings_themes_title);
         LinearLayout grid = null;
         for (int i = 0; i < Preferences.PRESETS.length; i++) {
             if (i % 2 == 0) {
@@ -134,7 +135,7 @@ final class SettingsLook {
             samples[i] = "12:30 · Aa Bb Cc 123";
         }
         String selected = kit.prefs().getString("font", "sans-serif");
-        kit.radios(c, kit.tr(Fonts.NAMES), Choices.index(Fonts.FAMILIES, selected), faces, samples,
+        kit.radios(c, kit.tr(Fonts.NAMES), Fonts.FAMILIES, Choices.index(Fonts.FAMILIES, selected), faces, samples,
                 i -> kit.put("font", Fonts.FAMILIES[i]));
     }
 
@@ -143,40 +144,41 @@ final class SettingsLook {
         SharedPreferences p = kit.prefs();
         IconLook l = IconLook.read(k -> p.getString(k, null));
         kit.sub(c, kit.ui.tr("Icon style"));
-        iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph",
+        iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph", R.id.settings_icon_glyph,
                 v -> IconLook.of(v, l.container(), l.fill(), l.color()));
         kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow change the stroke only for Arcticons (built-in) icons; the others take the same colour and plate."),
                 13, kit.ui.pal().subText);
         EnumSet<IconLook.Row> rows = l.rows(IconSet.PACK.equals(p.getString("icon_pack", "")));
         if (rows.contains(IconLook.Row.PLATE)) {
             kit.sub(c, kit.ui.tr("Plate"));
-            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container",
+            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container", R.id.settings_icon_container,
                     v -> IconLook.of(l.glyph(), v, l.fill(), l.color()));
         }
         if (rows.contains(IconLook.Row.FILL)) {
             kit.sub(c, kit.ui.tr("Fill"));
-            iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill",
+            iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill", R.id.settings_icon_fill,
                     v -> IconLook.of(l.glyph(), l.container(), v, l.color()));
         }
         if (!rows.contains(IconLook.Row.COLOUR)) return; // the apps' own colours: no fill, no colour
         kit.sub(c, kit.ui.tr("Colour"));
-        iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color",
+        iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color", R.id.settings_icon_color,
                 v -> IconLook.of(l.glyph(), l.container(), l.fill(), v));
     }
 
     /** One row of tiles, each showing the sample icon with that value; TalkBack hears "group: choice" (rows share names). */
-    private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String key,
+    private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String key, int id,
                          java.util.function.Function<String, IconLook> with) {
         kit.tiles(c, values.length, Choices.index(values, selected), kit.tr(names), described(group, names),
                 i -> samples.sampleIcon(with.apply(values[i]), 44, kit.ui.fg, kit.ui.accent),
-                i -> kit.put(key, values[i]));
+                i -> kit.put(key, values[i])).setId(id);
     }
 
     /** "Category icons" (issue 087): only the built-in set has glyphs to use. */
     void categoryIcons(LinearLayout c) {
         SharedPreferences p = kit.prefs();
         if (IconLook.read(k -> p.getString(k, null)).rows(IconSet.PACK.equals(p.getString("icon_pack", ""))).contains(IconLook.Row.CATEGORY))
-            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), IconPacks.CATEGORY_KEY, true, kit::render);
+            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), IconPacks.CATEGORY_KEY, true, kit::render)
+                    .setId(R.id.settings_icon_category);
     }
 
     void iconPacks(LinearLayout c) {
@@ -186,8 +188,10 @@ final class SettingsLook {
         ids.add(IconSet.PACK);
         names.add(kit.ui.tr("Arcticons (built-in)"));
         for (Map.Entry<String, String> e : IconPacks.packs(kit.activity()).entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
-        kit.radios(c, names.toArray(new String[0]), ids.indexOf(kit.prefs().getString("icon_pack", "")), null, null,
+        List<LinearLayout> rows = kit.radios(c, names.toArray(new String[0]), ids.toArray(new String[0]), ids.indexOf(kit.prefs().getString("icon_pack", "")), null, null,
                 i -> choosePack(ids.get(i)));
+        rows.get(0).setId(R.id.settings_pack_none);
+        rows.get(1).setId(R.id.settings_pack_builtin);
     }
 
     /** A pack that could replace icons the user picked asks first (issue 095); nothing changes until Yes or No. */
@@ -231,8 +235,9 @@ final class SettingsLook {
     /** The Ganimede button: what tap, double tap, triple tap and long press do. */
     void button() {
         LinearLayout c = kit.card("Ganimede button");
-        kit.toggle(c, kit.ui.tr("Show the Ganimede button"), kit.ui.tr("A round button in the bottom corner"), "fab", false, kit::render);
-        kit.sub(c, kit.ui.tr("Button icon"));
+        kit.toggle(c, kit.ui.tr("Show the Ganimede button"), kit.ui.tr("A round button in the bottom corner"), "fab", false, kit::render)
+                .setId(R.id.settings_button_toggle);
+        kit.sub(c, kit.ui.tr("Button icon")).setId(R.id.settings_button_icon_title);
         buttonIconChoices(c);
         buttonGestures(kit.card("Gestures"));
     }
@@ -245,7 +250,8 @@ final class SettingsLook {
             int first = start;
             String[] names = java.util.Arrays.copyOfRange(ButtonIcon.NAMES, first, first + 2);
             kit.tiles(card, 2, selected >= first && selected < first + 2 ? selected - first : -1,
-                    kit.tr(names), described("Button icon", names), i -> buttonThumbnail(first + i), i -> setButtonIcon(first + i));
+                    kit.tr(names), described("Button icon", names), i -> buttonThumbnail(first + i), i -> setButtonIcon(first + i))
+                    .setId(first == 0 ? R.id.settings_button_icons_1 : R.id.settings_button_icons_2);
         }
     }
 
@@ -277,6 +283,7 @@ final class SettingsLook {
             if (action.startsWith("sc:") || action.startsWith("link:")) glyph = "shortcut";
             LinearLayout row = kit.link(c, glyph, kit.ui.tr(Actions.GESTURE_NAMES[i]), Actions.name(kit.activity(), action), () -> chooseAction(g));
             if (i == 0) row.setId(R.id.settings_button_tap);
+            if (i == 1) row.setId(R.id.settings_button_double);
         }
         kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, kit.ui.pal().subText);
@@ -287,7 +294,7 @@ final class SettingsLook {
         for (String[] b : Actions.BUILT_IN) {
             String id = b[0];
             if (id.equals("widgets") && !Prefs.widgetPanelEnabled(kit.prefs())) continue;
-            rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : android.view.View.NO_ID,
+            rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : id.equals("popup") ? R.id.settings_action_popup : android.view.View.NO_ID,
                     b[2], kit.ui.tr(b[1]), () -> kit.put(gesture, id)));
         }
         rows.add(Sheets.item("apps", kit.ui.tr("Open an app…"), () -> pickApp(app -> kit.put(gesture, "app:" + app.key))));

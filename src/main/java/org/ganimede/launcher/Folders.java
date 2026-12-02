@@ -172,12 +172,13 @@ final class Folders {
 
     void menu(String id) {
         List<Sheets.Row> rows = new ArrayList<>();
-        rows.add(item("check", ui.tr("Choose apps"), () -> chooseApps(id)));
+        rows.add(item(R.id.menu_choose_apps, "check", ui.tr("Choose apps"), () -> chooseApps(id)));
         rows.add(item(R.id.menu_add_widget, "widget", ui.tr("Add widget"), () -> widgets.pick(id)));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose("f:" + id)));
         rows.add(item(R.id.menu_customize_folder, "gear", ui.tr("Customize folder"), () -> customize(id)));
-        rows.add(item("edit", ui.tr("Rename"), () -> {
+        rows.add(item(R.id.menu_rename, "edit", ui.tr("Rename"), () -> {
             EditText input = new EditText(ui.dialogContext());
+            input.setId(R.id.ask_input);
             input.setText(layout.folder(id).optString("name"));
             input.setSingleLine(true);
             ui.ask().setTitle(ui.tr("Rename")).setView(input)
@@ -338,6 +339,7 @@ final class Folders {
             ui.fg = look.text(); // the title and entries built below read the card's text colour
             ui.accent = Colors.cardAccent(homeAccent, look.color()); // and its accent, readable on the card
             TextView title = ui.text(16, true);
+            title.setId(R.id.folder_title);
             title.setText(name(id, f));
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);

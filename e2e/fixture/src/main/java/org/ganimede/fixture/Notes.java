@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -26,6 +27,7 @@ public final class Notes extends ContentProvider {
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (uri.getPath().endsWith("/block.wav")) {
             SystemClock.sleep(20_000); // ignores any cancellation, as a hostile app would
+            Log.i("GanimedeFixture", "block returned"); // the instrumented test waits for it before posting again
             throw new FileNotFoundException("blocked");
         }
         if (uri.getPath().endsWith("/hang.wav") || uri.getPath().endsWith("/slow.wav")) {

@@ -1,78 +1,93 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onData;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.typeText;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.hamcrest.Matchers.anything;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.widget.EditText;
-import android.widget.ListView;
-import android.widget.TextView;
+import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.TextView;
 
+import androidx.test.espresso.ViewAssertion;
+import androidx.test.espresso.ViewInteraction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.ganimede.launcher.core.Backup;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Wx;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import java.util.List;
-import java.util.function.Predicate;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
 /**
  * Issue 107: everything Ganimede draws (Settings, the home menus, the notification bubbles, the folder pop-up's Automatic
  * background) follows the system's light or dark theme, live; only the home text colour stays the user's. A view is read as
- * its text colour and the screen pixel at its top-left corner; light is a brightness over 0.6, dark under 0.3.
+ * its text colour and the ground its ancestors' backgrounds draw under it, over the backdrop the text reads worst on (white
+ * for light text, black for dark text), whatever the wallpaper; light is a brightness over 0.6, dark under 0.3.
  */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector
+@SdkSuppress(minSdkVersion = 30)
 public final class UiThemeFlow {
     private static final String APPS = "\"com.google.android.calendar/com.android.calendar.AllInOneActivity\"";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Finger finger = new Finger();
-    private final Home home = new Home(finger);
 
     @Test
     public void settingsFollowsSystemTheme() throws Exception {
         assertTrue(ganimede.seed().commit());
-        try {
-            Shell.run("cmd uimode night no");
-            ganimede.openSettings();
-            Shell.until(() -> "day: Settings is not light with dark text", () -> theme("Personalizza", false));
-            Shell.run("cmd uimode night yes"); // Settings open, Ganimede not restarted
-            Shell.until(() -> "night: Settings did not turn dark with light text", () -> theme("Personalizza", true));
-            Shell.run("cmd uimode night no");
-            Tap.text("Personalizza"); // a page with section labels, in the accent colour
-            Tap.text("Cartelle");
-            Shell.until(() -> "day: the section label “CARTELLE” is missing or under 4.5:1 on the page", () -> readable(text("CARTELLE"), 2));
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        ganimede.openSettings();
+        settled();
+        onView(withId(R.id.settings_customize)).check(themed("day: Settings is not light with dark text", false, false));
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.night(true)); // Settings open, Ganimede not restarted
+        settled();
+        onView(withId(R.id.settings_customize)).check(themed("night: Settings did not turn dark with light text", true, false));
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.night(false));
+        onView(withId(R.id.settings_customize)).perform(scrollTo(), click()); // a page with section labels, in the accent colour
+        onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_folders_title)).check(readable("day: the section label “CARTELLE” is under 4.5:1 on the page", 2));
     }
 
     @Test
     public void homeMenuFollowsSystemTheme() throws Exception {
-        try {
-            for (String textColour : new String[]{"light", "dark"}) { // the home text colour must not matter
-                assertTrue(ganimede.seed().putString("text_color", textColour).commit());
-                Shell.run("cmd uimode night no");
-                ganimede.launchHome();
-                home.press(home.emptySpot(), "Notifiche");
-                Shell.until(() -> "day, " + textColour + " text: the menu is not light with dark text", () -> theme("Notifiche", false));
-                Shell.run("cmd uimode night yes"); // the open menu, without restarting Ganimede
-                Shell.until(() -> "night, " + textColour + " text: the open menu stayed light", () -> theme("Notifiche", true));
-                finger.back();
-            }
-        } finally {
-            Shell.run("cmd uimode night auto");
+        for (String textColour : new String[]{"light", "dark"}) { // the home text colour must not matter
+            assertTrue(ganimede.seed().putString("text_color", textColour).commit());
+            ganimede.night(false);
+            ganimede.launchHome();
+            View menu = WidgetPanelKit.openHomeMenu();
+            onMenu(R.id.menu_notifications).check(themed("day, " + textColour + " text: the menu is not light with dark text", false, true));
+            ganimede.night(true); // the open menu, without restarting Ganimede
+            ViewConditionIdlingResource.await("the menu is made again in the night theme", menu, v -> !v.isAttachedToWindow());
+            menu = WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+            onMenu(R.id.menu_notifications).check(themed("night, " + textColour + " text: the open menu stayed light", true, true));
+            pressBack();
+            ViewConditionIdlingResource.await("the menu closed", menu, v -> !v.isAttachedToWindow());
         }
     }
 
@@ -84,13 +99,17 @@ public final class UiThemeFlow {
         Notifications.listenerOn();
         Notifications.fixture("--ei id 1");
         try {
-            Shell.run("cmd uimode night no");
+            ganimede.night(false);
             ganimede.launchHome();
-            Shell.until(() -> "day: bubble not found, or not a light card with dark text", () -> theme("Anna", false));
-            Shell.run("cmd uimode night yes");
-            Shell.until(() -> "night: bubble not found, or not a dark card with light text", () -> theme("Anna", true));
+            View home = WidgetPanelKit.awaitHomeFocus();
+            ViewConditionIdlingResource.await("the bubble from Anna is not shown", home, v -> bubble(v) != null);
+            onView(withId(R.id.home_notice_title)).check(themed("day: bubble not a light card with dark text", false, false));
+            View old = bubble(home);
+            ganimede.night(true);
+            ViewConditionIdlingResource.await("the bubble is made again in the night theme", home,
+                    v -> !old.isAttachedToWindow() && bubble(v) != null);
+            onView(withId(R.id.home_notice_title)).check(themed("night: bubble not a dark card with light text", true, false));
         } finally {
-            Shell.run("cmd uimode night auto");
             Notifications.fixture("--ei id 1 --ez cancel true");
         }
     }
@@ -99,49 +118,32 @@ public final class UiThemeFlow {
     public void folderAutomaticBackgroundFollowsSystemTheme() throws Exception {
         assertTrue(ganimede.seed().putString("fav", "f:look").putInt("folder_alpha", 100).putString("text_color", "light")
                 .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit());
-        try {
-            Shell.run("cmd uimode night no"); // "Automatic" (folder_bg unset) with the default light home text
-            ganimede.launchHome();
-            float[] at = Windows.centreOf("Tre");
-            finger.tap(at[0], at[1]);
-            Shell.until(() -> "day: Automatic is not a light pop-up", () -> theme("Tre", false));
-            Shell.until(() -> "day: the accent “Modifica pop-up” is under 4.5:1 on the light pop-up", () -> readable(text("✎ Modifica pop-up"), 2));
-            Shell.run("cmd uimode night yes");
-            Shell.until(() -> "night: Automatic is not a dark pop-up", () -> theme("Tre", true));
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false); // "Automatic" (folder_bg unset) with the default light home text
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        onView(WidgetPanelKit.nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
+        View title = awaitPopup();
+        onView(withId(R.id.folder_title)).check(themed("day: Automatic is not a light pop-up", false, false));
+        onView(withId(R.id.folder_edit)).check(readable("day: the accent “Modifica pop-up” is under 4.5:1 on the light pop-up", 2));
+        ganimede.night(true);
+        ViewConditionIdlingResource.await("the pop-up is made again in the night theme", title, v -> !v.isAttachedToWindow());
+        awaitPopup();
+        onView(withId(R.id.folder_title)).check(themed("night: Automatic is not a dark pop-up", true, false));
     }
 
     @Test
     public void askDialogsFollowSystemTheme() throws Exception {
-        try {
-            Shell.run("cmd uimode night no");
-            openFolderRow("Rinomina", false);
-            Shell.until(() -> "day: the Rename field's text is under 4.5:1 on the dialog card", () -> {
-                View card = Windows.onMain(() -> Windows.popupWhere(v -> v instanceof EditText));
-                return card != null && readable(Windows.onMain(() -> (TextView) Windows.all(card, v -> v instanceof EditText).get(0)), -4);
-            });
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        openFolderRow(R.id.menu_rename, false);
+        onView(withId(R.id.ask_input)).check(readable("day: the Rename field's text is under 4.5:1 on the dialog card", -4));
     }
 
     @Test
     public void askListFollowsSystemTheme() throws Exception {
-        try {
-            Shell.run("cmd uimode night no");
-            openFolderRow("Scegli app", false);
-            Shell.until(() -> "day: a row of the app list is under 4.5:1 on the dialog card", () -> {
-                TextView row = Windows.onMain(() -> {
-                    View list = Windows.popupWhere(v -> v instanceof ListView);
-                    return list == null ? null : (TextView) Windows.all(list, v -> v instanceof TextView && v.getParent() instanceof ListView).get(0);
-                });
-                return readable(row, 2);
-            });
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        openFolderRow(R.id.menu_choose_apps, false);
+        onData(anything()).inAdapterView(withId(R.id.ask_list)).atPosition(0)
+                .check(readable("day: a row of the app list is under 4.5:1 on the dialog card", 2));
     }
 
     @Test
@@ -149,141 +151,205 @@ public final class UiThemeFlow {
         String wx = new JSONObject().put("k", 0).put("t", 21).put("time", System.currentTimeMillis()).put("place", "Prova")
                 .put("src", "Prova").put("days", new JSONArray().put(new JSONObject().put("k", 0).put("max", 22).put("min", 12))).toString();
         assertTrue(ganimede.seed().putString(Backup.WEATHER, wx).commit());
-        try {
-            Shell.run("cmd uimode night no");
-            ganimede.launchHome();
-            float[] at = Windows.centreOf(Wx.sym(0) + " 21°");
-            finger.tap(at[0], at[1]);
-            Shell.until(() -> "day: the forecast's day row is missing or under 4.5:1 on the dialog card", () -> readable(Windows.onMain(() -> {
-                Predicate<View> day = v -> v instanceof TextView && ((TextView) v).getText().toString().endsWith("22° / 12°");
-                View p = Windows.popupWhere(day);
-                return p == null ? null : (TextView) Windows.all(p, day).get(0);
-            }), 2));
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        onView(withId(R.id.home_weather)).check((weather, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the home's weather", Wx.sym(0) + " 21°", ((TextView) weather).getText().toString());
+        }).perform(click());
+        onView(withId(R.id.forecast_day)).check((day, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the forecast's day row: " + ((TextView) day).getText(), ((TextView) day).getText().toString().endsWith("22° / 12°"));
+        }).check(readable("day: the forecast's day row is under 4.5:1 on the dialog card", 2));
     }
 
     @Test
     public void settingsAccentIconsReadByDay() throws Exception {
         assertTrue(ganimede.seed().putString("custom_shortcuts", "[{\"name\":\"Prova\",\"uri\":\"https://example.org\"}]").commit());
-        try {
-            Shell.run("cmd uimode night no");
-            ganimede.openSettings();
-            Tap.text("Ricerca e scorciatoie");
-            Tap.text("Le mie scorciatoie");
-            Shell.until(() -> "day: the star of a saved shortcut is under 3:1 on its card", () -> iconReads(Windows.onMain(() -> {
-                List<View> rows = Windows.all(Windows.activityWindow(), v -> String.valueOf(v.getContentDescription()).startsWith("Prova"));
-                return rows.isEmpty() ? null : ((ViewGroup) rows.get(0)).getChildAt(0);
-            })));
-            Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
-            ganimede.awaitResumed(ganimede.settingsClass(), () -> app.startActivity(new Intent().setClassName(app, ganimede.settingsClass())
-                    .putExtra("wizard", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-            Shell.until(() -> "day: the wizard page's icon is under 3:1 on the page", () -> iconReads(Windows.onMain(() -> {
-                List<View> icons = Windows.all(Windows.activityWindow(), v -> v.getBackground() instanceof Glyph);
-                return icons.isEmpty() ? null : icons.get(0);
-            })));
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        ganimede.openSettings();
+        onView(withId(R.id.settings_search)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_shortcuts)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_shortcut_row)).check(iconReads("day: the star of a saved shortcut is under 3:1 on its card", row -> ((ViewGroup) row).getChildAt(0)));
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> app.startActivity(new Intent().setClassName(app, ganimede.settingsClass())
+                .putExtra("wizard", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        settled();
+        onView(withId(R.id.wizard_page_icon)).check(iconReads("day: the wizard page's icon is under 3:1 on the page", icon -> icon));
     }
 
     @Test
     public void renameDialogKeepsItsTextWhenTheScreenRotates() throws Exception {
         try {
-            openFolderRow("Rinomina", true);
-            float[] field = Windows.centreAtRest(() -> { // a tap on the field, as a person does: the dialog doesn't focus it by itself
-                View p = Windows.popupWhere(v -> v instanceof EditText);
-                return p == null || !p.hasWindowFocus() ? null : Windows.all(p, v -> v instanceof EditText).get(0);
-            });
-            finger.tap(field[0], field[1]);
-            Windows.until(() -> "the Rename field never got the focus", () -> renameField() != null && renameField().isFocused());
-            InstrumentationRegistry.getInstrumentation().sendStringSync("Zq");
-            Windows.until(() -> "the typed text never reached the Rename field", () -> renameField().getText().toString().contains("Zq"));
+            View home = openFolderRow(R.id.menu_rename, true);
+            View field = WidgetPanelKit.captureInDialog(R.id.ask_input);
+            onView(withId(R.id.ask_input)).perform(click()); // a tap on the field, as a person does: the dialog doesn't focus it by itself
+            ViewConditionIdlingResource.await("the Rename field never got the focus", field, View::isFocused);
+            onView(withId(R.id.ask_input)).perform(typeText("Zq"));
+            onView(withId(R.id.ask_input)).check(typed("the typed text never reached the Rename field"));
             Shell.run("settings put system accelerometer_rotation 0");
             Shell.run("settings put system user_rotation 1");
-            Shell.until(() -> "the screen did not turn landscape", () -> Windows.onMain(() -> Windows.activityWindow().getWidth() > Windows.activityWindow().getHeight()));
-            Shell.until(() -> "the Rename dialog closed or lost the typed text on rotation", () -> Windows.onMain(() -> {
-                EditText f = renameField();
-                return f != null && f.getText().toString().contains("Zq");
-            }));
+            ViewConditionIdlingResource.await("the screen did not turn landscape", home, v -> v.getWidth() > v.getHeight());
+            onView(withId(R.id.ask_input)).check(typed("the Rename dialog closed or lost the typed text on rotation"));
         } finally {
             Shell.run("settings put system user_rotation 0");
             Shell.run("settings put system accelerometer_rotation 1");
         }
     }
 
-    /** Main thread: the text field of the dialog over the home, or null. */
-    private static EditText renameField() {
-        View p = Windows.popupWhere(v -> v instanceof EditText);
-        return p == null ? null : (EditText) Windows.all(p, v -> v instanceof EditText).get(0);
-    }
-
-    /** The folder "Tre" on the favourites; its pop-up, "Modifica pop-up", then the row of its menu. */
-    private void openFolderRow(String row, boolean rotate) throws Exception {
+    /** The home, its folder "Tre" opened, "Modifica pop-up", then that row of its menu: the dialog it opens is shown. Returns the home. */
+    private View openFolderRow(int row, boolean rotate) throws Exception {
         assertTrue(ganimede.seed().putString("fav", "f:look").putInt("folder_alpha", 100).putBoolean("rotate", rotate)
                 .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit());
         ganimede.launchHome();
-        float[] at = Windows.centreOf("Tre");
-        finger.tap(at[0], at[1]);
-        home.tapInPopup("✎ Modifica pop-up");
-        home.tapInPopup(row);
+        View home = WidgetPanelKit.awaitHomeFocus();
+        onView(WidgetPanelKit.nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
+        awaitPopup();
+        onView(withId(R.id.folder_edit)).perform(click());
+        WidgetPanelKit.tapInSheet(row);
+        View card = WidgetPanelKit.captureInDialog(row == R.id.menu_rename ? R.id.ask_input : R.id.ask_list);
+        ViewConditionIdlingResource.await("the dialog is shown", card, v -> v.hasWindowFocus() && ((View) v.getParent()).getScaleX() == 1);
+        return home;
     }
 
-    /** Off the main thread: the last window showing `label` as a title or row is on a dark ground (night) or a light one, light text on dark, with 4.5:1 text. */
-    private static boolean theme(String label, boolean night) {
-        TextView t = text(label);
-        if (t == null) return false;
-        int ground = ground(t, 2);
-        int ink = Windows.onMain(t::getCurrentTextColor) | 0xFF000000;
-        float ground_ = Colors.luminance(ground);
-        return (night ? ground_ < 0.3f : ground_ > 0.6f) && night == light(t) && Colors.contrast(ink, ground) >= 4.5;
+    private static ViewInteraction onMenu(int id) {
+        return onView(withId(id)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet));
     }
 
-    /** Off the main thread: the view's text has 4.5:1 on the screen pixel `inset` px in from its top-left corner (negative: outside it, on its card). */
-    private static boolean readable(TextView t, int inset) {
-        return t != null && Colors.contrast(Windows.onMain(t::getCurrentTextColor) | 0xFF000000, ground(t, inset)) >= 4.5;
+    /** The folder's pop-up, open, focused and at rest; returns its title. */
+    private static View awaitPopup() {
+        View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
+        ViewConditionIdlingResource.await("folder pop-up open", popup, v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1);
+        return popup.findViewById(R.id.folder_title);
     }
 
-    /** Off the main thread: the icon's strongest pixel reads at 3:1 (non-text contrast) on the ground at its top-left corner. */
-    private static boolean iconReads(View icon) {
-        if (icon == null) return false;
-        int[] box = Windows.onMain(() -> {
-            int[] p = new int[2];
-            icon.getLocationOnScreen(p);
-            return new int[]{p[0], p[1], icon.getWidth(), icon.getHeight()};
+    /** Settings on screen, focused and laid out. */
+    private void settled() {
+        Activity[] top = new Activity[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            for (Activity a : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))
+                if (a.getComponentName().getClassName().equals(ganimede.settingsClass())) top[0] = a;
         });
-        Bitmap screen = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try {
-            int ground = screen.getPixel(box[0] + 1, box[1] + 1) | 0xFF000000;
+        assertNotNull("Settings is not resumed", top[0]);
+        ViewConditionIdlingResource.await("Settings focused and laid out", top[0].getWindow().getDecorView(),
+                v -> v.hasWindowFocus() && !v.isLayoutRequested());
+    }
+
+    /** The bubble's title shown on the home, or null. */
+    private static View bubble(View home) {
+        for (View title : WidgetPanelKit.descendantsWithId(home, R.id.home_notice_title))
+            if (title.isShown() && "Anna".contentEquals(((TextView) title).getText())) return title;
+        return null;
+    }
+
+    /** The view's text (the first, or the last when the view is a row ending in its label) sits on a ground of the theme's brightness, light on dark or dark on light, at 4.5:1. */
+    private static ViewAssertion themed(String what, boolean night, boolean lastText) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            TextView t = text(view, lastText);
+            int ink = t.getCurrentTextColor() | 0xFF000000;
+            int ground = ground(t, ink, 2);
+            float brightness = Colors.luminance(ground);
+            assertTrue(what + String.format(" (text #%06X, ground #%06X, contrast %.1f)", ink & 0xFFFFFF, ground & 0xFFFFFF, Colors.contrast(ink, ground)),
+                    (night ? brightness < 0.3f : brightness > 0.6f) && night == Colors.luminance(ink) > 0.6f && Colors.contrast(ink, ground) >= 4.5);
+        };
+    }
+
+    /** The view's text has 4.5:1 on the ground `inset` px in from its top-left corner (negative: outside it, on its card). */
+    private static ViewAssertion readable(String what, int inset) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            TextView t = text(view, false);
+            int ink = t.getCurrentTextColor() | 0xFF000000;
+            int ground = ground(t, ink, inset);
+            assertTrue(what + String.format(" (text #%06X, ground #%06X, contrast %.1f)", ink & 0xFFFFFF, ground & 0xFFFFFF, Colors.contrast(ink, ground)),
+                    Colors.contrast(ink, ground) >= 4.5);
+        };
+    }
+
+    /** The icon (picked from the view) reads at 3:1 (non-text contrast): its strongest pixel against the ground at its top-left corner. */
+    private static ViewAssertion iconReads(String what, Function<View, View> pick) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            View icon = pick.apply(view);
+            Glyph glyph = WidgetPanelKit.glyphOf(icon);
+            assertTrue(what + ": the view draws no glyph", glyph != null);
+            Ground g = ground(icon, WidgetPanelKit.glyphColor(glyph) | 0xFF000000);
+            Canvas canvas = new Canvas(g.bitmap);
+            canvas.translate(g.x, g.y);
+            icon.draw(canvas);
+            int ground = g.bitmap.getPixel(clamp(g.x + 1, g.bitmap.getWidth()), clamp(g.y + 1, g.bitmap.getHeight())) | 0xFF000000;
             double best = 0;
-            for (int y = box[1]; y < box[1] + box[3]; y++)
-                for (int x = box[0]; x < box[0] + box[2]; x++) best = Math.max(best, Colors.contrast(screen.getPixel(x, y) | 0xFF000000, ground));
-            return best >= 3;
-        } finally {
-            screen.recycle();
+            for (int y = clamp(g.y, g.bitmap.getHeight()); y < Math.min(g.bitmap.getHeight(), g.y + icon.getHeight()); y++)
+                for (int x = clamp(g.x, g.bitmap.getWidth()); x < Math.min(g.bitmap.getWidth(), g.x + icon.getWidth()); x++)
+                    best = Math.max(best, Colors.contrast(g.bitmap.getPixel(x, y) | 0xFF000000, ground));
+            assertTrue(what + String.format(" (%.1f:1)", best), best >= 3);
+        };
+    }
+
+    private static ViewAssertion typed(String what) {
+        return (field, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue(what, ((EditText) field).getText().toString().contains("Zq"));
+        };
+    }
+
+    /** The view when it is a text, else the first (or the last) text it holds. */
+    private static TextView text(View view, boolean last) {
+        List<TextView> texts = new ArrayList<>();
+        for (TextView t : WidgetPanelKit.descendants(view, TextView.class)) if (t.getText().length() > 0) texts.add(t);
+        assertTrue("no text in the view", !texts.isEmpty());
+        return last ? texts.get(texts.size() - 1) : texts.get(0);
+    }
+
+    private static int ground(TextView t, int ink, int inset) {
+        Ground g = ground(t, ink);
+        return g.bitmap.getPixel(clamp(g.x + inset, g.bitmap.getWidth()), clamp(g.y + inset, g.bitmap.getHeight())) | 0xFF000000;
+    }
+
+    private static int clamp(int at, int size) {
+        return Math.max(0, Math.min(size - 1, at));
+    }
+
+    private static final class Ground {
+        final Bitmap bitmap;
+        final int x, y;
+
+        Ground(Bitmap bitmap, int x, int y) {
+            this.bitmap = bitmap;
+            this.x = x;
+            this.y = y;
         }
     }
 
-    private static int ground(TextView t, int inset) {
-        int[] xy = Windows.onMain(() -> {
-            int[] p = new int[2];
-            t.getLocationOnScreen(p);
-            return p;
-        });
-        Bitmap screen = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try {
-            return screen.getPixel(xy[0] + inset, xy[1] + inset) | 0xFF000000;
-        } finally {
-            screen.recycle();
+    /**
+     * What the view's ancestors draw under it, backgrounds only, over the backdrop that is the worst for `ink` (white under
+     * light ink, black under dark): the window's own picture of it, in window coordinates, with the view's place in it.
+     */
+    private static Ground ground(View view, int ink) {
+        List<View> chain = new ArrayList<>();
+        for (Object v = view; v instanceof View; v = ((View) v).getParent()) chain.add(0, (View) v);
+        View root = chain.get(0);
+        Bitmap bitmap = Bitmap.createBitmap(Math.max(1, root.getWidth()), Math.max(1, root.getHeight()), Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(Colors.luminance(ink) > 0.5f ? Colors.WHITE : 0xFF000000);
+        Canvas canvas = new Canvas(bitmap);
+        float x = 0, y = 0;
+        for (int i = 0; i < chain.size() - 1; i++) {
+            View ancestor = chain.get(i), child = chain.get(i + 1);
+            Drawable background = ancestor.getBackground();
+            if (background != null) {
+                Rect bounds = background.copyBounds();
+                if (bounds.isEmpty()) background.setBounds(0, 0, ancestor.getWidth(), ancestor.getHeight());
+                canvas.save();
+                canvas.translate(x, y);
+                background.draw(canvas);
+                canvas.restore();
+                if (bounds.isEmpty()) background.setBounds(bounds);
+            }
+            x += child.getLeft() + child.getTranslationX() - ancestor.getScrollX();
+            y += child.getTop() + child.getTranslationY() - ancestor.getScrollY();
         }
-    }
-
-    private static TextView text(String label) {
-        return Windows.onMain(() -> Windows.text(label));
-    }
-
-    private static boolean light(TextView t) {
-        return Colors.luminance(Windows.onMain(t::getCurrentTextColor)) > 0.6f;
+        return new Ground(bitmap, Math.round(x), Math.round(y));
     }
 }
