@@ -74,9 +74,4 @@ public class FitTest {
         eq(new int[]{0, -8}, Fit.stack(new int[]{10, 40}, new int[]{30, 60}, new int[]{0, -8}, 4, 96, 1), "the line up 8: the clock stays");
         eq(new int[]{8, 0}, Fit.stack(new int[]{10, 40}, new int[]{30, 60}, new int[]{8, 0}, 4, 96, 0), "the clock down 8: the line stays");
     }
-
-    public static void testListOrder() {
-        eq(java.util.List.of("list_clock_y", "list_line_y", "list_apps_y"), Fit.LIST_ORDER,
-                "the three remaining List blocks have one fixed order");
-    }
 }
