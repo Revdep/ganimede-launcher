@@ -20,6 +20,18 @@ public class FitTest {
         eq(new int[]{30, 20}, s, "stack"); // the moved upper part pushes the lower one down
     }
 
+    public static void testTheListHasTheCalendarSectionBetweenTheLineAndTheApps() {
+        eq(java.util.List.of("list_clock_y", "list_line_y", "list_event_y", "list_apps_y"), Fit.LIST_ORDER,
+                "List mode stacks clock, line, next events, apps");
+    }
+
+    public static void testMovingTheCalendarSectionPushesItsNeighboursAndNoneOverlap() {
+        // four 20 high blocks at 10, 40, 70, 100 in 4..130; the third asked 35 dp up and pinned
+        int[] s = Fit.stack(new int[]{10, 40, 70, 100}, new int[]{30, 60, 90, 120}, new int[]{0, 0, -35, 0}, 4, 130, 2);
+        // it wants top 35: the two above go up to 15 and -5, the top limit (4) lifts all three, the one below stays
+        eq(new int[]{-6, -16, -26, 0}, s, "the section ends at 44, the blocks above pile up from the top limit");
+    }
+
     public static void testStackBoundaries() {
         int[] none = Fit.stack(new int[0], new int[0], new int[0], 4, 96, -1);
         eq(0, none.length, "no parts: nothing to shift");

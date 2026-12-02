@@ -9,6 +9,16 @@
     <item type="id" name="settings_brick_line" />
     <item type="id" name="settings_brick_apps" />
     <item type="id" name="settings_brick_alpha" />
+    <item type="id" name="settings_brick_event" />
+    <item type="id" name="settings_position_left" />
+    <item type="id" name="settings_position_right" />
+    <item type="id" name="settings_event_size" />
+    <item type="id" name="settings_event_alpha" />
+    <item type="id" name="preview_event" />
+    <item type="id" name="home_event_list" />
+    <item type="id" name="home_event_row" />
+    <item type="id" name="wizard_event_enabled" />
+    <item type="id" name="wizard_calendar_permission" />
     <item type="id" name="settings_position_value" />
     <item type="id" name="settings_position_up" />
     <item type="id" name="settings_position_down" />

@@ -16,7 +16,41 @@ public class BricksTest {
 
     public static void testTable() {
         eq("clock", Bricks.of()[0].id(), "the home starts with the clock");
-        eq(4, Bricks.of().length, "the home has no widget-strip brick");
+        eq(5, Bricks.of().length, "clock, date and weather, next events, apps, alphabet");
+    }
+
+    /** Issue 111: the calendar section moves and sizes like the other bricks, its text in sp from the 15 sp it had. */
+    public static void testEventSpec() {
+        Bricks.Spec e = spec("event");
+        eq("event_offset", e.kx(), "own x key");
+        eq("list_event_y", e.ky(), "own y key");
+        eq("event_size", e.ksize(), "own size key");
+        eq(Bricks.START, e.edge(), "counts from the start edge");
+        eq(1, e.sstep(), "font in whole sp");
+        eq(12, e.smin(), "font lowest");
+        eq(24, e.smax(), "font highest");
+        eq(15, e.sdef(), "font default is the 15 sp of today");
+        eq(" sp", e.unit(), "font unit");
+        eq(600, e.ymax(), "y limit as the line's");
+    }
+
+    public static void testEventArrowsMoveFourDpAndClamp() {
+        Bricks.Spec e = spec("event");
+        int[] p = Bricks.arrow(e, 40, 0, 1, 0, false);
+        eq(44, p[0], "right: 4 dp");
+        p = Bricks.arrow(e, p[0], p[1], 0, -1, false);
+        p = Bricks.arrow(e, p[0], p[1], 0, -1, false);
+        eq(-8, p[1], "two arrows up");
+        eq(44, p[0], "y arrows leave x alone");
+        eq(600, Bricks.clampY(e, 9999), "y limit");
+        eq(-600, Bricks.clampY(e, -9999), "y limit");
+        eq(240, Bricks.clampX(e, 9999), "x limit at the edge");
+        eq(4, Bricks.clampX(e, -9999), "x never closer than 4 dp to the edge");
+        eq(24, Bricks.clampSize(e, 99), "font limit");
+        eq(12, Bricks.clampSize(e, 1), "font limit");
+        int[] reset = Bricks.arrow(e, 100, 50, 0, 0, false);
+        eq(40, reset[0], "reset x");
+        eq(0, reset[1], "reset y");
     }
 
     public static void testAppsOffsetStartsFromTheEffectiveValue() {
@@ -140,8 +174,8 @@ public class BricksTest {
     public static void testPills() {
         java.util.List<String> ids = new java.util.ArrayList<>();
         for (String[] p : Bricks.pills()) ids.add(p[0]);
-        eq(java.util.List.of("screen", "clock", "line", "apps", "alpha", "look", "folders"), ids,
-                "Customize has no widget-strip pill");
+        eq(java.util.List.of("screen", "clock", "line", "event", "apps", "alpha", "look", "folders"), ids,
+                "the calendar section has its pill after Date and weather");
     }
 
     /** Fable c5 M1: a touch target is never under 48 dp, whatever its icon. */

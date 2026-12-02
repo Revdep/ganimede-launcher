@@ -21,6 +21,16 @@ public class BackupTest {
         yes(!Backup.fits(key, "false") && !Backup.fits(key, 0), "text and numbers are not a switch");
     }
 
+    public static void testTheCalendarSectionLookTravelsInItsRanges() {
+        for (String k : new String[]{EventList.BACKGROUND_KEY, EventList.ALPHA_KEY}) {
+            eq("i", Backup.typeOf(k), k + " is a number");
+            yes(Backup.restorable(k), k + " comes back from a file");
+        }
+        yes(Backup.fits(EventList.ALPHA_KEY, 0) && Backup.fits(EventList.ALPHA_KEY, 100), "opacity 0 and 100 are accepted");
+        yes(!Backup.fits(EventList.ALPHA_KEY, 101) && !Backup.fits(EventList.ALPHA_KEY, -1), "opacity 101 and -1 are refused");
+        yes(!Backup.fits(EventList.ALPHA_KEY, "50"), "opacity as text is refused");
+    }
+
     public static void testTypesByKeyAndPrefix() {
         eq("set", Backup.typeOf("hidden"), "a set");
         eq("set", Backup.typeOf("unsuggested"), "apps explicitly removed from favourites travel as a set");
