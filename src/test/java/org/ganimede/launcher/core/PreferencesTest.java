@@ -149,4 +149,16 @@ public class PreferencesTest {
         eq(Map.<String, Object>of(), Preferences.classicDiscard(Map.<String, Object>of("pending_widget", 12, "pending_widget_for", "stack")),
                 "a widget pending for the stack or a folder is kept");
     }
+
+    // Issue 168: the media player stops being part of the line's block; it starts where the line is, once.
+    public static void testMediaPlayerStartsWhereTheLineWas() {
+        eq(Map.of("media_offset", 76, "list_media_y", -28, Preferences.MEDIA_MIGRATED, true),
+                Preferences.mediaMigration(Map.of("line_offset", 76, "list_line_y", -28)),
+                "the player keeps its place under the line after the update");
+        eq(Map.of(Preferences.MEDIA_MIGRATED, true), Preferences.mediaMigration(Map.of()), "a fresh install only records the migration");
+        eq(Map.of("list_media_y", -28, Preferences.MEDIA_MIGRATED, true),
+                Preferences.mediaMigration(Map.of("line_offset", 76, "list_line_y", -28, "media_offset", 120)),
+                "an axis already set is never overwritten");
+        eq(Map.of(), Preferences.mediaMigration(Map.of("line_offset", 76, Preferences.MEDIA_MIGRATED, true)), "it runs only once");
+    }
 }

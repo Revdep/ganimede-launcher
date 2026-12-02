@@ -20,9 +20,16 @@ public class FitTest {
         eq(new int[]{30, 20}, s, "stack"); // the moved upper part pushes the lower one down
     }
 
-    public static void testTheListHasTheCalendarSectionBetweenTheLineAndTheApps() {
-        eq(java.util.List.of("list_clock_y", "list_line_y", "list_event_y", "list_apps_y"), Fit.LIST_ORDER,
-                "List mode stacks clock, line, next events, apps");
+    public static void testTheListStacksClockLineMediaEventsApps() {
+        eq(java.util.List.of("list_clock_y", "list_line_y", "list_media_y", "list_event_y", "list_apps_y"), Fit.LIST_ORDER,
+                "List mode stacks clock, line, media player, next events, apps: the order of parts that overlap when nothing is moved");
+    }
+
+    /** Issue 168 (a guard, green today): five blocks laid out one under the other with no move are left where they are. */
+    public static void testMediaBlockDoesNotCoverTheEvents() {
+        // clock 0-100, line 110-150, media 160-200, events 210-300, apps 310-900 in 0..1000
+        eq(new int[]{0, 0, 0, 0, 0}, Fit.stack(new int[]{0, 110, 160, 210, 310}, new int[]{100, 150, 200, 300, 900},
+                new int[]{0, 0, 0, 0, 0}, 0, 1000, -1), "no overlap and no move: nothing shifts, the media block is its own block");
     }
 
     public static void testMovingTheCalendarSectionPushesItsNeighboursAndNoneOverlap() {

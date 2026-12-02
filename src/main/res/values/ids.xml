@@ -197,4 +197,9 @@
     <item type="id" name="media_previous" />
     <item type="id" name="media_play_pause" />
     <item type="id" name="media_next" />
+    <item type="id" name="home_media_row" />
+    <item type="id" name="preview_media" />
+    <item type="id" name="preview_media_mark" />
+    <item type="id" name="settings_brick_media" />
+    <item type="id" name="settings_media_size" />
 </resources>

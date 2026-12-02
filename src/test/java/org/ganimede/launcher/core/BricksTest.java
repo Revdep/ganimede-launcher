@@ -16,7 +16,7 @@ public class BricksTest {
 
     public static void testTable() {
         eq("clock", Bricks.of()[0].id(), "the home starts with the clock");
-        eq(5, Bricks.of().length, "clock, date and weather, next events, apps, alphabet");
+        eq(6, Bricks.of().length, "clock, date and weather, media player, next events, apps, alphabet");
     }
 
     /** Issue 111: the calendar section moves and sizes like the other bricks, its text in sp from the 15 sp it had. */
@@ -170,12 +170,41 @@ public class BricksTest {
         yes(!Backup.fits(key, lo - 1) && !Backup.fits(key, hi + 1), key + " refuses what Settings cannot reach");
     }
 
-    /** What Customize's strip offers: the screen, the bricks, the themes and folders. */
+    /** What Customize's strip offers: the screen, the bricks, the themes and folders (issue 171 sorts them: that test replaces this one). */
     public static void testPills() {
         java.util.List<String> ids = new java.util.ArrayList<>();
         for (String[] p : Bricks.pills()) ids.add(p[0]);
-        eq(java.util.List.of("screen", "clock", "line", "event", "apps", "alpha", "look", "folders"), ids,
-                "the calendar section has its pill after Date and weather");
+        eq(java.util.List.of("screen", "clock", "line", "media", "event", "apps", "alpha", "look", "folders"), ids,
+                "the media player has its pill after Date and weather (issue 168)");
+    }
+
+    /** Issue 168: the media player is a part of its own, moved and sized like the calendar section; the music apps are inside it. */
+    public static void testMediaIsAPart() {
+        Bricks.Spec m = spec("media");
+        eq("Media player", m.title(), "the pill's name, translated as Lettore musicale");
+        eq("media_offset", m.kx(), "own x key");
+        eq("list_media_y", m.ky(), "own y key");
+        eq("media_size", m.ksize(), "own text size key");
+        eq(Bricks.START, m.edge(), "counts from the start edge");
+        eq(600, m.ymax(), "y limit as the line's");
+        eq(12, m.smin(), "text lowest");
+        eq(24, m.smax(), "text highest");
+        eq(15, m.sdef(), "text default is the 15 sp MediaRows draws today");
+        eq(1, m.sstep(), "text in whole sp");
+        eq(" sp", m.unit(), "text unit");
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (Bricks.Spec s : Bricks.of()) ids.add(s.id());
+        eq(java.util.List.of("clock", "line", "media", "event", "apps", "alpha"), ids, "the parts, top to bottom as the home stacks them");
+    }
+
+    /** A part Customize moves must be taken back by its Undo: every key of every part is in UNDO_KEYS. */
+    public static void testUndoCoversEveryKeyOfEveryPart() {
+        for (Bricks.Spec s : Bricks.of()) {
+            yes(Preferences.UNDO_KEYS.contains(s.kx()), "undo covers " + s.kx());
+            yes(Preferences.UNDO_KEYS.contains(s.ky()), "undo covers " + s.ky());
+            if (s.ksize() != null) yes(Preferences.UNDO_KEYS.contains(s.ksize()), "undo covers " + s.ksize());
+        }
+        yes(Preferences.UNDO_KEYS.contains("music_on_headset"), "the music apps switch moved into the media player's page: undo covers it");
     }
 
     /** Fable c5 M1: a touch target is never under 48 dp, whatever its icon. */
