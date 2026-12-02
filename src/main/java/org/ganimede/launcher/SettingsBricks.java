@@ -14,6 +14,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -274,16 +275,38 @@ final class SettingsBricks {
     private void position(LinearLayout card, Brick b) {
         String name = kit.ui.tr(b.title);
         int right = b.right(kit.prefs());
-        LinearLayout r = new LinearLayout(kit.activity());
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(kit.ui.dp(20), kit.ui.dp(10), kit.ui.dp(12), kit.ui.dp(10));
         LinearLayout col = new LinearLayout(kit.activity());
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(kit.text(kit.ui.tr("Position"), 17, kit.ui.pal().text));
+        TextView title = kit.text(kit.ui.tr("Position"), 17, kit.ui.pal().text);
+        title.setId(R.id.settings_position_title);
+        col.addView(title);
         TextView value = kit.text("", 14, kit.ui.pal().subText);
         value.setId(R.id.settings_position_value);
         col.addView(value);
+        GridLayout controls = new GridLayout(kit.activity());
+        LinearLayout r = new LinearLayout(kit.activity()) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                col.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int room = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE
+                        : Math.max(0, MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight());
+                int target = kit.ui.dp(48), count = controls.getChildCount();
+                // Like the kit's sliders, put controls below the heading when they would squeeze its text.
+                boolean beside = col.getMeasuredWidth() + count * target <= room;
+                setOrientation(beside ? HORIZONTAL : VERTICAL);
+                LinearLayout.LayoutParams textParams = (LinearLayout.LayoutParams) col.getLayoutParams();
+                textParams.width = beside ? 0 : LayoutParams.MATCH_PARENT;
+                textParams.weight = beside ? 1 : 0;
+                int columns = Math.max(1, Math.min(count, room / target));
+                if (controls.getColumnCount() != columns) controls.setColumnCount(columns);
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
+        r.setId(R.id.settings_position_row);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(kit.ui.dp(20), kit.ui.dp(10), kit.ui.dp(12), kit.ui.dp(10));
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(controls, new LinearLayout.LayoutParams(-2, -2));
         Runnable show = () -> value.setText(String.format(java.util.Locale.ROOT, "x %+d · y %+d dp", (b.x(kit.prefs()) - b.xdef) * right, b.y(kit.prefs())));
         show.run();
         // {glyph, rotation, dx, dy, description}
@@ -309,7 +332,7 @@ final class SettingsBricks {
             if (dy > 0) button.setId(R.id.settings_position_down);
             if (dx == 0 && dy == 0) button.setId(R.id.settings_position_reset);
             if (dx == 0 && dy == 0) button.setOnClickListener(v -> step.run()); else kit.repeating(button, step);
-            r.addView(button);
+            controls.addView(button);
         }
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
     }
