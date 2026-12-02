@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.Condition;
 import androidx.test.uiautomator.UiDevice;
 
+import org.ganimede.launcher.core.FavouriteRow;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -27,6 +28,7 @@ public final class FavouriteRowFlow {
     private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity",
             CLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
     private static final int TOLERANCE = 15;
+    private static final int[] GAPS_DP = {12, 16};
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
@@ -78,16 +80,17 @@ public final class FavouriteRowFlow {
         int[][] height = new int[2][2];
         float screenHeightDp = 0;
         for (int gap = 0; gap < 2; gap++) {
-            ganimede.seed().putString("fav", CALENDAR + "\n" + CLOCK).putInt("icon_size", 20).putInt("fav_gap", 4 * gap)
+            ganimede.seed().putString("fav", CALENDAR + "\n" + CLOCK).putInt("icon_size", 20).putInt("fav_gap", GAPS_DP[gap])
                     .putBoolean("hide_labels", false).commit();
             int[] home = homeBounds();
             screenHeightDp = lastScreenHeightDp;
             int[] preview = previewBounds();
             height[gap] = new int[]{home[3] - home[1], preview[3] - preview[1]};
         }
-        float want = 2 * 2 * 4 * 1000 / screenHeightDp;
+        // from 10 dp up each row grows by twice the gap step (Badge.OVERHANG_DP is already in the box)
+        float want = 2 * (FavouriteRow.rowHeightDp(20, GAPS_DP[1]) - FavouriteRow.rowHeightDp(20, GAPS_DP[0])) * 1000 / screenHeightDp;
         for (int where = 0; where < 2; where++)
-            assertTrue((where == 0 ? "home" : "preview") + ": gap 0 -> 4 dp should add " + want
+            assertTrue((where == 0 ? "home" : "preview") + ": gap " + GAPS_DP[0] + " -> " + GAPS_DP[1] + " dp should add " + want
                             + " thousandths to the two rows, they went from " + height[0][where] + " to " + height[1][where],
                     height[1][where] - height[0][where] >= want - 1.5f);
     }
