@@ -53,50 +53,15 @@ import java.util.Set;
  *   back on the settings home (×3)                                    back(): the hint of the settings home displayed
  *   Customize has a Cartelle pill with the folder controls            Cartelle tapped; Colore dello sfondo, Opacità…, Colonne present
  *   Temi no longer shows the folder controls                          Temi tapped: Colonne, Colore dello sfondo doesNotExist (whole page)
- * Customize links to the Ganimede button page; the button page toggles and its double tap   customizeLinksTheButtonPage
+ * Customize has no Ganimede button link or switch (issue 172); the button page toggles and its double tap   customizeHasNoButtonLink, buttonPageFromSettings
  *   “Personalizza” opens its page (“Tutto lo schermo”)             open("Personalizza", "Tutto lo schermo")
  *   sees “Uso con la mano sinistra (specchiato)”                      Tutto lo schermo tapped, the row present
  *   Customize has no second switch for the button                     Mostra il pulsante Ganimede, Pulsante rapido doesNotExist (whole page)
- *   Customize's “Pulsante Ganimede” link opens the button page        link tapped, Mostra il pulsante Ganimede present
- *   Back returns to the settings home                                 backHome()
- *   “Pulsante Ganimede” opens its page                                open("Pulsante Ganimede", "Mostra il pulsante Ganimede")
+ *   Customize has no “Pulsante Ganimede” link                         settings_button_link doesNotExist
+ *   “Pulsante Ganimede” opens its page from the settings home         open("Pulsante Ganimede", "Mostra il pulsante Ganimede")
  *   button: toggle: fab = true (not before)                           changes(fab, true)
  *   sees “Doppio tocco”; button: double-tap gesture: fab_double = popup   changes(fab_double, popup): Doppio tocco, Apri il pop-up del pulsante
- *   back on the settings home                                         back()
- * Weather, calendar, gestures and wellbeing pages: one control each changes its pref   weather, calendar, gestures, wellbeing
- *   “Meteo” opens its page; weather: unit: fahrenheit = true          weather: open, changes(fahrenheit, true), back()
- *   “Calendario e produttività” opens; calendar: event_preview = false   calendar: open, changes(event_preview, false), back()
- *   “Gesti” opens; gestures: vibration: haptics = false               gestures: open, changes(haptics, false), back()
- *   “Notifiche e benessere” opens (access granted)                    wellbeing: listener on, open
- *   wellbeing: summary = true; preview under favourites: notif_preview = true   changes(summary, true), changes(notif_preview, true), back()
- * Search page: the shortcuts page and its form survive a font-scale rebuild   searchShortcutsSurviveAFontScaleRebuild
- *   “Ricerca e scorciatoie” opens its page                            open(...)
- *   search: engine = Brave Search (not before)                        changes(engine, Brave Search)
- *   search → Le mie scorciatoie opens the shortcuts page              Aggiungi una scorciatoia present
- *   font scale 1.15 / back: still on the shortcuts page (×2)          rebuilt(): a new Settings resumed, Aggiungi una scorciatoia present
- *   the shortcut form keeps its typed name across a rebuild           Rotta typed, two rebuilds, Rotta present
- *   (the form closes with Back)                                       Rotta doesNotExist after Back
- *   Back from the shortcuts returns to the search page                Scorri in su… present
- *   back on the settings home                                         back()
- * Hidden apps, Privacy rows and the language page                     hiddenApps, privacyRows, language
- *   “App nascoste” opens; Chrome listed; Unhide empties the list      Chrome present; Mostra di nuovo tapped; Nessuna app nascosta present
- *   “Privacy e permessi” opens; sees Accesso alle notifiche, Calendario, Contatti, Info app   each present
- *   “Lingua” opens; language: English: lang = en; the page switched   changes(lang, en); The whole launcher… present
- *   language: back to Italian: lang = it; and back to Italian         changes(lang, it); Tutto il launcher… present
- *   back on the settings home (×3)                                    back()
- * Backup page: the restore confirmation survives a rotation (issue 063)   backupRestoreConfirmationSurvivesARotation
- *   “Backup e ripristino” opens its page                              open(...)
- *   (no restore confirmation to rotate / the screen did not turn)     Ripristinare il backup? shown; the display turned (rotation 90/270)
- *   the restore confirmation survives a rotation                      Ripristinare il backup? shown on the rebuilt Settings
- *   back on the settings home                                         back()
- * About: redo the guided setup opens the wizard                        aboutRedoesTheGuidedSetup
- *   “Informazioni” opens; the wizard opens, the settings hint gone    Benvenuto present, Tocca una parte… doesNotExist
- * Settings home: its rows outlive the preview's icons arriving         settingsHomeRowsOutliveThePreviewIcons
- * Settings home: no notification-access row on first run              settingsHomeHasNoNotificationAccessRow
- *   no “Accesso alle notifiche” row on the settings home              doesNotExist on the whole page, access off
- * Media player: its buttons have a content description                mediaPlayerButtonsAreDescribed
- *   fixture app built and installed                                   tools/instrument.sh installs it
- *   the playing session shows a Pause button with a description       Pausa described on the home
+ *   a tap on the button drawn in Customize's preview opens its page   previewButtonOpensItsPage
  *   Previous and Next are described too                               Precedente, Avanti described
  * </pre>
  * A whole page is checked at once here (its views, scrolled out or not): the shell's page_top/absent_on_page scrolling is gone.
@@ -148,23 +113,27 @@ public final class SettingsPagesFlow {
     }
 
     @Test
-    public void customizeLinksTheButtonPage() throws Exception {
+    public void customizeHasNoButtonLink() throws Exception {
         settings(ganimede.seed().putBoolean("fab", false));
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
         tap(withId(R.id.settings_brick_screen));
         present(toggle("left_handed"));
         onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
+        onView(withId(R.id.settings_button_link)).check(doesNotExist());
         onView(isRoot()).check((root, missing) -> {
             if (missing != null) throw missing;
             for (View toggle : WidgetPanelKit.<View>descendantsWithId(root, R.id.settings_toggle))
                 assertTrue("Customize has a second switch for the button: " + toggle.getTag(), !String.valueOf(toggle.getTag()).startsWith("fab"));
-            for (TextView text : WidgetPanelKit.descendants(root, TextView.class))
+            for (TextView text : WidgetPanelKit.descendants(root, TextView.class)) {
                 assertTrue("Customize still has the old “Pulsante rapido” section", !"Pulsante rapido".contentEquals(text.getText()));
+                assertTrue("Customize still has a “Pulsante Ganimede” row", !"Pulsante Ganimede".contentEquals(text.getText()));
+            }
         });
-        tap(withId(R.id.settings_button_link));
-        present(withId(R.id.settings_button_toggle));
-        backHome();
+    }
 
+    @Test
+    public void buttonPageFromSettings() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", false));
         open(withId(R.id.settings_button), withId(R.id.settings_button_toggle));
         changes("fab", true, () -> tap(withId(R.id.settings_button_toggle)));
         changes("fab_double", "popup", () -> {
@@ -172,6 +141,16 @@ public final class SettingsPagesFlow {
             WidgetPanelKit.tapInSheet(R.id.settings_action_popup);
         });
         back();
+    }
+
+    /** Issue 172: the button stays drawn in the preview (where the Home has it); a tap on its mark opens its page. Id: preview_button_mark. */
+    @Test
+    public void previewButtonOpensItsPage() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", true));
+        tap(withId(R.id.settings_customize));
+        onView(withId(R.id.preview_button_mark)).perform(click()); // the miniature is scaled: the mark takes the tap, as preview_event_mark
+        present(withId(R.id.settings_button_toggle));
+        onView(withId(R.id.settings_button_toggle)).check(matches(isDisplayed()));
     }
 
     /**

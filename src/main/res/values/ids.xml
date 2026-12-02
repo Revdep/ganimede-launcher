@@ -207,4 +207,5 @@
     <item type="id" name="preview_clock_mark" />
     <item type="id" name="settings_clock_size" />
     <item type="id" name="settings_line_size" />
+    <item type="id" name="preview_button_mark" />
 </resources>
