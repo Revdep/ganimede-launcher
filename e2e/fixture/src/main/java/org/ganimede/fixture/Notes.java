@@ -2,6 +2,7 @@ package org.ganimede.fixture;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
@@ -23,11 +24,50 @@ import java.util.List;
  */
 public final class Notes extends ContentProvider {
     private static final List<ParcelFileDescriptor> open = new ArrayList<>(); // write ends held: closed, the reader would see the end
+    private static final List<OutputStream> gatedStreams = new ArrayList<>();
+    private static boolean refuseNext;
+
+    static synchronized void prepareGatedNote(boolean refuseFirst) { refuseNext = refuseFirst; }
+
+    private void signal(String event) {
+        getContext().sendBroadcast(new Intent("org.ganimede.fixture.NOTE_EVENT")
+                .setPackage("org.ganimede.launcher").putExtra("event", event));
+    }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        if (uri.getPath().endsWith("/gated.wav")) {
+            synchronized (Notes.class) {
+                if (refuseNext) {
+                    refuseNext = false;
+                    signal("refused");
+                    throw new FileNotFoundException("not shared on arrival; retry at Play");
+                }
+            }
+            try {
+                ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createReliablePipe();
+                OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);
+                synchronized (gatedStreams) { gatedStreams.add(out); }
+                new Thread(() -> {
+                    try (FileInputStream in = new FileInputStream(new File(getContext().getFilesDir(), "1.wav"))) {
+                        byte[] bytes = new byte[1600];
+                        int count = in.read(bytes);
+                        // Keep the write end open without completing the WAV: only source death ends this stream.
+                        out.write(bytes, 0, count);
+                        signal("streaming");
+                    } catch (IOException failure) {
+                        try { pipe[1].closeWithError(failure.toString()); } catch (IOException ignored) {}
+                    }
+                }, "gated-note").start();
+                return pipe[0];
+            } catch (IOException failure) {
+                throw new FileNotFoundException(failure.toString());
+            }
+        }
         if (uri.getPath().endsWith("/block.wav")) {
+            signal("blocked");
             SystemClock.sleep(20_000); // ignores any cancellation, as a hostile app would
             Log.i("GanimedeFixture", "block returned"); // the instrumented test waits for it before posting again
+            signal("block returned");
             throw new FileNotFoundException("blocked");
         }
         if (uri.getPath().endsWith("/hang.wav") || uri.getPath().endsWith("/slow.wav")) {

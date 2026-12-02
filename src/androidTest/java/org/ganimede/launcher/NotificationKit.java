@@ -26,6 +26,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 /** What the notification flows share: the pop-up from the Home's menu, the app's snapshot of the system's list, the kept voice notes, the players. */
@@ -197,9 +198,15 @@ final class NotificationKit {
 
     /** Espresso waits, up to {@code timeoutMs}, for the number of kept voice notes: the folder's own file events wake it. */
     static void awaitKept(String name, int count, long timeoutMs) {
+        awaitFiles(name, voiceDir(), files -> files.length == count, timeoutMs);
+    }
+
+    /** File events, including MODIFY: source-death tests must kill only after bytes actually reached the destination. */
+    static void awaitFiles(String name, File dir, Predicate<File[]> ready, long timeoutMs) {
+        assertTrue(dir.isDirectory() || dir.mkdirs());
         IdlingPolicy old = IdlingPolicies.getDynamicIdlingResourceErrorPolicy();
         IdlingPolicies.setIdlingResourceTimeout(timeoutMs, TimeUnit.MILLISECONDS);
-        try (FileCountIdle idle = new FileCountIdle(name, count)) {
+        try (FileConditionIdle idle = new FileConditionIdle(name, dir, ready)) {
             IdlingRegistry.getInstance().register(idle);
             try {
                 onIdle();
@@ -211,24 +218,49 @@ final class NotificationKit {
         }
     }
 
-    private static final class FileCountIdle implements IdlingResource, AutoCloseable {
+    /** A barrier on the real copy/sweep queue, so an empty directory cannot pass before a queued copy starts. */
+    static void awaitCopies() {
+        AtomicBoolean done = new AtomicBoolean();
+        IdlingResource.ResourceCallback[] callback = new IdlingResource.ResourceCallback[1];
+        IdlingResource idle = new IdlingResource() {
+            @Override public String getName() { return "voice copy and sweep queue drained"; }
+            @Override public boolean isIdleNow() { return done.get(); }
+            @Override public void registerIdleTransitionCallback(ResourceCallback value) {
+                callback[0] = value;
+                if (done.get()) value.onTransitionToIdle();
+            }
+        };
+        IdlingRegistry.getInstance().register(idle);
+        VoicePlayer.afterKept(() -> InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            done.set(true);
+            if (callback[0] != null) callback[0].onTransitionToIdle();
+        }));
+        try { onIdle(); } finally { IdlingRegistry.getInstance().unregister(idle); }
+    }
+
+    private static final class FileConditionIdle implements IdlingResource, AutoCloseable {
         private final String name;
-        private final int count;
+        private final File dir;
+        private final Predicate<File[]> ready;
         private final FileObserver observer;
         private ResourceCallback callback;
         private boolean transitioned;
 
-        FileCountIdle(String name, int count) {
+        FileConditionIdle(String name, File dir, Predicate<File[]> ready) {
             this.name = name;
-            this.count = count;
-            observer = new FileObserver(voiceDir(), FileObserver.ALL_EVENTS) {
+            this.dir = dir;
+            this.ready = ready;
+            observer = new FileObserver(dir, FileObserver.ALL_EVENTS) {
                 @Override public void onEvent(int event, String path) { transitionIfReady(); }
             };
             observer.startWatching();
         }
 
-        @Override public String getName() { return name + ": kept notes " + kept() + ", not " + count; }
-        @Override public boolean isIdleNow() { return kept() == count; }
+        @Override public String getName() { return name; }
+        @Override public boolean isIdleNow() {
+            File[] files = dir.listFiles();
+            return ready.test(files == null ? new File[0] : files);
+        }
         @Override public void registerIdleTransitionCallback(ResourceCallback callback) {
             this.callback = callback;
             transitionIfReady();

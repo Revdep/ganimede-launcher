@@ -25,7 +25,9 @@ import java.io.IOException;
  * note B; (b) "Ciao", A, B; (c) "Ciao", a bare link, A, B; (d) a text with a link, A; (e) as (a), the app revoking the
  * read grant of its earlier notes before each re-post; (f) as (a), the link message carrying a preview image as its data;
  * (h) one note whose stream never ends (Notes "hang.wav"); (s) a note sent slowly (Notes "slow.wav"), then note A;
- * (x) one note whose provider takes 20 s to fail its open (Notes "block.wav").
+ * (x) one note whose provider takes 20 s to fail its open (Notes "block.wav");
+ * (g) a partial WAV held open until source death, optionally refused once with --ez refuseFirst true.
+ * --ei from k omits the first k messages, as a chat discarding older messages does.
  * `--ei id n` posts under another id (default 1); `--ez cancel true` cancels that id instead of posting.
  * `--ez duck true` only takes audio focus (GAIN_TRANSIENT_MAY_DUCK) and releases it at once, as a notification sound does.
  * `--ez quiet true` updates a shown notification without sounding again (setOnlyAlertOnce), as a chat app does.
@@ -49,6 +51,7 @@ public final class Post extends BroadcastReceiver {
         Notification.MessagingStyle style = new Notification.MessagingStyle(new Person.Builder().setName("Me").build());
         long now = System.currentTimeMillis();
         String shape = i.getStringExtra("shape"), link = "Offerta https://example.com/a";
+        if ("g".equals(shape)) Notes.prepareGatedNote(i.getBooleanExtra("refuseFirst", false));
         String[] chat = shape == null ? new String[]{"30", "40"} : switch (shape) {
             case "b" -> new String[]{"Ciao", "30", "40"};
             case "c" -> new String[]{"Ciao", "https://example.com/a", "30", "40"};
@@ -56,17 +59,18 @@ public final class Post extends BroadcastReceiver {
             case "h" -> new String[]{"hang"};
             case "s" -> new String[]{"slow", "30"};
             case "x" -> new String[]{"block"};
+            case "g" -> new String[]{"gated"};
             default -> new String[]{"Ciao", link, "30", "40"};
         };
         int upto = Math.min(chat.length, i.getIntExtra("upto", chat.length));
-        for (int k = 0; k < upto; k++) {
-            boolean note = chat[k].matches("\\d+|hang|slow|block");
+        for (int k = Math.max(0, i.getIntExtra("from", 0)); k < upto; k++) {
+            boolean note = chat[k].matches("\\d+|hang|slow|block|gated");
             Notification.MessagingStyle.Message m = new Notification.MessagingStyle.Message(
                     note ? "Nota " + chat[k] : chat[k], now + k, anna);
             if (note) {
                 Uri uri = Uri.parse("content://org.ganimede.fixture.notes/"
                         + (chat[k].matches("\\d+") ? wav(c, Integer.parseInt(chat[k])).getName() : chat[k] + ".wav"));
-                if (chat[k].equals("slow")) wav(c, 1); // what Notes trickles
+                if (chat[k].equals("slow") || chat[k].equals("gated")) wav(c, 1); // what Notes streams
                 if ("e".equals(shape) && k < upto - 1) c.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 m.setData("audio/wav", uri);
             } else if ("f".equals(shape) && chat[k].equals(link)) {
