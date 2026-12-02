@@ -135,6 +135,53 @@ public final class PreviewParityFlow {
                 WidgetPanelKit.capture(R.id.settings_preview_favourite_rows))[1], TOLERANCE);
     }
 
+    /** Issue 168: the events' bottom to the favourites panel's top is the same number of dp on the Home and in the preview. */
+    @Test public void gapAboveTheFavouritesPanelMatchesHome() {
+        float[] onHome = homeSpacingDp(), inPreview = previewSpacingDp();
+        assertEquals("events bottom to panel top, dp (Home vs preview)", onHome[0], inPreview[0], 1f);
+    }
+
+    /** Issue 168: the panel's top to its first row is the same number of dp on the Home and in the preview. */
+    @Test public void panelTopToFirstRowMatchesHome() {
+        float[] onHome = homeSpacingDp(), inPreview = previewSpacingDp();
+        assertEquals("panel top to first row, dp (Home vs preview)", onHome[1], inPreview[1], 1f);
+    }
+
+    /** {events bottom to panel top, panel top to first row}, in dp, on the Home. */
+    private float[] homeSpacingDp() {
+        CalendarKit.grantRead();
+        calendar = new CalendarKit();
+        calendar.events(3);
+        ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false).commit();
+        home = WidgetPanelKit.launchHome();
+        View events = WidgetPanelKit.capture(R.id.home_event_list), panel = WidgetPanelKit.capture(R.id.home_favourites_panel);
+        CalendarKit.awaitRead(events);
+        ViewConditionIdlingResource.await("the Home's panel laid out", panel,
+                v -> ((android.view.ViewGroup) ((android.view.ViewGroup) v).getChildAt(0)).getChildCount() > 0
+                        && ((android.view.ViewGroup) ((android.view.ViewGroup) v).getChildAt(0)).getChildAt(0).isLaidOut()
+                        && !v.getRootView().isLayoutRequested());
+        View firstRow = ((android.view.ViewGroup) ((android.view.ViewGroup) panel).getChildAt(0)).getChildAt(0);
+        float dp = FavouriteBounds.density(panel);
+        float[] spacing = {(WidgetPanelKit.bounds(panel).top - WidgetPanelKit.bounds(events).bottom) / dp,
+                (WidgetPanelKit.bounds(firstRow).top - WidgetPanelKit.bounds(panel).top) / dp};
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
+        return spacing;
+    }
+
+    private float[] previewSpacingDp() {
+        settings = SettingsPress.openCustomize();
+        View events = WidgetPanelKit.capture(R.id.preview_event), panel = WidgetPanelKit.capture(R.id.settings_preview_favourite_rows);
+        CalendarKit.awaitRead(events);
+        ViewConditionIdlingResource.await("the preview's panel laid out", panel,
+                v -> ((android.view.ViewGroup) v).getChildCount() > 0 && ((android.view.ViewGroup) v).getChildAt(0).isLaidOut()
+                        && !v.getRootView().isLayoutRequested());
+        View firstRow = ((android.view.ViewGroup) panel).getChildAt(0);
+        float dp = FavouriteBounds.density(panel) * PreviewFrame.scaleOnScreen(panel);
+        return new float[]{(PreviewFrame.bounds(panel).top - PreviewFrame.bounds(events).bottom) / dp,
+                (PreviewFrame.bounds(firstRow).top - PreviewFrame.bounds(panel).top) / dp};
+    }
+
     @Test public void dateAndWeatherLineUsesTheHomesBounds() {
         for (String style : new String[]{"dayofweek", "basic"}) for (boolean weather : new boolean[]{true, false}) {
             ganimede.seed().putString("clock_style", style).putBoolean("show_weather", weather)

@@ -121,7 +121,7 @@ public final class MediaBrickFlow {
         calendar = new CalendarKit();
         calendar.events(3);
         media = new MediaKit();
-        // home_bottom 120: the favourites panel must fit under the moved media row on the Home, whose panel has the badge room inside it
+        // home_bottom 120: room for the panel under the moved media row
         ganimede.seed().putBoolean("event_preview", true).putInt("list_apps_h", 20).putInt("home_bottom", 120).commit();
         settings = SettingsPress.openCustomize();
         selectPill();
@@ -134,7 +134,8 @@ public final class MediaBrickFlow {
         assertTrue("fixture: move fits the 600 dp range", steps > 0 && steps * 4 <= 600);
         for (int i = 0; i < steps; i++) onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
         assertEquals("the pin keeps the requested offset", steps * 4, ganimede.prefs().getInt("list_media_y", 0));
-        assertTrue("preview media is below the events", PreviewFrame.bounds(row).top >= PreviewFrame.bounds(events).bottom);
+        boolean previewBelow = PreviewFrame.bounds(row).top >= PreviewFrame.bounds(events).bottom;
+        assertTrue("preview media is below the events", previewBelow);
         WidgetPanelKit.destroyForRelaunch(settings);
         settings = null;
         home = WidgetPanelKit.launchHome();
@@ -142,7 +143,9 @@ public final class MediaBrickFlow {
         events = WidgetPanelKit.capture(R.id.home_event_list);
         MediaKit.awaitHomeRow(row);
         CalendarKit.awaitRead(events);
-        assertTrue("Home media is below the events", WidgetPanelKit.bounds(row).top >= WidgetPanelKit.bounds(events).bottom);
+        boolean homeBelow = WidgetPanelKit.bounds(row).top >= WidgetPanelKit.bounds(events).bottom;
+        assertTrue("Home media is below the events", homeBelow);
+        assertEquals("Home and preview agree on media below events", previewBelow, homeBelow);
     }
 
     @Test public void mediaWrapsItsContentAndArrowsMoveItsWholeWidth() {
