@@ -89,6 +89,24 @@ public final class VoicePlaybackFlow {
     @Test public void groupNoteWhoseGrantWasRevokedAtTheNextTextStillHasItsPlayer() { group("n", ""); }
     @Test public void groupNoteTypedAsTelegramDoesHasItsPlayer() { group("m", " --es mime audio/ogg"); }
 
+    // Issue 083, the race: the copy queue is busy with another app's chat, so the note's post and the text re-post that follows
+    // (the app revoked the note's grant meanwhile) are both waiting. The re-post replaces the note's post in the queue
+    // (VoicePlayer.WAITING keeps one per key), and the copy then runs on a post whose grant is gone.
+    @Test
+    public void groupNoteReplacedInTheQueueByTheNextTextStillIsKept() {
+        start(ganimede.seed());
+        Notifications.voice("--es shape s --ei id 2"); // slow.wav: the copy thread is held for seconds
+        Notifications.voice("--es shape n --ei upto 2");
+        Notifications.voice("--es shape n --ei upto 3");
+        awaitKept("the slow chat's two notes and the group's note, with no wait between the group's posts", 3, 40_000);
+        Notifications.fixture("--ei id 2 --ez cancel true");
+        awaitKept("the group's note alone", 1);
+        View panel = openExpected(homeView, "FIXTURE");
+        awaitPlayers(panel, 1);
+        playAndPause("race, pop-up", panel, 0, "0:30");
+        close(panel);
+    }
+
     private void group(String shape, String extras) {
         start(ganimede.seed());
         for (int k = 1; k <= 3; k++) {
