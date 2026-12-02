@@ -82,9 +82,11 @@ public final class MediaBrickFlow {
 
     private void emptyMediaOverlay(boolean player, boolean music) {
         Notifications.listenerOff();
+        // Room above the clock (40% favourites): the line moved up fits over the clock whoever is pinned, so no limit
+        // or swap holds the media part and each arrow moves it by exactly four dp, on the Home as in the preview.
         ganimede.seed().putBoolean("media_player", player).putBoolean("music_on_headset", true)
                 .putStringSet("music_apps", music ? java.util.Set.of("com.google.android.deskclock/com.android.deskclock.DeskClock") : java.util.Set.of())
-                .putInt("media_offset", 52).putInt("list_media_y", -24).putInt("list_line_y", -80).commit();
+                .putInt("media_offset", 52).putInt("list_media_y", -24).putInt("list_line_y", -80).putInt("list_apps_h", 40).commit();
         settings = SettingsPress.openCustomize();
         android.graphics.Rect[] before = PlaceholderKit.parts();
         PlaceholderKit.hidden(R.id.preview_media_mark);
