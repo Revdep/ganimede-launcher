@@ -1,0 +1,93 @@
+package org.ganimede.launcher;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.content.Intent;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.ViewAssertion;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.After;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/**
+ * Issue 174: Settings opened again from the launcher starts on its first page (the one with settings_hint), and Customize
+ * on the "Tutto lo schermo" pill; recreating the same Settings (rotation, process) keeps where it was. The second entry is
+ * what the Home does (Ui.settings): the intent alone, no CLEAR_TASK, delivered to the singleTask activity left in its task.
+ */
+@RunWith(AndroidJUnit4.class)
+public final class SettingsReopenFlow {
+    @Rule public final GanimedeRule ganimede = new GanimedeRule();
+    private ActivityScenario<Activity> scenario;
+
+    @After public void close() { if (scenario != null) scenario.close(); }
+
+    private static Intent settingsIntent() {
+        return new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** Settings left with the Home key, then opened again the way the launcher opens it. */
+    private void leaveAndReopen() throws InterruptedException {
+        ganimede.pressHome();
+        ganimede.startAndAwait(settingsIntent());
+    }
+
+    private static ViewAssertion checked(boolean on) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the pill is " + (on ? "" : "not ") + "the picked one", view.createAccessibilityNodeInfo().isChecked() == on);
+        };
+    }
+
+    @Test public void reopenedSettingsStartOnTheFirstPage() throws Exception {
+        ganimede.seed().commit();
+        ganimede.openSettings();
+        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_brick_screen)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_hint)).check(doesNotExist());
+        leaveAndReopen();
+        onView(withId(R.id.settings_hint)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_brick_screen)).check(doesNotExist());
+    }
+
+    @Test public void reopenedCustomizeStartsOnTheWholeScreenPill() throws Exception {
+        ganimede.seed().commit();
+        ganimede.openSettings();
+        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
+        SettingsPress.awaitReady(withId(R.id.settings_position_right));
+        onView(withId(R.id.settings_brick_clock)).check(checked(true));
+        leaveAndReopen();
+        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_brick_screen)).check(checked(true));
+        onView(withId(R.id.settings_brick_clock)).check(checked(false));
+        onView(allOf(withId(R.id.settings_toggle), withTagValue(is((Object) "left_handed")))).check((v, missing) -> { if (missing != null) throw missing; });
+        onView(withId(R.id.settings_position_value)).check(doesNotExist());
+    }
+
+    /** A guard, green today: the same Settings built again (rotation, process death) keeps its page and its pill. */
+    @Test public void recreatedSettingsKeepTheirPageAndPill() {
+        ganimede.seed().commit();
+        scenario = ActivityScenario.launch(settingsIntent().addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
+        SettingsPress.awaitReady(withId(R.id.settings_position_right));
+        scenario.recreate();
+        onView(withId(R.id.settings_brick_clock)).check(checked(true));
+        onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
+    }
+}
