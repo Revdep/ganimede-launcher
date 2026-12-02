@@ -207,7 +207,7 @@ public final class UiThemeFlow {
         onView(WidgetPanelKit.nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
         awaitPopup();
         onView(withId(R.id.folder_edit)).perform(click());
-        onView(withId(row)).perform(click());
+        WidgetPanelKit.tapInSheet(row);
         View card = WidgetPanelKit.captureInDialog(row == R.id.menu_rename ? R.id.ask_input : R.id.ask_list);
         ViewConditionIdlingResource.await("the dialog is shown", card, v -> v.hasWindowFocus() && ((View) v.getParent()).getScaleX() == 1);
         return home;

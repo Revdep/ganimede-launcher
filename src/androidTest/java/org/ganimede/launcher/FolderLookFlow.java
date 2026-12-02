@@ -281,7 +281,7 @@ public final class FolderLookFlow {
     private void customize(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(longClick());
-        onView(withId(R.id.menu_customize_folder)).perform(click());
+        WidgetPanelKit.tapInSheet(R.id.menu_customize_folder);
         View content = WidgetPanelKit.capture(R.id.folder_look_content);
         ViewConditionIdlingResource.await("folder settings focused", content, View::hasWindowFocus);
     }
@@ -375,7 +375,7 @@ public final class FolderLookFlow {
     private static void reset(boolean yes) {
         View controlsWindow = WidgetPanelKit.capture(R.id.settings_slider_reset).getRootView();
         onView(withId(R.id.settings_slider_reset)).perform(scrollTo(), click());
-        onView(withId(android.R.id.message)).check((v, e) -> {
+        WidgetPanelKit.inFocusedDialog(android.R.id.message).check((v, e) -> {
             if (e != null) throw e;
             assertEquals("the reset asks first", "Vuoi impostare la dimensione di default?", ((TextView) v).getText().toString());
         });

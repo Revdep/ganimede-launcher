@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -151,7 +152,7 @@ public final class SettingsPagesFlow {
         changes("fab", true, () -> tap(withId(R.id.settings_button_toggle)));
         changes("fab_double", "popup", () -> {
             tap(withId(R.id.settings_button_double));
-            onView(withId(R.id.settings_action_popup)).perform(click());
+            WidgetPanelKit.tapInSheet(R.id.settings_action_popup);
         });
         back();
     }
@@ -238,7 +239,7 @@ public final class SettingsPagesFlow {
             present(withId(R.id.settings_shortcut_add));
             // the add form, and what is typed in it, outlive a rebuild of the screen (issue 063)
             tap(withId(R.id.settings_shortcut_add));
-            onView(withId(R.id.shortcut_name)).perform(typeText("Rotta"));
+            WidgetPanelKit.inFocusedDialog(R.id.shortcut_name).perform(typeText("Rotta"));
             rebuilt("settings put system font_scale 1.15");
             page = rebuilt(restore(scale));
             formShown();
@@ -246,15 +247,13 @@ public final class SettingsPagesFlow {
         } finally {
             Shell.run(restore(scale));
         }
-        // Back hides the keyboard if it is up, else closes the form: each Back is followed by the state it led to (insets can
-        // still say the keyboard is up when it no longer takes the Back: a second Back then left the page too)
+        // The keyboard comes back on its own after a rebuild, at a moment nothing in the form tells: a Back sent before it was up
+        // closed the form, one sent as it came up only hid it and left the form open. So the keyboard is closed first, by
+        // Espresso, which waits for it to be gone; the Back after that can only be the form's.
         View form = WidgetPanelKit.captureInDialog(R.id.shortcut_name);
+        onView(withId(R.id.shortcut_name)).inRoot(isDialog()).perform(closeSoftKeyboard());
+        ViewConditionIdlingResource.await("the keyboard stayed up over the form", form, v -> !imeShown(v));
         pressBack();
-        ViewConditionIdlingResource.await("Back neither hid the keyboard nor closed the form", form, v -> !v.isAttachedToWindow() || !imeShown(v));
-        if (form.isAttachedToWindow()) {
-            ViewConditionIdlingResource.await("the form never got the focus back", form, View::hasWindowFocus);
-            pressBack();
-        }
         ViewConditionIdlingResource.await("the shortcut form did not close", form, v -> !v.isAttachedToWindow());
         View settings = page.getWindow().getDecorView();
         ViewConditionIdlingResource.await("Settings never got the focus back", settings, View::hasWindowFocus);

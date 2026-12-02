@@ -175,8 +175,8 @@ public final class IconPickerFlow {
     private void pickOkay() {
         WidgetPanelKit.awaitHomeFocus();
         onView(firstFavourite()).perform(longClick());
-        onView(withId(R.id.menu_app_icon)).perform(click());
-        onView(withId(R.id.menu_icon_builtin)).perform(click());
+        WidgetPanelKit.tapInSheet(R.id.menu_app_icon);
+        WidgetPanelKit.tapInSheet(R.id.menu_icon_builtin);
         onView(withId(R.id.icon_picker_search)).check(text("calendar"));
         onView(withId(R.id.icon_picker_search)).perform(replaceText("okay"));
         ViewConditionIdlingResource.await("searching okay finds no okay icon", WidgetPanelKit.captureInDialog(R.id.icon_picker_grid), grid -> {

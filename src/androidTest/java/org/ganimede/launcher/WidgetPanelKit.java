@@ -47,6 +47,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.view.WindowInsets;
 
+import androidx.test.espresso.ViewInteraction;
 import androidx.test.core.app.ActivityScenario;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.espresso.DataInteraction;
@@ -264,6 +265,20 @@ final class WidgetPanelKit implements AutoCloseable {
         ViewConditionIdlingResource.await("the dialog with view " + id + " open", (View) content.getParent(),
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getTranslationY() == 0);
         return content;
+    }
+
+    /**
+     * A view of a dialog just opened, once its window has the focus. A default root while the dialog opens is still the window
+     * below it, which lost the focus: Espresso waits for it 10 s (RootViewWithoutFocusException).
+     */
+    static ViewInteraction inFocusedDialog(int id) {
+        ViewConditionIdlingResource.await("the dialog with view " + id + " never took the focus", captureInDialog(id), View::hasWindowFocus);
+        return onView(withId(id)).inRoot(dialogWith(id));
+    }
+
+    /** Taps a row of a sheet or dialog just opened. */
+    static void tapInSheet(int id) {
+        inFocusedDialog(id).perform(androidx.test.espresso.action.ViewActions.click());
     }
 
     /** The Home's menu: a long press on an empty part of the Home, then the sheet open and at rest. */
