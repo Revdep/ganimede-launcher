@@ -19,8 +19,9 @@ final class Positions {
     }
 
     /**
-     * Moves each block by its saved offset (dp) with Fit.stack. The part moved last in
-     * Settings ("last_moved") pushes its neighbours; nothing leaves [lo, hi] or covers another part. When the moved
+     * Moves each block by its saved offset (dp) with Fit.stack; spans: {top, bottom, left, right} of each block, null
+     * when it shows nothing. The part moved last in Settings ("last_moved") pushes the parts it overlaps; nothing
+     * leaves [lo, hi] or covers another part, and parts that do not touch in x may share a height. When the moved
      * part hits a limit, its offset is saved back so Settings shows where it really is.
      */
     static void fitBlocks(SharedPreferences p, List<View[]> blocks, List<String> keys, List<int[]> spans,
@@ -30,14 +31,16 @@ final class Positions {
         List<int[]> ss = new ArrayList<>();
         for (int i = 0; i < blocks.size(); i++) if (spans.get(i) != null) { bs.add(blocks.get(i)); ks.add(keys.get(i)); ss.add(spans.get(i)); }
         int n = bs.size();
-        int[] top = new int[n], bottom = new int[n], shift = new int[n];
+        int[] top = new int[n], bottom = new int[n], left = new int[n], right = new int[n], shift = new int[n];
         for (int i = 0; i < n; i++) {
             top[i] = ss.get(i)[0];
             bottom[i] = ss.get(i)[1];
+            left[i] = ss.get(i)[2];
+            right[i] = ss.get(i)[3];
             shift[i] = ks.get(i) == null ? 0 : Math.round(p.getInt(ks.get(i), 0) * density);
         }
         int pinned = ks.indexOf(p.getString("last_moved", ""));
-        int[] fit = Fit.stack(top, bottom, shift, lo, hi, pinned);
+        int[] fit = Fit.stack(top, bottom, left, right, shift, lo, hi, pinned);
         for (int i = 0; i < n; i++) {
             if (ks.get(i) == null) continue;
             for (View v : bs.get(i)) v.setTranslationY(fit[i]);

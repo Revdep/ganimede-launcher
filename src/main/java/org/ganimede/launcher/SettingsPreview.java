@@ -452,7 +452,10 @@ final class SettingsPreview extends FrameLayout {
         List<String> keys = new ArrayList<>();
         Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{event}, new View[]{favs});
         List<int[]> spans = new ArrayList<>();
-        for (View[] b : blocks) spans.add(span(b, true));
+        for (View[] b : blocks) {
+            int[] v = span(b, true), h = span(b, false);
+            spans.add(v == null ? null : new int[]{v[0], v[1], h[0], h[1]});
+        }
         Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
         QuickButton.anchor(fab, p, stage, px(16)); // where the home has it
         placeHolders();

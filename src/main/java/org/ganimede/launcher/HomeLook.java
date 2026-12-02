@@ -131,14 +131,15 @@ final class HomeLook {
         Positions.fitBlocks(prefs, blocks, keys, spans, ui.dp(4), screen.home.getHeight() - ui.dp(4), density); // same rules as the preview
     }
 
-    /** Where a group sits in the home column; null if none of it shows. */
+    /** Where a group sits in the home column: {top, bottom, left, right}; null if none of it shows. */
     private int[] span(View[] vs) {
-        int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE;
+        int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE, l = Integer.MAX_VALUE, r = Integer.MIN_VALUE;
         for (View v : vs) {
             if (v.getVisibility() != View.VISIBLE || v.getHeight() == 0) continue;
             a = Math.min(a, v.getTop()); b = Math.max(b, v.getBottom());
+            l = Math.min(l, v.getLeft()); r = Math.max(r, v.getRight());
         }
-        return a == Integer.MAX_VALUE ? null : new int[]{a, b};
+        return a == Integer.MAX_VALUE ? null : new int[]{a, b, l, r};
     }
 
     private void move(View v, int xDp, int yDp) {
