@@ -213,4 +213,17 @@ public class BricksTest {
         eq(48, Bricks.target(44), "a list row of a 20 dp icon");
         eq(72, Bricks.target(72), "a taller content keeps its height");
     }
+
+    /** Issue 170: the date and weather line gets the shared size slider, in sp from the 18 sp it is drawn with. */
+    public static void testLineHasASizeSlider() {
+        Bricks.Spec l = spec("line");
+        eq("line_size", l.ksize(), "own size key");
+        eq(" sp", l.unit(), "text in sp");
+        eq(18, l.sdef(), "the default is the 18 sp of today");
+        eq(12, l.smin(), "text lowest");
+        eq(30, l.smax(), "text highest");
+        eq(1, l.sstep(), "whole sp");
+        eq(30, Bricks.clampSize(l, 99), "size limit");
+        eq(12, Bricks.clampSize(l, 1), "size limit");
+    }
 }

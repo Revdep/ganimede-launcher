@@ -29,6 +29,13 @@ final class PreviewFrame {
         return fractions(WidgetPanelKit.bounds(part), new float[]{w.left, w.top, w.width(), w.height()});
     }
 
+    /** How much the miniature shrinks a view: the product of its parents' scales. */
+    static float scaleOnScreen(View v) {
+        float s = 1;
+        for (android.view.ViewParent p = v.getParent(); p instanceof View parent; p = parent.getParent()) s *= parent.getScaleX();
+        return s;
+    }
+
     private static float[] fractions(Rect r, float[] f) {
         return new float[]{(r.left - f[0]) / f[2], (r.top - f[1]) / f[3], (r.exactCenterX() - f[0]) / f[2], (r.exactCenterY() - f[1]) / f[3]};
     }

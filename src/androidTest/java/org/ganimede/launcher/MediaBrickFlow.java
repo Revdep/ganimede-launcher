@@ -99,8 +99,7 @@ public final class MediaBrickFlow {
         View preview = WidgetPanelKit.capture(R.id.preview_media);
         MediaKit.awaitPreviewRow(preview);
         int before = WidgetPanelKit.bounds(preview).top;
-        float scale = 1;
-        for (android.view.ViewParent p = preview.getParent(); p instanceof View parent; p = parent.getParent()) scale *= parent.getScaleX();
+        float scale = PreviewFrame.scaleOnScreen(preview);
         assertTrue("fixture: the preview is scaled down", scale > 0 && scale < 1);
         onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
         ViewConditionIdlingResource.await("the preview's media row moved down", preview, v -> WidgetPanelKit.bounds(v).top > before);

@@ -101,7 +101,7 @@ public final class CalendarBrickFlow {
         CalendarKit.awaitRead(preview);
         int before = screenLeft(preview);
         // the miniature is its stage scaled by the zoom: the on-screen step is 4 dp times the scales above the view
-        float scale = scaleOnScreen(preview);
+        float scale = PreviewFrame.scaleOnScreen(preview);
         float step = 4 * preview.getResources().getDisplayMetrics().density * scale;
         onView(withId(R.id.settings_position_right)).perform(SettingsPress.tap());
         ViewConditionIdlingResource.await("the preview section moved right", preview, v -> screenLeft(v) > before);
@@ -191,10 +191,4 @@ public final class CalendarBrickFlow {
     private static int screenLeft(View v) { return WidgetPanelKit.bounds(v).left; }
 
     private static int screenTop(View v) { return WidgetPanelKit.bounds(v).top; }
-
-    private static float scaleOnScreen(View v) {
-        float s = 1;
-        for (android.view.ViewParent p = v.getParent(); p instanceof View parent; p = parent.getParent()) s *= parent.getScaleX();
-        return s;
-    }
 }

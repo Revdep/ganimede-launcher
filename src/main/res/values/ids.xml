@@ -203,4 +203,8 @@
     <item type="id" name="settings_brick_media" />
     <item type="id" name="settings_media_size" />
     <item type="id" name="preview_line" />
+    <item type="id" name="home_clock" />
+    <item type="id" name="preview_clock_mark" />
+    <item type="id" name="settings_clock_size" />
+    <item type="id" name="settings_line_size" />
 </resources>

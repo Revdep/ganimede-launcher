@@ -161,4 +161,32 @@ public class PreferencesTest {
                 "an axis already set is never overwritten");
         eq(Map.of(), Preferences.mediaMigration(Map.of("line_offset", 76, Preferences.MEDIA_MIGRATED, true)), "it runs only once");
     }
+
+    // Issue 170: the Weekday clock used to be drawn centred in a view as wide as its column (offset to the column's end);
+    // now the view is as wide as the drawing, so its offset becomes where the drawing was: offset + (view - drawn) / 2 dp,
+    // on the 4 dp steps, inside the clock's x limits (4..240). viewDp: the old view's width, drawnDp: the drawing's.
+    public static void testWeekdayClockKeepsItsPlace() {
+        eq(Map.of("clock_offset", 100, Preferences.CLOCK_PLACED, true),
+                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 40), 320, 200),
+                "40 + (320 - 200) / 2 = 100");
+        eq(Map.of("clock_offset", 100, Preferences.CLOCK_PLACED, true),
+                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek"), 320, 200), "no clock_offset yet: the 40 dp default counts");
+        eq(Map.of("clock_offset", 100, Preferences.CLOCK_PLACED, true),
+                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 40), 322, 200), "40 + 61 = 101 lands on 100");
+        eq(Map.of("clock_offset", 240, Preferences.CLOCK_PLACED, true),
+                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 40), 700, 100), "never past the x limit");
+        eq(Map.of("clock_offset", 4, Preferences.CLOCK_PLACED, true),
+                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 8), 100, 200), "never closer than 4 dp to the edge");
+    }
+
+    public static void testOtherClockStylesAreNotMoved() {
+        eq(Map.of(Preferences.CLOCK_PLACED, true), Preferences.clockPlaceMigration(Map.of("clock_style", "basic", "clock_offset", 40), 320, 200),
+                "a style drawn from its edge keeps its offset");
+        eq(Map.of(Preferences.CLOCK_PLACED, true), Preferences.clockPlaceMigration(Map.of(), 320, 200), "no style: the default overlap one is not centred either");
+    }
+
+    public static void testWeekdayClockMigrationRunsOnlyOnce() {
+        eq(Map.of(), Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 100, Preferences.CLOCK_PLACED, true), 320, 200),
+                "once recorded, nothing moves again");
+    }
 }
