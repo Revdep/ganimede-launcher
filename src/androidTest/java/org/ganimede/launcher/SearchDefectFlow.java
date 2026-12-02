@@ -40,6 +40,7 @@ import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.UiDevice;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -168,6 +169,11 @@ public final class SearchDefectFlow {
             assertAbove(R.id.app_entry, CALENDAR, CONTACTS);
             onView(WidgetPanelKit.entry(R.id.app_entry, CONTACTS)).perform(click());
             awaitPref("use:" + CONTACTS, "exactly one Contacts launch counted", value -> Integer.valueOf(1).equals(value));
+            // Home key only once Contacts is in front: sent earlier, Contacts comes up after it and keeps the window focus.
+            UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+            assertTrue("Contacts never came over the home",
+                    device.wait(d -> !GanimedeRule.PKG.equals(d.getCurrentPackageName()), 10_000));
+            Shell.run("am force-stop " + CONTACTS.substring(0, CONTACTS.indexOf('/')));
             ganimede.pressHome();
             WidgetPanelKit.awaitHomeFocus();
             search("c");
