@@ -45,6 +45,8 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.ListAdapter;
+import android.widget.ListView;
 import android.view.WindowInsets;
 
 import androidx.test.espresso.ViewInteraction;
@@ -130,13 +132,17 @@ final class WidgetPanelKit implements AutoCloseable {
         if (host != null) for (int id : allocated) host.deleteAppWidgetId(id);
     }
 
-    /** The Home launched, with the focus and its favourites column built: that is drawn once the app list is read (a hint when none is chosen). */
+    /** The Home focused and rebuilt from loaded apps: a folder favourite alone can appear before loading finishes. */
     static ActivityScenario<Activity> launchHome() {
         ActivityScenario<Activity> scenario = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN)
                 .setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".MainActivity"));
         awaitHomeFocus();
-        ViewConditionIdlingResource.await("the Home read its app list", capture(R.id.home_favourites),
-                v -> ((ViewGroup) v).getChildCount() > 0);
+        ViewConditionIdlingResource.await("the Home read its app list", capture(R.id.app_list), v -> {
+            ListAdapter adapter = ((ListView) v).getAdapter();
+            for (int i = 0; i < adapter.getCount(); i++)
+                if (adapter.getItem(i) instanceof Apps.Item) return true;
+            return false;
+        });
         return scenario;
     }
 

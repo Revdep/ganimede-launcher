@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -29,6 +30,7 @@ import android.os.Process;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.IdlingRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -171,10 +173,12 @@ public final class VoiceCopyLifecycleTest {
                     .anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE) && note.getId() == 1));
             fixture("--ei id 3 --ez cancel true");
             awaitKept("the sweep did not wait for the hung open", 0, 15_000);
+            int skipped = VoicePlayer.skippedCopies;
             fixture("");
             awaitSnapshot(homeView, "replacement notes processed while open is stranded", all -> all.stream()
                     .anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)
                             && VoicePlayer.notes(note).size() == 2));
+            awaitCopySkipped(skipped);
             awaitCopies();
             assertEquals("no second copy while the provider open is stranded", 0, kept());
             events.await("block returned");
@@ -344,6 +348,20 @@ public final class VoiceCopyLifecycleTest {
     private void listener(boolean enabled) { NotificationKit.listener(homeView, enabled); }
 
     private static void fixture(String extras) { Notifications.fixture(extras); }
+
+    /** The copy queue's completion event wakes the wait on its skip counter, including a skip already delivered. */
+    private void awaitCopySkipped(int before) {
+        try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource("copy skipped while open is stranded",
+                homeView, view -> VoicePlayer.skippedCopies > before)) {
+            IdlingRegistry.getInstance().register(idle);
+            try {
+                VoicePlayer.afterKept(() -> homeView.post(idle::isIdleNow));
+                onIdle();
+            } finally {
+                IdlingRegistry.getInstance().unregister(idle);
+            }
+        }
+    }
 
     private static void awaitBytes(File dir) {
         awaitFiles("copy has received bytes before source is stopped", dir,

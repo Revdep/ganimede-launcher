@@ -69,6 +69,7 @@ final class VoicePlayer {
     private static ExecutorService keeper;
     private static Handler watchdog; // off the main thread: a busy screen must not delay a cut
     private static final Set<String> BUSY = ConcurrentHashMap.newKeySet(); // apps with a kept copy whose thread has not returned
+    static volatile int skippedCopies; // written only by the keeper; observable after its queue's completion callback
     // Notifications with notes waiting for a copy, the latest per key; one copy task drains them (SCHEDULED).
     private static final Latest<StatusBarNotification> WAITING = new Latest<>(Voice.QUEUE_MAX);
     private static final AtomicBoolean SCHEDULED = new AtomicBoolean();
@@ -146,7 +147,8 @@ final class VoicePlayer {
      */
     private static File copyAside(ContentResolver cr, String app, Uri uri, File f) {
         if (!Voice.mayCopy(BUSY, app)) {
-            Log.i("Ganimede", "voice copy skipped: an open is still stranded"); // the e2e suite waits for it (13-popup)
+            skippedCopies++;
+            Log.i("Ganimede", "voice copy skipped: an open is still stranded");
             return null;
         }
         BUSY.add(app); // only this queue adds

@@ -21,7 +21,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -208,16 +207,9 @@ public final class AppMenuFlow {
     private static void assertTextWithin(ViewInteraction target, String expected) {
         target.check((view, missing) -> {
             if (missing != null) throw missing;
-            assertTrue("“" + expected + "” missing from the view", containsText(view, expected));
+            assertTrue("“" + expected + "” missing from the view", WidgetPanelKit.descendants(view, TextView.class).stream()
+                    .anyMatch(text -> expected.contentEquals(text.getText())));
         });
-    }
-
-    private static boolean containsText(View view, String expected) {
-        if (view instanceof TextView && expected.contentEquals(((TextView) view).getText())) return true;
-        if (view instanceof ViewGroup group)
-            for (int i = 0; i < group.getChildCount(); i++)
-                if (containsText(group.getChildAt(i), expected)) return true;
-        return false;
     }
 
     /** Settings' key, as favourites and the hidden set store it: package/activity of its launcher entry. */

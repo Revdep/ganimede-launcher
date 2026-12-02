@@ -20,7 +20,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -32,6 +31,7 @@ import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.Press;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.platform.view.inspector.WindowInspectorCompat;
 import androidx.test.uiautomator.Condition;
 import androidx.test.uiautomator.UiDevice;
 
@@ -91,7 +91,7 @@ public final class FolderReorderFlow {
         String label = firstLabel.getText().toString();
         Rect card = new Rect();
         assertTrue("the folder pop-up has no visible bounds", popup.getGlobalVisibleRect(card));
-        int bottom = app.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds().bottom;
+        int bottom = WidgetPanelKit.bounds(homeView.getRootView()).bottom;
 
         inPopup(first).perform(gesture("carry the first entry below the pop-up and hold it there", hand -> {
             hand.press();
@@ -159,7 +159,7 @@ public final class FolderReorderFlow {
         ganimede.pressHome();
         homeView = WidgetPanelKit.awaitHomeFocus();
         open();
-        Rect screen = app.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds();
+        Rect screen = WidgetPanelKit.bounds(homeView.getRootView());
         drag(CLOCK, screen.right - 4, screen.bottom - 4);
         awaitShown(variant, order());
         List<String> kept = new ArrayList<>(order());
@@ -403,11 +403,15 @@ public final class FolderReorderFlow {
         }
     }
 
-    /** The entry menu's content, in whichever window of the app holds it, or null. */
+    /** Espresso's window lookup also supports API 26–28 while a ViewAction holds the touch stream. */
     private static View menuSheet() {
-        for (View root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
-            List<View> sheets = WidgetPanelKit.descendantsWithId(root, R.id.menu_sheet);
-            if (!sheets.isEmpty()) return sheets.get(0);
+        try {
+            for (View root : WindowInspectorCompat.getGlobalWindowViews()) {
+                View sheet = root.findViewById(R.id.menu_sheet);
+                if (sheet != null) return sheet;
+            }
+        } catch (WindowInspectorCompat.ViewRetrievalException e) {
+            throw new AssertionError("could not find the entry menu's window", e);
         }
         return null;
     }

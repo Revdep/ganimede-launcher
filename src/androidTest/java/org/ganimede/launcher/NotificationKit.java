@@ -12,6 +12,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertFalse;
 
+import android.content.SharedPreferences;
 import android.os.FileObserver;
 import android.service.notification.StatusBarNotification;
 import android.view.View;
@@ -94,10 +95,12 @@ final class NotificationKit {
                 view -> NotifService.connected == enabled);
     }
 
-    /** Idle once the app's snapshot of the system's list satisfies {@code ready}, woken by the listener's own callback. */
+    /** Any notification/summary condition, woken by snapshot and preference changes as well as view events. */
     static void awaitSnapshot(View homeView, String name, Predicate<List<StatusBarNotification>> ready) {
         try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource(name, homeView,
                 view -> ready.test(NotifService.all()))) {
+            SharedPreferences prefs = Prefs.of(InstrumentationRegistry.getInstrumentation().getTargetContext());
+            SharedPreferences.OnSharedPreferenceChangeListener changed = (p, key) -> idle.isIdleNow();
             Runnable[] previous = new Runnable[1];
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
                 previous[0] = NotifService.listener;
@@ -105,13 +108,17 @@ final class NotificationKit {
                     if (previous[0] != null) previous[0].run();
                     idle.isIdleNow();
                 };
+                prefs.registerOnSharedPreferenceChangeListener(changed);
             });
             IdlingRegistry.getInstance().register(idle);
             try {
                 onIdle();
             } finally {
                 IdlingRegistry.getInstance().unregister(idle);
-                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> NotifService.listener = previous[0]);
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                    NotifService.listener = previous[0];
+                    prefs.unregisterOnSharedPreferenceChangeListener(changed);
+                });
             }
         }
     }

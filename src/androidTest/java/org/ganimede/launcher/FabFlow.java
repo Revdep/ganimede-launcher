@@ -13,7 +13,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -61,7 +60,8 @@ public final class FabFlow {
             });
             onView(withId(R.id.folder_popup)).check((view, missing) -> {
                 if (missing != null) throw missing;
-                assertFalse("the pop-up still shows its old name", hasOldName(view));
+                assertFalse("the pop-up still shows its old name", WidgetPanelKit.descendants(view, TextView.class).stream()
+                        .anyMatch(text -> "Pulsante rapido".contentEquals(text.getText())));
             });
             pressBack();
             ViewConditionIdlingResource.await("button pop-up closed", popup, v -> !v.isAttachedToWindow());
@@ -92,13 +92,5 @@ public final class FabFlow {
             parent.getLocationOnScreen(xy);
             return new float[]{xy[0] + view.getWidth() / 2f, from[1]};
         }, Press.FINGER);
-    }
-
-    private static boolean hasOldName(View view) {
-        if (view instanceof TextView text && "Pulsante rapido".contentEquals(text.getText())) return true;
-        if (view instanceof ViewGroup group)
-            for (int i = 0; i < group.getChildCount(); i++)
-                if (hasOldName(group.getChildAt(i))) return true;
-        return false;
     }
 }
