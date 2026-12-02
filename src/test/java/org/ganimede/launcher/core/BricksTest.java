@@ -170,12 +170,39 @@ public class BricksTest {
         yes(!Backup.fits(key, lo - 1) && !Backup.fits(key, hi + 1), key + " refuses what Settings cannot reach");
     }
 
-    /** What Customize's strip offers: the screen, the bricks, the themes and folders (issue 171 sorts them: that test replaces this one). */
-    public static void testPills() {
+    private static java.util.List<String> pillIds(java.util.Map<String, String> names, java.util.Locale locale) {
         java.util.List<String> ids = new java.util.ArrayList<>();
-        for (String[] p : Bricks.pills()) ids.add(p[0]);
-        eq(java.util.List.of("screen", "clock", "line", "media", "event", "apps", "alpha", "look", "folders"), ids,
-                "the media player has its pill after Date and weather (issue 168)");
+        for (String[] p : Bricks.pills(t -> names.getOrDefault(t, t), locale)) ids.add(p[0]);
+        return ids;
+    }
+
+    private static final java.util.Map<String, String> ITALIAN = java.util.Map.of("Whole screen", "Tutto lo schermo", "Clock", "Orologio",
+            "Date and weather", "Data e meteo", "Media player", "Lettore musicale", "Next events", "Prossimi eventi", "Apps", "App",
+            "Alphabet", "Alfabeto", "Themes", "Temi", "Folders", "Cartelle");
+
+    /** Issue 171: the strip is sorted by the name shown, "Whole screen" (not a part, the screen itself) stays first. */
+    public static void testPillsInAlphabeticalOrderItalian() {
+        eq(java.util.List.of("screen", "alpha", "apps", "folders", "line", "media", "clock", "event", "look"), pillIds(ITALIAN, java.util.Locale.ITALIAN),
+                "Alfabeto, App, Cartelle, Data e meteo, Lettore musicale, Orologio, Prossimi eventi, Temi after Tutto lo schermo");
+    }
+
+    public static void testPillsInAlphabeticalOrderEnglish() {
+        eq(java.util.List.of("screen", "alpha", "apps", "clock", "line", "folders", "media", "event", "look"), pillIds(java.util.Map.of(), java.util.Locale.ENGLISH),
+                "Alphabet, Apps, Clock, Date and weather, Folders, Media player, Next events, Themes after Whole screen");
+    }
+
+    /** The order is the locale's (case and accents folded), not the code points': "abc" < "Alphabet", "Écoute" between "Date" and "Fiche". */
+    public static void testPillsSortByTheLocalesRulesNotByCodePoints() {
+        eq(java.util.List.of("screen", "apps", "alpha", "line", "clock", "folders", "media", "event", "look"),
+                pillIds(java.util.Map.of("Apps", "abc", "Clock", "Écoute", "Folders", "Fiche"), java.util.Locale.ENGLISH),
+                "abc, Alphabet, Date and weather, Écoute, Fiche, Media player, Next events, Themes");
+    }
+
+    /** What the home stacks does not change: only the strip is sorted. */
+    public static void testThePartsKeepTheHomesOrderWhileThePillsAreSorted() {
+        pillIds(java.util.Map.of(), java.util.Locale.ENGLISH);
+        eq("clock", Bricks.of()[0].id(), "of() stays top to bottom");
+        eq("alpha", Bricks.of()[Bricks.of().length - 1].id(), "of() stays top to bottom");
     }
 
     /** Issue 168: the media player is a part of its own, moved and sized like the calendar section; the music apps are inside it. */

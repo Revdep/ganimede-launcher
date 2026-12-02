@@ -130,6 +130,23 @@ public final class SettingsPagesFlow {
         back();
     }
 
+    /** Issue 171: the strip of pills, read in the order it is drawn; "Tutto lo schermo" first, the rest sorted by the Italian names. */
+    @Test
+    public void customizePillsAreAlphabetical() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
+        int[] expected = {R.id.settings_brick_screen, R.id.settings_brick_alpha, R.id.settings_brick_apps, R.id.settings_folders,
+                R.id.settings_brick_line, R.id.settings_brick_media, R.id.settings_brick_clock, R.id.settings_brick_event, R.id.settings_themes};
+        onView(withId(R.id.settings_brick_screen)).check((first, missing) -> {
+            if (missing != null) throw missing;
+            ViewGroup strip = (ViewGroup) first.getParent();
+            int[] shown = new int[strip.getChildCount()];
+            for (int i = 0; i < shown.length; i++) shown[i] = strip.getChildAt(i).getId();
+            assertEquals("Tutto lo schermo, Alfabeto, App, Cartelle, Data e meteo, Lettore musicale, Orologio, Prossimi eventi, Temi",
+                    java.util.Arrays.toString(expected), java.util.Arrays.toString(shown));
+        });
+    }
+
     @Test
     public void customizeLinksTheButtonPage() throws Exception {
         settings(ganimede.seed().putBoolean("fab", false));
