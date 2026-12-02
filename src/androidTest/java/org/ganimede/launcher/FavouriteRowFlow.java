@@ -87,7 +87,7 @@ public final class FavouriteRowFlow {
             int[] preview = previewBounds();
             height[gap] = new int[]{home[3] - home[1], preview[3] - preview[1]};
         }
-        // from 10 dp up each row grows by twice the gap step (Badge.OVERHANG_DP is already in the box)
+        // from 4 dp up each row grows by twice the gap step (Badge.OVERHANG_DP is already in the box)
         float want = 2 * (FavouriteRow.rowHeightDp(20, GAPS_DP[1]) - FavouriteRow.rowHeightDp(20, GAPS_DP[0])) * 1000 / screenHeightDp;
         for (int where = 0; where < 2; where++)
             assertTrue((where == 0 ? "home" : "preview") + ": gap " + GAPS_DP[0] + " -> " + GAPS_DP[1] + " dp should add " + want

@@ -414,9 +414,9 @@ final class SettingsPreview extends FrameLayout {
         row.setMinimumHeight(px(FavouriteRow.rowHeightDp(layout.iconSize(), gapDp))); // as the home's row (Entries.view)
         row.setPadding(0, px(FavouriteRow.topPaddingDp(gapDp)), 0, px(gapDp));
         Apps.Item a = all.get(entry);
-        LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(size + px(4), size + px(FavouriteRow.CELL_EXTRA_DP));
-        cell.topMargin = px(Badge.OVERHANG_DP); // the home's icon box holds the badge's room above the icon
-        row.addView(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look), cell);
+        FrameLayout box = Entries.iconBox(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look), size, false);
+        Entries.addBadge(box, Entries.count(entry, a, layout, all::get), layout.iconSize(), accent);
+        row.addView(box);
         if (labels) {
             TextView name = new TextView(c);
             name.setTextSize(22 * p.getInt("label_scale", 100) / 100f);
@@ -424,7 +424,7 @@ final class SettingsPreview extends FrameLayout {
             name.setEllipsize(TextUtils.TruncateAt.END);
             style(name, fg, face, true);
             name.setText(a != null ? Apps.label(p, a) : entryName(entry));
-            name.setPaddingRelative(px(22), 0, 0, 0);
+            name.setPaddingRelative(px(14), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         }
         return row;

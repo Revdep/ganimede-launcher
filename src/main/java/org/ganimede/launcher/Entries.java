@@ -53,8 +53,9 @@ final class Entries {
         final Item app;
         final String name;
         final LinearLayout messages;
-        final int accent; // the accent it was built with: a pop-up card's, not whatever ui.accent is at a refresh
-        NotificationView(String entry, Item app, String name, LinearLayout messages, int accent) {
+        final int iconDp, accent; // the size and accent it was built with: a pop-up card's, not the Home's at a refresh
+        NotificationView(String entry, Item app, String name, LinearLayout messages, int iconDp, int accent) {
+            this.iconDp = iconDp;
             this.accent = accent;
             this.entry = entry;
             this.app = app;
@@ -166,11 +167,13 @@ final class Entries {
         View icon = icon(entry, size);
         if (icon == null) return null;
         icon.setTag(LAUNCH_ICON);
-        int count = count(entry, it);
-        FrameLayout iconBox = new FrameLayout(ui.a);
-        int reach = ui.dp(Badge.OVERHANG_DP); // the badge is centred on the icon's top-end corner: the box has this room above and beside the icon
+        int count = count(entry, it, layout, apps::find);
+        FrameLayout iconBox = iconBox(icon, size, vertical);
+        addBadge(iconBox, count, iconDpNow, ui.accent);
+        int reach = ui.dp(Badge.OVERHANG_DP);
         String name = name(entry);
         LinearLayout v = new LinearLayout(ui.a);
+        v.addView(iconBox);
         TextView nameView = null;
         LinearLayout messages = null;
         if (label) {
@@ -185,9 +188,6 @@ final class Entries {
             v.setOrientation(LinearLayout.VERTICAL);
             v.setGravity(Gravity.CENTER_HORIZONTAL);
             v.setPaddingRelative(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
-            iconBox.addView(icon, new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-            v.addView(iconBox, new LinearLayout.LayoutParams(size + 2 * reach, size + reach));
-            addBadge(iconBox, count, ui.accent);
             if (nameView != null) {
                 nameView.setTextSize(ui.labelSp(labelBase));
                 nameView.setTextColor(ui.fg);
@@ -205,12 +205,6 @@ final class Entries {
             v.setMinimumHeight(ui.dp(big ? rowDp : Bricks.target(rowDp)));
             // The spacing is room around the content, names or not; the badge's room above the icon is part of it.
             if (big) v.setPadding(0, ui.dp(FavouriteRow.topPaddingDp(spaceDp)), 0, ui.dp(spaceDp));
-            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START);
-            at.setMarginStart(ui.dp(2));
-            at.topMargin = reach; // the icon starts below the badge's room, as in the Settings preview: the badge's centre is on its corner
-            iconBox.addView(icon, at);
-            v.addView(iconBox, new LinearLayout.LayoutParams(ui.dp(2) + size + reach, size + ui.dp(FavouriteRow.CELL_EXTRA_DP) + reach));
-            addBadge(iconBox, count, ui.accent);
             if (nameView != null) {
                 LinearLayout col = new LinearLayout(ui.a);
                 col.setOrientation(LinearLayout.VERTICAL);
@@ -225,7 +219,7 @@ final class Entries {
             }
         }
         if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
-            iconBox.setTag(new NotificationView(entry, it, name, messages, ui.accent));
+            iconBox.setTag(new NotificationView(entry, it, name, messages, iconDpNow, ui.accent));
             notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
             notificationViews.add(new WeakReference<>(iconBox));
         }
@@ -248,9 +242,9 @@ final class Entries {
             FrameLayout iconBox = it.next().get();
             if (iconBox == null) { it.remove(); continue; }
             NotificationView row = (NotificationView) iconBox.getTag();
-            int count = count(row.entry, row.app);
+            int count = count(row.entry, row.app, layout, apps::find);
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
-            addBadge(iconBox, count, row.accent);
+            addBadge(iconBox, count, row.iconDp, row.accent);
             if (count > 0) shown++;
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
@@ -262,12 +256,12 @@ final class Entries {
     }
 
     /** An entry's unread count: an app's own, a folder's the sum of its apps' (Badge.sum), a shortcut none. */
-    private int count(String entry, Item app) {
+    static int count(String entry, Item app, Layout layout, Function<String, Item> find) {
         if (app != null) return NotifService.count(app.notifGroup);
         if (!entry.startsWith("f:")) return 0;
         List<String> groups = new ArrayList<>();
         for (String k : layout.folderApps(entry.substring(2))) {
-            Item in = apps.find(k);
+            Item in = find.apply(k);
             groups.add(in == null ? null : in.notifGroup);
         }
         return Badge.sum(groups, NotifService::count);
@@ -278,27 +272,45 @@ final class Entries {
         return count == 0 ? name : count == 1 ? ui.f("%s, 1 notification", name) : ui.f("%s, %d notifications", name, count);
     }
 
+    /** The icon and its badge room, shared with the Settings preview. */
+    static FrameLayout iconBox(View icon, int size, boolean vertical) {
+        float dp = icon.getResources().getDisplayMetrics().density;
+        int reach = Math.round(Badge.OVERHANG_DP * dp), inset = Math.round(2 * dp);
+        FrameLayout box = new FrameLayout(icon.getContext());
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size,
+                Gravity.TOP | (vertical ? Gravity.CENTER_HORIZONTAL : Gravity.START));
+        at.topMargin = reach;
+        if (!vertical) at.setMarginStart(inset);
+        box.addView(icon, at);
+        box.setLayoutParams(new LinearLayout.LayoutParams(size + (vertical ? 2 * reach : inset + reach),
+                size + reach + (vertical ? 0 : Math.round(FavouriteRow.CELL_EXTRA_DP * dp))));
+        return box;
+    }
+
     /** The unread badge on the icon's top corner, inside its box (the box has room for it, so no cell or row around it can cut it); none at 0. */
-    private void addBadge(FrameLayout iconBox, int count, int accent) {
+    static void addBadge(FrameLayout iconBox, int count, int iconDp, int accent) {
         String text = Badge.text(count);
         if (text == null) return;
-        TextView badge = new TextView(ui.a);
+        float dp = iconBox.getResources().getDisplayMetrics().density;
+        int heightDp = Badge.heightDp(iconDp), height = Math.round(heightDp * dp);
+        TextView badge = new TextView(iconBox.getContext());
         badge.setId(R.id.entry_badge);
         badge.setText(text);
-        badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Badge.TEXT_SP); // dp, not sp: the pill is a fixed-size counter, "99+" fits it at any font scale
+        badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, heightDp * 0.6f); // dp keeps "99+" inside the proportional pill at any font scale
         badge.setTypeface(Typeface.DEFAULT_BOLD);
         badge.setTextColor(Colors.on(accent));
         badge.setGravity(Gravity.CENTER);
         badge.setSingleLine(true); // "99+" never wraps, even at a large font
         badge.setIncludeFontPadding(false);
         GradientDrawable dot = new GradientDrawable();
-        dot.setCornerRadius(ui.dp(10));
+        dot.setCornerRadius(height / 2f);
         dot.setColor(accent);
-        dot.setStroke(ui.dp(2), 0x66000000);
+        dot.setStroke(Math.round(heightDp * 0.1f * dp), 0x66000000);
         badge.setBackground(dot);
-        badge.setMinWidth(ui.dp(20));
-        badge.setPaddingRelative(ui.dp(5), 0, ui.dp(5), 0);
-        iconBox.addView(badge, new FrameLayout.LayoutParams(-2, ui.dp(Badge.HEIGHT_DP), Gravity.TOP | Gravity.END));
+        badge.setMinWidth(height);
+        int padding = Math.round(heightDp * 0.25f * dp);
+        badge.setPaddingRelative(padding, 0, padding, 0);
+        iconBox.addView(badge, new FrameLayout.LayoutParams(-2, height, Gravity.TOP | Gravity.END));
     }
 
     private boolean hideLabels() {

@@ -13,7 +13,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -30,7 +32,7 @@ import org.junit.runner.RunWith;
 
 import java.util.List;
 
-/** Issue 176: real notification badges fit every clipping ancestor and leave neighbouring icons clear. */
+/** Issues 176/180: proportional notification badges overhang 4 dp, fit every clipping ancestor and leave neighbouring icons clear. */
 @RunWith(AndroidJUnit4.class)
 public final class BadgeClippingFlow {
     private static final String FIRST = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open";
@@ -41,6 +43,7 @@ public final class BadgeClippingFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> home;
     private boolean rtl;
+    private int iconDp;
     private String fontScale; // the device's, put back after the test (null: it was unset)
 
     @After public void clean() {
@@ -76,16 +79,25 @@ public final class BadgeClippingFlow {
     @Test public void appListAt32() { appListBadges(32); }
     @Test public void appListAt44() { appListBadges(44); }
     @Test public void appListAt80() { appListBadges(Bricks.ICON_MAX); }
+    @Test public void previewAt20() { previewBadges(Bricks.ICON_MIN); }
+    @Test public void previewAt32() { previewBadges(32); }
+    @Test public void previewAt44() { previewBadges(44); }
+    @Test public void previewAt80() { previewBadges(Bricks.ICON_MAX); }
     // Right-to-left: the badge sits on the top-start corner (mirrored) and is whole.
     @Test public void rtlHomeAt20() { rtl = true; homeBadges(Bricks.ICON_MIN, false, 8); }
     @Test public void rtlHomeAt20NoSpacing() { rtl = true; homeBadges(Bricks.ICON_MIN, false, 0); }
     @Test public void rtlHomeAt32() { rtl = true; homeBadges(32, false, 8); }
+    @Test public void rtlHomeAt44() { rtl = true; homeBadges(44, false, 8); }
     @Test public void rtlHomeAt80() { rtl = true; homeBadges(Bricks.ICON_MAX, false, 8); }
+    @Test public void rtlFolderListAt20() { rtl = true; folderBadges(Bricks.ICON_MIN, 1); }
+    @Test public void rtlFolderGridAt20() { rtl = true; folderBadges(Bricks.ICON_MIN, 2); }
+    @Test public void rtlAppListAt20() { rtl = true; appListBadges(Bricks.ICON_MIN); }
+    @Test public void rtlPreviewAt20() { rtl = true; previewBadges(Bricks.ICON_MIN); }
 
     /** 100 real notifications (the fixture is a listener, so Android's 50-notification quota does not apply): "99+" on one line, inside its pill. */
     @Test public void ninetyNinePlusAt20WithLargeFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(1.3); }
 
-    /** The pill is capped by its icon box: at the largest font scale the text shrinks, it does not overflow. */
+    /** Text follows the badge in dp: the largest system font scale still leaves "99+" inside the pill. */
     @Test public void ninetyNinePlusAt20WithTheLargestFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(2.0); }
 
     private void ninetyNinePlusAt20(double scale) {
@@ -98,6 +110,7 @@ public final class BadgeClippingFlow {
     }
 
     private void start(int size, boolean hideNames, int gap, int columns) {
+        iconDp = size;
         assertTrue(ganimede.seed().putInt("icon_size", size).putInt("fav_gap", gap)
                 .putBoolean("hide_labels", hideNames).putInt("folder_cols", columns)
                 .putString("rn:" + FIRST, "Badge fixture one").putString("rn:" + SECOND, "Badge fixture two")
@@ -119,6 +132,10 @@ public final class BadgeClippingFlow {
         start(size, false, 8, columns);
         onView(withId(R.id.folder_row)).perform(click());
         WidgetPanelKit.awaitSheet(R.id.folder_popup);
+        if (rtl) onView(withId(R.id.folder_popup)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            view.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        });
         postAndCheck(R.id.folder_popup, 2, 1);
     }
 
@@ -131,6 +148,40 @@ public final class BadgeClippingFlow {
                 WidgetPanelKit.descendantsWithId(view, R.id.app_entry).size() == 2
                         && !view.getRootView().isLayoutRequested());
         postAndCheck(R.id.app_list, 2, 1);
+    }
+
+    private void previewBadges(int size) {
+        homeBadges(size, true, 0);
+        int[] rowHeight = new int[1];
+        onView(withId(R.id.home_favourites)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            rowHeight[0] = ((ViewGroup) view).getChildAt(0).getHeight();
+        });
+        Intent intent = new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity");
+        try (ActivityScenario<Activity> settings = ActivityScenario.launch(intent)) {
+            if (rtl) settings.onActivity(a -> a.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL));
+            View preview = WidgetPanelKit.capture(R.id.settings_preview_favourite_rows);
+            ViewConditionIdlingResource.await("preview badges laid out", preview, view ->
+                    WidgetPanelKit.descendantsWithId(view, R.id.entry_badge).size() == 3
+                            && !view.getRootView().isLayoutRequested());
+            onView(withId(R.id.settings_preview_favourite_rows)).check(matches(isDisplayed())).check((view, missing) -> {
+                if (missing != null) throw missing;
+                List<View> badges = WidgetPanelKit.descendantsWithId(view, R.id.entry_badge);
+                assertEquals("app and aggregate folder badges in the preview", 3, badges.size());
+                for (View badge : badges) {
+                    assertStyle((TextView) badge);
+                    ViewGroup box = (ViewGroup) badge.getParent();
+                    View icon = box.getChildAt(0);
+                    // The preview is scaled on screen: compare its full-size child bounds before that transform.
+                    Rect drawn = new Rect(badge.getLeft(), badge.getTop(), badge.getRight(), badge.getBottom());
+                    Rect glyph = new Rect(icon.getLeft(), icon.getTop(), icon.getRight(), icon.getBottom());
+                    assertCorner(drawn, glyph, badge.getResources().getDisplayMetrics().density);
+                    assertTrue("preview box contains the badge", new Rect(0, 0, box.getWidth(), box.getHeight()).contains(drawn));
+                    assertGlyphMostlyUncovered(drawn, glyph);
+                    assertEquals("preview row height matches Home", rowHeight[0], ((View) box.getParent()).getHeight());
+                }
+            });
+        }
     }
 
     private void postAndCheck(int scopeId, int count, int notifications) {
@@ -151,8 +202,7 @@ public final class BadgeClippingFlow {
             assertEquals("badges in the target container", count, badges.size());
             for (View badge : badges) {
                 float density = badge.getResources().getDisplayMetrics().density;
-                assertEquals("badge keeps its readable height", Math.round(Badge.HEIGHT_DP * density), badge.getHeight());
-                assertTrue("badge keeps its readable width", badge.getWidth() >= Math.round(20 * density));
+                assertStyle((TextView) badge);
                 Rect drawn = WidgetPanelKit.bounds(badge);
                 assertUnclipped(badge, drawn);
                 // Entries puts the real launch icon first in the badge's FrameLayout.
@@ -169,9 +219,21 @@ public final class BadgeClippingFlow {
         });
     }
 
-    /** The designed overhang: the pill is centred on the icon's top-end corner, half its height (10 dp) out on each axis, whatever the icon size. */
+    private void assertStyle(TextView badge) {
+        float density = badge.getResources().getDisplayMetrics().density;
+        int height = Math.round(Badge.heightDp(iconDp) * density);
+        assertEquals("badge height follows the icon", height, badge.getHeight());
+        assertEquals("minimum width equals the height", height, badge.getMinWidth());
+        assertTrue("badge is at least as wide as it is tall", badge.getWidth() >= height);
+        assertEquals("text is 60% of the height in dp", Badge.heightDp(iconDp) * 0.6f * density,
+                badge.getTextSize(), 0.01f);
+        assertEquals("pill radius is half its height", height / 2f,
+                ((GradientDrawable) badge.getBackground()).getCornerRadius(), 1f);
+    }
+
+    /** The designed overhang is 4 dp on each axis, whatever the icon or badge size. */
     private void assertCorner(Rect badge, Rect icon, float density) {
-        int overhang = Math.round(Badge.HEIGHT_DP / 2 * density);
+        int overhang = Math.round(4 * density);
         assertEquals("badge top is " + overhang + " px above the icon's top: " + badge + " on " + icon,
                 overhang, icon.top - badge.top, 1);
         assertEquals("badge " + (rtl ? "start (left)" : "end (right)") + " is " + overhang + " px past the icon's "
@@ -179,7 +241,7 @@ public final class BadgeClippingFlow {
                 overhang, rtl ? icon.left - badge.left : badge.right - icon.right, 1);
     }
 
-    /** A 20 px-high pill with one digit covers a quarter of a 20 dp icon: more than 30% would hide the glyph it labels. */
+    /** Even with only 4 dp outside the icon, a proportional one-digit pill must leave at least 70% of its glyph clear. */
     private static void assertGlyphMostlyUncovered(Rect badge, Rect icon) {
         Rect both = new Rect();
         double covered = both.setIntersect(badge, icon) ? both.width() * (double) both.height() : 0;
