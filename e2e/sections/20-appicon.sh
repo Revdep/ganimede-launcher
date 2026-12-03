@@ -100,6 +100,7 @@ legacy_stale() {
   [ "$(cat "$HERE/legacy/ganimede-main.commit" 2>/dev/null)" != "$want" ]
 }
 main_gray() { [ "$(fab_icon)" = gray ]; }
+main_marked() { [ "$(pref line_positions_migrated)" = true ]; }
 kept_prefs() { [ "$(fab_icon)" = gray ] && [ "$(pref font)" = sans-serif-condensed ]; }
 layout_dropped() { pref_lacks list_apps_y . && kept_prefs; } # the file read whole, the old place gone, the chosen prefs there
 if [ ! -f "$LEGACY_APK" ]; then
@@ -110,6 +111,10 @@ elif ! A install -r -d "$LEGACY_APK" >/dev/null; then
   ko "setup: main's build did not install"
 else
   up=0
+  # Main's build, restarted by Android as the HOME holder, writes its own migration marks once (apply) on the file it read:
+  # until that write is on disk a seed can be overwritten by it (CI 47174644869: font and list_apps_y both lost). After it,
+  # main's start finds its marks and writes nothing, so the seed stays.
+  start_home; wait_until 15 main_marked || echo "  WARN: main's build wrote no migration mark"
   setp string font sans-serif-condensed int list_apps_y -8 # in main's build: it restarts the home, which takes the HOME role
   # files/ exists only once the app wrote a file there (ButtonIcon's custom image): make it, as the app would
   A shell "run-as $PK sh -c 'mkdir -p files && echo kept > files/upgrade-marker'"
