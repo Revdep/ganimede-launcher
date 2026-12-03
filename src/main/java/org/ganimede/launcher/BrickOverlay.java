@@ -330,7 +330,7 @@ final class BrickOverlay extends FrameLayout {
         Magnets.Box b = home.find(selected);
         if (b == null) return;
         int end = Magnets.end(b.id(), home.area) - b.w();
-        moveTo(b, b.at(where == 0 ? Magnets.begin(b.id()) : where == 2 ? Magnets.down(end) : Magnets.round((home.area.w() - b.w()) / 2), b.y()));
+        moveTo(b, b.at(where == 0 ? Magnets.begin(b.id(), home.area) : where == 2 ? Magnets.down(end) : Magnets.round((home.area.w() - b.w()) / 2), b.y()));
     }
 
     /** Whether a drag or a pull is going on: its changes become one undo step when it ends. */

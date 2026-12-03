@@ -302,4 +302,17 @@ public class BackupTest {
         Map<String, Object> restored = roundTrip(Map.of("m_clock_x", 24, "m_clock_y", 240, "clock_dp", 72));
         eq(Map.of("m_clock_x", 24, "m_clock_y", 240, "clock_dp", 72), restored, "a Magnets backup brings its places back");
     }
+
+    /** Review 184 D12: a place from a file lands on the 4 dp grid, as the editor keeps it. */
+    public static void testAPlaceFromAFileLandsOnTheGrid() {
+        eq(8, Backup.older("m_clock_x", 7), "7 dp is 8");
+        eq(240, Backup.older("m_line_y", 240), "a place on the grid stays");
+    }
+
+    /** Review 184 D6: an old file kept the icons at the old default when it had no icon size: they stay 56. */
+    public static void testAnOldFileWithoutIconSizeKeepsTheOldDefault() {
+        eq(Map.of("icon_size", 56), Preferences.oldDefaults(Set.of("clock_offset", "fav")), "an old layout key: an old file");
+        eq(Map.of(), Preferences.oldDefaults(Set.of("clock_offset", "icon_size")), "its own size wins");
+        eq(Map.of(), Preferences.oldDefaults(Set.of("m_placed", "fav")), "a Magneti file has its own");
+    }
 }

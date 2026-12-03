@@ -29,6 +29,8 @@ public final class Backup {
             RANGES.put(s.kx(), new int[]{0, 4000});
             RANGES.put(s.ky(), new int[]{0, 4000});
             RANGES.put(s.ksize(), new int[]{s.smin(), s.smax()});
+            TYPES.put(s.kx(), "i");
+            TYPES.put(s.ky(), "i");
         }
         RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         String[] t = {
@@ -42,8 +44,7 @@ public final class Backup {
             "label_scale", "i", "show_date", "b",
             "show_battery", "b", "show_weather", "b", "alpha_home", "b", "alpha_tint", "i", "alpha_size", "i",
             "line_size", "i", "media_size", "i", "event_size", "i", "clock_dp", "i", "left_handed", "b",
-            "m_placed", "b", "m_clock_x", "i", "m_clock_y", "i", "m_line_x", "i", "m_line_y", "i", "m_event_x", "i", "m_event_y", "i",
-            "m_media_x", "i", "m_media_y", "i", "m_apps_x", "i", "m_apps_y", "i", "m_alpha_x", "i", "m_alpha_y", "i",
+            "m_placed", "b",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
             "fab_y", "f", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
@@ -69,7 +70,10 @@ public final class Backup {
     /** An older version's value brought into today's range where that is all it takes: a part's size from wider limits (issue 184). */
     public static Object older(String k, Object v) {
         if (!(v instanceof Integer)) return v;
-        for (Bricks.Spec s : Bricks.of()) if (s.ksize().equals(k)) return Bricks.clampSize(s, (Integer) v);
+        for (Bricks.Spec s : Bricks.of()) {
+            if (s.ksize().equals(k)) return Bricks.clampSize(s, (Integer) v);
+            if (s.kx().equals(k) || s.ky().equals(k)) return Magnets.round((Integer) v); // places are on the 4 dp grid
+        }
         return v;
     }
 

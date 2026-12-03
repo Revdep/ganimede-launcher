@@ -101,7 +101,7 @@ public class MagnetsTest {
                     case "apps" -> new int[]{44, 324};
                     default -> new int[]{58, 330};
                 });
-        eq(List.of(box("apps", 58, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
+        eq(List.of(box("apps", 60, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
                 box("event", 144, 320, 189, 67), box("clock", 24, 240, 179, 72), box("alpha", 353, 268, 58, 330)), s.boxes(),
                 "favourites end 90 dp above the bottom (779 on the grid), 8 dp between parts");
     }
@@ -123,10 +123,10 @@ public class MagnetsTest {
 
     public static void testSettleMovesOnlyAPartThatTouchesOneBeforeIt() {
         List<Magnets.Box> out = Magnets.settle(List.of(box("clock", 24, 100, 200, 100), box("line", 24, 150, 110, 22),
-                box("apps", 58, 400, 44, 100)), PHONE);
+                box("apps", 60, 400, 44, 100)), PHONE);
         eq(box("clock", 24, 100, 200, 100), out.get(0), "the first stays");
         eq(box("line", 24, 208, 110, 22), out.get(1), "the line goes 8 dp under the clock");
-        eq(box("apps", 58, 400, 44, 100), out.get(2), "a part apart stays");
+        eq(box("apps", 60, 400, 44, 100), out.get(2), "a part apart stays");
     }
 
     public static void testMoreFavouritesStopShortOfThePartUnderThemAndKeepTheirPlace() {
@@ -136,5 +136,50 @@ public class MagnetsTest {
                 "the bottom limit: 900 - 4 - 700");
         eq(box("apps", 24, 100, 44, 100), Magnets.clip(List.of(box("apps", 24, 100, 44, 100), box("media", 24, 300, 297, 60)), "apps", 48, PHONE).get(0),
                 "room enough: unchanged");
+    }
+
+    /** Review 184 D3: the alphabet lives in its band at the end edge; only its height moves. */
+    public static void testTheAlphabetStaysInItsBand() {
+        Magnets.Box alpha = box("alpha", 412 - 58, 300, 58, 300);
+        Magnets.Drag d = Magnets.drag(List.of(alpha), alpha, -100, 40, PHONE);
+        eq(354, d.at().x(), "dragged sideways it stays in the band");
+        eq(340, d.at().y(), "up and down it follows");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), alpha, alpha.at(350, 300), PHONE), "an arrow sideways is refused");
+        eq(alpha, Magnets.settle(List.of(alpha), PHONE).get(0), "settled where it is");
+    }
+
+    /** Review 184 D5: on a 360 dp phone the 297 dp player starts where it fits, on the grid. */
+    public static void testTheStartFitsANarrowPhone() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(360, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{179, 72};
+            case "line" -> new int[]{110, 22};
+            case "event" -> new int[]{189, 67};
+            case "media" -> new int[]{297, 48};
+            case "apps" -> new int[]{44, 324};
+            default -> new int[]{58, 330};
+        });
+        for (Magnets.Box b : s.boxes()) {
+            eq(0, Magnets.outside(b, new Magnets.Area(360, 866)), b.id() + " inside its limits");
+            if (!b.id().equals("alpha")) eq(0, b.x() % 4, b.id() + " on the grid");
+        }
+        eq(4, s.boxes().stream().filter(b -> b.id().equals("media")).findFirst().get().x(), "302 - 297 = 5: the player at 4");
+    }
+
+    /** Review 184 D8: when even the smallest sizes do not fit, the favourites' box takes the room left (its rows scroll). */
+    public static void testAStartTooTallShortensTheFavouritesBox() {
+        Magnets.Area low = new Magnets.Area(360, 400);
+        Magnets.Start s = Magnets.start(low, new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{179, size};
+            case "line" -> new int[]{110, 22};
+            case "event" -> new int[]{160, 67};
+            case "media" -> new int[]{297, 48};
+            case "apps" -> new int[]{44, 300};
+            default -> null;
+        });
+        for (Magnets.Box b : s.boxes()) eq(0, Magnets.outside(b, low), b.id() + " inside the area: " + s.boxes());
+        Magnets.Box apps = s.boxes().get(0);
+        eq(312, apps.bottom(), "the favourites still end 87 dp above the bottom (313 on the grid down)");
+        eq(40, s.sizes()[0], "the clock went down to its least first");
+        eq(true, apps.h() < 300 && apps.h() >= 48, "the favourites' box is shorter: " + apps);
     }
 }

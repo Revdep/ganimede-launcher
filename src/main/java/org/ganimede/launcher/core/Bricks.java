@@ -26,7 +26,7 @@ public final class Bricks {
                 new Spec("line", "Date and weather", "line_size", 12, 30, 16, 1, " sp"),
                 new Spec("event", "Next events", "event_size", 12, 24, 16, 1, " sp"),
                 new Spec("media", "Media player", "media_size", 12, 24, 15, 1, " sp"),
-                new Spec("apps", "Apps", IconLook.SIZE_KEY, ICON_MIN, ICON_MAX, 44, STEP, " dp"),
+                new Spec("apps", "Apps", IconLook.SIZE_KEY, ICON_MIN, ICON_MAX, IconLook.DEFAULT_SIZE, STEP, " dp"),
                 new Spec("alpha", "Alphabet", "alpha_size", 10, 20, 12, 1, " sp")};
     }
 

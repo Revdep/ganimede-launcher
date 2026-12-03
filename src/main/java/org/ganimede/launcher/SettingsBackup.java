@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Backup;
+import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.LimitedInputStream;
 import org.ganimede.launcher.core.Safe;
 
@@ -81,6 +82,9 @@ final class SettingsBackup {
                 if (k.startsWith("folder:") && (v = portableFolder((String) v)) == null) continue; // an old file may still hold the other phone's ids
                 restored.put(k, v);
             }
+            java.util.Set<String> inFile = new java.util.HashSet<>();
+            for (Iterator<String> it = vals.keys(); it.hasNext(); ) inFile.add(it.next());
+            for (Map.Entry<String, Object> d : Preferences.oldDefaults(inFile).entrySet()) restored.putIfAbsent(d.getKey(), d.getValue()); // an old file's icons stay as they were
             Map<String, ?> old = prefs.getAll();
             List<int[]> folders = new ArrayList<>();
             for (Map.Entry<String, ?> f : old.entrySet()) {

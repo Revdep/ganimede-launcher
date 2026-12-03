@@ -44,6 +44,7 @@ final class Prefs {
         if (!stale) return; // the common case: no full copy of the settings
         Map<String, ?> all = p.getAll();
         Map<String, Object> additions = new HashMap<>(IconLook.migrate(all));
+        additions.putAll(Preferences.oldDefaults(all.keySet())); // an old install keeps the icons it had
         additions.putAll(Preferences.layoutDiscard(all)); // issue 184: the column's layout is dropped, the parts start again
         additions.putAll(Preferences.classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
         if (additions.isEmpty()) return;

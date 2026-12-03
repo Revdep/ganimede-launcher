@@ -99,5 +99,18 @@ public final class Preferences {
         return drop;
     }
 
+    /** The icon size an old version drew when none was saved; the Magneti default is the prototype's 44. */
+    public static final int OLD_ICON_SIZE = 56;
+
+    /**
+     * What an old install or an old file (it has old layout keys) meant by a setting it did not save, where today's
+     * default differs: its icons stay as they were (spec 0, review 184 D6).
+     */
+    public static Map<String, Object> oldDefaults(Set<String> keys) {
+        boolean old = false;
+        for (String k : OLD_LAYOUT_KEYS) old |= keys.contains(k);
+        return old && !keys.contains(IconLook.SIZE_KEY) ? Map.of(IconLook.SIZE_KEY, OLD_ICON_SIZE) : Map.of();
+    }
+
     private Preferences() {}
 }

@@ -193,13 +193,13 @@ public class IconLookTest {
 
     public static void testTheGeneralIconSizeIsTheFavouritesInList() {
         eq("icon_size", IconLook.SIZE_KEY, "the favourites' icon size");
-        eq(56, IconLook.DEFAULT_SIZE, "the default: on the 4 dp steps, the nearest above the old 54 (what the stepped sliders showed)");
+        eq(44, IconLook.DEFAULT_SIZE, "the default: the favourites' start in the Magneti prototype (issue 184), one default everywhere");
     }
 
     public static void testTheIconSizeDefaultSitsOnTheSlidersSteps() {
         eq(0, (IconLook.DEFAULT_SIZE - Bricks.ICON_MIN) % Bricks.STEP, "the default on a 4 dp step");
         Bricks.Spec apps = java.util.Arrays.stream(Bricks.of()).filter(s -> s.id().equals("apps")).findFirst().orElseThrow();
-        eq(44, apps.sdef(), "the favourites start at the prototype's 44 (issue 184)");
+        eq(IconLook.DEFAULT_SIZE, apps.sdef(), "the favourites' part starts at the general icon size");
         eq(Bricks.STEP, apps.sstep(), "its knob moves in the sliders' 4 dp steps");
     }
 

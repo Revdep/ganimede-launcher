@@ -51,14 +51,22 @@ public final class Magnets {
         return id.equals("apps") || id.equals("media");
     }
 
-    /** The nearest the start of this part may come: the favourites keep out of the opposite gesture zone too (issue 102). */
-    public static int begin(String id) {
-        return id.equals("apps") ? BAND : EDGE;
+    /**
+     * The nearest the start of this part may come: the favourites keep out of the opposite 58 dp gesture zone too
+     * (issue 102), on the grid; the alphabet stays in its band at the end edge, so only its height moves.
+     */
+    public static int begin(String id, Area a) {
+        return id.equals("alpha") ? a.w() - BAND : id.equals("apps") ? up(BAND) : EDGE;
     }
 
     /** The furthest the end of this part may reach. */
     public static int end(String id, Area a) {
-        return a.w() - (keepsOut(id) ? BAND : EDGE);
+        return id.equals("alpha") ? a.w() : a.w() - (keepsOut(id) ? BAND : EDGE);
+    }
+
+    /** Where a part starts in the start column: 24 dp in, or less where it would pass its end limit, never before its start limit. */
+    private static int columnX(String id, int w, Area a) {
+        return Math.max(begin(id, a), Math.min(START_X, down(end(id, a) - w)));
     }
 
     /** How much two boxes touch: the area they share once each is grown by the contact margin; 0 when apart. */
@@ -71,7 +79,7 @@ public final class Magnets {
 
     /** How far a box is outside its limits, added over the four sides; 0 inside. */
     public static int outside(Box b, Area a) {
-        return Math.max(0, begin(b.id()) - b.x()) + Math.max(0, EDGE - b.y())
+        return Math.abs(Math.min(0, b.x() - begin(b.id(), a))) + Math.max(0, EDGE - b.y())
                 + Math.max(0, b.right() - end(b.id(), a)) + Math.max(0, b.bottom() - (a.h() - EDGE));
     }
 
@@ -102,7 +110,7 @@ public final class Magnets {
     /** The part {@code from} (its box when the drag began) dragged by dx, dy among the others. */
     public static Drag drag(List<Box> parts, Box from, int dx, int dy, Area a) {
         int hi = down(end(from.id(), a) - from.w()), lo = a.h() - EDGE - from.h();
-        int x = clamp(round(from.x() + dx), begin(from.id()), hi), y = clamp(round(from.y() + dy), EDGE, down(lo));
+        int x = clamp(round(from.x() + dx), begin(from.id(), a), hi), y = clamp(round(from.y() + dy), EDGE, down(lo));
         Pull px = new Pull(x), py = new Pull(y);
         px.offer(round((a.w() - from.w()) / 2), a.w() / 2, CENTRE);
         py.offer(round((a.h() - from.h()) / 2), a.h() / 2, CENTRE);
@@ -123,7 +131,7 @@ public final class Magnets {
                 py.offer(down(o.y() - BESIDE - from.h()), o.y() - BESIDE / 2, o.id());
             }
         }
-        Box me = from.at(clamp(px.v, begin(from.id()), hi), clamp(py.v, EDGE, down(lo)));
+        Box me = from.at(clamp(px.v, begin(from.id(), a), hi), clamp(py.v, EDGE, down(lo)));
         String to = px.to != null && !px.to.equals(CENTRE) ? px.to : py.to != null && !py.to.equals(CENTRE) ? py.to
                 : px.to != null ? px.to : py.to;
         List<Box> in = blockers(parts, me);
@@ -204,8 +212,9 @@ public final class Magnets {
      */
     public static Start start(Area a, int[] sizes, int[] mins, int[] steps, Foot foot) {
         int[] s = sizes.clone();
+        int cut = 0;
         while (true) {
-            List<Box> boxes = column(a, s, foot);
+            List<Box> boxes = column(a, s, foot, cut);
             int top = boxes.stream().filter(b -> !b.id().equals("alpha")).mapToInt(Box::y).min().orElse(EDGE);
             if (top >= EDGE) return new Start(boxes, s);
             int tallest = -1, th = 0;
@@ -214,8 +223,12 @@ public final class Magnets {
                 if (b.id().equals("apps") || b.id().equals("alpha") || s[i] - steps[i] < mins[i]) continue;
                 if (b.h() > th) { th = b.h(); tallest = i; }
             }
-            if (tallest < 0) return new Start(boxes, s); // nothing left to shrink: the column starts above the area
-            s[tallest] -= steps[tallest];
+            if (tallest >= 0) { s[tallest] -= steps[tallest]; continue; }
+            // Nothing left to shrink: the favourites' box gives the room; its rows scroll (review 184 D8).
+            Box apps = boxes.stream().filter(b -> b.id().equals("apps")).findFirst().orElse(null);
+            int more = up(EDGE - top);
+            if (apps == null || apps.h() - more < TARGET) return new Start(boxes, s);
+            cut += more;
         }
     }
 
@@ -224,25 +237,28 @@ public final class Magnets {
     /** A part's {w, h} at a size, null while it is off. */
     public interface Foot { int[] at(String id, int size); }
 
-    private static List<Box> column(Area a, int[] s, Foot foot) {
+    /** dp: the least height of a box that is touched, the smallest touch target. */
+    private static final int TARGET = 48;
+
+    private static List<Box> column(Area a, int[] s, Foot foot, int cut) {
         int[][] f = new int[IDS.size()][];
         for (int i = 0; i < f.length; i++) f[i] = foot.at(IDS.get(i), s[i]);
         List<Box> out = new ArrayList<>();
         int bottom = a.h() - FREE_BELOW;
-        int[] apps = f[4], media = f[3], line = f[1], event = f[2], clock = f[0];
-        if (apps != null) { out.add(new Box("apps", Math.max(START_X, begin("apps")), down(bottom - apps[1]), apps[0], apps[1])); bottom = down(bottom - apps[1]) - BESIDE; }
-        if (media != null) { out.add(new Box("media", START_X, down(bottom - media[1]), media[0], media[1])); bottom = down(bottom - media[1]) - BESIDE; }
-        boolean beside = line != null && event != null && START_X + line[0] + BESIDE + event[0] <= a.w() - EDGE;
+        int[] apps = f[4] == null ? null : new int[]{f[4][0], f[4][1] - cut}, media = f[3], line = f[1], event = f[2], clock = f[0];
+        if (apps != null) { out.add(new Box("apps", columnX("apps", apps[0], a), down(bottom - apps[1]), apps[0], apps[1])); bottom = down(bottom - apps[1]) - BESIDE; }
+        if (media != null) { out.add(new Box("media", columnX("media", media[0], a), down(bottom - media[1]), media[0], media[1])); bottom = down(bottom - media[1]) - BESIDE; }
+        boolean beside = line != null && event != null && START_X + line[0] + BESIDE + event[0] <= end("event", a);
         if (beside) {
             int h = Math.max(line[1], event[1]), y = down(bottom - h);
             out.add(new Box("line", START_X, y, line[0], line[1]));
             out.add(new Box("event", up(START_X + line[0] + BESIDE), y, event[0], event[1]));
             bottom = y - BESIDE;
         } else {
-            if (event != null) { out.add(new Box("event", START_X, down(bottom - event[1]), event[0], event[1])); bottom = down(bottom - event[1]) - BESIDE; }
-            if (line != null) { out.add(new Box("line", START_X, down(bottom - line[1]), line[0], line[1])); bottom = down(bottom - line[1]) - BESIDE; }
+            if (event != null) { out.add(new Box("event", columnX("event", event[0], a), down(bottom - event[1]), event[0], event[1])); bottom = down(bottom - event[1]) - BESIDE; }
+            if (line != null) { out.add(new Box("line", columnX("line", line[0], a), down(bottom - line[1]), line[0], line[1])); bottom = down(bottom - line[1]) - BESIDE; }
         }
-        if (clock != null) out.add(new Box("clock", START_X, down(bottom - clock[1]), clock[0], clock[1]));
+        if (clock != null) out.add(new Box("clock", columnX("clock", clock[0], a), down(bottom - clock[1]), clock[0], clock[1]));
         if (f[5] != null) out.add(new Box("alpha", a.w() - BAND, down((a.h() - f[5][1]) / 2), f[5][0], f[5][1]));
         return out;
     }
@@ -255,7 +271,7 @@ public final class Magnets {
     public static List<Box> settle(List<Box> boxes, Area a) {
         List<Box> placed = new ArrayList<>();
         for (Box b : boxes) {
-            Box in = b.at(clamp(b.x(), begin(b.id()), Math.max(begin(b.id()), end(b.id(), a) - b.w())), clamp(b.y(), EDGE, Math.max(EDGE, a.h() - EDGE - b.h())));
+            Box in = b.at(clamp(b.x(), begin(b.id(), a), Math.max(begin(b.id(), a), end(b.id(), a) - b.w())), clamp(b.y(), EDGE, Math.max(EDGE, a.h() - EDGE - b.h())));
             if (!blockers(placed, in).isEmpty()) {
                 Box f = free(placed, in, a);
                 if (f != null) in = f;
