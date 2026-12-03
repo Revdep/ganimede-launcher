@@ -354,7 +354,6 @@ final class T {
         it("Alphabet on the left, everything aligned to the right", "Alfabeto a sinistra, tutto allineato a destra");
         it("Alphabet", "Alfabeto");
         it("Alphabet: touch and slide to jump to apps", "Alfabeto: tocca e scorri per saltare alle app");
-        it("Letter size", "Dimensione lettere");
         it("Letter colour", "Colore lettere");
         it("Same as the text", "Come il testo");
         it("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back.",

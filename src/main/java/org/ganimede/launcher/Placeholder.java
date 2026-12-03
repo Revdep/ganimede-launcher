@@ -8,7 +8,7 @@ import android.widget.TextView;
 
 import org.ganimede.launcher.core.Colors;
 
-/** A selected part with no content: a faded label in a dashed outline, overlaid without taking room. */
+/** A part switched on with nothing to show: a faded label in a dashed outline over its box (issue 184, spec 8). */
 final class Placeholder extends TextView {
     Placeholder(Context c) {
         super(c);
@@ -18,10 +18,9 @@ final class Placeholder extends TextView {
         setAlpha(0.5f);
     }
 
-    /** {@code minHeightDp}: the height of the real part it stands for; the text is the user's size. */
-    void look(String name, float sp, int fg, Typeface face, boolean light, int minHeightDp) {
+    /** It fills its part's box; the text is the user's size. */
+    void look(String name, float sp, int fg, Typeface face, boolean light) {
         float dp = getResources().getDisplayMetrics().density;
-        setMinHeight(Math.round(minHeightDp * dp));
         setText(name);
         setTextSize(sp);
         setTextColor(fg);

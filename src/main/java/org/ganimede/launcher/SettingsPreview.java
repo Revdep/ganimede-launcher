@@ -36,7 +36,7 @@ import java.util.Map;
 
 /**
  * A miniature of the real home screen: laid out at the phone's own size with the same pieces, paddings, positions and
- * limits as MainActivity (same prefs, same Positions), then drawn shrunk over the real wallpaper. refresh() re-reads
+ * limits as MainActivity (same prefs, the same MagnetFrame), then drawn shrunk over the real wallpaper. refresh() re-reads
  * the settings at once, so every change shows here as it will on the home screen.
  */
 final class SettingsPreview extends FrameLayout {
@@ -277,12 +277,12 @@ final class SettingsPreview extends FrameLayout {
         MediaController playing = MediaRow.session(c, p);
         mediaRow.setVisibility(playing != null ? VISIBLE : GONE);
         if (playing != null) mediaRow.show(playing, p, fg, face, light, null);
-        mediaHolder.look("▶  " + T.t(c, "Media player"), home.size(MediaRow.SPEC), fg, face, light, 0);
+        mediaHolder.look("▶  " + T.t(c, "Media player"), home.size(MediaRow.SPEC), fg, face, light);
         MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), k -> {
             Apps.Item a = resolved(k);
             return a == null ? null : iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
         });
-        eventHolder.look("● " + T.t(c, "Next event"), home.size(EVENT), fg, face, light, 0);
+        eventHolder.look("● " + T.t(c, "Next event"), home.size(EVENT), fg, face, light);
         marks.get(mediaRow).setContentDescription(T.t(c, playing != null ? "Preview: media player" : "Placeholder: Media player"));
         marks.get(musicRow).setContentDescription(T.t(c, musicRow.getVisibility() == VISIBLE ? "Music apps" : "Placeholder: Music apps"));
         event.look(p, fg, Typeface.create(face, Typeface.NORMAL), fg == Colors.WHITE, Ui.night(c));

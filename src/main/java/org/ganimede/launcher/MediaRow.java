@@ -22,8 +22,6 @@ import java.util.function.Consumer;
 final class MediaRow extends LinearLayout {
     static final Bricks.Spec SPEC = Bricks.find("media");
     private static final int PAD_DP = 6;
-    /** The row's least height (dp): a 48 dp button between its paddings. The preview's placeholder takes the same. */
-    static final int MIN_HEIGHT_DP = 2 * PAD_DP + Bricks.TARGET;
     private final float dp = getResources().getDisplayMetrics().density;
 
     MediaRow(Context c, int id) {

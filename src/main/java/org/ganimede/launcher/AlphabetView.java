@@ -38,7 +38,7 @@ public class AlphabetView extends View {
     int accent = Colors.ACCENT, color = 0xFFFFFFFF;
     boolean haptics = true, showLetters = true;
     /** Theme: letter size in sp (16 by default), distance of the column from the screen edge in dp. */
-    float sizeSp = 16, offsetDp = 0;
+    float sizeSp = 12;
     private long lastTap;
     boolean oppositeEdgeDrag;
     private float progress; // 0..1, the wave grows in on touch and shrinks back on release
@@ -90,11 +90,6 @@ public class AlphabetView extends View {
     /** Where the letters start and end (px in this view), for the Settings preview's brick. */
     float top() { return geometry()[2]; }
 
-    /** Where the 58dp touch column begins, from this view's left edge (the right side, or the left in left-hand mode). */
-    float columnStart() {
-        return mirrored() ? Gestures.ALPHABET_ZONE_DP * d : width() - Gestures.ALPHABET_ZONE_DP * d;
-    }
-
     float height() { return step() * letters.length; }
 
     /** The Home area whose clock, date and weather line and events may lie on the letters (issue 184, spec 9). */
@@ -117,7 +112,7 @@ public class AlphabetView extends View {
 
     /** Distance of the letters' centre from the edge they sit on: half its zone plus the theme offset. */
     private float centre() {
-        return (Gestures.ALPHABET_ZONE_DP / 2f + offsetDp) * d;
+        return Gestures.ALPHABET_ZONE_DP / 2f * d;
     }
 
     /** Horizontal distance of a point from the edge where the letters are drawn. */
