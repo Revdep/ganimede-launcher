@@ -2,12 +2,15 @@ package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertEquals;
@@ -18,17 +21,24 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.action.GeneralSwipeAction;
+import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -44,8 +54,8 @@ import java.util.TreeMap;
  * favourites). Geometry is read from the device: the parts' boxes on screen and their saved places m_<part>_x/y in dp.
  * Ids: preview_clock_mark, preview_line, preview_event, preview_event_mark, preview_media_mark,
  * settings_preview_favourite_rows (the preview's parts and their boxes); magnet_outline (its parent is the editing layer,
- * over the Home area), magnet_handle, magnet_hint, magnet_title, magnet_size_minus/plus/value, settings_position_*
- * (the sheet); settings_undo, settings_reset (the top bar); home_screen, home_clock, home_weather (its parent is the
+ * over the Home area), magnet_handle, magnet_guide_x, magnet_hint, magnet_title, magnet_size_minus/plus/value, settings_position_*
+ * (the sheet); settings_brick_clock and its page's first settings_tile row (Allinea); settings_undo, settings_reset (the top bar); home_screen, home_clock, home_weather (its parent is the
  * line), home_event_list, home_favourites_panel (the Home).
  */
 @RunWith(AndroidJUnit4.class)
@@ -58,6 +68,9 @@ public final class MagnetPreviewFlow {
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> settings, home;
+    /** A finger held down by {@link #press}, and where it is now. */
+    private MotionEvent finger;
+    private float[] at;
 
     @After public void close() {
         if (settings != null) settings.close();
@@ -216,6 +229,7 @@ public final class MagnetPreviewFlow {
         onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
         settle();
         Rect outline = box(R.id.magnet_outline), handle = box(R.id.magnet_handle);
+        assertTrue("the outline goes round the clock in left-hand use too: " + outline + " around " + clock, outline.contains(clock));
         assertEquals("the handle sits on the outline's left edge", outline.left, handle.exactCenterX(), 2);
         assertEquals("at its bottom", outline.bottom, handle.exactCenterY(), 2);
 
@@ -251,7 +265,178 @@ public final class MagnetPreviewFlow {
         }
     }
 
+    /** The handle pulled with the finger: the size goes by steps, down and up, until a neighbour stops it (spec 4). */
+    @Test public void theHandlePulledByTheFingerSizesInStepsUntilANeighbour() {
+        ganimede.seed().commit();
+        open();
+        onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
+        settle();
+        justAboveTheLine();
+        SharedPreferences p = ganimede.prefs();
+        int start = p.getInt("clock_dp", 0);
+        float dp = dpOnScreen();
+        Rect handle = box(R.id.magnet_handle);
+        drag(handle, handle.exactCenterX() - 20 * dp, handle.exactCenterY() - 20 * dp); // up and toward the start: smaller
+        int smaller = p.getInt("clock_dp", 0);
+        assertTrue("the handle pulled in made the clock smaller: " + start + " → " + smaller, smaller < start);
+        assertEquals("by whole steps of 4", 0, (start - smaller) % 4);
+        onView(withId(R.id.magnet_size_value)).check(matches(withText(smaller + " dp")));
+
+        handle = box(R.id.magnet_handle);
+        drag(handle, handle.exactCenterX() + 100 * dp, handle.exactCenterY() + 100 * dp); // far out: the line is in the way
+        int stopped = p.getInt("clock_dp", 0);
+        assertTrue("the handle pulled out made it bigger again: " + smaller + " → " + stopped, stopped > smaller);
+        assertEquals("by whole steps of 4", 0, (stopped - smaller) % 4);
+        onView(withId(R.id.magnet_hint)).check(matches(withText(startsWith(BLOCKED))));
+        Rect clock = box(R.id.preview_clock_mark);
+        assertFalse("the clock stopped before the line", Rect.intersects(clock, box(R.id.preview_line)));
+        assertFalse("and before the events", Rect.intersects(clock, box(R.id.preview_event_mark)));
+    }
+
+    /**
+     * While the finger holds a part within 6 dp of a neighbour's edge, a green guide marks that edge and the hint names
+     * the neighbour (spec 2); left-handed, the guide is mirrored with the preview (spec 13).
+     */
+    @Test public void aHeldDragShowsTheGuideOnTheEdgeItSnapsTo() {
+        ganimede.seed().putBoolean("left_handed", true).commit();
+        open();
+        SharedPreferences p = ganimede.prefs();
+        int x = p.getInt("m_clock_x", -1), lineX = p.getInt("m_line_x", -2);
+        assertEquals("fixture: the clock and the line start on one column", lineX, x);
+        assertTrue("fixture: room above the clock to drag it up 20 dp: y " + p.getInt("m_clock_y", 0), p.getInt("m_clock_y", 0) >= 32);
+        Rect area = area(), clock = box(R.id.preview_clock_mark);
+        float dp = dpOnScreen(), centredX = (area.width() - clock.width()) / 2f / dp;
+        assertTrue("fixture: the clock's column is not the centre: " + centredX + " dp", Math.abs(centredX - x) > 2);
+
+        // straight up: x stays on the line's edge, 0 dp from it, which wins the snap
+        onView(withId(R.id.settings_preview)).perform(press(clock.exactCenterX(), clock.exactCenterY()));
+        onView(withId(R.id.settings_preview)).perform(moveTo(clock.exactCenterX(), clock.exactCenterY() - 20 * dp));
+        settle();
+        onView(withId(R.id.magnet_guide_x)).check(matches(isDisplayed()));
+        Rect guide = box(R.id.magnet_guide_x);
+        assertEquals("the guide is on the edge it snaps to, " + lineX + " dp from the right edge: " + guide + " in " + area,
+                area.right - lineX * dp, guide.exactCenterX(), 3);
+        onView(withId(R.id.magnet_hint)).check(matches(withText(containsString("agganciato a «"))));
+        onView(withId(R.id.settings_preview)).perform(lift());
+        settle();
+        onView(withId(R.id.magnet_guide_x)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+    }
+
+    /** "Allinea" Left and Right are the screen's: left-handed, Left still puts the clock at the left edge. */
+    @Test public void lineItUpLeftAndRightAreTheScreensInLeftHandUse() {
+        ganimede.seed().putBoolean("left_handed", true).commit();
+        open();
+        onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
+        settle();
+        float dp = dpOnScreen();
+
+        onView(alignTile(0)).perform(scrollTo(), click()); // Sinistra
+        settle();
+        Rect area = area(), clock = box(R.id.preview_clock_mark);
+        assertTrue("Left: the clock at the left edge on screen, within 8 dp: " + clock + " in " + area,
+                clock.left - area.left <= 8 * dp + 2);
+
+        onView(alignTile(2)).perform(scrollTo(), click()); // Destra
+        settle();
+        clock = box(R.id.preview_clock_mark);
+        assertTrue("Right: the clock at the right edge on screen, within 8 dp: " + clock + " in " + area,
+                area.right - clock.right <= 8 * dp + 2);
+    }
+
+    /** A part at the end limit, picked: its handle's 48 dp touch area stays inside the preview's frame. */
+    @Test public void theHandleOfAPartAtTheEndEdgeStaysInsideThePreview() {
+        PlaceholderKit.place(ganimede.seed(), "clock", 1000, 4).commit(); // past the end: drawn at the end limit
+        open();
+        Rect area = area(), clock = box(R.id.preview_clock_mark);
+        assertTrue("fixture: the clock at the end limit: " + clock + " in " + area, area.right - clock.right <= 8 * dpOnScreen() + 2);
+        onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
+        settle();
+        float[] f = PreviewFrame.frame(WidgetPanelKit.capture(R.id.settings_preview));
+        Rect handle = box(R.id.magnet_handle);
+        assertTrue("the handle lies inside the preview's frame " + java.util.Arrays.toString(f) + ": " + handle,
+                handle.left >= f[0] - 1 && handle.top >= f[1] - 1 && handle.right <= f[0] + f[2] + 1 && handle.bottom <= f[1] + f[3] + 1);
+    }
+
+    /**
+     * Saved places are the user's: a layout only draws. Two parts saved on one another (as an old file or another area
+     * leaves them) are drawn apart on the Home, and the saved m_ keys stay exactly as they were.
+     */
+    @Test public void aLayoutNeverRewritesTheSavedPlaces() {
+        SharedPreferences.Editor e = ganimede.seed();
+        PlaceholderKit.place(e, "clock", 24, 200);
+        PlaceholderKit.place(e, "line", 24, 200).commit();
+        Map<String, Object> seeded = saved();
+        home = WidgetPanelKit.launchHome();
+        View screen = WidgetPanelKit.capture(R.id.home_screen);
+        ViewConditionIdlingResource.await("the Home laid out", screen, v -> !v.getRootView().isLayoutRequested());
+        View clock = WidgetPanelKit.capture(R.id.home_clock), line = (View) WidgetPanelKit.capture(R.id.home_weather).getParent();
+        assertTrue("fixture: the clock and the line are drawn", clock.isShown() && line.isShown());
+        View[] parts = {clock, line, WidgetPanelKit.capture(R.id.home_favourites_panel),
+                (View) WidgetPanelKit.capture(R.id.home_media_row).getParent(), WidgetPanelKit.capture(R.id.home_event_list)};
+        for (int i = 0; i < parts.length; i++)
+            for (int j = i + 1; j < parts.length; j++) {
+                if (!parts[i].isShown() || !parts[j].isShown()) continue;
+                Rect a = WidgetPanelKit.bounds(parts[i]), b = WidgetPanelKit.bounds(parts[j]);
+                assertFalse("nothing drawn on the Home overlaps: " + a + " and " + b, Rect.intersects(a, b));
+            }
+        assertEquals("a layout draws, it never saves: the saved places are the seeded ones", seeded, saved());
+    }
+
     // ---- helpers
+
+    /** The tile of "Allinea" (Left, Centre, Right): the first tiles of the clock's page. */
+    private static Matcher<View> alignTile(int index) {
+        return allOf(withId(R.id.settings_tile), new TypeSafeMatcher<View>() {
+            @Override protected boolean matchesSafely(View v) {
+                return WidgetPanelKit.descendantsWithId(v.getRootView(), R.id.settings_tile).indexOf(v) == index;
+            }
+            @Override public void describeTo(Description d) { d.appendText("the clock page's tile number " + index); }
+        });
+    }
+
+    /** A finger put down at (x, y) on screen and kept there, for checks while it holds. */
+    private ViewAction press(float x, float y) {
+        return action("finger down and held", ui -> {
+            at = new float[]{x, y};
+            finger = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
+        });
+    }
+
+    /** The held finger carried to (x, y) in steps, still down. */
+    private ViewAction moveTo(float x, float y) {
+        return action("held finger moved", ui -> {
+            float[] from = at;
+            for (int i = 1; i <= 10; i++) {
+                at = new float[]{from[0] + (x - from[0]) * i / 10, from[1] + (y - from[1]) * i / 10};
+                assertTrue("Espresso injected MOVE", MotionEvents.sendMovement(ui, finger, at));
+                ui.loopMainThreadUntilIdle();
+            }
+        });
+    }
+
+    private ViewAction lift() {
+        return action("held finger lifted", ui -> {
+            assertTrue("Espresso injected UP", MotionEvents.sendUp(ui, finger, at));
+            finger.recycle();
+            finger = null;
+        });
+    }
+
+    private static ViewAction action(String what, java.util.function.Consumer<UiController> work) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return what; }
+            @Override public void perform(UiController ui, View view) { work.accept(ui); }
+        };
+    }
+
+    /** The saved places only: m_<part>_x/y. */
+    private Map<String, Object> saved() {
+        Map<String, Object> m = new TreeMap<>();
+        for (Map.Entry<String, ?> e : ganimede.prefs().getAll().entrySet())
+            if (e.getKey().matches("m_[a-z]+_[xy]")) m.put(e.getKey(), e.getValue());
+        return m;
+    }
 
     /** Customize, its preview laid out with the seeded favourites loaded (their rows size the favourites' box). */
     private void open() {

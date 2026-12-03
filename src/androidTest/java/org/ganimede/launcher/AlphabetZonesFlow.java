@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertTrue;
@@ -108,6 +109,58 @@ public final class AlphabetZonesFlow {
                 onView(withId(R.id.menu_sheet)).check(doesNotExist());
             }
         }
+    }
+
+    /** Issue 184 spec 9: the events lying on the letters' 58 dp band at the end edge; a tap there is theirs (the agenda). */
+    @Test
+    public void aTapOnTheEventsOverTheLettersReachesTheEvents() {
+        CalendarKit.grantRead();
+        try (CalendarKit calendar = new CalendarKit()) {
+            calendar.event("Test event 1", 60, 30);
+            try (ActivityScenario<Activity> home = eventsOnTheBand()) {
+                float[] p = onTheBand();
+                onView(withId(R.id.home_screen)).perform(WidgetPanelKit.clickAt(p[0], p[1]));
+                onView(withId(R.id.ask_positive)).inRoot(isDialog()).check(matches(isDisplayed()));
+            }
+        }
+    }
+
+    /** The same place: a swipe up or down there is the letters' (they jump through the apps), never a tap on the events. */
+    @Test
+    public void aSwipeOnTheEventsOverTheLettersScrollsTheLetters() {
+        CalendarKit.grantRead();
+        try (CalendarKit calendar = new CalendarKit()) {
+            calendar.event("Test event 1", 60, 30);
+            try (ActivityScenario<Activity> home = eventsOnTheBand()) {
+                float[] p = onTheBand();
+                float up = 0.3f * WidgetPanelKit.capture(R.id.home_screen).getRootView().getHeight();
+                onView(withId(R.id.home_screen)).perform(new GeneralSwipeAction(Swipe.SLOW, v -> p,
+                        v -> new float[]{p[0], p[1] - up}, Press.FINGER));
+                // a letter picked: the app list, with its letters (the search, from a swipe up on the Home, hides them)
+                onView(withId(R.id.app_list)).check(matches(isDisplayed()));
+                onView(withId(R.id.home_alphabet)).check(matches(isDisplayed()));
+                onView(withId(R.id.ask_positive)).check(doesNotExist());
+            }
+        }
+    }
+
+    /** The Home with the events saved past the end edge and the bottom: drawn at their limits, on the letters' band. */
+    private ActivityScenario<Activity> eventsOnTheBand() {
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("fab", false), "event", 1000, 1000).commit();
+        ActivityScenario<Activity> home = WidgetPanelKit.launchHome();
+        CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.home_event_list));
+        return home;
+    }
+
+    /** A point of the events 16 dp in from their end edge: inside the letters' 58 dp band. */
+    private static float[] onTheBand() {
+        View events = WidgetPanelKit.capture(R.id.home_event_list), letters = WidgetPanelKit.capture(R.id.home_alphabet);
+        float dp = FavouriteBounds.density(events);
+        Rect e = WidgetPanelKit.bounds(events), band = WidgetPanelKit.bounds(letters);
+        float[] p = {e.right - 16 * dp, e.exactCenterY()};
+        assertTrue("fixture: the events are shown", events.isShown());
+        assertTrue("fixture: the point is on the band (58 dp from " + band.right + "): " + p[0], band.right - p[0] <= 58 * dp);
+        return p;
     }
 
     private static ViewAction oppositeEdgeSwipe(boolean leftHanded) {
