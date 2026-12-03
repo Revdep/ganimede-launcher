@@ -106,4 +106,18 @@ public class BricksTest {
         yes(Preferences.UNDO_KEYS.contains("music_apps"), "Customize Undo must restore the chosen music app set too");
     }
 
+    /**
+     * Spec 184: the sheet under the preview stays whole on a 360 dp phone at the largest font (CI 47219863413: in Italian
+     * the Move row got 63 of its 126 px). The preview (2/5 of a 2424 px screen: 969 px) gives the sheet what it lacks and
+     * takes back, up to its own height, what the page leaves free.
+     */
+    public static void testThePreviewGivesThePinnedSheetTheRoomItLacks() {
+        eq(969, Bricks.previewHeight(969, 969, 300, 0), "room enough: the preview keeps its height");
+        eq(969 - 107, Bricks.previewHeight(969, 969, 0, 107), "the sheet lacks 107 px: the preview is 107 px shorter");
+        eq(862, Bricks.previewHeight(969, 862, 0, 0), "once the sheet fits it stays so");
+        eq(862 + 50, Bricks.previewHeight(969, 862, 50, 0), "a shorter sheet leaves 50 px: the preview takes them back");
+        eq(969, Bricks.previewHeight(969, 862, 400, 0), "never taller than its own height");
+        eq(0, Bricks.previewHeight(969, 100, 0, 500), "never below nothing");
+    }
+
 }

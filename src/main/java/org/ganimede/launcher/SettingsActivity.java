@@ -71,7 +71,18 @@ public class SettingsActivity extends Activity implements Ui.Owner {
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 | (Ui.night(this) ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
 
-        LinearLayout root = new LinearLayout(this);
+        LinearLayout root = new LinearLayout(this) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                super.onMeasure(w, h);
+                if (preview.getParent() != slot || kit.pinned.getVisibility() == GONE) return;
+                // The controls pinned under the preview stay whole (spec 184, a 360 dp phone at the largest font): the
+                // preview gives them what they lack, measured at their full height, and takes back what the page leaves.
+                int got = kit.pinned.getMeasuredHeight();
+                kit.pinned.measure(MeasureSpec.makeMeasureSpec(kit.pinned.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED);
+                if (preview.makeRoom(sv.getMeasuredHeight(), kit.pinned.getMeasuredHeight() - got)) super.onMeasure(w, h);
+            }
+        };
         root.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = topBar = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);

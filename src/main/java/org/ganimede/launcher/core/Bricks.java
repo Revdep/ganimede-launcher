@@ -13,6 +13,15 @@ public final class Bricks {
     /** The height of a row or slot whose content is {@code dp} high: never under the smallest touch target. */
     public static int target(int dp) { return Math.max(TARGET, dp); }
 
+    /**
+     * Customize's preview height (px) now at {@code now}: its own {@code want}, less what the controls pinned under it
+     * {@code lack} (spec 184: the sheet stays whole on a 360 dp phone at the largest font), back up to {@code want} with
+     * the room the page leaves {@code free}.
+     */
+    public static int previewHeight(int want, int now, int free, int lack) {
+        return Math.max(0, Math.min(want, now + free - lack));
+    }
+
     /** ksize: the setting holding its size; the place is {@link #kx}/{@link #ky}, in dp from the Home area's top start corner. */
     public record Spec(String id, String title, String ksize, int smin, int smax, int sdef, int sstep, String unit) {
         public String kx() { return "m_" + id + "_x"; }

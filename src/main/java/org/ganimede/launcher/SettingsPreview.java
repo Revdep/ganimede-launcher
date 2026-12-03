@@ -198,6 +198,23 @@ final class SettingsPreview extends FrameLayout {
 
     /** How tall the miniature is on screen: it keeps the phone's shape. */
     void setHeight(int px) {
+        want = px;
+        scaleTo(px);
+    }
+
+    /** The height asked for and the one drawn (px): less while the controls pinned under the preview need the room. */
+    private int want, now;
+
+    /** Gives the controls pinned under the preview the room they lack, takes back what the page leaves free; true when it changed. */
+    boolean makeRoom(int free, int lack) {
+        int px = Bricks.previewHeight(want, now, free, lack);
+        if (px == now) return false;
+        scaleTo(px);
+        return true;
+    }
+
+    private void scaleTo(int px) {
+        now = px;
         zoom.setScale(Math.max(0.02f, (float) px / screenH));
         edit.scale = zoom.getScaleOf();
         frame.setCornerRadius(radius());
