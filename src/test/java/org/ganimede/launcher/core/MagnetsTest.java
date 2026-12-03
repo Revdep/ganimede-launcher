@@ -1,0 +1,128 @@
+package org.ganimede.launcher.core;
+
+import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
+
+import java.util.List;
+
+/** Issue 184: the prototype's rules (design/anteprima-magneti.html), worked out by hand. */
+public class MagnetsTest {
+    private static final Magnets.Area PHONE = new Magnets.Area(412, 900);
+
+    private static Magnets.Box box(String id, int x, int y, int w, int h) { return new Magnets.Box(id, x, y, w, h); }
+
+    public static void testPartsTouchCloserThanFourDpAndTheAlphabetIsNeverSolid() {
+        eq(0L, Magnets.contact(box("clock", 0, 0, 10, 10), box("line", 14, 0, 10, 10)), "4 dp apart: free");
+        yes(Magnets.contact(box("clock", 0, 0, 10, 10), box("line", 13, 0, 10, 10)) > 0, "3 dp apart: touching");
+        eq(0L, Magnets.contact(box("clock", 0, 0, 100, 100), box("alpha", 50, 50, 58, 100)), "the clock may lie on the alphabet");
+    }
+
+    public static void testAnEdgeWithinSixDpPullsTheDraggedPart() {
+        List<Magnets.Box> parts = List.of(box("clock", 100, 100, 60, 20), box("line", 104, 300, 50, 20));
+        Magnets.Drag d = Magnets.drag(parts, parts.get(0), 0, 0, PHONE);
+        eq(104, d.at().x(), "start on the line's start, 4 dp away");
+        eq(104, d.guideX(), "the guide on that edge");
+        eq("line", d.to(), "named in the hint");
+        eq(Magnets.NONE, d.guideY(), "nothing in reach up or down");
+        Magnets.Drag far = Magnets.drag(List.of(parts.get(0), box("line", 300, 300, 50, 20)), parts.get(0), 0, 0, PHONE);
+        eq(100, far.at().x(), "nothing within 6 dp: stays free");
+        eq(Magnets.NONE, far.guideX(), "and no guide");
+    }
+
+    public static void testANeighbourAlongsideTakesThePartEightDpBeside() {
+        List<Magnets.Box> parts = List.of(box("line", 100, 100, 100, 40), box("event", 212, 104, 60, 20));
+        Magnets.Drag d = Magnets.drag(parts, parts.get(1), 0, 0, PHONE);
+        eq(box("event", 208, 100, 60, 20), d.at(), "8 dp right of the line, top on its top");
+        eq(204, d.guideX(), "the guide halfway in the gap");
+        eq(List.of(), d.blockers(), "beside is not touching");
+    }
+
+    public static void testBothCentresOfTheScreenPull() {
+        Magnets.Box b = box("clock", 150, 436, 100, 30);
+        Magnets.Drag d = Magnets.drag(List.of(b), b, 0, 0, PHONE);
+        eq(156, d.at().x(), "(412 - 100) / 2");
+        eq(206, d.guideX(), "the vertical guide in the middle");
+        eq(436, d.at().y(), "(900 - 30) / 2 = 435 on the grid");
+        eq(450, d.guideY(), "the horizontal guide in the middle");
+        eq(Magnets.CENTRE, d.to(), "said as the centre");
+    }
+
+    public static void testADropOnAPartLandsOnTheNearestFreePlace() {
+        Magnets.Box other = box("line", 100, 100, 100, 100), me = box("clock", 300, 300, 40, 40);
+        Magnets.Drag d = Magnets.drag(List.of(other, me), me, -180, -180, PHONE);
+        eq(List.of(other), d.blockers(), "the line is hit");
+        eq(box("clock", 52, 120, 40, 40), d.land(), "left of the line (68 dp, as near as above it but found first)");
+    }
+
+    public static void testNoFreePlaceLeavesThePartWhereItWas() {
+        Magnets.Area tiny = new Magnets.Area(120, 120);
+        Magnets.Box other = box("line", 4, 4, 112, 112), me = box("clock", 4, 4, 40, 40);
+        eq(me, Magnets.drag(List.of(other), me, 0, 0, tiny).land(), "nowhere to go");
+    }
+
+    public static void testAChangeIsTakenUnlessItMakesAContactNewOrBigger() {
+        Magnets.Box b = box("line", 100, 100, 100, 100);
+        List<Magnets.Box> parts = List.of(b);
+        Magnets.Box apart = box("clock", 4, 4, 40, 40), deep = box("clock", 80, 80, 40, 40), less = box("clock", 76, 76, 40, 40);
+        eq(null, Magnets.refuses(parts, apart, apart.at(8, 4), PHONE), "free to free");
+        eq("line", Magnets.refuses(parts, apart, deep, PHONE), "a new contact");
+        eq(null, Magnets.refuses(parts, deep, less, PHONE), "out of an overlap: never locked");
+        eq("line", Magnets.refuses(parts, less, deep, PHONE), "deeper into it");
+        eq(Magnets.BORDER, Magnets.refuses(parts, apart, apart.at(0, 0), PHONE), "past the edge");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), box("apps", 300, 100, 40, 40), box("apps", 320, 100, 40, 40), PHONE),
+                "the favourites keep out of the alphabet's 58 dp");
+        eq(null, Magnets.refuses(List.of(), box("line", 300, 100, 40, 40), box("line", 340, 100, 40, 40), PHONE),
+                "the line may go over the alphabet's band");
+    }
+
+    public static void testSizeGrowsStepByStepAndStopsBeforeANeighbour() {
+        Magnets.Box me = box("clock", 100, 100, 40, 40), below = box("line", 100, 200, 100, 20);
+        Magnets.Sized s = Magnets.size(List.of(below), me, 40, 120, 40, 160, 4, v -> new int[]{v, v}, PHONE);
+        eq(96, s.size(), "96 ends 4 dp above the line, 100 would touch it");
+        eq("line", s.stop(), "the blocker is named");
+        Magnets.Sized edge = Magnets.size(List.of(), box("clock", 300, 100, 40, 40), 40, 160, 40, 160, 4, v -> new int[]{v, v}, PHONE);
+        eq(108, edge.size(), "300 + 108 = 408, the end limit");
+        eq(Magnets.BORDER, edge.stop(), "stopped by the edge");
+        eq(null, Magnets.size(List.of(), me, 40, 20, 40, 160, 4, v -> new int[]{v, v}, PHONE).stop(), "the minimum is no blocker");
+    }
+
+    private static final int[] MINS = {40, 12, 12, 12, 20, 10}, STEPS = {4, 1, 1, 1, 4, 1};
+
+    public static void testTheStartPutsLineAndEventsSideBySideAndKeepsRoomUnderTheFavourites() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> switch (id) {
+                    case "clock" -> new int[]{179, 72};
+                    case "line" -> new int[]{110, 22};
+                    case "event" -> new int[]{189, 67};
+                    case "media" -> new int[]{297, 48};
+                    case "apps" -> new int[]{44, 324};
+                    default -> new int[]{58, 330};
+                });
+        eq(List.of(box("apps", 24, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
+                box("event", 144, 320, 189, 67), box("clock", 24, 240, 179, 72), box("alpha", 353, 268, 58, 330)), s.boxes(),
+                "favourites end 90 dp above the bottom (779 on the grid), 8 dp between parts");
+    }
+
+    public static void testTheTallestPartButTheFavouritesShrinksUntilAllFit() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 480), new int[]{160, 16, 16, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> switch (id) {
+                    case "clock" -> new int[]{179, size};
+                    case "line" -> new int[]{110, 22};
+                    case "event" -> new int[]{189, 67};
+                    case "media" -> new int[]{297, 48};
+                    case "apps" -> new int[]{44, 100};
+                    default -> null; // the alphabet is off
+                });
+        eq(148, s.sizes()[0], "the clock: 160, 156, 152 start above the area; 148 starts at 4");
+        eq(box("clock", 24, 4, 179, 148), s.boxes().get(s.boxes().size() - 1), "at the top limit");
+        eq(44, s.sizes()[4], "the favourites keep their size");
+    }
+
+    public static void testSettleMovesOnlyAPartThatTouchesOneBeforeIt() {
+        List<Magnets.Box> out = Magnets.settle(List.of(box("clock", 24, 100, 200, 100), box("line", 24, 150, 110, 22),
+                box("apps", 24, 400, 44, 100)), PHONE);
+        eq(box("clock", 24, 100, 200, 100), out.get(0), "the first stays");
+        eq(box("line", 24, 208, 110, 22), out.get(1), "the line goes 8 dp under the clock");
+        eq(box("apps", 24, 400, 44, 100), out.get(2), "a part apart stays");
+    }
+}
