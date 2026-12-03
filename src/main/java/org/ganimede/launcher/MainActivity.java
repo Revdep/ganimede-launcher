@@ -185,35 +185,34 @@ public class MainActivity extends Activity implements Actions.Home {
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE);
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(profiles, pf, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(profiles, pf);
+        register(profiles, pf);
         // Keep listening while another app is in front: only this Home's state is reset.
-        IntentFilter off = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, off, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(screenOff, off);
+        register(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         prefs.registerOnSharedPreferenceChangeListener(prefWatch);
         media.register();
         NotifService.listener = notified;
         loadApps();
-        // Recreated by a language, font size or display size change (the screen is rebuilt for it): the list stays open.
-        if (b != null && b.getBoolean("list")) {
-            list.search.setText(b.getString("query", ""));
-            list.searching = b.getBoolean("searching");
+        // Only a configuration rebuild keeps transient UI, captured after any screen-off reset.
+        Bundle kept = (Bundle) getLastNonConfigurationInstance();
+        if (kept != null && kept.getBoolean("list")) {
+            list.search.setText(kept.getString("query", ""));
+            list.searching = kept.getBoolean("searching");
             showList(false);
         }
-        widgetPanel.restoreState(b);
+        widgetPanel.restoreState(kept);
         // First run: the setup wizard (it marks itself done at its end, or when the defaults are chosen).
         if (!prefs.getBoolean("onboarded", false))
             startActivity(new Intent(this, SettingsActivity.class).putExtra("wizard", true));
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        out.putBoolean("list", listMode);
-        out.putString("query", list.search.getText().toString());
-        out.putBoolean("searching", list.searching);
-        widgetPanel.saveState(out);
+    public Object onRetainNonConfigurationInstance() {
+        Bundle kept = new Bundle();
+        kept.putBoolean("list", listMode);
+        kept.putString("query", list.search.getText().toString());
+        kept.putBoolean("searching", list.searching);
+        widgetPanel.saveState(kept);
+        return kept;
     }
 
     @Override
@@ -456,8 +455,8 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void resetHome(boolean animate) {
-        skipEnter = !animate; // Screen-off must not start a Home entrance, including at the next resume.
-        Motion.dismissAll(animate);
+        skipEnter = !animate && started; // Only a visible Home skips its entrance on unlock.
+        Motion.dismissAll(animate, this);
         showHome(animate);
     }
 
@@ -544,7 +543,7 @@ public class MainActivity extends Activity implements Actions.Home {
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
-        registerReceiver(tick, f);
+        register(tick, f);
         media.resume();
         // The pack or "Category icons" changed (in the settings) since the last load: either one changes what Apps.load makes.
         // A stored key missed a seeded or restored prefs file and loaded twice at every such start.
@@ -558,6 +557,11 @@ public class MainActivity extends Activity implements Actions.Home {
         isResumed = true;
         if (!skipEnter) enterAnim();
         skipEnter = false;
+    }
+
+    private void register(BroadcastReceiver r, IntentFilter filter) {
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(r, filter);
     }
 
     /** Unregisters a receiver whose registration may have failed (then there's nothing to undo). */

@@ -111,6 +111,8 @@
     <item type="id" name="widget_panel_remove" />
     <item type="id" name="widget_panel_handle" />
     <item type="id" name="ask_positive" />
+    <item type="id" name="ask_message" />
+    <item type="id" name="menu_notification_summary" />
     <item type="id" name="ask_negative" />
     <item type="id" name="folder_title" />
     <item type="id" name="notification_clear_all" />

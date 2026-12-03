@@ -3,8 +3,10 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.doubleClick;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -14,15 +16,19 @@ import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibilit
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.Application;
+import android.animation.ValueAnimator;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -30,6 +36,7 @@ import android.view.WindowInsets;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.lifecycle.Lifecycle;
 import androidx.test.espresso.IdlingRegistry;
 import androidx.test.espresso.IdlingResource;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -50,9 +57,12 @@ public final class LockResetFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private final WidgetPanelKit widgets = new WidgetPanelKit();
     private ActivityScenario<Activity> home;
+    private ActivityScenario<Activity> settings;
     private View screen, pane;
     private TextView search;
     private boolean listening;
+    private String animatorScale;
+    private String accessibilityServices;
 
     @After public void cleanup() {
         wake(); // A failed assertion while asleep must not strand the following Orchestrator test.
@@ -62,7 +72,10 @@ public final class LockResetFlow {
             Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
         }
         if (home != null) home.close();
+        if (settings != null) settings.close();
         widgets.close();
+        if (animatorScale != null) restoreSetting("global", "animator_duration_scale", animatorScale);
+        if (accessibilityServices != null) restoreSetting("secure", "enabled_accessibility_services", accessibilityServices);
     }
 
     @Test public void screenOffClosesFolder() throws Exception { folder(false); }
@@ -85,6 +98,10 @@ public final class LockResetFlow {
                 .putString("folder:lock", "{\"name\":\"Lock\",\"where\":\"fav\",\"apps\":[\"" + CLOCK + "\"]}")
                 .putString("stack", stack).commit());
         home = WidgetPanelKit.launchHome();
+        captureHome();
+    }
+
+    private void captureHome() {
         screen = WidgetPanelKit.capture(R.id.home_screen);
         pane = WidgetPanelKit.capture(R.id.app_list_screen);
         search = (TextView) WidgetPanelKit.capture(R.id.app_search);
@@ -207,6 +224,196 @@ public final class LockResetFlow {
         assertCleanHome();
     }
 
+    @Test public void screenOffThenRecreateDoesNotRestoreAppList() {
+        recreateAfterScreenOff(false, false);
+    }
+
+    @Test public void screenOffThenRecreateDoesNotRestoreSearch() {
+        recreateAfterScreenOff(true, false);
+    }
+
+    @Test public void screenOffThenRecreateDoesNotRestoreWidgetEditor() {
+        recreateAfterScreenOff(false, true);
+    }
+
+    private void recreateAfterScreenOff(boolean typing, boolean panel) {
+        int widget = panel ? widgets.bind(WidgetPanelKit.fixtureProvider("FixedWidget"), 1).get(0) : 0;
+        start(panel ? widget + ":112" : "");
+        View overlay = null;
+        if (panel) {
+            onView(withId(R.id.home_screen)).perform(WidgetPanelKit.accessibility(R.id.action_widgets));
+            overlay = WidgetPanelKit.awaitPanel();
+            onView(withId(R.id.widget_panel_widget)).perform(longClick());
+            assertBounds(R.id.widget_panel_remove);
+        } else openList(typing);
+        try (SavedHome saved = new SavedHome(home)) {
+            // Observe Android's real stop-time Bundle, saved before the screen-off reset.
+            home.moveToState(Lifecycle.State.CREATED);
+            sleepAndWake(overlay, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
+            saved.assertNoTransientState();
+            home.recreate();
+            home.moveToState(Lifecycle.State.RESUMED);
+        }
+        captureHome();
+        onView(withId(R.id.widget_panel)).check(doesNotExist());
+        assertCleanHome();
+        // The restored search must also be in browsing mode, not merely an invisible empty field.
+        openList(false);
+        assertBounds(R.id.home_alphabet);
+        onView(withId(R.id.app_search)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("no stale query in the reopened list", "", ((TextView) view).getText().toString());
+        });
+        if (panel) assertEquals("recreation preserves the widget", widget + ":112", ganimede.prefs().getString("stack", ""));
+    }
+
+    @Test public void configurationRecreationKeepsOpenSearch() {
+        start("");
+        openList(true);
+        home.recreate();
+        captureHome();
+        assertBounds(R.id.app_list_screen);
+        onView(withId(R.id.home_screen)).check(matches(withEffectiveVisibility(GONE)));
+        onView(withId(R.id.app_search)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("configuration keeps the live query", "clock", ((TextView) view).getText().toString());
+        });
+        onView(withId(R.id.home_alphabet)).check(matches(withEffectiveVisibility(GONE)));
+    }
+
+    @Test public void configurationRecreationKeepsWidgetEditor() {
+        int widget = widgets.bind(WidgetPanelKit.fixtureProvider("FixedWidget"), 1).get(0);
+        start(widget + ":112");
+        onView(withId(R.id.home_screen)).perform(WidgetPanelKit.accessibility(R.id.action_widgets));
+        WidgetPanelKit.awaitPanel();
+        onView(withId(R.id.widget_panel_widget)).perform(longClick());
+        assertBounds(R.id.widget_panel_remove);
+        home.recreate();
+        WidgetPanelKit.awaitPanel();
+        assertBounds(R.id.widget_panel_remove);
+        assertBounds(R.id.widget_panel_widget);
+        assertEquals("configuration preserves the widget", widget + ":112", ganimede.prefs().getString("stack", ""));
+    }
+
+    @Test public void screenOffLeavesSettingsSheetOpen() throws Exception {
+        start("");
+        WidgetPanelKit.openHomeMenu();
+        onView(withId(R.id.menu_settings)).perform(click());
+        onView(withId(R.id.settings_button)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_button_tap)).perform(scrollTo(), click());
+        WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+        assertBounds(R.id.menu_sheet);
+        sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
+        assertBounds(R.id.menu_sheet);
+        onView(withId(R.id.settings_action_widgets)).perform(scrollTo(), click());
+        ganimede.awaitPref("fab_tap", "widgets");
+    }
+
+    @Test public void screenOffClosesLockExplanation() throws Exception { explanation(false, false); }
+    @Test public void homeClosesLockExplanation() throws Exception { explanation(true, false); }
+    @Test public void screenOffClosesNotificationExplanation() throws Exception { explanation(false, true); }
+    @Test public void homeClosesNotificationExplanation() throws Exception { explanation(true, true); }
+
+    private void explanation(boolean homeKey, boolean notification) throws Exception {
+        start("");
+        if (notification) {
+            Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
+            onView(withId(R.id.folder_row)).perform(click());
+            WidgetPanelKit.awaitSheet(R.id.folder_popup);
+            onView(withId(R.id.folder_entry)).perform(longClick());
+            WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+            onView(withId(R.id.menu_notification_summary)).perform(scrollTo(), click());
+        } else {
+            disableAccessibility();
+            assertTrue(ganimede.prefs().edit().putBoolean("quick_lock", true).commit());
+            onView(withId(R.id.home_screen)).perform(doubleClick());
+        }
+        View explanation = WidgetPanelKit.capture(R.id.ask_message);
+        assertBounds(R.id.ask_message);
+        reset(homeKey, explanation);
+        onView(withId(R.id.ask_message)).check(doesNotExist());
+        assertCleanHome();
+        if (notification) {
+            assertFalse("dismiss restores the summary toggle", ganimede.prefs().getBoolean("summary", false));
+            assertFalse("dismiss removes the unapproved app", ganimede.prefs().getStringSet("summary_apps", java.util.Set.of())
+                    .contains("com.google.android.deskclock"));
+        }
+    }
+
+    @Test public void screenOffDoesNotDismissSettingsExplanation() throws Exception {
+        openSettingsExplanation();
+        sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
+        assertBounds(R.id.ask_message);
+        assertTrue("screen-off is not a refusal in Settings", ganimede.prefs().getBoolean("quick_lock", false));
+        onView(withId(R.id.ask_negative)).perform(click());
+        ganimede.awaitPref("quick_lock", false);
+    }
+
+    @Test public void configurationRecreationKeepsSettingsExplanation() throws Exception {
+        openSettingsExplanation();
+        settings.recreate();
+        assertBounds(R.id.ask_message);
+        assertTrue("configuration is not a refusal in Settings", ganimede.prefs().getBoolean("quick_lock", false));
+        onView(withId(R.id.ask_negative)).perform(click());
+        ganimede.awaitPref("quick_lock", false);
+    }
+
+    private void openSettingsExplanation() {
+        start("");
+        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, ganimede.settingsClass()));
+        onView(withId(R.id.settings_gestures)).perform(scrollTo(), click());
+        disableAccessibility();
+        onView(SettingsPress.toggle("quick_lock")).perform(scrollTo(), click());
+        assertBounds(R.id.ask_message);
+    }
+
+    private void disableAccessibility() {
+        accessibilityServices = Shell.run("settings get secure enabled_accessibility_services").trim();
+        Shell.run("settings delete secure enabled_accessibility_services");
+    }
+
+    @Test public void screenOffInBackgroundDoesNotSuppressNextEntrance() throws Exception {
+        startWithAnimations();
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        Shell.run("am start -W -a android.settings.SETTINGS");
+        assertTrue("system Settings in front", device.wait(d -> "com.android.settings".equals(d.getCurrentPackageName()), 10_000));
+        home.moveToState(Lifecycle.State.CREATED);
+        sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
+        float[] entrance = entranceAtResume(device::pressBack);
+        assertEquals("a background reset must not skip the next entrance", 0f, entrance[0], 0f);
+        assertTrue("favourite starts below its resting bounds", entrance[1] > 0);
+    }
+
+    @Test public void screenOffOnHomeSkipsEntranceOnWake() throws Exception {
+        startWithAnimations();
+        float[] entrance = entranceAtResume(() -> sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP")));
+        assertEquals("unlock leaves the favourite fully visible", 1f, entrance[0], 0f);
+        assertEquals("unlock keeps the favourite at rest", 0f, entrance[1], 0f);
+        assertCleanHome();
+    }
+
+    private void startWithAnimations() {
+        animatorScale = Shell.run("settings get global animator_duration_scale").trim();
+        Shell.run("settings put global animator_duration_scale 3");
+        start("");
+        onView(withId(R.id.folder_row)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("this regression needs real entrance animations", ValueAnimator.areAnimatorsEnabled());
+        });
+        ViewConditionIdlingResource.await("initial entrance ended", WidgetPanelKit.capture(R.id.folder_row),
+                v -> v.getAlpha() == 1 && v.getTranslationY() == 0);
+    }
+
+    private float[] entranceAtResume(Runnable action) throws InterruptedException {
+        float[] entrance = {Float.NaN, Float.NaN};
+        ganimede.awaitResumed(GanimedeRule.PKG + ".MainActivity", action, a -> {
+            View favourite = a.findViewById(R.id.folder_row);
+            entrance[0] = favourite.getAlpha();
+            entrance[1] = favourite.getTranslationY();
+        });
+        return entrance;
+    }
+
     private static void restoreSetting(String table, String key, String value) {
         Shell.run("settings " + ("null".equals(value) ? "delete " + table + " " + key
                 : "put " + table + " " + key + " " + value));
@@ -258,6 +465,45 @@ public final class LockResetFlow {
             Rect bounds = WidgetPanelKit.bounds(view), window = WidgetPanelKit.bounds(view.getRootView());
             assertTrue("view has positive bounds inside its window: " + bounds, bounds.width() > 0 && bounds.height() > 0 && window.contains(bounds));
         });
+    }
+
+    /** ActivityScenario.recreate resumes first: inspect the real stopped snapshot as well, before it can be replaced. */
+    private static final class SavedHome implements Application.ActivityLifecycleCallbacks, AutoCloseable {
+        private Activity owner;
+        private Bundle state;
+
+        SavedHome(ActivityScenario<Activity> scenario) {
+            scenario.onActivity(a -> {
+                owner = a;
+                a.registerActivityLifecycleCallbacks(this);
+            });
+        }
+
+        void assertNoTransientState() {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                assertNotNull("Android saved the stopped Home", state);
+                assertFalse("process recreation must not restore the list", state.getBoolean("list"));
+                assertEquals("process recreation must not restore the query", "", state.getString("query", ""));
+                assertFalse("process recreation must not restore search mode", state.getBoolean("searching"));
+                assertFalse("process recreation must not restore the panel", state.containsKey("widget_panel_page"));
+                Bundle window = state.getBundle("android:viewHierarchyState");
+                assertNotNull("Android saved the window hierarchy", window);
+                android.util.SparseArray<android.os.Parcelable> views = window.getSparseParcelableArray("android:views");
+                assertNotNull("Android saved its views", views);
+                assertTrue("automatic view saving must not retain the old search text", views.get(R.id.app_search) == null);
+            });
+        }
+
+        @Override public void onActivitySaveInstanceState(Activity a, Bundle out) { state = out; }
+        @Override public void onActivityCreated(Activity a, Bundle b) {}
+        @Override public void onActivityStarted(Activity a) {}
+        @Override public void onActivityResumed(Activity a) {}
+        @Override public void onActivityPaused(Activity a) {}
+        @Override public void onActivityStopped(Activity a) {}
+        @Override public void onActivityDestroyed(Activity a) {}
+        @Override public void close() {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> owner.unregisterActivityLifecycleCallbacks(this));
+        }
     }
 
     /** A system broadcast wakes Espresso; no timing sleeps or in-app polling while the display is off. */

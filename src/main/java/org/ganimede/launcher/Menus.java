@@ -138,7 +138,7 @@ final class Menus {
             if (layout.inSet("breaker_apps", it.key) && Build.VERSION.SDK_INT >= 33)
                 ui.a.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, MainActivity.BREAK_PERMISSION);
         }));
-        rows.add(item("bell", (layout.inSet("summary_apps", it.pkg) ? "✓ " : "") + ui.tr("Notification summary"), () -> {
+        rows.add(item(R.id.menu_notification_summary, "bell", (layout.inSet("summary_apps", it.pkg) ? "✓ " : "") + ui.tr("Notification summary"), () -> {
             toggleSet("summary_apps", it.pkg);
             if (!layout.inSet("summary_apps", it.pkg)) return;
             boolean was = ui.prefs.getBoolean("summary", false);
