@@ -259,7 +259,7 @@ public final class Magnets {
             if (line != null) { out.add(new Box("line", columnX("line", line[0], a), down(bottom - line[1]), line[0], line[1])); bottom = down(bottom - line[1]) - BESIDE; }
         }
         if (clock != null) out.add(new Box("clock", columnX("clock", clock[0], a), down(bottom - clock[1]), clock[0], clock[1]));
-        if (f[5] != null) out.add(new Box("alpha", a.w() - BAND, down((a.h() - f[5][1]) / 2), f[5][0], f[5][1]));
+        if (f[5] != null) out.add(new Box("alpha", a.w() - BAND, down(Math.round(Wave.top(a.h(), f[5][1], 1))), f[5][0], f[5][1])); // the letters' own place
         return out;
     }
 

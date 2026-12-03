@@ -79,8 +79,13 @@ public class AlphabetView extends View {
     }
 
     /** {text size, row step, column top}: the same numbers the Settings preview draws with. */
+    /** px: where the letters start, from their part's box (issue 184); NaN: Wave's own place. The view itself never moves, so its touch column stays the whole height. */
+    float topPx = Float.NaN;
+
     private float[] geometry() {
-        return Wave.geometry(letters.length, sizeSp * sp, getHeight(), d);
+        float[] g = Wave.geometry(letters.length, sizeSp * sp, getHeight(), d);
+        if (!Float.isNaN(topPx)) g[2] = topPx;
+        return g;
     }
 
     private float textSize() { return geometry()[0]; }

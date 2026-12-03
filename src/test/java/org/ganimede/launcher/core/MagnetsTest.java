@@ -102,8 +102,8 @@ public class MagnetsTest {
                     default -> new int[]{58, 330};
                 });
         eq(List.of(box("apps", 60, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
-                box("event", 144, 320, 189, 67), box("clock", 24, 240, 179, 72), box("alpha", 353, 268, 58, 330)), s.boxes(),
-                "favourites end 90 dp above the bottom (779 on the grid), 8 dp between parts");
+                box("event", 144, 320, 189, 67), box("clock", 24, 240, 179, 72), box("alpha", 353, 388, 58, 330)), s.boxes(),
+                "favourites end 90 dp above the bottom (779 on the grid), 8 dp between parts; the letters at Wave's place, 0.64 of the height");
     }
 
     public static void testTheTallestPartButTheFavouritesShrinksUntilAllFit() {

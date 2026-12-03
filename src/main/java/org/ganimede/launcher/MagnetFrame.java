@@ -227,9 +227,9 @@ final class MagnetFrame extends FrameLayout {
         }
         if (alpha != null) {
             Magnets.Box b = find("alpha");
-            float sp = getResources().getDisplayMetrics().scaledDensity;
-            float top = Wave.geometry(alpha.count(), alpha.sizeSp * sp, area.h() * d, d)[2];
-            alpha.setTranslationY(b == null ? 0 : b.y() * d - top);
+            float was = alpha.topPx;
+            alpha.topPx = b == null ? Float.NaN : b.y() * d;
+            if (Float.compare(was, alpha.topPx) != 0) alpha.invalidate();
         }
     }
 
