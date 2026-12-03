@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.doubleClick;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
@@ -33,6 +32,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -42,7 +42,13 @@ import androidx.test.espresso.IdlingResource;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitor;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 import androidx.test.uiautomator.UiDevice;
+
+import java.util.function.UnaryOperator;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -302,9 +308,10 @@ public final class LockResetFlow {
         onView(withId(R.id.settings_button)).perform(scrollTo(), click());
         onView(withId(R.id.settings_button_tap)).perform(scrollTo(), click());
         WidgetPanelKit.awaitSheet(R.id.menu_sheet);
-        assertBounds(R.id.menu_sheet);
+        assertSheetBounds(R.id.menu_sheet);
         sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
-        assertBounds(R.id.menu_sheet);
+        WidgetPanelKit.awaitSheet(R.id.menu_sheet); // still open, and its window has the focus back after the unlock
+        assertSheetBounds(R.id.menu_sheet);
         onView(withId(R.id.settings_action_widgets)).perform(scrollTo(), click());
         ganimede.awaitPref("fab_tap", "widgets");
     }
@@ -326,7 +333,7 @@ public final class LockResetFlow {
         } else {
             disableAccessibility();
             assertTrue(ganimede.prefs().edit().putBoolean("quick_lock", true).commit());
-            onView(withId(R.id.home_screen)).perform(doubleClick());
+            onView(withId(R.id.home_screen)).perform(WidgetPanelKit.DOUBLE_TAP_EMPTY_HOME);
         }
         View explanation = WidgetPanelKit.capture(R.id.ask_message);
         assertBounds(R.id.ask_message);
@@ -343,6 +350,7 @@ public final class LockResetFlow {
     @Test public void screenOffDoesNotDismissSettingsExplanation() throws Exception {
         openSettingsExplanation();
         sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
+        WidgetPanelKit.inFocusedDialog(R.id.ask_message); // a default root before the dialog has the focus back is the page below it
         assertBounds(R.id.ask_message);
         assertTrue("screen-off is not a refusal in Settings", ganimede.prefs().getBoolean("quick_lock", false));
         onView(withId(R.id.ask_negative)).perform(click());
@@ -377,8 +385,10 @@ public final class LockResetFlow {
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         Shell.run("am start -W -a android.settings.SETTINGS");
         assertTrue("system Settings in front", device.wait(d -> "com.android.settings".equals(d.getCurrentPackageName()), 10_000));
-        home.moveToState(Lifecycle.State.CREATED);
+        awaitHomeStopped();
         sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
+        assertTrue("unlock must keep the same app in front",
+                device.wait(d -> "com.android.settings".equals(d.getCurrentPackageName()), 10_000));
         float[] entrance = entranceAtResume(device::pressBack);
         assertEquals("a background reset must not skip the next entrance", 0f, entrance[0], 0f);
         assertTrue("favourite starts below its resting bounds", entrance[1] > 0);
@@ -402,6 +412,31 @@ public final class LockResetFlow {
         });
         ViewConditionIdlingResource.await("initial entrance ended", WidgetPanelKit.capture(R.id.folder_row),
                 v -> v.getAlpha() == 1 && v.getTranslationY() == 0);
+    }
+
+    /**
+     * Settings in front stops the Home by itself, but not at once: wait for that stop, as an event, before the screen goes off.
+     * moveToState(CREATED) would instead put ActivityScenario's EmptyActivity over Settings if the stop had not come yet.
+     */
+    private void awaitHomeStopped() {
+        Activity[] owner = new Activity[1];
+        home.onActivity(a -> owner[0] = a);
+        ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        IdlingResource.ResourceCallback[] waiting = new IdlingResource.ResourceCallback[1];
+        IdlingResource stopped = new IdlingResource() {
+            @Override public String getName() { return "Home stopped behind Settings"; }
+            @Override public boolean isIdleNow() { return monitor.getLifecycleStageOf(owner[0]) == Stage.STOPPED; }
+            @Override public void registerIdleTransitionCallback(ResourceCallback c) { waiting[0] = c; }
+        };
+        ActivityLifecycleCallback heard = (a, stage) -> {
+            if (a == owner[0] && stage == Stage.STOPPED && waiting[0] != null) waiting[0].onTransitionToIdle();
+        };
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> monitor.addLifecycleCallback(heard));
+        IdlingRegistry.getInstance().register(stopped);
+        try { onIdle(); } finally {
+            IdlingRegistry.getInstance().unregister(stopped);
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> monitor.removeLifecycleCallback(heard));
+        }
     }
 
     private float[] entranceAtResume(Runnable action) throws InterruptedException {
@@ -460,9 +495,23 @@ public final class LockResetFlow {
     }
 
     private static void assertBounds(int id) {
+        assertBounds(id, view -> view);
+    }
+
+    /** A sheet longer than the screen scrolls inside its frame (Motion's Pull): the frame is what must sit in the window. */
+    private static void assertSheetBounds(int id) {
+        assertBounds(id, view -> {
+            View frame = (View) view.getParent();
+            assertTrue("the sheet scrolls inside its frame", frame instanceof ScrollView);
+            return frame;
+        });
+    }
+
+    private static void assertBounds(int id, UnaryOperator<View> shown) {
         onView(withId(id)).check(matches(isDisplayed())).check((view, missing) -> {
             if (missing != null) throw missing;
-            Rect bounds = WidgetPanelKit.bounds(view), window = WidgetPanelKit.bounds(view.getRootView());
+            View frame = shown.apply(view);
+            Rect bounds = WidgetPanelKit.bounds(frame), window = WidgetPanelKit.bounds(frame.getRootView());
             assertTrue("view has positive bounds inside its window: " + bounds, bounds.width() > 0 && bounds.height() > 0 && window.contains(bounds));
         });
     }

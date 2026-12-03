@@ -22,6 +22,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserHandle;
@@ -248,6 +249,8 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override
     protected void onStop() {
         started = false;
+        // Stopped by the screen going off (it may come before or after SCREEN_OFF): the unlock shows this Home as it was.
+        skipEnter = !getSystemService(PowerManager.class).isInteractive();
         widgets.stop();
         super.onStop();
     }
@@ -455,7 +458,7 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void resetHome(boolean animate) {
-        skipEnter = !animate && started; // Only a visible Home skips its entrance on unlock.
+        if (animate) skipEnter = false; // HOME always plays the entrance.
         Motion.dismissAll(animate, this);
         showHome(animate);
     }
