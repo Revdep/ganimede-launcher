@@ -229,9 +229,12 @@ final class Motion extends Dialog {
         for (Motion m : new ArrayList<>(OPEN)) if (m.themed) m.dismiss();
     }
 
-    /** Closes every pop-up and sheet open (each with its close animation). */
-    static void dismissAll() {
-        for (Motion m : new ArrayList<>(OPEN)) m.dismiss();
+    /** Closes every pop-up and sheet, immediately when the screen turns off. */
+    static void dismissAll(boolean animate) {
+        for (Motion m : new ArrayList<>(OPEN)) {
+            if (animate) m.dismiss();
+            else m.dismissNow();
+        }
     }
 
     private void end() {

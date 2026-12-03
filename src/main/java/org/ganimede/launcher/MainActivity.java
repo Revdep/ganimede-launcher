@@ -67,7 +67,7 @@ public class MainActivity extends Activity implements Actions.Home {
 
     private FrameLayout root;
     boolean listMode;
-    private boolean started, notificationsStale, isResumed;
+    private boolean started, notificationsStale, isResumed, skipEnter;
     private long lastEnter;
     private MotionEvent alphabetEdgeDown;
     private boolean alphabetEdgeDragging;
@@ -77,6 +77,9 @@ public class MainActivity extends Activity implements Actions.Home {
         public void onReceive(Context c, Intent i) {
             updateClock();
         }
+    };
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { resetHome(false); }
     };
     /** Settings written so far, and how many (and which dark/light mode and clock format) the screen was last built for: onResume rebuilds only if they differ. */
     private Sheets sheets;
@@ -184,6 +187,10 @@ public class MainActivity extends Activity implements Actions.Home {
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(profiles, pf, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(profiles, pf);
+        // Keep listening while another app is in front: only this Home's state is reset.
+        IntentFilter off = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, off, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screenOff, off);
         prefs.registerOnSharedPreferenceChangeListener(prefWatch);
         media.register();
         NotifService.listener = notified;
@@ -216,6 +223,7 @@ public class MainActivity extends Activity implements Actions.Home {
         icons.close();
         launcherApps.unregisterCallback(appsChanged);
         unregister(profiles);
+        unregister(screenOff);
         prefs.unregisterOnSharedPreferenceChangeListener(prefWatch);
         media.unregister();
         if (NotifService.listener == notified) NotifService.listener = null; // a newer home may have taken it already
@@ -432,6 +440,10 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     void showHome() {
+        showHome(true);
+    }
+
+    private void showHome(boolean animate) {
         listMode = false;
         root.setBackgroundColor(Colors.veil(prefs.getInt("dim_home", 0), !ui.light()));
         list.search.setText("");
@@ -440,7 +452,13 @@ public class MainActivity extends Activity implements Actions.Home {
         list.pane.setVisibility(View.GONE);
         screen.home.setVisibility(View.VISIBLE);
         applyLook();
-        if (isResumed) enterAnim(); // not while an app just opened from here is still coming up
+        if (isResumed && animate) enterAnim(); // not while an app just opened from here is still coming up
+    }
+
+    private void resetHome(boolean animate) {
+        skipEnter = !animate; // Screen-off must not start a Home entrance, including at the next resume.
+        Motion.dismissAll(animate);
+        showHome(animate);
     }
 
     /**
@@ -460,8 +478,8 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (i.hasCategory(Intent.CATEGORY_HOME)) Motion.dismissAll(); // Home closes the pop-ups, menus and "Arrange pages"
-        showHome();
+        if (i.hasCategory(Intent.CATEGORY_HOME)) resetHome(true);
+        else showHome();
         landing.answer(i);
     }
 
@@ -538,7 +556,8 @@ public class MainActivity extends Activity implements Actions.Home {
                 && builtAt24 == Prefs.clock24(this, prefs)) refreshLive();
         else refreshAll();
         isResumed = true;
-        enterAnim();
+        if (!skipEnter) enterAnim();
+        skipEnter = false;
     }
 
     /** Unregisters a receiver whose registration may have failed (then there's nothing to undo). */
