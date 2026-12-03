@@ -97,6 +97,24 @@ public class AlphabetView extends View {
 
     float height() { return step() * letters.length; }
 
+    /** The Home area whose clock, date and weather line and events may lie on the letters (issue 184, spec 9). */
+    View passTo;
+    /** The touch-down on such a part, while it is not yet a tap or a swipe. */
+    private MotionEvent held;
+
+    /** Gives a touch on a part over the letters to the part, in the Home area's coordinates. */
+    private void pass(MotionEvent e) {
+        int[] at = new int[2];
+        passTo.getLocationOnScreen(at);
+        MotionEvent copy = MotionEvent.obtain(e);
+        copy.setLocation(e.getRawX() - at[0], e.getRawY() - at[1]);
+        passTo.dispatchTouchEvent(copy);
+        copy.recycle();
+    }
+
+    /** How many rows it has: the star and the letters. */
+    int count() { return letters.length; }
+
     /** Distance of the letters' centre from the edge they sit on: half its zone plus the theme offset. */
     private float centre() {
         return (Gestures.ALPHABET_ZONE_DP / 2f + offsetDp) * d;
@@ -138,6 +156,35 @@ public class AlphabetView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (!isEnabled()) return false; // the Settings preview draws this view, it doesn't use it
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && inColumn(e.getX()) && passTo instanceof MagnetFrame f
+                && f.passes(e.getRawX(), e.getRawY())) {
+            held = MotionEvent.obtain(e); // a part lies on the letters: a tap is the part's, a swipe up or down the letters'
+            getParent().requestDisallowInterceptTouchEvent(true);
+            return true;
+        }
+        if (held != null) {
+            int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            float dx = e.getRawX() - held.getRawX(), dy = e.getRawY() - held.getRawY();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(dy) <= slop || Math.abs(dy) < Math.abs(dx)) return true;
+                    held.recycle();
+                    held = null;
+                    MotionEvent down = MotionEvent.obtain(e);
+                    down.setAction(MotionEvent.ACTION_DOWN);
+                    boolean r = onTouchEvent(down); // from here the letters follow the finger
+                    down.recycle();
+                    return r;
+                case MotionEvent.ACTION_UP:
+                    if (Math.hypot(dx, dy) <= slop) { pass(held); pass(e); }
+                    // fall through
+                default:
+                    if (e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL) return true;
+                    held.recycle();
+                    held = null;
+                    return true;
+            }
+        }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 boolean onLetters = inColumn(e.getX());

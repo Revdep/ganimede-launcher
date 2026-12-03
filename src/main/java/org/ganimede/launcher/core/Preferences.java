@@ -6,10 +6,14 @@ import java.util.Set;
 
 /** Pure preference migrations applied before a screen reads its settings. */
 public final class Preferences {
-    public static final String LINE_MIGRATED = "line_positions_migrated";
-    public static final String EVENT_MIGRATED = "event_positions_migrated";
-    public static final String MEDIA_MIGRATED = "media_positions_migrated";
-    public static final String CLOCK_PLACED = "clock_placed_migrated";
+    /**
+     * The layout of the column Home before Magnets (issue 184), and the marks of its migrations: an old install or backup
+     * may hold them; they are dropped, and the parts start again from the start arrangement. No translation.
+     */
+    public static final Set<String> OLD_LAYOUT_KEYS = Set.of("clock_offset", "line_offset", "media_offset", "event_offset",
+            "apps_offset", "alpha_offset", "list_clock_y", "list_line_y", "list_media_y", "list_event_y", "list_apps_y", "alpha_y",
+            "list_clock_size", "last_moved", "home_bottom", "line_positions_migrated", "event_positions_migrated",
+            "media_positions_migrated", "clock_placed_migrated");
     public static final String WIDGET_PANEL_KEY = "panel_enabled";
 
     /** Existing installs and backups without a choice keep their widget panel. */
@@ -23,11 +27,11 @@ public final class Preferences {
     }
 
     /** The settings Customize changes: what its Undo takes back. */
-    public static final Set<String> UNDO_KEYS = Set.of("last_moved",
-            "clock_offset", "list_clock_y", "list_clock_size", "line_offset", "list_line_y", "line_size", "media_offset", "list_media_y", "media_size", "music_on_headset", "music_hearing_aids", "music_apps", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
-            "event_preview", "event_offset", "list_event_y", "event_size", EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, "media_player",
-            "apps_offset", "list_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
-            "alpha_home", "alpha_offset", "alpha_y", "alpha_size", "alpha_tint", "home_bottom", "left_handed", "fab",
+    public static final Set<String> UNDO_KEYS = Set.of(
+            "m_clock_x", "m_clock_y", "clock_dp", "m_line_x", "m_line_y", "line_size", "m_media_x", "m_media_y", "media_size", "music_on_headset", "music_hearing_aids", "music_apps", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
+            "event_preview", "m_event_x", "m_event_y", "event_size", EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, "media_player",
+            "m_apps_x", "m_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
+            "alpha_home", "m_alpha_x", "m_alpha_y", "alpha_size", "alpha_tint", "left_handed", "fab",
             "hide_status_bar", "rotate", "dim", "dim_home",
             "font", "text_color", "accent", "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_pack", "icon_category",
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY);
@@ -88,55 +92,11 @@ public final class Preferences {
         return !NOT_DRAWN.contains(key);
     }
 
-    /** New line positions inherit the old combined clock position, but only while each new key is missing. */
-    public static Map<String, Object> lineMigration(Map<String, ?> current) {
-        if (Boolean.TRUE.equals(current.get(LINE_MIGRATED))) return Map.of();
-        Map<String, Object> additions = new HashMap<>();
-        copyIfMissing(current, additions, "clock_offset", "line_offset");
-        copyIfMissing(current, additions, "list_clock_y", "list_line_y");
-        additions.put(LINE_MIGRATED, true);
-        return additions;
-    }
-
-    /** The calendar section starts where the line it used to share a block with was: its own keys copy the line's, once. */
-    public static Map<String, Object> eventMigration(Map<String, ?> current) {
-        return copyOnce(current, EVENT_MIGRATED, "event_offset", "list_event_y");
-    }
-
-    /** The media player stops being part of the line's block and starts where the line is, once. */
-    public static Map<String, Object> mediaMigration(Map<String, ?> current) {
-        return copyOnce(current, MEDIA_MIGRATED, "media_offset", "list_media_y");
-    }
-
-    private static Map<String, Object> copyOnce(Map<String, ?> current, String done, String x, String y) {
-        if (Boolean.TRUE.equals(current.get(done))) return Map.of();
-        Map<String, Object> additions = new HashMap<>();
-        copyIfMissing(current, additions, "line_offset", x);
-        copyIfMissing(current, additions, "list_line_y", y);
-        additions.put(done, true);
-        return additions;
-    }
-
-    /**
-     * The Weekday clock used to be drawn centred in a view as wide as its column (viewDp); now the view is as wide as the
-     * drawing (drawnDp), so its offset becomes where the drawing was, on the arrows' steps and inside the clock's limits.
-     * Other styles were drawn from their edge and keep their offset. Once.
-     */
-    public static Map<String, Object> clockPlaceMigration(Map<String, ?> current, int viewDp, int drawnDp) {
-        if (Boolean.TRUE.equals(current.get(CLOCK_PLACED))) return Map.of();
-        Map<String, Object> additions = new HashMap<>();
-        if ("dayofweek".equals(current.get("clock_style"))) {
-            Bricks.Spec clock = Bricks.of()[0];
-            int offset = current.get(clock.kx()) instanceof Integer i ? i : clock.xdef();
-            additions.put(clock.kx(), Bricks.clampX(clock, Snap.grid(offset + (viewDp - drawnDp) / 2, Bricks.STEP)));
-        }
-        additions.put(CLOCK_PLACED, true);
-        return additions;
-    }
-
-    private static void copyIfMissing(Map<String, ?> current, Map<String, Object> additions, String from, String to) {
-        Object value = current.get(from);
-        if (!current.containsKey(to) && value instanceof Integer) additions.put(to, (Integer) value);
+    /** The old layout settings present in these preferences, as removals (null values). */
+    public static Map<String, Object> layoutDiscard(Map<String, ?> current) {
+        Map<String, Object> drop = new HashMap<>();
+        for (String k : OLD_LAYOUT_KEYS) if (current.containsKey(k)) drop.put(k, null);
+        return drop;
     }
 
     private Preferences() {}

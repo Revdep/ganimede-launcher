@@ -35,7 +35,9 @@ import java.util.Set;
 final class EventSection extends LinearLayout {
     private final Context c;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private int textColor, sizeSp = 15;
+    /** The smallest text a fixed box shrinks a row to. */
+    static final int MIN_SP = 10;
+    private int textColor, sizeSp = 16;
     private Typeface face = Typeface.DEFAULT;
     private float shadow;
     private String shown;
@@ -74,7 +76,7 @@ final class EventSection extends LinearLayout {
         textColor = EventList.textColor(alpha, homeText, back.text());
         shadow = EventList.shadowed(alpha, homeShadow) ? dp(5) : 0;
         this.face = face;
-        sizeSp = p.getInt("event_size", 15);
+        sizeSp = p.getInt("event_size", Bricks.find("event").sdef());
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(back.color());
         bg.setCornerRadius(dp(12));
@@ -135,6 +137,7 @@ final class EventSection extends LinearLayout {
                 t.setId(R.id.home_event_row);
                 t.setSingleLine();
                 t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setMaxLines(1);
                 t.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
                 t.setIncludeFontPadding(false);
                 t.setText(texts.get(i));
@@ -157,6 +160,19 @@ final class EventSection extends LinearLayout {
         if (e.allDay || "Now".equals(label)) return date;
         String time = Prefs.time(c, e.begin);
         return date == null ? time : date + " " + time;
+    }
+
+    /** A longer row shrinks to fit the section's fixed box, down to a readable size, then ends in "…" (issue 184, spec 7). */
+    @Override
+    protected void onMeasure(int w, int h) {
+        if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY)
+            for (int i = 0; i < getChildCount(); i++) Ui.fit((TextView) getChildAt(i), MeasureSpec.getSize(w), sizeSp, MIN_SP);
+        super.onMeasure(w, h);
+    }
+
+    /** A row's height in dp around a line of text {@code textDp} high: the rows' 4 dp paddings. */
+    static int rowDp(int textDp) {
+        return textDp + 8;
     }
 
     private void style(TextView t) {

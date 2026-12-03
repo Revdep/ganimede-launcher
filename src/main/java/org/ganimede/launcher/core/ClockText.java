@@ -17,9 +17,9 @@ public final class ClockText {
         return agendaOn ? DateTarget.AGENDA : DateTarget.CALENDAR;
     }
 
-    /** The clock follows list_clock_size (percent). */
-    public static float scale(int percent) {
-        return percent / 100f;
+    /** The clock's size in dp (clock_dp, issue 184) is the height of the plain style; the other styles keep their proportions. */
+    public static float scale(int dp) {
+        return dp / 70f;
     }
 
     private ClockText() {}

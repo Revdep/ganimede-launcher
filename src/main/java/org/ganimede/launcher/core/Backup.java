@@ -16,19 +16,19 @@ public final class Backup {
     private static final Map<String, String> TYPES = new HashMap<>();
 
     static {
-        int[][] r = {{25, 300}, {5, 100}, {0, 95}, {0, 95}, {4, 420}, {0, 32}};
-        String[] k = {"label_scale", "list_apps_h", "dim", "dim_home", "home_bottom", "fav_gap"};
+        int[][] r = {{25, 300}, {5, 100}, {0, 95}, {0, 95}, {0, 32}};
+        String[] k = {"label_scale", "list_apps_h", "dim", "dim_home", "fav_gap"};
         for (int i = 0; i < k.length; i++) RANGES.put(k[i], r[i]);
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(WidgetPages.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(EventList.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
         RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
-        // What Settings moves and sizes (Position): exactly as far as its arrows, preview and sliders let it go.
+        // Where Customize puts each part (dp in the Home area, on any phone up to a tablet) and its sizes.
         for (Bricks.Spec s : Bricks.of()) {
-            RANGES.put(s.kx(), new int[]{Math.min(s.xmin(), 4), s.xmax()}); // an old apps_offset below the gesture strip is lifted by Bricks.effective
-            RANGES.put(s.ky(), new int[]{-s.ymax(), s.ymax()});
-            if (s.ksize() != null) RANGES.put(s.ksize(), new int[]{s.smin(), s.smax()});
+            RANGES.put(s.kx(), new int[]{0, 4000});
+            RANGES.put(s.ky(), new int[]{0, 4000});
+            RANGES.put(s.ksize(), new int[]{s.smin(), s.smax()});
         }
         RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         String[] t = {
@@ -38,11 +38,12 @@ public final class Backup {
             WidgetPages.BACKGROUND_KEY, "i", WidgetPages.ALPHA_KEY, "i",
             EventList.BACKGROUND_KEY, "i", EventList.ALPHA_KEY, "i",
             Preferences.WIDGET_PANEL_KEY, "b",
-            Preferences.CLOCK_PLACED, "b", Preferences.MEDIA_MIGRATED, "b", Preferences.EVENT_MIGRATED, "b",
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
             "label_scale", "i", "show_date", "b",
             "show_battery", "b", "show_weather", "b", "alpha_home", "b", "alpha_tint", "i", "alpha_size", "i",
-            "alpha_offset", "i", "apps_offset", "i", "clock_offset", "i", "line_offset", "i", "line_size", "i", "media_offset", "i", "media_size", "i", "event_offset", "i", "event_size", "i", "home_bottom", "i", "left_handed", "b",
+            "line_size", "i", "media_size", "i", "event_size", "i", "clock_dp", "i", "left_handed", "b",
+            "m_placed", "b", "m_clock_x", "i", "m_clock_y", "i", "m_line_x", "i", "m_line_y", "i", "m_event_x", "i", "m_event_y", "i",
+            "m_media_x", "i", "m_media_y", "i", "m_apps_x", "i", "m_apps_y", "i", "m_alpha_x", "i", "m_alpha_y", "i",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
             "fab_y", "f", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
@@ -50,8 +51,7 @@ public final class Backup {
             "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s",
             "quick_lock", "b", "haptics", "b", "notif_preview", "b", "summary", "b", "summary_skip_chats", "b", "summary_silent", "b",
             "summary_apps", "set", "breaker_min", "i", "breaker_apps", "set", "lang", "s", "onboarded", "b",
-            "alpha_y", "i", "last_moved", "s", "list_apps_h", "i",
-            "list_clock_y", "i", "list_line_y", "i", "list_media_y", "i", "list_event_y", "i", "list_apps_y", "i", "list_clock_size", "i", "fav_gap", "i"};
+            "list_apps_h", "i", "fav_gap", "i"};
         for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
     }
 
@@ -66,9 +66,11 @@ public final class Backup {
         return typeOf(k) != null;
     }
 
-    /** An older version's value brought into today's range where that is all it takes: the alphabet's edge was allowed up to 40 dp. */
+    /** An older version's value brought into today's range where that is all it takes: a part's size from wider limits (issue 184). */
     public static Object older(String k, Object v) {
-        return k.equals("alpha_offset") && v instanceof Integer && (Integer) v <= 40 ? Gestures.alphabetOffsetDp((Integer) v) : v;
+        if (!(v instanceof Integer)) return v;
+        for (Bricks.Spec s : Bricks.of()) if (s.ksize().equals(k)) return Bricks.clampSize(s, (Integer) v);
+        return v;
     }
 
     /** Whether a value is safe to keep: the type the app reads it as, inside the limits above. */

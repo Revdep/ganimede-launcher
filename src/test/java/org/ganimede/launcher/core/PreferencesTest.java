@@ -16,60 +16,6 @@ public class PreferencesTest {
                 "off gates both the Home swipe and the widgets action");
     }
 
-    public static void testFreshInstallOnlyRecordsTheMigration() {
-        eq(Map.of(Preferences.LINE_MIGRATED, true), Preferences.lineMigration(Map.of()),
-                "a fresh install has no clock positions to copy");
-    }
-
-    public static void testLinePositionStartsWhereTheClockWas() {
-        eq(Map.of("line_offset", 76, "list_line_y", -28, Preferences.LINE_MIGRATED, true),
-                Preferences.lineMigration(Map.of("clock_offset", 76, "list_clock_y", -28)),
-                "an existing List layout keeps its clock and line together after the update");
-    }
-
-    public static void testLineMigrationNeverOverwritesItsOwnPosition() {
-        eq(Map.of(Preferences.LINE_MIGRATED, true), Preferences.lineMigration(Map.of(
-                        "clock_offset", 76, "list_clock_y", -28,
-                        "line_offset", 120, "list_line_y", 44)),
-                "a line already moved independently stays where it was");
-        eq(Map.of("list_line_y", -28, Preferences.LINE_MIGRATED, true), Preferences.lineMigration(Map.of(
-                        "clock_offset", 76, "list_clock_y", -28, "line_offset", 120)),
-                "each missing line axis is migrated independently");
-    }
-
-    public static void testLineMigrationRunsOnlyOnce() {
-        eq(Map.of(), Preferences.lineMigration(Map.of(
-                        "clock_offset", 76, "list_clock_y", -28, Preferences.LINE_MIGRATED, true)),
-                "resetting either line axis later is not mistaken for an old installation");
-    }
-
-    /** Issue 111: the next event used to sit in the line's block (line_offset, list_line_y); its own keys start there. */
-    public static void testFreshInstallOnlyRecordsTheEventMigration() {
-        eq(Map.of(Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(Map.of()),
-                "a fresh install has no line position to copy");
-    }
-
-    public static void testTheCalendarSectionStartsWhereTheLineWas() {
-        eq(Map.of("event_offset", 76, "list_event_y", -28, Preferences.EVENT_MIGRATED, true),
-                Preferences.eventMigration(Map.of("line_offset", 76, "list_line_y", -28)),
-                "an existing List layout keeps its event under the line after the update");
-    }
-
-    public static void testEventMigrationNeverOverwritesItsOwnPosition() {
-        eq(Map.of(Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(Map.of(
-                        "line_offset", 76, "list_line_y", -28, "event_offset", 120, "list_event_y", 44)),
-                "a section already moved on its own stays where it was");
-        eq(Map.of("list_event_y", -28, Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(Map.of(
-                        "line_offset", 76, "list_line_y", -28, "event_offset", 120)),
-                "each missing axis is migrated on its own");
-    }
-
-    public static void testEventMigrationRunsOnlyOnce() {
-        eq(Map.of(), Preferences.eventMigration(Map.of(
-                        "line_offset", 76, "list_line_y", -28, Preferences.EVENT_MIGRATED, true)),
-                "resetting the section later is not mistaken for an old installation");
-    }
-
     public static void testThemeCarriesTheIconModel() {
         java.util.List<String> keys = java.util.List.of(Preferences.THEME_KEYS);
         for (String k : new String[]{"icon_glyph", "icon_container", "icon_fill", "icon_color"})
@@ -150,43 +96,14 @@ public class PreferencesTest {
                 "a widget pending for the stack or a folder is kept");
     }
 
-    // Issue 168: the media player stops being part of the line's block; it starts where the line is, once.
-    public static void testMediaPlayerStartsWhereTheLineWas() {
-        eq(Map.of("media_offset", 76, "list_media_y", -28, Preferences.MEDIA_MIGRATED, true),
-                Preferences.mediaMigration(Map.of("line_offset", 76, "list_line_y", -28)),
-                "the player keeps its place under the line after the update");
-        eq(Map.of(Preferences.MEDIA_MIGRATED, true), Preferences.mediaMigration(Map.of()), "a fresh install only records the migration");
-        eq(Map.of("list_media_y", -28, Preferences.MEDIA_MIGRATED, true),
-                Preferences.mediaMigration(Map.of("line_offset", 76, "list_line_y", -28, "media_offset", 120)),
-                "an axis already set is never overwritten");
-        eq(Map.of(), Preferences.mediaMigration(Map.of("line_offset", 76, Preferences.MEDIA_MIGRATED, true)), "it runs only once");
-    }
-
-    // Issue 170: the Weekday clock used to be drawn centred in a view as wide as its column (offset to the column's end);
-    // now the view is as wide as the drawing, so its offset becomes where the drawing was: offset + (view - drawn) / 2 dp,
-    // on the 4 dp steps, inside the clock's x limits (4..240). viewDp: the old view's width, drawnDp: the drawing's.
-    public static void testWeekdayClockKeepsItsPlace() {
-        eq(Map.of("clock_offset", 100, Preferences.CLOCK_PLACED, true),
-                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 40), 320, 200),
-                "40 + (320 - 200) / 2 = 100");
-        eq(Map.of("clock_offset", 100, Preferences.CLOCK_PLACED, true),
-                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek"), 320, 200), "no clock_offset yet: the 40 dp default counts");
-        eq(Map.of("clock_offset", 100, Preferences.CLOCK_PLACED, true),
-                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 40), 322, 200), "40 + 61 = 101 lands on 100");
-        eq(Map.of("clock_offset", 240, Preferences.CLOCK_PLACED, true),
-                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 40), 700, 100), "never past the x limit");
-        eq(Map.of("clock_offset", 4, Preferences.CLOCK_PLACED, true),
-                Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 8), 100, 200), "never closer than 4 dp to the edge");
-    }
-
-    public static void testOtherClockStylesAreNotMoved() {
-        eq(Map.of(Preferences.CLOCK_PLACED, true), Preferences.clockPlaceMigration(Map.of("clock_style", "basic", "clock_offset", 40), 320, 200),
-                "a style drawn from its edge keeps its offset");
-        eq(Map.of(Preferences.CLOCK_PLACED, true), Preferences.clockPlaceMigration(Map.of(), 320, 200), "no style: the default overlap one is not centred either");
-    }
-
-    public static void testWeekdayClockMigrationRunsOnlyOnce() {
-        eq(Map.of(), Preferences.clockPlaceMigration(Map.of("clock_style", "dayofweek", "clock_offset", 100, Preferences.CLOCK_PLACED, true), 320, 200),
-                "once recorded, nothing moves again");
+    /** Issue 184: no translator. The column Home's positions and its migration marks are dropped; the parts start again. */
+    public static void testTheOldLayoutIsDroppedNotTranslated() {
+        Map<String, Object> drop = Preferences.layoutDiscard(Map.of("clock_offset", 76, "list_clock_y", -28, "home_bottom", 64,
+                "last_moved", "list_clock_y", "list_clock_size", 120, "line_positions_migrated", true, "icon_size", 32, "font", "x"));
+        java.util.Set<String> gone = new java.util.HashSet<>(java.util.Arrays.asList("clock_offset", "list_clock_y", "home_bottom",
+                "last_moved", "list_clock_size", "line_positions_migrated"));
+        eq(gone, drop.keySet(), "each old layout key is removed");
+        org.ganimede.launcher.Expect.yes(drop.values().stream().allMatch(java.util.Objects::isNull), "as removals");
+        eq(Map.of(), Preferences.layoutDiscard(Map.of("icon_size", 32, "alpha_size", 12, "m_clock_x", 24)), "sizes and new places stay");
     }
 }

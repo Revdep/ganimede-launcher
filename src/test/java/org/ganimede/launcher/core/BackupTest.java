@@ -48,8 +48,8 @@ public class BackupTest {
         eq("i", Backup.typeOf("folder_alpha"), "default folder background opacity");
         eq("i", Backup.typeOf("folder_cols"), "default folder columns");
         eq("i", Backup.typeOf("folder_icon"), "default size of the icons inside folders");
-        eq("i", Backup.typeOf("line_offset"), "line horizontal position");
-        eq("i", Backup.typeOf("list_line_y"), "line vertical position");
+        eq("i", Backup.typeOf("m_line_x"), "line horizontal position");
+        eq("i", Backup.typeOf("m_line_y"), "line vertical position");
         eq(null, Backup.typeOf("stack"), "this phone's widgets never come back");
         yes(Backup.restorable("fav") && !Backup.restorable("weather_json"), "only known keys come back");
     }
@@ -72,12 +72,10 @@ public class BackupTest {
     /** Every number the home screen sizes things by: key, lowest and highest value kept. */
     private static final Object[][] LIMITS = {
         {"icon_size", 20, 80},
-        {"alpha_size", 12, 24}, {"label_scale", 25, 300}, {"list_clock_size", 40, 160},
-        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"alpha_offset", -20, 20},
-        {"alpha_y", -160, 160}, {"clock_offset", 4, 240}, {"line_offset", 4, 240}, {"apps_offset", 4, 240},
-        {"home_bottom", 4, 420}, {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
-        {"folder_icon", 20, 80}, {"list_clock_y", -600, 600},
-        {"list_line_y", -600, 600}, {"list_apps_y", -600, 600}};
+        {"alpha_size", 10, 20}, {"label_scale", 25, 300}, {"clock_dp", 40, 160},
+        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95},
+        {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
+        {"folder_icon", 20, 80}, {"m_clock_x", 0, 4000}, {"m_clock_y", 0, 4000}, {"m_alpha_y", 0, 4000}};
 
     /** An Integer for a number setting; a table row of another type would make restore throw ClassCastException. */
     public static void testEveryLimitedSettingIsANumberWithItsOwnLimits() {
@@ -118,23 +116,7 @@ public class BackupTest {
         yes(Backup.kept(java.util.Map.of("use:com.a/.Main", 7)).get("use:com.a/.Main").equals(7), "a restore keeps this phone's own counts");
     }
 
-    public static void testAnOlderAlphabetEdgeIsClampedNotDropped() {
-        eq(20, Backup.older("alpha_offset", 35), "an old 35 dp edge comes back as the 20 dp the zone allows");
-        eq(-20, Backup.older("alpha_offset", -20), "inside the range: kept");
-        eq(41, Backup.older("alpha_offset", 41), "never allowed: left to fits(), which drops it");
-        yes(Backup.fits("alpha_offset", (Integer) Backup.older("alpha_offset", 35)), "and the clamped value fits");
-    }
-
-    public static void testLayoutNumbersStayInTheRangesSettingsOffer() {
-        yes(!Backup.fits("list_apps_y", -601), "past the List vertical range");
-        yes(Backup.fits("alpha_y", 160) && !Backup.fits("alpha_y", 161), "the alphabet moves less");
-        yes(Backup.fits("alpha_offset", -20) && !Backup.fits("alpha_offset", 21), "the alphabet's edge, inside its 58 dp zone");
-        yes(Backup.fits("clock_offset", 4) && !Backup.fits("apps_offset", 3) && !Backup.fits("apps_offset", 241), "from the edge");
-        yes(Backup.fits("line_offset", 4) && Backup.fits("line_offset", 240)
-                && !Backup.fits("line_offset", 3) && !Backup.fits("line_offset", 241), "line from the edge");
-        yes(Backup.fits("list_line_y", -600) && Backup.fits("list_line_y", 600)
-                && !Backup.fits("list_line_y", -601) && !Backup.fits("list_line_y", 601), "line vertically");
-        yes(Backup.fits("home_bottom", 420) && !Backup.fits("home_bottom", 421), "the lifted home");
+    public static void testColoursHaveNoRange() {
         yes(Backup.fits("alpha_tint", 0xFFE01010) && Backup.fits("alpha_tint", 0), "any colour");
     }
 
@@ -303,16 +285,6 @@ public class BackupTest {
         eq(List.of(), Backup.folderWidgets(List.of()), "no folders");
     }
 
-    public static void testAnOldClockOnlyFileGetsItsLineAfterTheRestore() {
-        // this phone already migrated and has its own line; the file was written before the line had its own position
-        Map<String, Object> values = Backup.kept(Map.of(Preferences.LINE_MIGRATED, true, "line_offset", 120, "list_line_y", 44));
-        Map<String, Object> file = Map.of("clock_offset", 76, "list_clock_y", -28);
-        file.forEach((k, v) -> { if (Backup.restorable(k) && Backup.fits(k, v)) values.put(k, v); });
-        yes(!Backup.restorable(Preferences.LINE_MIGRATED), "the migration mark never comes from a file");
-        Map<String, Object> added = Preferences.lineMigration(values); // what Prefs.prepare adds after the restore's clear
-        eq(76, added.get("line_offset"), "the old clock x is copied to the line");
-        eq(-28, added.get("list_line_y"), "and its old y");
-    }
     private static Map<String, Object> roundTrip(Map<String, Object> original) {
         Map<String, Object> restored = new HashMap<>(Backup.kept(Map.of()));
         original.forEach((key, value) -> {
@@ -321,30 +293,13 @@ public class BackupTest {
         return restored;
     }
 
-    public static void testRestoredWeekdayClockIsNotPlacedAgain() {
-        Map<String, Object> restored = roundTrip(Map.of("clock_style", "dayofweek", "clock_offset", 100,
-                Preferences.CLOCK_PLACED, true));
-        eq(Map.of(), Preferences.clockPlaceMigration(restored, 300, 180), "a restored placed clock must not move right a second time");
-        eq("b", Backup.typeOf(Preferences.CLOCK_PLACED), "placement flag travels as a boolean");
-        yes(!Backup.fits(Preferences.CLOCK_PLACED, "true"), "a file cannot bring a text flag");
+    /** Issue 184: an old backup's layout does not come back (the parts start again); its sizes come back inside today's limits. */
+    public static void testAnOldBackupsLayoutIsLeftOutAndItsSizesClamped() {
+        for (String k : Preferences.OLD_LAYOUT_KEYS) yes(!Backup.restorable(k), k + " is not restored");
+        eq(20, Backup.older("alpha_size", 24), "the alphabet went up to 24 sp, now to 20");
+        eq(12, Backup.older("alpha_size", 12), "a size inside the limits stays");
+        eq(32, Backup.older("icon_size", 32), "icons 32 stay 32");
+        Map<String, Object> restored = roundTrip(Map.of("m_clock_x", 24, "m_clock_y", 240, "clock_dp", 72));
+        eq(Map.of("m_clock_x", 24, "m_clock_y", 240, "clock_dp", 72), restored, "a Magnets backup brings its places back");
     }
-
-    public static void testRestoredMediaDefaultsDoNotInheritTheLinesPositionAgain() {
-        Map<String, Object> restored = roundTrip(Map.of("line_offset", 160, "list_line_y", -40, Preferences.MEDIA_MIGRATED, true));
-        eq(Map.of(), Preferences.mediaMigration(restored), "missing media keys mean defaults after migration, not another copy of the line");
-        eq("b", Backup.typeOf(Preferences.MEDIA_MIGRATED), "media migration flag travels");
-    }
-
-    public static void testRestoredEventDefaultsDoNotInheritTheLinesPositionAgain() {
-        Map<String, Object> restored = roundTrip(Map.of("line_offset", 160, "list_line_y", -40, Preferences.EVENT_MIGRATED, true));
-        eq(Map.of(), Preferences.eventMigration(restored), "missing event keys mean defaults after migration");
-        eq("b", Backup.typeOf(Preferences.EVENT_MIGRATED), "event migration flag travels");
-    }
-
-    public static void testOldBackupsStillMigrateMediaAndEvents() {
-        Map<String, Object> restored = roundTrip(Map.of("line_offset", 76, "list_line_y", -28));
-        eq(Map.of("media_offset", 76, "list_media_y", -28, Preferences.MEDIA_MIGRATED, true), Preferences.mediaMigration(restored), "old file without a flag still migrates media");
-        eq(Map.of("event_offset", 76, "list_event_y", -28, Preferences.EVENT_MIGRATED, true), Preferences.eventMigration(restored), "old file without a flag still migrates events");
-    }
-
 }

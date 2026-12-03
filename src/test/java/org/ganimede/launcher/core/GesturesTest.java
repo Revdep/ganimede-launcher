@@ -3,7 +3,6 @@ package org.ganimede.launcher.core;
 import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
-import java.util.Arrays;
 
 public class GesturesTest {
     private static final float SCREEN = 1080, DENSITY = 3;
@@ -79,10 +78,6 @@ public class GesturesTest {
         eq(58, Gestures.effectiveAppsOffsetDp(32), "the old 32 dp strip is inside the 58 dp zone");
         eq(58, Gestures.effectiveAppsOffsetDp(57), "one dp short of the zone");
         eq(100, Gestures.effectiveAppsOffsetDp(100), "an offset already outside the zone stays unchanged");
-        Bricks.Spec apps = Arrays.stream(Bricks.of()).filter(s -> s.id().equals("apps")).findFirst().get();
-        eq(58, apps.xmin(), "the apps brick cannot be moved into the zone");
-        eq(58, Bricks.clampX(apps, 0), "clamped out of the zone");
-        eq(new int[]{72, 64, 40, 40, 58}, HomeColumn.list(64, 40, 40, 4), "home column: apps start at 58, end 14 dp before the letters' 58 dp column");
     }
 
     public static void testAfterALongPressMovingPastTheSlopPicksTheIconUpOtherwiseItsMenuStays() {

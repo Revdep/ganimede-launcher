@@ -1,13 +1,10 @@
 package org.ganimede.launcher;
 
-import org.ganimede.launcher.core.HomeColumn;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Preferences;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.Resources;
-import android.view.View;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -37,39 +34,21 @@ final class Prefs {
         return new java.text.SimpleDateFormat(pattern, l).format(new java.util.Date(ms));
     }
 
-    /** Applies missing preference additions (the old icon shapes as the icon model, the removed Classic home's settings dropped) before either activity reads the layout. */
+    /** Applies missing preference additions (the old icon shapes as the icon model, the removed Classic home's and the column Home's layout settings dropped) before either activity reads the layout. */
     static void prepare(SharedPreferences p) {
         boolean stale = false;
         for (String k : IconLook.LEGACY) stale |= p.contains(k);
         for (String k : Preferences.CLASSIC_KEYS) stale |= p.contains(k);
         stale |= Preferences.pendingForClassic(p.getString("pending_widget_for", null));
-        if (p.getBoolean(Preferences.LINE_MIGRATED, false) && p.getBoolean(Preferences.EVENT_MIGRATED, false) && p.getBoolean(Preferences.MEDIA_MIGRATED, false) && !stale) return; // the common case: no full copy of the settings
+        for (String k : Preferences.OLD_LAYOUT_KEYS) stale |= p.contains(k);
+        if (!stale) return; // the common case: no full copy of the settings
         Map<String, ?> all = p.getAll();
-        Map<String, Object> additions = new HashMap<>(Preferences.lineMigration(all));
-        Map<String, Object> seen = new HashMap<>(all);
-        seen.putAll(additions); // the event and the media player copy the line's position, including the one just migrated from the clock
-        additions.putAll(Preferences.eventMigration(seen));
-        additions.putAll(Preferences.mediaMigration(seen));
-        additions.putAll(IconLook.migrate(all));
+        Map<String, Object> additions = new HashMap<>(IconLook.migrate(all));
+        additions.putAll(Preferences.layoutDiscard(all)); // issue 184: the column's layout is dropped, the parts start again
         additions.putAll(Preferences.classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
         if (additions.isEmpty()) return;
         SharedPreferences.Editor e = p.edit();
         for (Map.Entry<String, Object> addition : additions.entrySet()) put(e, addition.getKey(), addition.getValue());
-        e.apply();
-    }
-
-    /**
-     * Once: the Weekday clock's offset becomes where its drawing was, now that the clock is as wide as its drawing
-     * (Preferences.clockPlaceMigration). Called with the clock's look and size set, before its offset is read.
-     */
-    static void placeClock(SharedPreferences p, ClockView clock, Resources r) {
-        if (p.getBoolean(Preferences.CLOCK_PLACED, false)) return;
-        float density = r.getDisplayMetrics().density;
-        int viewDp = Math.round(r.getDisplayMetrics().widthPixels / density) - HomeColumn.list(0, 0, 0, 0)[0] - p.getInt("clock_offset", 40);
-        clock.measure(View.MeasureSpec.makeMeasureSpec(Math.round(viewDp * density), View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
-        SharedPreferences.Editor e = p.edit();
-        for (Map.Entry<String, Object> a : Preferences.clockPlaceMigration(p.getAll(), viewDp, Math.round(clock.getMeasuredWidth() / density)).entrySet())
-            put(e, a.getKey(), a.getValue());
         e.apply();
     }
 

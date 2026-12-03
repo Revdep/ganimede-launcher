@@ -15,6 +15,8 @@ import org.json.JSONObject;
 final class DateWeatherLine extends LinearLayout {
     private static final Bricks.Spec SPEC = Bricks.find("line");
     final TextView date, weather;
+    /** The size chosen in Customize: the most the text takes (it shrinks to fit its box). */
+    private float sizeSp = SPEC.sdef();
 
     DateWeatherLine(Context c) {
         super(c);
@@ -23,11 +25,11 @@ final class DateWeatherLine extends LinearLayout {
         date = new TextView(c);
         weather = new TextView(c);
         weather.setPaddingRelative(Math.round(14 * dp), Math.round(4 * dp), Math.round(8 * dp), Math.round(4 * dp));
-        addView(date);
-        addView(weather);
-        LayoutParams lp = new LayoutParams(-2, -2);
-        lp.setMargins(Math.round(4 * dp), Math.round(6 * dp), 0, Math.round(6 * dp));
-        setLayoutParams(lp);
+        for (TextView t : new TextView[]{date, weather}) {
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            addView(t);
+        }
     }
 
     void look(SharedPreferences p, int fg, Typeface face, boolean light) {
@@ -35,10 +37,30 @@ final class DateWeatherLine extends LinearLayout {
         for (TextView t : new TextView[]{date, weather}) {
             t.setIncludeFontPadding(false);
             t.setTextColor(fg);
-            t.setTextSize(p.getInt(SPEC.ksize(), SPEC.sdef()));
+            t.setTextSize(sizeSp = Bricks.clampSize(SPEC, p.getInt(SPEC.ksize(), SPEC.sdef())));
             t.setTypeface(Typeface.create(face, Typeface.BOLD));
             if (light) t.setShadowLayer(5 * dp, 0, dp, 0x66000000); else t.setShadowLayer(0, 0, 0, 0);
         }
+    }
+
+    /** In its fixed box the line shrinks, both texts alike, down to a readable size; past that the date ends in "…" (issue 184). */
+    @Override
+    protected void onMeasure(int w, int h) {
+        if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY) {
+            float scaled = getResources().getDisplayMetrics().scaledDensity, sp = sizeSp;
+            int room = MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
+            android.text.TextPaint paint = new android.text.TextPaint(date.getPaint());
+            while (sp > EventSection.MIN_SP) {
+                paint.setTextSize(sp * scaled);
+                int need = 0;
+                for (TextView t : new TextView[]{date, weather})
+                    if (t.getVisibility() == VISIBLE) need += Math.ceil(paint.measureText(t.getText().toString())) + t.getPaddingLeft() + t.getPaddingRight();
+                if (need <= room) break;
+                sp--;
+            }
+            for (TextView t : new TextView[]{date, weather}) if (t.getTextSize() != sp * scaled) t.setTextSize(sp);
+        }
+        super.onMeasure(w, h);
     }
 
     void updateDate(SharedPreferences p, boolean clockDrawsDate) {

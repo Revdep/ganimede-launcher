@@ -36,6 +36,11 @@ final class MediaRow extends LinearLayout {
 
     private int px(float v) { return Math.round(v * dp); }
 
+    /** The row's height in dp when its buttons' glyphs are {@code glyphDp} high: never under a 48 dp button. */
+    static int heightDp(int glyphDp) {
+        return 2 * PAD_DP + Math.max(Bricks.TARGET, glyphDp + 8);
+    }
+
     /** The session to show: the one playing (or paused last), while the player is switched on and notifications are readable. */
     static MediaController session(Context c, SharedPreferences p) {
         return p.getBoolean("media_player", true) && NotifService.connected ? NotifService.media(c) : null;

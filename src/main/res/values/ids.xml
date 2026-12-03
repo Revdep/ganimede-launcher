@@ -214,4 +214,17 @@
     <item type="id" name="settings_line_size" />
     <item type="id" name="preview_button_mark" />
     <item type="id" name="folder_scroll" />
+    <!-- Issue 184, Magneti: the editing marks over the preview and the sheet under it. -->
+    <item type="id" name="magnet_outline" />
+    <item type="id" name="magnet_handle" />
+    <item type="id" name="magnet_land" />
+    <item type="id" name="magnet_guide_x" />
+    <item type="id" name="magnet_guide_y" />
+    <item type="id" name="magnet_red" />
+    <item type="id" name="magnet_hint" />
+    <item type="id" name="magnet_title" />
+    <item type="id" name="magnet_size_minus" />
+    <item type="id" name="magnet_size_plus" />
+    <item type="id" name="magnet_size_value" />
+    <item type="id" name="settings_reset" />
 </resources>

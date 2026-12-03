@@ -301,4 +301,20 @@ final class Ui {
     void settings() {
         a.startActivity(new Intent(a, SettingsActivity.class));
     }
+
+    /**
+     * A one-line text in a fixed width: from {@code maxSp} it goes down 1 sp at a time while it does not fit, never under
+     * {@code minSp}; past that its ellipsis ends it. Issue 184: the Home's parts are fixed boxes.
+     */
+    static void fit(android.widget.TextView t, int widthPx, float maxSp, float minSp) {
+        float sp = maxSp, scaled = t.getResources().getDisplayMetrics().scaledDensity;
+        int room = widthPx - t.getPaddingLeft() - t.getPaddingRight();
+        android.text.TextPaint paint = new android.text.TextPaint(t.getPaint());
+        while (sp > minSp) {
+            paint.setTextSize(sp * scaled);
+            if (paint.measureText(t.getText(), 0, t.getText().length()) <= room) break;
+            sp--;
+        }
+        if (t.getTextSize() != sp * scaled) t.setTextSize(sp);
+    }
 }

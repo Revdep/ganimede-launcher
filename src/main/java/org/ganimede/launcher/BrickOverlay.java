@@ -1,91 +1,172 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Bricks;
-import org.ganimede.launcher.core.Colors;
-import org.ganimede.launcher.core.Snap;
+import org.ganimede.launcher.core.Magnets;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
-import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
+import android.widget.FrameLayout;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * The editing layer over the preview of the home screen. A tap picks a brick; a drag moves it on the 4 dp grid, and it
- * clings to guide lines (screen edges, the middle, its neighbours' edges) when it comes close; the round knob on the
- * picked brick sizes it. Everything is saved as it changes, so the preview underneath is always the real result.
+ * The editing layer over the preview's Home area: concept B "Magneti" (issue 184, design/anteprima-magneti.html). A tap
+ * picks a part: a green outline and a small round handle at its bottom end. A drag moves it on the 4 dp grid with
+ * {@link Magnets#drag}: green guides where it clings, the part in the way in red, a dashed box where it will land. The
+ * handle sizes it until a neighbour or the edge stops it. Its marks are real views with ids, laid over the parts' boxes.
  */
-final class BrickOverlay extends View {
-    /** OFF: a plain miniature. PICK: a tap picks a brick (the settings home). EDIT: bricks are also moved and sized. */
+final class BrickOverlay extends FrameLayout {
+    /** OFF: a plain miniature. PICK: a tap picks a part (the settings home). EDIT: parts are also moved and sized. */
     static final int OFF = 0, PICK = 1, EDIT = 2;
+    /** The prototype's colours: the selection and guides, and a part in the way. */
+    private static final int GREEN = 0xFFA8DC76, RED = 0xFFFF6B6B;
+    /** Units of size per dp the handle travels, the prototype's k (clock, line, events, player, favourites, alphabet). */
+    private static final Map<String, Float> PULL = Map.of("clock", 1f, "line", .12f, "event", .12f, "media", .12f, "apps", .5f, "alpha", .1f);
 
     int mode = OFF;
-    Brick[] bricks = {};
     String selected = Brick.SCREEN;
-    /** How much the preview is shrunk: lines and knobs keep their size on screen. */
+    /** How much the preview is shrunk: the handle's touch area stays 48 dp on screen. */
     float scale = 1;
-    /** Where bricks may go, 4 dp inside the home area (preview pixels). */
-    final RectF area = new RectF();
-    /** A setting changed mid-drag (redraw the preview); a gesture ended on this brick (show its controls). */
+    /** A setting changed (redraw the preview); a gesture ended on this part (show its controls). */
     Runnable onChange;
     Consumer<String> onPicked;
+    /** What the hint line under the preview says now. */
+    Consumer<String> onHint;
+    /** A drag or a pull of the handle ended: its changes are one undo step. */
+    Runnable onEnd;
 
     private final SharedPreferences p;
-    private final float dp;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private Brick held;
-    private boolean knob, moved;
+    private final MagnetFrame home;
+    private final float d;
+    private final View outline, handle, land, guideX, guideY;
+    private final List<View> red = new ArrayList<>();
+    private Magnets.Box held, from;
+    private boolean sizing, moved;
     private float downX, downY;
-    private final RectF from = new RectF();
-    private int x0, y0, size0, guideX = Snap.NONE, guideY = Snap.NONE;
-    private int[] linesX, linesY;
-    private String readout;
-    private DashPathEffect dash;
-    private float dashScale;
+    private int size0;
+    /** The dragged view's translation before the drag: the alphabet's letters already sit on their box by it. */
+    private float baseY;
+    private Magnets.Drag drag;
 
-    BrickOverlay(Context c, SharedPreferences p) {
+    BrickOverlay(Context c, SharedPreferences p, MagnetFrame home) {
         super(c);
         this.p = p;
-        dp = getResources().getDisplayMetrics().density;
+        this.home = home;
+        d = getResources().getDisplayMetrics().density;
+        outline = mark(R.id.magnet_outline, null);
+        GradientDrawable o = new GradientDrawable();
+        o.setStroke(px(2), GREEN);
+        o.setCornerRadius(px(12));
+        outline.setBackground(o);
+        land = mark(R.id.magnet_land, null);
+        GradientDrawable l = new GradientDrawable();
+        l.setColor(0x33A8DC76);
+        l.setStroke(px(3), GREEN, px(9), px(6));
+        l.setCornerRadius(px(10));
+        land.setBackground(l);
+        guideX = mark(R.id.magnet_guide_x, null);
+        guideY = mark(R.id.magnet_guide_y, null);
+        guideX.setBackgroundColor(GREEN);
+        guideY.setBackgroundColor(GREEN);
+        handle = mark(R.id.magnet_handle, new Grip(c));
+        setWillNotDraw(true);
     }
 
-    private float on(float screenDp) {
-        return screenDp * dp / scale;
+    private int px(float dp) { return Math.round(dp * d); }
+
+    private View mark(int id, View v) {
+        if (v == null) v = new View(getContext());
+        v.setId(id);
+        v.setVisibility(GONE);
+        v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(v, new LayoutParams(0, 0));
+        return v;
     }
 
-    private Brick picked() {
-        return Brick.find(bricks, selected);
+    /** The prototype's handle: a green dot with a dark ring and a corner mark, 40 of the Home's 412 wide. */
+    private final class Grip extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Grip(Context c) { super(c); }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float r = getRootWidth() * 20f / 412, cx = getWidth() / 2f, cy = getHeight() / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFF1B1B1F);
+            c.drawCircle(cx, cy, r, paint);
+            paint.setColor(GREEN);
+            c.drawCircle(cx, cy, r * 16 / 20, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(r * 3 / 20);
+            paint.setColor(0xFF1B1B1F);
+            float a = r * 11 / 20 - r / 2, mirror = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? -1 : 1;
+            c.drawLine(cx + mirror * a, cy - r / 2 + a, cx + mirror * a, cy + a, paint);
+            c.drawLine(cx - mirror * r / 2 + mirror * a, cy + a, cx + mirror * a, cy + a, paint);
+        }
     }
 
-    private float knobY(Brick b) {
-        return b.grow < 0 ? b.at.top : b.at.bottom;
+    private float getRootWidth() { return home.getWidth(); }
+
+    /** Where a box is in this layer, in px: x counts from the start edge, so left-hand use mirrors it. */
+    private RectF rect(Magnets.Box b) {
+        float l = rtl() ? getWidth() - (b.x() + b.w()) * d : b.x() * d;
+        return new RectF(l, b.y() * d, l + b.w() * d, (b.y() + b.h()) * d);
     }
 
-    /**
-     * The brick under a finger: the smallest one it is on, else the smallest within reach (a brick touched just
-     * inside a neighbour's reach stays the one touched), else the one whose band of the screen it is in.
-     */
-    private Brick hit(float x, float y) {
-        Brick best = smallest(x, y, 0);
-        if (best == null) best = smallest(x, y, on(10));
-        if (best == null) for (Brick b : bricks) if (b.shown && b.at.width() > getWidth() / 3f && y >= b.at.top && y <= b.at.bottom) best = b;
-        return best;
+    private boolean rtl() { return getLayoutDirection() == LAYOUT_DIRECTION_RTL; }
+
+    private static void put(View v, RectF r) {
+        LayoutParams lp = (LayoutParams) v.getLayoutParams();
+        int l = Math.round(r.left), t = Math.round(r.top), w = Math.round(r.width()), h = Math.round(r.height());
+        v.setVisibility(VISIBLE);
+        if (lp.leftMargin == l && lp.topMargin == t && lp.width == w && lp.height == h) return;
+        lp.leftMargin = l;
+        lp.topMargin = t;
+        lp.width = w;
+        lp.height = h;
+        v.setLayoutParams(lp);
     }
 
-    private Brick smallest(float x, float y, float reach) {
-        Brick best = null;
-        for (Brick b : bricks) {
-            if (!b.shown || x < b.at.left - reach || x > b.at.right + reach || y < b.at.top - reach || y > b.at.bottom + reach) continue;
-            if (best == null || b.at.width() * b.at.height() < best.at.width() * best.at.height()) best = b;
+    private static RectF grown(RectF r, float by) {
+        return new RectF(r.left - by, r.top - by, r.right + by, r.bottom + by);
+    }
+
+    /** The preview laid its parts out again: the outline and the handle follow the picked one. */
+    void placed() {
+        Magnets.Box b = mode == EDIT ? home.find(selected) : null;
+        if (b == null || held != null && moved && !sizing) {
+            outline.setVisibility(GONE);
+            handle.setVisibility(GONE);
+            return;
+        }
+        RectF r = grown(rect(b), px(6));
+        put(outline, r);
+        float target = px(Bricks.TARGET) / scale, cx = rtl() ? r.left : r.right;
+        put(handle, new RectF(cx - target / 2, r.bottom - target / 2, cx + target / 2, r.bottom + target / 2));
+        handle.invalidate();
+    }
+
+    /** The part under a finger: the smallest box it is in, else the smallest within 10 dp on screen. */
+    private Magnets.Box hit(float x, float y) {
+        Magnets.Box best = smallest(x, y, 0);
+        return best != null ? best : smallest(x, y, px(10) / scale);
+    }
+
+    private Magnets.Box smallest(float x, float y, float reach) {
+        Magnets.Box best = null;
+        for (Magnets.Box b : home.boxes) {
+            if (!grown(rect(b), reach).contains(x, y)) continue;
+            if (best == null || (long) b.w() * b.h() < (long) best.w() * best.h()) best = b;
         }
         return best;
     }
@@ -96,31 +177,45 @@ final class BrickOverlay extends View {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
-                Brick sel = mode == EDIT ? picked() : null;
-                knob = sel != null && sel.shown && sel.grow != 0 && Math.hypot(x - sel.at.centerX(), y - knobY(sel)) < on(22);
-                held = knob ? sel : hit(x, y);
+                sizing = mode == EDIT && handle.getVisibility() == VISIBLE && x >= handle.getLeft() && x <= handle.getRight()
+                        && y >= handle.getTop() && y <= handle.getBottom();
+                held = sizing ? home.find(selected) : hit(x, y);
+                from = held;
+                if (held != null) size0 = home.size(Bricks.find(held.id()));
                 moved = false;
                 downX = x;
                 downY = y;
                 if (mode == EDIT) getParent().requestDisallowInterceptTouchEvent(true);
                 return true;
             }
-            case MotionEvent.ACTION_MOVE:
+            case MotionEvent.ACTION_MOVE: {
                 if (mode != EDIT || held == null) return true;
-                if (!moved && Math.hypot(x - downX, y - downY) < ViewConfiguration.get(getContext()).getScaledTouchSlop() / scale) return true;
-                if (!moved) grab();
-                if (knob) size((y - downY) * held.grow); else move(x - downX, y - downY);
-                if (onChange != null) onChange.run();
+                if (!moved && Math.hypot(x - downX, y - downY) < px(6) / scale) return true; // the prototype's 6 dp, on screen
+                if (!moved) {
+                    moved = true;
+                    selected = held.id();
+                    View v = view(held.id());
+                    baseY = v == null ? 0 : v.getTranslationY();
+                    placed();
+                }
+                int dx = Math.round((rtl() ? downX - x : x - downX) / d), dy = Math.round((y - downY) / d);
+                if (sizing) pull(dx, dy); else move(dx, dy);
                 return true;
-            case MotionEvent.ACTION_UP:
-                if (!moved) performClick(); // a tap picks: announced like any click
-                if (onPicked != null) onPicked.accept(moved ? selected : held == null ? Brick.SCREEN : held.id);
-                // fall through: the gesture is over
+            }
+            case MotionEvent.ACTION_UP: {
+                boolean wasMoved = moved, wasSizing = sizing;
+                Magnets.Box was = held;
+                if (moved && !sizing && drag != null) drop();
+                end();
+                if (!wasMoved) performClick(); // a tap picks: announced like any click
+                if (wasMoved && onEnd != null) onEnd.run();
+                if (onPicked != null) onPicked.accept(wasMoved || wasSizing ? selected : was == null ? Brick.SCREEN : was.id());
+                if (!wasMoved && was == null && mode == EDIT && onHint != null) onHint.accept(null); // a tap on nothing: the idle hint
+                return true;
+            }
             case MotionEvent.ACTION_CANCEL:
-                held = null;
-                readout = null;
-                guideX = guideY = Snap.NONE;
-                invalidate();
+                if (moved && onEnd != null) onEnd.run();
+                end();
                 return true;
         }
         return true;
@@ -131,107 +226,157 @@ final class BrickOverlay extends View {
         return super.performClick();
     }
 
-    /** A drag begins: remember where the brick and its settings were, and which lines it may cling to. */
-    private void grab() {
-        moved = true;
-        selected = held.id;
-        from.set(held.at);
-        x0 = held.x(p);
-        y0 = held.y(p);
-        size0 = held.ksize == null ? 0 : held.size(p);
-        // The limits and the middle first, then the neighbours' edges (sideways, only those a brick can reach).
-        List<Integer> xs = new ArrayList<>(Arrays.asList(toDp(area.left), toDp(area.right), toDp(getWidth() / 2f)));
-        List<Integer> ys = new ArrayList<>(Arrays.asList(toDp(area.top), toDp(area.bottom), toDp(getHeight() / 2f)));
-        for (Brick b : bricks) {
-            if (!b.shown || b == held) continue;
-            if (b.at.left >= area.left && b.at.left <= area.right) xs.add(toDp(b.at.left));
-            if (b.at.right >= area.left && b.at.right <= area.right) xs.add(toDp(b.at.right));
-            ys.add(toDp(b.at.top));
-            ys.add(toDp(b.at.bottom));
+    /** The view that draws a part: it follows the finger and dims while it is over another. */
+    private View view(String id) {
+        return id.equals("alpha") ? home.alpha : home.parts.get(id);
+    }
+
+    private void move(int dx, int dy) {
+        drag = Magnets.drag(home.boxes, from, dx, dy, home.area);
+        Magnets.Box me = drag.at();
+        View v = view(me.id());
+        if (v != null) {
+            v.setTranslationX((rtl() ? -1 : 1) * (me.x() - from.x()) * d);
+            v.setTranslationY(baseY + (me.y() - from.y()) * d);
+            v.setAlpha(drag.blockers().isEmpty() ? .8f : .45f);
         }
-        linesX = xs.stream().mapToInt(Integer::intValue).toArray();
-        linesY = ys.stream().mapToInt(Integer::intValue).toArray();
-    }
-
-    private int toDp(float px) {
-        return Math.round(px / dp);
-    }
-
-    private void move(float dx, float dy) {
-        int right = held.right(p);
-        // A brick that fills its row up to a fixed far edge is aligned by the edge that moves.
-        float lead = !Bricks.stretches(held.spec) ? from.left : right > 0 ? from.left : from.right;
-        boolean whole = from.left >= area.left - 1 && from.right <= area.right + 1;
-        int most = (int) Math.floor(area.right / dp) - (int) Math.ceil(from.width() / dp);
-        int[] d = Bricks.drag(held.spec, x0, y0, right, toDp(lead), toDp(from.width()), toDp(from.top), toDp(from.height()),
-                toDp(dx), toDp(dy), linesX, linesY, whole, toDp(area.left), most);
-        int x = d[0], y = d[1];
-        guideX = d[2];
-        guideY = d[3];
-        // "last_moved": this brick goes where asked and pushes its neighbours.
-        p.edit().putInt(held.kx, x).putInt(held.ky, y).putString("last_moved", held.ky).apply();
-        readout = String.format(java.util.Locale.ROOT, "x %+d · y %+d", (x - held.xdef) * right, y);
-    }
-
-    /** pull: how far the knob was dragged outward, in preview pixels. */
-    private void size(float pull) {
-        int v = Bricks.size(held.spec, size0, from.height() / dp, pull / dp);
-        p.edit().putInt(held.ksize, v).putString("last_moved", held.ky).apply();
-        readout = v + held.unit;
-    }
-
-    /** The dashes of the bricks not picked, made again only when the preview's scale changes (not on every frame). */
-    private DashPathEffect dash() {
-        if (dash == null || dashScale != scale) {
-            dash = new DashPathEffect(new float[]{on(5), on(4)}, 0);
-            dashScale = scale;
+        guides(me);
+        for (View r : red) r.setVisibility(GONE);
+        for (int i = 0; i < drag.blockers().size(); i++) put(redMark(i), grown(rect(drag.blockers().get(i)), px(3)));
+        if (drag.blockers().isEmpty()) {
+            land.setVisibility(GONE);
+            String to = drag.to() == null ? "" : drag.to().equals(Magnets.CENTRE) ? " · " + tr("at the centre")
+                    : " · " + tr("snapped to") + " «" + name(drag.to()) + "»";
+            hint("x " + me.x() + " · y " + me.y() + " dp" + to);
+        } else {
+            put(land, grown(rect(drag.land()), px(4)));
+            hint(String.format(tr("Taken by «%s»: release it and it goes to the nearest free place (dashed)."), name(drag.blockers().get(0).id())));
         }
-        return dash;
     }
 
-    @Override
-    protected void onDraw(Canvas c) {
-        if (mode != EDIT) return;
-        int accent = Ui.accent(p);
-        Brick sel = picked();
-        paint.setStyle(Paint.Style.STROKE);
-        for (Brick b : bricks) {
-            if (!b.shown) continue;
-            boolean on = b == sel;
-            paint.setColor(on ? accent : 0x8CFFFFFF);
-            paint.setStrokeWidth(on(on ? 2 : 1));
-            paint.setPathEffect(on ? null : dash());
-            float r = on(10), out = on(3);
-            c.drawRoundRect(b.at.left - out, b.at.top - out, b.at.right + out, b.at.bottom + out, r, r, paint);
+    private void guides(Magnets.Box me) {
+        guideX.setVisibility(GONE);
+        guideY.setVisibility(GONE);
+        Magnets.Box o = drag.to() == null || drag.to().equals(Magnets.CENTRE) ? null : home.find(drag.to());
+        float w = px(2);
+        if (drag.guideX() != Magnets.NONE) {
+            float at = rtl() ? getWidth() - drag.guideX() * d : drag.guideX() * d;
+            float top = o == null ? 0 : (Math.min(me.y(), o.y()) - 8) * d, bottom = o == null ? getHeight() : (Math.max(me.bottom(), o.bottom()) + 8) * d;
+            put(guideX, new RectF(at - w / 2, top, at + w / 2, bottom));
         }
-        paint.setPathEffect(null);
-        paint.setColor(accent);
-        paint.setStrokeWidth(on(1));
-        if (guideX != Snap.NONE) c.drawLine(guideX * dp, 0, guideX * dp, getHeight(), paint);
-        if (guideY != Snap.NONE) c.drawLine(0, guideY * dp, getWidth(), guideY * dp, paint);
-        if (sel == null || !sel.shown) return;
-        if (sel.grow != 0) { // the knob: pull it to size the brick
-            paint.setStyle(Paint.Style.FILL);
-            c.drawCircle(sel.at.centerX(), knobY(sel), on(8), paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(on(2));
-            paint.setColor(0xFFFFFFFF);
-            c.drawCircle(sel.at.centerX(), knobY(sel), on(8), paint);
+        if (drag.guideY() != Magnets.NONE) {
+            float at = drag.guideY() * d;
+            RectF a = rect(me), b = o == null ? new RectF(0, 0, getWidth(), 0) : rect(o);
+            put(guideY, new RectF(Math.min(a.left, b.left) - px(8), at - w / 2, Math.max(a.right, b.right) + px(8), at + w / 2));
         }
-        if (readout != null) tag(c, readout, sel.at.centerX(), sel.at.bottom + on(22), accent);
     }
 
-    /** A small pill of text centred on x, kept inside the preview. */
-    private void tag(Canvas c, String s, float x, float y, int accent) {
-        paint.setStyle(Paint.Style.FILL);
-        paint.setTextSize(on(13));
-        paint.setTextAlign(Paint.Align.CENTER);
-        float w = paint.measureText(s) / 2 + on(10), h = on(12);
-        x = Math.max(w + on(4), Math.min(getWidth() - w - on(4), x));
-        y = Math.max(h + on(4), Math.min(getHeight() - h - on(4), y));
-        paint.setColor(accent);
-        c.drawRoundRect(x - w, y - h, x + w, y + h, h, h, paint);
-        paint.setColor(Colors.on(accent));
-        c.drawText(s, x, y + on(4.5f), paint);
+    private View redMark(int i) {
+        while (red.size() <= i) {
+            View v = mark(red.isEmpty() ? R.id.magnet_red : View.NO_ID, null);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(0x33FF6B6B);
+            g.setStroke(px(3), RED);
+            g.setCornerRadius(px(8));
+            v.setBackground(g);
+            red.add(v);
+        }
+        return red.get(i);
+    }
+
+    /** The drop: the part goes where the dashed box (or its own spot) is; the others never move. */
+    private void drop() {
+        Magnets.Box to = drag.land();
+        Bricks.Spec s = Bricks.find(to.id());
+        if (to.x() != from.x() || to.y() != from.y()) {
+            p.edit().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
+            hint(tr("Done: the other parts did not move."));
+        }
+        if (onChange != null) onChange.run();
+    }
+
+    /** The handle: the size follows the finger in the part's steps, as long as Magnets lets each step through. */
+    private void pull(int dx, int dy) {
+        Bricks.Spec s = Bricks.find(held.id());
+        int want = size0 + Math.round((dx + dy) / 2f * PULL.get(s.id()) / s.sstep()) * s.sstep();
+        resize(s, want);
+    }
+
+    /** Sizes the picked part toward {@code want}, one step at a time; says how far it went or who stopped it. */
+    void resize(Bricks.Spec s, int want) {
+        Magnets.Box b = home.find(s.id());
+        if (b == null) return;
+        Magnets.Sized r = Magnets.size(home.boxes, b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
+        if (r.size() != home.size(s)) {
+            p.edit().putInt(s.ksize(), r.size()).apply();
+            if (onChange != null) onChange.run();
+        }
+        if (r.stop() != null) blocked(r.stop());
+        else hint(tr(s.title()) + ": " + r.size() + s.unit());
+    }
+
+    /** One arrow of the sheet: 4 dp, unless it makes a contact new or bigger. */
+    void nudge(int dx, int dy) {
+        Magnets.Box b = home.find(selected);
+        if (b != null) moveTo(b, b.at(b.x() + dx * Magnets.GRID, b.y() + dy * Magnets.GRID));
+    }
+
+    /** "Line it up": the picked part to the start limit (0), the centre (1) or the end limit (2) of its row. */
+    void align(int where) {
+        Magnets.Box b = home.find(selected);
+        if (b == null) return;
+        int end = Magnets.end(b.id(), home.area) - b.w();
+        moveTo(b, b.at(where == 0 ? Magnets.EDGE : where == 2 ? Magnets.down(end) : Magnets.round((home.area.w() - b.w()) / 2), b.y()));
+    }
+
+    /** Whether a drag or a pull is going on: its changes become one undo step when it ends. */
+    boolean busy() { return held != null && moved; }
+
+    private void moveTo(Magnets.Box b, Magnets.Box to) {
+        String stop = Magnets.refuses(home.boxes, b, to, home.area);
+        if (stop != null) { blocked(stop); return; }
+        Bricks.Spec s = Bricks.find(to.id());
+        p.edit().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
+        hint("x " + to.x() + " · y " + to.y() + " dp");
+        if (onChange != null) onChange.run();
+    }
+
+    /** A change refused: the part that stopped it flashes red for 700 ms and the hint names it. */
+    private void blocked(String by) {
+        if (by.equals(Magnets.BORDER)) { hint(tr("Blocked: edge of the screen.")); return; }
+        hint(String.format(tr("Blocked: it would touch «%s». Nothing overlaps."), name(by)));
+        Magnets.Box b = home.find(by);
+        if (b == null) return;
+        View v = redMark(0);
+        put(v, grown(rect(b), px(3)));
+        removeCallbacks(clearRed);
+        postDelayed(clearRed, 700);
+    }
+
+    private final Runnable clearRed = () -> { if (held == null) for (View r : red) r.setVisibility(GONE); };
+
+    private void end() {
+        if (held != null) {
+            View v = view(held.id());
+            if (v != null && moved && !sizing) { v.setAlpha(1); v.setTranslationX(0); v.setTranslationY(baseY); }
+        }
+        held = null;
+        drag = null;
+        sizing = moved = false;
+        for (View v : new View[]{land, guideX, guideY}) v.setVisibility(GONE);
+        for (View r : red) r.setVisibility(GONE);
+        placed();
+    }
+
+    private void hint(String s) {
+        if (onHint != null) onHint.accept(s);
+    }
+
+    private String tr(String s) {
+        return T.t(getContext(), s);
+    }
+
+    private String name(String id) {
+        return tr(Bricks.find(id).title());
     }
 }

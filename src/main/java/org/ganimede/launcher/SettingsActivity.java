@@ -91,6 +91,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView undo = kit.pill("", () -> bricks.undo());
         top.addView(undo);
+        TextView reset = kit.pill("", () -> bricks.reset());
+        reset.setId(R.id.settings_reset);
+        top.addView(reset);
         root.addView(top, new LinearLayout.LayoutParams(-1, -2));
 
         slot = new FrameLayout(this); // the preview sits here, over the bare wallpaper
@@ -145,7 +148,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         preview.onButton = () -> {
             if (stack.peek() != Page.BUTTON && stack.peek().step() < 0) open(Page.BUTTON);
         };
-        bricks = new SettingsBricks(kit, pages, look, samples, preview, undo);
+        bricks = new SettingsBricks(kit, pages, look, samples, preview, undo, reset);
         if (kept != null) bricks.adopt(kept.undo);
         if (b == null) start(getIntent().getBooleanExtra("wizard", false) ? Page.W_LANG : Page.HOME);
         else { // rebuilt by Android (rotation): back where it was

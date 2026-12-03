@@ -5,6 +5,7 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.History;
+import org.ganimede.launcher.core.Magnets;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -14,7 +15,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -35,25 +35,38 @@ final class SettingsBricks {
     private final SettingsLook look;
     private final SettingsSamples samples;
     private final SettingsPreview preview;
-    private final TextView undo; // in the top bar, shown while there is something to undo
+    private final TextView undo, reset; // in the top bar: undo while there is something to undo, reset on this page
     /** Undo for this page, while it is open: its settings as they were before each gesture. */
     private History<Map<String, Object>> history;
-    private final SharedPreferences.OnSharedPreferenceChangeListener watch = (sp, k) -> {
-        if (history == null || !KEYS.contains(k)) return;
+    private final SharedPreferences.OnSharedPreferenceChangeListener watch = (sp, k) -> changed(k);
+
+    private void changed(String k) {
+        if (history == null || !KEYS.contains(k) || preview.edit.busy()) return; // a drag or a pull is one step, when it ends
         history.changed(now(), SystemClock.uptimeMillis());
         showUndo();
-    };
+    }
     /** The brick whose controls show (a Brick id), or Brick.SCREEN. */
     private String picked = Brick.SCREEN;
 
-    SettingsBricks(SettingsKit kit, SettingsPages pages, SettingsLook look, SettingsSamples samples, SettingsPreview preview, TextView undo) {
+    /** What the hint line says (null: how to start), kept while the page is built again after a gesture. */
+    private String hint;
+    private TextView hintView;
+
+    SettingsBricks(SettingsKit kit, SettingsPages pages, SettingsLook look, SettingsSamples samples, SettingsPreview preview, TextView undo, TextView reset) {
         this.kit = kit;
         this.pages = pages;
         this.look = look;
         this.samples = samples;
         this.preview = preview;
         this.undo = undo;
+        this.reset = reset;
         kit.prefs().registerOnSharedPreferenceChangeListener(watch);
+        preview.edit.onHint = this::hint;
+        preview.edit.onEnd = () -> {
+            if (history == null) return;
+            history.changed(now(), SystemClock.uptimeMillis());
+            showUndo();
+        };
     }
 
     void stop() {
@@ -72,6 +85,10 @@ final class SettingsBricks {
         else if (history == null) history = new History<>(now(), 30, 700);
         undo.setText(kit.ui.tr("Undo"));
         undo.setContentDescription(kit.ui.tr("Undo"));
+        reset.setText(kit.ui.tr("Reset"));
+        reset.setContentDescription(kit.ui.tr("Reset"));
+        reset.setVisibility(open ? View.VISIBLE : View.GONE);
+        if (!open) hint = null;
         showUndo();
     }
 
@@ -81,8 +98,38 @@ final class SettingsBricks {
         SharedPreferences.Editor e = kit.prefs().edit();
         for (String k : KEYS) if (was.containsKey(k)) Prefs.put(e, k, was.get(k)); else e.remove(k);
         e.apply();
+        hint = kit.ui.tr("Undone.");
         kit.render();
     }
+
+    /**
+     * Reset (spec 11): only the places and sizes go back to the start arrangement, nothing else; Undo takes it back.
+     * The parts switched off now get no place and take theirs when they are switched on.
+     */
+    void reset() {
+        MagnetFrame home = preview.home;
+        if (home.area.w() == 0) return;
+        Magnets.Start start = home.startNow(home.area);
+        SharedPreferences.Editor e = kit.prefs().edit();
+        for (Bricks.Spec s : Bricks.of()) e.remove(s.kx()).remove(s.ky()).putInt(s.ksize(), s.sdef());
+        for (Magnets.Box b : start.boxes()) {
+            Bricks.Spec s = Bricks.find(b.id());
+            e.putInt(s.kx(), b.x()).putInt(s.ky(), b.y());
+        }
+        for (int i = 0; i < start.sizes().length; i++) e.putInt(Bricks.of()[i].ksize(), start.sizes()[i]);
+        e.apply();
+        picked = Brick.SCREEN;
+        hint = null;
+        kit.render();
+    }
+
+    /** The hint line under the preview: what the last gesture did, or how to start (null). */
+    private void hint(String s) {
+        hint = s;
+        if (hintView != null) hintView.setText(s == null ? kit.ui.tr(IDLE) : s);
+    }
+
+    private static final String IDLE = "Try it: drag a part next to another (it snaps), then onto another; touch the clock and pull the green dot.";
 
     private void showUndo() {
         undo.setVisibility(history != null && history.canUndo() ? View.VISIBLE : View.GONE);
@@ -100,7 +147,7 @@ final class SettingsBricks {
     String picked() { return picked; }
 
     void page() {
-        Brick[] all = preview.edit.bricks; // the preview's own, so each knows where it is drawn
+        Brick[] all = Brick.of();
         List<String[]> pills = Bricks.pills(kit.ui::tr, T.locale(kit.activity()));
         if (pills.stream().noneMatch(p -> p[0].equals(picked))) picked = Brick.SCREEN; // a pill that is gone
         Brick b = Brick.find(all, picked);
@@ -109,6 +156,7 @@ final class SettingsBricks {
         preview.edit.mode = special ? BrickOverlay.OFF : BrickOverlay.EDIT;
         preview.edit.selected = special ? Brick.SCREEN : picked;
         chips(pills);
+        if (!special) sheet(b);
         if (themes) { look.themes(); return; }
         if (folders) { look.folders(); return; }
         if (b == null) { screen(); return; }
@@ -165,54 +213,31 @@ final class SettingsBricks {
     // ---- one brick each
 
     private void clock(Brick b) {
-        LinearLayout c = kit.card("Position and size");
-        position(c, b);
-        kit.sub(c, kit.ui.tr("Line it up"));
-        kit.tiles(c, 3, -1, kit.tr(new String[]{"Left", "Centre", "Right"}), null, i -> align(b, i));
-        kit.slider(c, kit.ui.tr("Clock size (%)"), b.ksize, b.smin, b.smax, b.sdef, b.sstep);
-        c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_clock_size);
+        LinearLayout c = kit.card("Line it up");
+        kit.tiles(c, 3, -1, kit.tr(new String[]{"Left", "Centre", "Right"}), null, preview.edit::align);
         c = kit.card("Inside this brick");
         look.clockChoices(c);
     }
 
     private void line(Brick b) {
-        LinearLayout c = kit.card("Position and size");
-        position(c, b);
-        textSize(c, b, R.id.settings_line_size);
         outlook(kit.card("Inside this brick"));
     }
 
     /** The media player: where it sits, its text size, and its switches (the player, the music apps). */
     private void media(Brick b) {
-        LinearLayout c = kit.card("Position and size");
-        position(c, b);
-        textSize(c, b, R.id.settings_media_size);
         pages.music(kit.card("Music"));
-    }
-
-    /** The text size of a brick on the shared slider; its row is {@code id}. */
-    private void textSize(LinearLayout c, Brick b, int id) {
-        kit.slider(c, kit.ui.tr("Text size (sp)"), b.ksize, b.smin, b.smax, b.sdef);
-        c.getChildAt(c.getChildCount() - 1).setId(id);
     }
 
     /** The calendar section: the switch, where it sits, its text size and its background, all on the shared controls. */
     private void event(Brick b) {
         pages.eventSwitch(kit.card(), R.id.settings_event_enabled, null);
-        LinearLayout c = kit.card("Position and size");
-        position(c, b);
-        textSize(c, b, R.id.settings_event_size);
-        c = kit.card("Background");
+        LinearLayout c = kit.card("Background");
         FolderControls.keyed(kit, c, EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA, kit::refresh);
         c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_event_alpha); // the opacity row, last as no columns follow
     }
 
     private void apps(Brick b) {
-        LinearLayout c = kit.card("Position and size");
-        position(c, b);
-        kit.slider(c, kit.ui.tr("Icon size"), b.ksize, b.smin, b.smax, b.sdef, b.sstep);
-        kit.para(c, kit.ui.tr("Apps move sideways up to the alphabet, never under it."), 14, kit.ui.pal().subText);
-        c = kit.card("Inside this brick");
+        LinearLayout c = kit.card("Inside this brick");
         kit.slider(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8);
         labels(c);
         kit.slider(c, kit.ui.tr("Apps column: most of the screen it takes (%)"), "list_apps_h", 20, 95, 58);
@@ -221,9 +246,6 @@ final class SettingsBricks {
     private void alphabet(Brick b) {
         LinearLayout c = kit.card();
         kit.toggle(c, kit.ui.tr("Show the alphabet"), kit.ui.tr("Touch the letters to jump through your apps"), "alpha_home", true, kit::render);
-        c = kit.card("Position and size");
-        position(c, b);
-        kit.slider(c, kit.ui.tr("Letter size"), b.ksize, b.smin, b.smax, b.sdef);
         c = kit.card("Inside this brick");
         kit.sub(c, kit.ui.tr("Letter colour"));
         int[] accents = SettingsLook.accents(), tints = new int[accents.length + 1];
@@ -238,9 +260,8 @@ final class SettingsBricks {
     /** No brick picked: what belongs to the whole screen. */
     private void screen() {
         LinearLayout c = kit.card();
-        kit.para(c, kit.ui.tr("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it."), 14, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Your home screen is made of parts. Touch one in the preview to pick it, drag it to move it, pull its round handle to size it. Parts never overlap."), 14, kit.ui.pal().subText);
         c = kit.card("Whole screen");
-        kit.slider(c, kit.ui.tr("Bottom edge: lift everything"), "home_bottom", 4, 420, 64);
         kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
         kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);
@@ -269,82 +290,81 @@ final class SettingsBricks {
     }
 
     /**
-     * Where a brick sits, to the dp: four arrows that move it 4 dp a press (and keep going while held), where it is
-     * now, and a reset. The preview's drag does the same thing faster; the arrows finish the job exactly.
+     * The prototype's sheet, kept in view under the preview: the hint line, then the picked part's name with Size −/+,
+     * then "Move by 4 dp" with four arrows and its absolute x · y. With no part picked it says "Touch a part" and is off.
      */
-    private void position(LinearLayout card, Brick b) {
-        String name = kit.ui.tr(b.title);
-        int right = b.right(kit.prefs());
-        LinearLayout col = new LinearLayout(kit.activity());
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView title = kit.text(kit.ui.tr("Position"), 17, kit.ui.pal().text);
-        title.setId(R.id.settings_position_title);
-        col.addView(title);
-        TextView value = kit.text("", 14, kit.ui.pal().subText);
-        value.setId(R.id.settings_position_value);
-        col.addView(value);
-        GridLayout controls = new GridLayout(kit.activity());
-        LinearLayout r = new LinearLayout(kit.activity()) {
-            @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                col.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                int room = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE
-                        : Math.max(0, MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight());
-                int target = kit.ui.dp(48), count = controls.getChildCount();
-                // Like the kit's sliders, put controls below the heading when they would squeeze its text.
-                boolean beside = col.getMeasuredWidth() + count * target <= room;
-                setOrientation(beside ? HORIZONTAL : VERTICAL);
-                LinearLayout.LayoutParams textParams = (LinearLayout.LayoutParams) col.getLayoutParams();
-                textParams.width = beside ? 0 : LayoutParams.MATCH_PARENT;
-                textParams.weight = beside ? 1 : 0;
-                int columns = Math.max(1, Math.min(count, room / target));
-                if (controls.getColumnCount() != columns) controls.setColumnCount(columns);
-                super.onMeasure(widthSpec, heightSpec);
-            }
-        };
-        r.setId(R.id.settings_position_row);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(kit.ui.dp(20), kit.ui.dp(10), kit.ui.dp(12), kit.ui.dp(10));
-        r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        r.addView(controls, new LinearLayout.LayoutParams(-2, -2));
-        Runnable show = () -> value.setText(String.format(java.util.Locale.ROOT, "x %+d · y %+d dp", (b.x(kit.prefs()) - b.xdef) * right, b.y(kit.prefs())));
-        show.run();
-        // {glyph, rotation, dx, dy, description}
-        Object[][] keys = {{"up", -90f, -1, 0, "Move left"}, {"up", 0f, 0, -1, "Move up"}, {"down", 0f, 0, 1, "Move down"},
-                {"up", 90f, 1, 0, "Move right"}, {"reset", 0f, 0, 0, "Reset position"}};
+    private void sheet(Brick b) {
+        LinearLayout sheet = new LinearLayout(kit.activity());
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(kit.ui.dp(14), 0, kit.ui.dp(14), kit.ui.dp(4));
+        hintView = kit.text("", 13, kit.ui.pal().subText);
+        hintView.setId(R.id.magnet_hint);
+        hintView.setMinHeight(kit.ui.dp(34));
+        hintView.setGravity(Gravity.CENTER_VERTICAL);
+        hintView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // what a drag did is read out
+        sheet.addView(hintView);
+        hint(hint);
+        Magnets.Box box = b == null ? null : preview.home.find(b.id);
+        boolean on = box != null;
+        LinearLayout size = row(sheet, on);
+        TextView title = kit.text(on ? kit.ui.tr(b.title) : kit.ui.tr("Touch a part"), 17, kit.ui.pal().text);
+        title.setId(R.id.magnet_title);
+        size.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        size.addView(kit.text(kit.ui.tr("Size"), 13, kit.ui.pal().subText));
+        String name = on ? kit.ui.tr(b.title) + ": " : "";
+        TextView value = kit.text(on ? preview.home.size(b.spec) + b.unit : "", 14, kit.ui.accent);
+        value.setId(R.id.magnet_size_value);
+        value.setMinWidth(kit.ui.dp(56));
+        value.setGravity(Gravity.CENTER);
+        button(size, "−", name + kit.ui.tr("Smaller"), R.id.magnet_size_minus, on, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep));
+        size.addView(value);
+        button(size, "+", name + kit.ui.tr("Bigger"), R.id.magnet_size_plus, on, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep));
+        LinearLayout move = row(sheet, on);
+        move.addView(kit.text(kit.ui.tr("Move by 4 dp"), 13, kit.ui.pal().subText));
+        // {glyph, dx, dy, description, id}; left and right are the screen's, mirrored with the preview in left-hand use
+        boolean mirrored = kit.prefs().getBoolean("left_handed", false);
+        Object[][] keys = {{"←", mirrored ? 1 : -1, 0, "Move left", R.id.settings_position_left}, {"↑", 0, -1, "Move up", R.id.settings_position_up},
+                {"↓", 0, 1, "Move down", R.id.settings_position_down}, {"→", mirrored ? -1 : 1, 0, "Move right", R.id.settings_position_right}};
         for (Object[] k : keys) {
-            int dx = (int) k[2], dy = (int) k[3];
-            Runnable step = () -> {
-                SharedPreferences.Editor e = kit.prefs().edit();
-                int[] to = Bricks.arrow(b.spec, b.x(kit.prefs()), b.y(kit.prefs()), dx, dy, kit.prefs().getBoolean("left_handed", false));
-                if (dx == 0 && dy == 0) e.remove(b.kx).remove(b.ky);
-                else { if (dx != 0) e.putInt(b.kx, to[0]); if (dy != 0) e.putInt(b.ky, to[1]); }
-                e.putString("last_moved", b.ky); // this brick goes where asked and pushes its neighbours
-                e.apply();
-                show.run();
-                preview.afterFit(show); // after the preview fits it, show where it really is
-                preview.refresh();
-            };
-            View button = kit.glyphButton((String) k[0], (float) k[1], name + ": " + kit.ui.tr((String) k[4]));
-            if (dx < 0) button.setId(R.id.settings_position_left);
-            if (dx > 0) button.setId(R.id.settings_position_right);
-            if (dy < 0) button.setId(R.id.settings_position_up);
-            if (dy > 0) button.setId(R.id.settings_position_down);
-            if (dx == 0 && dy == 0) button.setId(R.id.settings_position_reset);
-            if (dx == 0 && dy == 0) button.setOnClickListener(v -> step.run()); else kit.repeating(button, step);
-            controls.addView(button);
+            int dx = (int) k[1], dy = (int) k[2];
+            View arrow = button(move, (String) k[0], name + kit.ui.tr((String) k[3]), (int) k[4], on, null);
+            if (on) kit.repeating(arrow, () -> preview.edit.nudge(dx, dy));
         }
-        card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        View gap = new View(kit.activity());
+        move.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
+        TextView xy = kit.text(on ? "x " + box.x() + " · y " + box.y() : "", 14, kit.ui.accent);
+        xy.setId(R.id.settings_position_value);
+        move.addView(xy);
+        preview.afterFit(() -> { // after the preview places the parts again: where the part really is, and its size
+            Magnets.Box now = b == null ? null : preview.home.find(b.id);
+            if (now == null) return;
+            xy.setText("x " + now.x() + " · y " + now.y());
+            value.setText(preview.home.size(b.spec) + b.unit);
+        });
+        kit.pinned.addView(sheet, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** Lines a brick up with the left limit of its column, the middle of the screen or the right limit. */
-    private void align(Brick b, int where) {
-        BrickOverlay edit = preview.edit;
-        if (!b.shown) return;
-        float dp = kit.activity().getResources().getDisplayMetrics().density;
-        // Whole dp, rounded inward: a brick pushed a hair past its limit would wrap its text.
-        int width = (int) Math.ceil(b.at.width() / dp), lo = (int) Math.ceil(edit.area.left / dp), hi = (int) Math.floor(edit.area.right / dp) - width;
-        kit.put(b.kx, Bricks.align(b.spec, Math.round(b.at.left / dp), width, lo, hi, edit.getWidth() / dp / 2,
-                where, b.x(kit.prefs()), kit.prefs().getBoolean("left_handed", false)));
+    private LinearLayout row(LinearLayout sheet, boolean on) {
+        LinearLayout r = new LinearLayout(kit.activity());
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(kit.ui.dp(52));
+        r.setAlpha(on ? 1 : .35f);
+        sheet.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        return r;
+    }
+
+    /** A round 48 dp button of the sheet; off (and out of reach) while no part is picked. */
+    private View button(LinearLayout row, String glyph, String description, int id, boolean on, Runnable click) {
+        TextView t = kit.text(glyph, 20, kit.ui.accent);
+        t.setId(id);
+        t.setGravity(Gravity.CENTER);
+        t.setContentDescription(description);
+        t.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.round(kit.ui.pal().faint, 24), null));
+        t.setEnabled(on);
+        if (on && click != null) t.setOnClickListener(v -> click.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kit.ui.dp(48), kit.ui.dp(48));
+        lp.setMarginStart(kit.ui.dp(4));
+        row.addView(t, lp);
+        return t;
     }
 }

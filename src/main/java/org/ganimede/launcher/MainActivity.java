@@ -180,7 +180,7 @@ public class MainActivity extends Activity implements Actions.Home {
         widgetPanel = new WidgetPanel(ui, layout, widgets, fab);
         screen = new HomeScreen(this, prefs, handler, ui, menus, media, list, fab, drag, root);
         View content = screen.build();
-        look = new HomeLook(this, prefs, ui, media, list, fab, screen, () -> listMode);
+        look = new HomeLook(this, prefs, ui, list, fab, screen, () -> listMode);
         setContentView(content);
         launcherApps.registerCallback(appsChanged, handler);
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
@@ -335,8 +335,6 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void applyLook() { look.apply(); }
-
-    void fitMoves() { look.fitMoves(); }
 
     // ---------------------------------------------------------------- refreshing
 

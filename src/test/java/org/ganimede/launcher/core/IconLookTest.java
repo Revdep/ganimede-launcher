@@ -199,7 +199,7 @@ public class IconLookTest {
     public static void testTheIconSizeDefaultSitsOnTheSlidersSteps() {
         eq(0, (IconLook.DEFAULT_SIZE - Bricks.ICON_MIN) % Bricks.STEP, "the default on a 4 dp step");
         Bricks.Spec apps = java.util.Arrays.stream(Bricks.of()).filter(s -> s.id().equals("apps")).findFirst().orElseThrow();
-        eq(IconLook.DEFAULT_SIZE, apps.sdef(), "the Apps brick's size default is the general icon size");
+        eq(44, apps.sdef(), "the favourites start at the prototype's 44 (issue 184)");
         eq(Bricks.STEP, apps.sstep(), "its knob moves in the sliders' 4 dp steps");
     }
 
