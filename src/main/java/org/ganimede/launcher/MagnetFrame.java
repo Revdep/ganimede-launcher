@@ -51,13 +51,13 @@ final class MagnetFrame extends FrameLayout {
     /** Adds a part's view at the top start corner; its box comes at the next measure. */
     void part(String id, View v) {
         parts.put(id, v);
-        addView(v, new LayoutParams(0, 0, Gravity.TOP | Gravity.START));
+        addView(v, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT)); // left margins, mirrored by apply()
     }
 
     @Override
     protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w), height = MeasureSpec.getSize(h);
-        if (width > 0 && height > 0) place(new Magnets.Area((int) (width / d), (int) (height / d)));
+        if (width > 0 && height > 0) place(new Magnets.Area((int) (width / d), (int) (height / d)), width);
         super.onMeasure(w, h);
     }
 
@@ -121,7 +121,7 @@ final class MagnetFrame extends FrameLayout {
     private static final int EMPTY_ROWS = 3;
 
     private int appsWidth(int icon, boolean names) {
-        return names ? area.w() - 2 * Magnets.BAND - Magnets.EDGE : icon + 2 + Badge.OVERHANG_DP;
+        return names ? area.w() - 2 * Magnets.BAND - Magnets.EDGE : icon + 2 + 2 * Badge.OVERHANG_DP; // the badge reaches past the icon
     }
 
     private static int wide(int w, int sp, int size) {
@@ -143,7 +143,7 @@ final class MagnetFrame extends FrameLayout {
      * an area that changed (a rotation, the keyboard) are settled for the drawing, and the saved places stay as the user
      * left them; only Customize writes them (review 184 D2).
      */
-    private void place(Magnets.Area a) {
+    private void place(Magnets.Area a, int widthPx) {
         area = a;
         Bricks.Spec[] specs = Bricks.of();
         List<Magnets.Box> placed;
@@ -170,7 +170,7 @@ final class MagnetFrame extends FrameLayout {
             placed = Magnets.settle(Magnets.clip(kept, "apps", Bricks.TARGET, a), a);
         }
         boxes = placed;
-        apply();
+        apply(widthPx);
     }
 
     /**
@@ -201,17 +201,21 @@ final class MagnetFrame extends FrameLayout {
     /** Set once the parts have places: until then (a new install, an update, an old backup) they take the start arrangement. */
     static final String PLACED = "m_placed";
 
-    /** Each view on its box; the alphabet's letters slide to its box's top. */
-    private void apply() {
+    /**
+     * Each view on its box, by its left margin: a start margin changed after the first layout would not be resolved again
+     * (the favourites stayed at 0, CI 47182074052). x counts from the start edge, so left-hand use mirrors it. Sizes round
+     * up: rows and badges laid out in whole pixels never lose one.
+     */
+    private void apply(int widthPx) {
+        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         for (Map.Entry<String, View> e : parts.entrySet()) {
             Magnets.Box b = find(e.getKey());
             LayoutParams lp = (LayoutParams) e.getValue().getLayoutParams();
-            int w = b == null ? 0 : Math.round(b.w() * d), h = b == null ? 0 : Math.round(b.h() * d);
-            int x = b == null ? 0 : Math.round(b.x() * d), y = b == null ? 0 : Math.round(b.y() * d);
-            lp.width = w;
-            lp.height = h;
-            lp.setMarginStart(x);
-            lp.topMargin = y;
+            lp.width = b == null ? 0 : (int) Math.ceil(b.w() * d);
+            lp.height = b == null ? 0 : (int) Math.ceil(b.h() * d);
+            int x = b == null ? 0 : Math.round(b.x() * d);
+            lp.leftMargin = rtl ? widthPx - x - lp.width : x;
+            lp.topMargin = b == null ? 0 : Math.round(b.y() * d);
         }
         if (alpha != null) {
             Magnets.Box b = find("alpha");
