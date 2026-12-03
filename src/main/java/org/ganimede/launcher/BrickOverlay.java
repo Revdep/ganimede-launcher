@@ -156,7 +156,10 @@ final class BrickOverlay extends FrameLayout {
         handle.invalidate();
     }
 
-    /** The part under a finger: the smallest box it is in, else the smallest within 10 dp on screen. */
+    /**
+     * The part under a finger: the smallest box it is in, else the smallest within 10 dp on screen. The alphabet only
+     * where no other part is: the clock, the line and the events lying on it take the touch (spec 9).
+     */
     private Magnets.Box hit(float x, float y) {
         Magnets.Box best = smallest(x, y, 0);
         return best != null ? best : smallest(x, y, px(10) / scale);
@@ -166,6 +169,7 @@ final class BrickOverlay extends FrameLayout {
         Magnets.Box best = null;
         for (Magnets.Box b : home.boxes) {
             if (!grown(rect(b), reach).contains(x, y)) continue;
+            if (best != null && b.id().equals("alpha") != best.id().equals("alpha")) { if (best.id().equals("alpha")) best = b; continue; }
             if (best == null || (long) b.w() * b.h() < (long) best.w() * best.h()) best = b;
         }
         return best;

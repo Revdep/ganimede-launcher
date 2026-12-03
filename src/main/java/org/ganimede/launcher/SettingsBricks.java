@@ -110,6 +110,7 @@ final class SettingsBricks {
         MagnetFrame home = preview.home;
         if (home.area.w() == 0) return;
         Magnets.Start start = home.startNow(home.area);
+        if (history != null) history.cut(); // Reset is one step of its own: Undo takes back just it
         SharedPreferences.Editor e = kit.prefs().edit();
         for (Bricks.Spec s : Bricks.of()) e.remove(s.kx()).remove(s.ky()).putInt(s.ksize(), s.sdef());
         for (Magnets.Box b : start.boxes()) {
@@ -118,6 +119,7 @@ final class SettingsBricks {
         }
         for (int i = 0; i < start.sizes().length; i++) e.putInt(Bricks.of()[i].ksize(), start.sizes()[i]);
         e.apply();
+        if (history != null) history.cut();
         picked = Brick.SCREEN;
         hint = null;
         kit.render();

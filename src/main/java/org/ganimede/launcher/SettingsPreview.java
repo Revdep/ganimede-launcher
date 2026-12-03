@@ -183,6 +183,7 @@ final class SettingsPreview extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        applyInsets(); // the real bars before the first measure: the parts start on the Home's own area
         getViewTreeObserver().addOnGlobalLayoutListener(fitter);
     }
 

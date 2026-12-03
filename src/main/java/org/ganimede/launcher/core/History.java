@@ -30,6 +30,11 @@ public final class History<T> {
         last = atMs;
     }
 
+    /** The next change is a step of its own, however soon it comes (Reset, issue 184). */
+    public void cut() {
+        last = Long.MIN_VALUE / 2;
+    }
+
     public boolean canUndo() {
         return !steps.isEmpty();
     }

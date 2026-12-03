@@ -90,6 +90,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView undo = kit.pill("", () -> bricks.undo());
+        undo.setId(R.id.settings_undo);
         top.addView(undo);
         TextView reset = kit.pill("", () -> bricks.reset());
         reset.setId(R.id.settings_reset);
