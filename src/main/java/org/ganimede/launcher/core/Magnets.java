@@ -260,6 +260,24 @@ public final class Magnets {
         return placed;
     }
 
+    /**
+     * A part that grew on its own (more favourites: one more row) stops short of the part under it, or of the bottom, and
+     * keeps its place; its content scrolls. Never under {@code least} dp tall.
+     */
+    public static List<Box> clip(List<Box> boxes, String id, int least, Area a) {
+        List<Box> out = new ArrayList<>(boxes);
+        for (int i = 0; i < out.size(); i++) {
+            Box b = out.get(i);
+            if (!b.id().equals(id)) continue;
+            int room = a.h() - EDGE - b.y();
+            for (Box o : out)
+                if (solid(o.id(), id) && o.y() >= b.y() + least && o.x() < b.right() + CONTACT && b.x() < o.right() + CONTACT)
+                    room = Math.min(room, o.y() - CONTACT - b.y());
+            if (b.h() > room) out.set(i, b.sized(b.w(), Math.max(least, room)));
+        }
+        return out;
+    }
+
     static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 
     private Magnets() {}

@@ -12,7 +12,6 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import java.util.ArrayList;
@@ -38,7 +37,6 @@ final class MagnetFrame extends FrameLayout {
     final Map<String, View> parts = new LinkedHashMap<>();
     ClockView clock;
     DateWeatherLine line;
-    ViewGroup favourites;
     AlphabetView alpha;
     /** The boxes of the last measure, in dp, and the area they were placed in. */
     List<Magnets.Box> boxes = List.of();
@@ -105,21 +103,23 @@ final class MagnetFrame extends FrameLayout {
         }
     }
 
-    /** The favourites: their rows (all of them, up to the share of the screen chosen), as wide as the icons or up to the alphabet with names. */
+    /**
+     * The favourites: a row for each one saved (read from the settings, so the box is known before the rows are built),
+     * up to the share of the screen chosen; past that they scroll. As wide as the icons, or up to the alphabet with names.
+     */
     private int[] apps(int icon) {
         int gap = p.getInt("fav_gap", 8), rows = 0;
         boolean names = !p.getBoolean("hide_labels", false);
-        for (int i = 0; favourites != null && i < favourites.getChildCount(); i++) if (favourites.getChildAt(i).getVisibility() != GONE) rows++;
+        java.util.Set<String> hidden = p.getStringSet("hidden", java.util.Set.of());
+        for (String f : p.getString("fav", "").split("\n")) if (!f.isEmpty() && !hidden.contains(f)) rows++;
         int row = FavouriteRow.rowHeightDp(icon, gap);
         if (names) row = Math.max(row, text(Typeface.DEFAULT_BOLD, 22 * p.getInt("label_scale", 100) / 100f) + Badge.OVERHANG_DP + gap);
-        int h = rows * row;
-        if (rows == 0 && favourites != null && favourites.getChildCount() > 0) { // the hint that says how to fill the column
-            View hint = favourites.getChildAt(0);
-            hint.measure(MeasureSpec.makeMeasureSpec(Math.round(appsWidth(icon, names) * d), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED);
-            h = (int) Math.ceil(hint.getMeasuredHeight() / d);
-        }
+        int h = Math.max(rows, EMPTY_ROWS) * row; // with none, the hint that says how to fill the column
         return new int[]{appsWidth(icon, names), Math.max(Bricks.TARGET, Math.min(h, area.h() * p.getInt("list_apps_h", 58) / 100))};
     }
+
+    /** The room the favourites keep while they hold none: the hint's lines. */
+    private static final int EMPTY_ROWS = 3;
 
     private int appsWidth(int icon, boolean names) {
         return names ? area.w() - Magnets.BAND - Magnets.EDGE - Magnets.START_X : icon + 2 + Badge.OVERHANG_DP;
@@ -169,7 +169,7 @@ final class MagnetFrame extends FrameLayout {
                 for (Magnets.Box b : start.boxes()) if (b.id().equals(s.id())) fresh.add(b.sized(f[0], f[1])); // a part switched on later: where it starts
             }
             kept.addAll(fresh);
-            placed = Magnets.settle(kept, a);
+            placed = Magnets.settle(Magnets.clip(kept, "apps", Bricks.TARGET, a), a);
         }
         for (Magnets.Box b : placed) {
             Bricks.Spec s = Bricks.find(b.id());

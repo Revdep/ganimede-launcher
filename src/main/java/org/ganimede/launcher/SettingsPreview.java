@@ -120,7 +120,6 @@ final class SettingsPreview extends FrameLayout {
         favs = new LinearLayout(c);
         favs.setId(R.id.settings_preview_favourite_rows);
         favs.setOrientation(LinearLayout.VERTICAL);
-        home.favourites = favs;
         home.part("apps", favs);
         alpha = new AlphabetView(c); // the home's own alphabet, drawn with the home's own geometry
         alpha.setEnabled(false);

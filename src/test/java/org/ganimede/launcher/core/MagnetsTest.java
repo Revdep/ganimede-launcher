@@ -125,4 +125,13 @@ public class MagnetsTest {
         eq(box("line", 24, 208, 110, 22), out.get(1), "the line goes 8 dp under the clock");
         eq(box("apps", 24, 400, 44, 100), out.get(2), "a part apart stays");
     }
+
+    public static void testMoreFavouritesStopShortOfThePartUnderThemAndKeepTheirPlace() {
+        List<Magnets.Box> out = Magnets.clip(List.of(box("apps", 24, 100, 44, 400), box("media", 24, 300, 297, 60)), "apps", 48, PHONE);
+        eq(box("apps", 24, 100, 44, 196), out.get(0), "296 is 4 dp above the player");
+        eq(box("apps", 24, 700, 44, 196), Magnets.clip(List.of(box("apps", 24, 700, 44, 300)), "apps", 48, PHONE).get(0),
+                "the bottom limit: 900 - 4 - 700");
+        eq(box("apps", 24, 100, 44, 100), Magnets.clip(List.of(box("apps", 24, 100, 44, 100), box("media", 24, 300, 297, 60)), "apps", 48, PHONE).get(0),
+                "room enough: unchanged");
+    }
 }

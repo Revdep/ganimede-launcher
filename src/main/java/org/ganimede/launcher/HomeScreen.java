@@ -153,7 +153,6 @@ final class HomeScreen {
         favBox.setTouchDelegate(targets); // below the last row, in the panel
         home.setTouchDelegate(targets); // above the first
         favScroll.addView(favBox);
-        home.favourites = favBox;
         home.part("apps", favScroll);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
 
