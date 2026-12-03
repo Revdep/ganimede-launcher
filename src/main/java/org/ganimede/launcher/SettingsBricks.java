@@ -341,8 +341,10 @@ final class SettingsBricks {
         preview.afterFit(() -> { // after the preview places the parts again: where the part really is, and its size
             Magnets.Box now = b == null ? null : preview.home.find(b.id);
             if (now == null) return;
-            xy.setText("x " + now.x() + " · y " + now.y());
-            value.setText(preview.home.size(b.spec) + b.unit);
+            // only a change: setText lays the sheet out again, and this runs after every layout (diag 47210425472: it never stopped)
+            String place = "x " + now.x() + " · y " + now.y(), size = preview.home.size(b.spec) + b.unit;
+            if (!place.contentEquals(xy.getText())) xy.setText(place);
+            if (!size.contentEquals(value.getText())) value.setText(size);
         });
         kit.pinned.addView(sheet, new LinearLayout.LayoutParams(-1, -2));
     }
