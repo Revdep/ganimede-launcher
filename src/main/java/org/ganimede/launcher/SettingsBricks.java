@@ -342,9 +342,9 @@ final class SettingsBricks {
             Magnets.Box now = b == null ? null : preview.home.find(b.id);
             if (now == null) return;
             // only a change: setText lays the sheet out again, and this runs after every layout (diag 47210425472: it never stopped)
-            String place = "x " + now.x() + " · y " + now.y(), size = preview.home.size(b.spec) + b.unit;
+            String place = "x " + now.x() + " · y " + now.y(), units = preview.home.size(b.spec) + b.unit;
             if (!place.contentEquals(xy.getText())) xy.setText(place);
-            if (!size.contentEquals(value.getText())) value.setText(size);
+            if (!units.contentEquals(value.getText())) value.setText(units);
         });
         kit.pinned.addView(sheet, new LinearLayout.LayoutParams(-1, -2));
     }
