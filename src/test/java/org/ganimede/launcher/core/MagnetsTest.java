@@ -219,4 +219,25 @@ public class MagnetsTest {
         eq(List.of(box("event", 24, 4, 189, 67)), once, "top at the 4 dp edge, x kept");
         eq(once, Magnets.settle(once, PHONE), "settled once is settled: the Home draws what the preview drew");
     }
+
+    /**
+     * CI 47212109595, shell alphabet and MagnetPreviewFlow.reset: the Home saved m_alpha_y 532, Reset gives 460. The Home
+     * area there is 843 to 846 dp and the apps make 11 rows; the start was saved at the first layout, before the apps were
+     * read, when the alphabet is the star alone. 1 row: 0.64 x 846 - 15 / 2 = 533.94, 532 on the grid; 11 rows (157 dp):
+     * 462.94, 460. So the start is saved only once the rows are known, and only in a portrait area.
+     */
+    public static void testTheStartIsSavedOnlyOnceTheAlphabetsRowsAreKnown() {
+        float d = 2.625f;
+        for (int[] rowsAndY : new int[][]{{1, 532}, {11, 460}}) {
+            int rows = rowsAndY[0];
+            Magnets.Start s = Magnets.start(new Magnets.Area(411, 846), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS,
+                    (id, size) -> id.equals("alpha")
+                            ? new int[]{Magnets.BAND, (int) Math.ceil(Wave.geometry(rows, size * d, 846 * d, d)[1] * rows / d)} : null);
+            eq(rowsAndY[1], s.boxes().get(0).y(), rows + " rows: the letters' top");
+        }
+        Magnets.Area portrait = new Magnets.Area(411, 846);
+        eq(false, Magnets.keepsStart(portrait, false), "the apps not read yet: the star alone is not the alphabet");
+        eq(true, Magnets.keepsStart(portrait, true), "the rows known: the start is saved");
+        eq(false, Magnets.keepsStart(new Magnets.Area(846, 411), true), "a landscape area only draws it");
+    }
 }

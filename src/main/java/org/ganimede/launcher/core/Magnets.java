@@ -234,6 +234,15 @@ public final class Magnets {
 
     public record Start(List<Box> boxes, int[] sizes) {}
 
+    /**
+     * Whether the start arrangement is saved now: in a portrait area (a landscape one only draws it), and once the
+     * alphabet's rows are known. Before the apps are read it is the star alone, 1 row, and its box would be saved
+     * for good at the wrong height (CI 47212109595: y 532 for 1 row against 460 for 11).
+     */
+    public static boolean keepsStart(Area a, boolean rowsKnown) {
+        return a.h() > a.w() && rowsKnown;
+    }
+
     /** A part's {w, h} at a size, null while it is off. */
     public interface Foot { int[] at(String id, int size); }
 

@@ -378,7 +378,7 @@ public class MainActivity extends Activity implements Actions.Home {
             hint.setAlpha(0.8f);
             screen.favBox.addView(hint);
         }
-        screen.alpha.setLetters(Search.sections(visible.stream().map(apps::label).collect(java.util.stream.Collectors.toList())));
+        screen.home.letters(Search.sections(visible.stream().map(apps::label).collect(java.util.stream.Collectors.toList())), !apps.isEmpty());
         widgetPanel.refreshIfOpen();
         refreshLive();
         list.rebuild();

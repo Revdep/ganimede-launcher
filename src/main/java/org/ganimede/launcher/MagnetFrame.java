@@ -146,10 +146,10 @@ final class MagnetFrame extends FrameLayout {
     }
 
     /**
-     * The boxes from the settings. Once (a new install, an update, an old backup, in a portrait area) the start
-     * arrangement is saved, sizes included. After that a layout only draws: parts that touch, a part switched on later or
-     * an area that changed (a rotation, the keyboard) are settled for the drawing, and the saved places stay as the user
-     * left them; only Customize writes them (review 184 D2).
+     * The boxes from the settings. Once (a new install, an update, an old backup, in a portrait area, with the apps'
+     * letters known) the start arrangement is saved, sizes included. After that a layout only draws: parts that touch, a
+     * part switched on later or an area that changed (a rotation, the keyboard) are settled for the drawing, and the saved
+     * places stay as the user left them; only Customize writes them (review 184 D2).
      */
     private void place(Magnets.Area a, int widthPx) {
         area = a;
@@ -158,7 +158,7 @@ final class MagnetFrame extends FrameLayout {
         if (!p.getBoolean(PLACED, false)) {
             Magnets.Start s = start(a, false);
             placed = s.boxes();
-            if (a.h() > a.w()) {
+            if (Magnets.keepsStart(a, lettersRead || !on("alpha"))) {
                 SharedPreferences.Editor save = p.edit().putBoolean(PLACED, true);
                 for (int i = 0; i < specs.length; i++) save.putInt(specs[i].ksize(), s.sizes()[i]);
                 for (Magnets.Box b : placed) save.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
@@ -204,6 +204,19 @@ final class MagnetFrame extends FrameLayout {
             steps[i] = specs[i].sstep();
         }
         return Magnets.start(a, sizes, mins, steps, this::foot);
+    }
+
+    /** Whether the alphabet holds the apps' letters: before the apps are read it is the star alone. */
+    private boolean lettersRead;
+
+    /**
+     * The alphabet's letters, {@code read} once the apps were: its box is as tall as its rows, so the frame places
+     * its parts again, and the start is saved only with the rows known.
+     */
+    void letters(java.util.Collection<String> letters, boolean read) {
+        alpha.setLetters(letters);
+        lettersRead = read;
+        requestLayout();
     }
 
     /** Set once the parts have places: until then (a new install, an update, an old backup) they take the start arrangement. */

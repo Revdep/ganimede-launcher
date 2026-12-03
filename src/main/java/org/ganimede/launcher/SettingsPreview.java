@@ -298,7 +298,7 @@ final class SettingsPreview extends FrameLayout {
         alpha.color = tint == 0 ? fg : tint;
         alpha.accent = accent;
         alpha.sizeSp = home.size(Bricks.find("alpha"));
-        alpha.setLetters(Search.sections(visible.stream().map(ap -> Apps.label(p, ap)).collect(java.util.stream.Collectors.toList())));
+        home.letters(Search.sections(visible.stream().map(ap -> Apps.label(p, ap)).collect(java.util.stream.Collectors.toList())), !items.isEmpty());
         alpha.setVisibility(p.getBoolean("alpha_home", true) ? VISIBLE : GONE);
         // Left-hand use mirrors the whole preview, like the home screen.
         stage.setLayoutDirection(Ui.handDirection(p, getContext()));
