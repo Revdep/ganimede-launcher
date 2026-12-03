@@ -19,6 +19,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -307,22 +308,21 @@ final class SettingsBricks {
         hintView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // what a drag did is read out
         sheet.addView(hintView);
         hint(hint);
-        Magnets.Box box = b == null ? null : preview.home.find(b.id);
-        boolean on = box != null;
-        LinearLayout size = row(sheet, on);
-        TextView title = kit.text(on ? kit.ui.tr(b.title) : kit.ui.tr("Touch a part"), 17, kit.ui.pal().text);
+        String name = b == null ? "" : kit.ui.tr(b.title) + ": ";
+        LinearLayout size = row(sheet);
+        TextView title = kit.text("", 17, kit.ui.pal().text);
         title.setId(R.id.magnet_title);
         size.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         size.addView(kit.text(kit.ui.tr("Size"), 13, kit.ui.pal().subText));
-        String name = on ? kit.ui.tr(b.title) + ": " : "";
-        TextView value = kit.text(on ? preview.home.size(b.spec) + b.unit : "", 14, kit.ui.accent);
+        TextView value = kit.text("", 14, kit.ui.accent);
         value.setId(R.id.magnet_size_value);
         value.setMinWidth(kit.ui.dp(56));
         value.setGravity(Gravity.CENTER);
-        button(size, "−", name + kit.ui.tr("Smaller"), R.id.magnet_size_minus, on, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep));
+        List<View> buttons = new ArrayList<>();
+        buttons.add(button(size, "−", name + kit.ui.tr("Smaller"), R.id.magnet_size_minus, b == null ? null : () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep)));
         size.addView(value);
-        button(size, "+", name + kit.ui.tr("Bigger"), R.id.magnet_size_plus, on, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep));
-        LinearLayout move = row(sheet, on);
+        buttons.add(button(size, "+", name + kit.ui.tr("Bigger"), R.id.magnet_size_plus, b == null ? null : () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep)));
+        LinearLayout move = row(sheet);
         move.addView(kit.text(kit.ui.tr("Move by 4 dp"), 13, kit.ui.pal().subText));
         // {glyph, dx, dy, description, id}; left and right are the screen's, mirrored with the preview in left-hand use
         boolean mirrored = kit.prefs().getBoolean("left_handed", false);
@@ -330,43 +330,53 @@ final class SettingsBricks {
                 {"↓", 0, 1, "Move down", R.id.settings_position_down}, {"→", mirrored ? -1 : 1, 0, "Move right", R.id.settings_position_right}};
         for (Object[] k : keys) {
             int dx = (int) k[1], dy = (int) k[2];
-            View arrow = button(move, (String) k[0], name + kit.ui.tr((String) k[3]), (int) k[4], on, null);
-            if (on) kit.repeating(arrow, () -> preview.edit.nudge(dx, dy));
+            View arrow = button(move, (String) k[0], name + kit.ui.tr((String) k[3]), (int) k[4], null);
+            if (b != null) kit.repeating(arrow, () -> preview.edit.nudge(dx, dy));
+            buttons.add(arrow);
         }
         View gap = new View(kit.activity());
         move.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
-        TextView xy = kit.text(on ? "x " + box.x() + " · y " + box.y() : "", 14, kit.ui.accent);
+        TextView xy = kit.text("", 14, kit.ui.accent);
         xy.setId(R.id.settings_position_value);
         move.addView(xy);
-        preview.afterFit(() -> { // after the preview places the parts again: where the part really is, and its size
-            Magnets.Box now = b == null ? null : preview.home.find(b.id);
-            if (now == null) return;
-            // only a change: setText lays the sheet out again, and this runs after every layout (diag 47210425472: it never stopped)
-            String place = "x " + now.x() + " · y " + now.y(), units = preview.home.size(b.spec) + b.unit;
-            if (!place.contentEquals(xy.getText())) xy.setText(place);
-            if (!units.contentEquals(value.getText())) value.setText(units);
-        });
+        // The part's box comes with the preview's layout: a page built before it (Settings recreated) starts off and
+        // turns on here. This runs after every layout, so only a change is set (diag 47210425472: a setText each time
+        // laid the page out forever).
+        Runnable show = () -> {
+            Magnets.Box box = b == null ? null : preview.home.find(b.id);
+            boolean on = box != null;
+            set(title, kit.ui.tr(on ? b.title : "Touch a part"));
+            set(value, on ? preview.home.size(b.spec) + b.unit : "");
+            set(xy, on ? "x " + box.x() + " · y " + box.y() : "");
+            float alpha = on ? 1 : .35f;
+            for (View r : new View[]{size, move}) if (r.getAlpha() != alpha) r.setAlpha(alpha);
+            for (View t : buttons) if (t.isEnabled() != on) t.setEnabled(on);
+        };
+        show.run();
+        preview.afterFit(show);
         kit.pinned.addView(sheet, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private LinearLayout row(LinearLayout sheet, boolean on) {
+    private static void set(TextView t, String text) {
+        if (!text.contentEquals(t.getText())) t.setText(text);
+    }
+
+    private LinearLayout row(LinearLayout sheet) {
         LinearLayout r = new LinearLayout(kit.activity());
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(kit.ui.dp(52));
-        r.setAlpha(on ? 1 : .35f);
         sheet.addView(r, new LinearLayout.LayoutParams(-1, -2));
         return r;
     }
 
-    /** A round 48 dp button of the sheet; off (and out of reach) while no part is picked. */
-    private View button(LinearLayout row, String glyph, String description, int id, boolean on, Runnable click) {
+    /** A round 48 dp button of the sheet; the sheet turns it off (and out of reach) while no part is picked. */
+    private View button(LinearLayout row, String glyph, String description, int id, Runnable click) {
         TextView t = kit.text(glyph, 20, kit.ui.accent);
         t.setId(id);
         t.setGravity(Gravity.CENTER);
         t.setContentDescription(description);
         t.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.round(kit.ui.pal().faint, 24), null));
-        t.setEnabled(on);
-        if (on && click != null) t.setOnClickListener(v -> click.run());
+        if (click != null) t.setOnClickListener(v -> click.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kit.ui.dp(48), kit.ui.dp(48));
         lp.setMarginStart(kit.ui.dp(4));
         row.addView(t, lp);
