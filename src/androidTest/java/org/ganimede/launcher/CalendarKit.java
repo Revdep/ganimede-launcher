@@ -34,7 +34,7 @@ final class CalendarKit implements AutoCloseable {
      * Contract for the dev (no AndroidX in the app): once Outlook (or the Settings preview, on preview_event) has applied a
      * read of the CALENDAR thread to the section, the section's tag is the Integer number of events read (0 included) and
      * the section is laid out again (requestLayout). Null until the first read ends. Waits for that read and its layout
-     * (Fit runs after every layout, before this wait wakes: its listener was added first).
+     * (the parts are placed in the measure itself, before this wait wakes).
      */
     static void awaitRead(View section) {
         ViewConditionIdlingResource.await("the calendar read applied to the section and laid out", section,

@@ -20,18 +20,23 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.ganimede.launcher.core.EventList;
+import org.ganimede.launcher.core.Magnets;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * Issue 111, Customize: the calendar section is a part with its pill, moved by the arrows, sized and given a background
- * by the one shared slider, drawn in the preview with the home's own measures. Keys: event_offset, list_event_y,
- * event_size (the Spec), event_bg, event_alpha (the look).
+ * Issue 111, Customize, in the terms of issue 184 (Magneti): the calendar section is a part with its pill, moved by the
+ * arrows, sized by the sheet's Size −/+, given a background by the shared slider, drawn in the preview with the home's own
+ * measures. Keys: m_event_x, m_event_y, event_size (the Spec), event_bg, event_alpha (the look). The section is placed
+ * at a known spot (m_placed, m_event_x/y), the other parts take their start places, far below.
  */
 @RunWith(AndroidJUnit4.class)
 public final class CalendarBrickFlow {
+    /** Where the section is placed: near the top, with room on every side. */
+    private static final int X = 52, Y = 40;
+
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> settings, home;
     private CalendarKit calendar;
@@ -43,7 +48,7 @@ public final class CalendarBrickFlow {
     }
 
     private void customize() {
-        ganimede.seed().putBoolean("event_preview", true).commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true), "event", X, Y).commit();
         settings = SettingsPress.openCustomize();
     }
 
@@ -79,29 +84,29 @@ public final class CalendarBrickFlow {
         onView(withId(R.id.settings_brick_event)).check(SettingsPress.checked(true));
     }
 
-    @Test public void emptyEventsAreAnOverlayOnlyWhileTheirPillIsSelected() {
+    /**
+     * Spec 8: the section switched on with nothing to list is a faint box at its place in the preview, whatever pill is
+     * picked; the arrows move it by four dp, on screen and in its saved place, and nothing else moves. The player is off:
+     * a part switched off has no box at all (spec 7).
+     */
+    @Test public void emptyEventsAreAFaintBoxWhateverPillIsPicked() {
         Notifications.listenerOff();
-        ganimede.seed().putBoolean("event_preview", true).putInt("event_offset", 52)
-                .putInt("list_event_y", -24).putInt("list_line_y", -80).commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false), "event", X, Y).commit();
         settings = SettingsPress.openCustomize();
         android.graphics.Rect[] before = PlaceholderKit.parts();
-        PlaceholderKit.hidden(R.id.preview_event_mark);
-        selectPill();
         View mark = PlaceholderKit.shown(R.id.preview_event_mark);
         android.graphics.Rect at = PreviewFrame.bounds(mark);
         View preview = WidgetPanelKit.capture(R.id.settings_preview);
         float dp = FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(preview);
-        float panelTop = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.settings_preview_favourite_rows)).top;
-        assertEquals("natural insertion before the favourites' 12 dp margin, with the stored vertical offset",
-                panelTop - 12 * dp - at.height() - 24 * dp, at.top, 2f);
-        assertEquals("stored horizontal offset", PreviewFrame.frame(preview)[0] + 52 * dp, at.left, 1f);
+        assertEquals("at its saved x", PreviewFrame.frame(preview)[0] + X * dp, at.left, 1f);
         PlaceholderKit.hidden(R.id.preview_media_mark);
+        selectPill();
         PlaceholderKit.unchanged(before);
-        PlaceholderKit.move(ganimede, R.id.preview_event_mark, "event_offset", "list_event_y");
+        PlaceholderKit.move(ganimede, R.id.preview_event_mark, "event");
         PlaceholderKit.unchanged(before);
         onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_down));
-        PlaceholderKit.hidden(R.id.preview_event_mark);
+        PlaceholderKit.shown(R.id.preview_event_mark);
         PlaceholderKit.unchanged(before);
         selectPill();
         android.graphics.Rect restored = PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_event_mark));
@@ -110,8 +115,7 @@ public final class CalendarBrickFlow {
     }
 
     @Test public void emptyEventMarkIsWhereTheHomeWillShowTheEvent() {
-        ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false).putInt("event_offset", 52)
-                .putInt("list_event_y", -24).putInt("list_line_y", -80).putString("last_moved", "list_event_y").commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false), "event", X, Y).commit();
         settings = SettingsPress.openCustomize();
         selectPill();
         float[] placeholder = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview),
@@ -141,7 +145,7 @@ public final class CalendarBrickFlow {
         float step = 4 * preview.getResources().getDisplayMetrics().density * scale;
         onView(withId(R.id.settings_position_right)).perform(SettingsPress.tap());
         ViewConditionIdlingResource.await("the preview section moved right", preview, v -> screenLeft(v) > before);
-        assertEquals("event_offset moved +4 dp from its 40 dp start", 44, ganimede.prefs().getInt("event_offset", 40));
+        assertEquals("m_event_x moved +4 dp", X + 4, ganimede.prefs().getInt("m_event_x", -1));
         int moved = screenLeft(preview) - before;
         assertTrue("fixture: the preview is scaled down", scale > 0 && scale < 1);
         assertEquals("4 dp scaled by " + scale + " (px)", step, moved, 1f);
@@ -149,18 +153,19 @@ public final class CalendarBrickFlow {
         onView(withId(R.id.settings_position_up)).perform(SettingsPress.tap());
         ViewConditionIdlingResource.await("the preview section moved up", preview, v -> screenTop(v) < top);
         assertEquals("up is 4 dp scaled (px)", step, top - screenTop(preview), 1f);
-        assertEquals("list_event_y moved -4 dp", -4, ganimede.prefs().getInt("list_event_y", 0));
+        assertEquals("m_event_y moved -4 dp", Y - 4, ganimede.prefs().getInt("m_event_y", -1));
     }
 
-    @Test public void fontUsesTheSharedSlider() {
+    @Test public void fontSizeIsOnTheSheet() {
         customize();
         selectPill();
-        assertEquals("fixture: the font starts at the 15 sp of today", 15, ganimede.prefs().getInt("event_size", 15));
-        onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_event_size)))).perform(scrollTo(), click());
-        assertEquals("one tap on + is one sp", 16, ganimede.prefs().getInt("event_size", -1));
-        // the row is the one slider: it holds the shared value view
-        onView(allOf(withId(R.id.settings_slider_value), isDescendantOfA(withId(R.id.settings_event_size)))).perform(scrollTo())
-                .check(matches(isDisplayed()));
+        assertEquals("fixture: the font starts at the 16 sp of the start", 16, ganimede.prefs().getInt("event_size", 16));
+        onView(withId(R.id.magnet_size_plus)).perform(SettingsPress.tap());
+        assertEquals("one tap on + is one sp", 17, ganimede.prefs().getInt("event_size", -1));
+        View value = WidgetPanelKit.capture(R.id.magnet_size_value);
+        WidgetPanelKit.awaitOrFail("the sheet shows 17 sp", value, v -> "17 sp".contentEquals(((android.widget.TextView) v).getText()),
+                v -> String.valueOf(((android.widget.TextView) v).getText()));
+        onView(withId(R.id.magnet_size_value)).check(matches(isDisplayed()));
     }
 
     @Test public void opacityUsesTheSharedSlider() {
@@ -206,22 +211,22 @@ public final class CalendarBrickFlow {
     }
 
     /**
-     * Review of 111 (platform P1): with the preview measuring the section as the home does, the home never writes the
-     * position back. The section was asked 400 dp up (last moved): the preview stops it at the top and saves where;
-     * the home, stacking the same blocks, keeps that value.
+     * Review of 111 (platform P1), in boxes: the preview and the Home place the section by the same rules, so the Home never
+     * writes back another place. The section was saved 400 dp above the screen: the preview brings it inside the Home area
+     * (its top at the 4 dp edge) and saves that; the Home keeps it.
      */
     @Test public void homeKeepsThePlaceThePreviewSettled() {
         threeEvents();
-        ganimede.seed().putBoolean("event_preview", true).putInt("list_event_y", -400).putString("last_moved", "list_event_y").commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true), "event", X, -400).commit();
         settings = SettingsPress.openCustomize();
         CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.preview_event));
-        int settled = ganimede.prefs().getInt("list_event_y", 0);
-        assertTrue("fixture: the preview stopped the section at the top and saved it (" + settled + ")", settled > -400 && settled < 0);
+        int settled = ganimede.prefs().getInt("m_event_y", 0);
+        assertEquals("the preview brought the section to the top edge and saved it", Magnets.EDGE, settled);
         settings.close();
         settings = null;
         home = WidgetPanelKit.launchHome();
         CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.home_event_list));
-        assertEquals("the home leaves the offset the preview settled", settled, ganimede.prefs().getInt("list_event_y", 0));
+        assertEquals("the home leaves the place the preview settled", settled, ganimede.prefs().getInt("m_event_y", 0));
     }
 
     private static int screenLeft(View v) { return WidgetPanelKit.bounds(v).left; }

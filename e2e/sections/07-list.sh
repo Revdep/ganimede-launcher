@@ -1,19 +1,11 @@
 SETTINGS=com.android.settings/com.android.settings.Settings
 
-step "List mode: favourites, positions, reorder"
+step "List mode: favourites"
 seed
 expect "Calendar"
-# The limits and the saved stop are core's (FitTest.testStackBoundaries, testSaveBack): here the home applies the offsets.
-read -r lx ly <<<"$(lx Calendar)"; read -r _ day <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-setp int apps_offset 80 int list_apps_y -8 int list_clock_y -60
-read -r lx2 ly2 <<<"$(lx Calendar)"; read -r _ day2 <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-if [ -n "$lx$ly$day$lx2$ly2$day2" ] && [ -n "$lx" ] && [ -n "$ly" ] && [ -n "$day" ] && [ -n "$lx2" ] && [ -n "$ly2" ] && [ -n "$day2" ]; then
-  # The apps start at 58 dp, outside the alphabet zone (issue 102), so an offset of 80 moves them 22 dp further in.
-  moved "apps" x "$lx" "$lx2" "$(dp 22)"; moved "apps" y "$ly" "$ly2" "-$(dp 8)"; moved "clock" y "$day" "$day2" "-$(dp 60)"
-else ko "list positions unread (apps $lx,$ly → $lx2,$ly2; clock $day → $day2)"; fi
-setp int home_bottom 112   # +48 dp: the full-height favourites panel leaves less room above
-read -r _ ly3 <<<"$(cx Calendar)"
-[ -n "$ly3" ] && moved "everything (bottom edge)" y "$ly2" "$ly3" "-$(dp 48)" || ko "Calendar missing after home_bottom"
+# Where the parts go is issue 184's (Magneti), instrumented: the start arrangement (MagnetStartFlow), the saved places on the
+# Home (ClockArrowsFlow.homeClockMovesByTheArrows, clockAndLineMoveIndependentlyOnHome, CalendarHomeFlow, MediaBrickFlow,
+# AlphabetZonesFlow). The old offsets and the bottom edge are gone (spec 0 and 11).
 shot 27-list
 
 step "List mode: drag a favourite to reorder"

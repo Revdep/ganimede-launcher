@@ -1,6 +1,7 @@
-# The Settings preview draws the Home without reserving room for empty parts. Fictional data only.
+# The Settings preview draws the Home on the same boxes (issue 184): an empty part keeps its box, faint in the preview and
+# blank on the Home. Fictional data only.
 # Full bounds parity in the empty state: PreviewParityFlow.favouritesClockAndDateSitWhereTheHomeHasThem.
-# Selected-only placeholder overlays: MediaBrickFlow and CalendarBrickFlow (instrumented).
+# The faint boxes, whatever pill is picked: MediaBrickFlow and CalendarBrickFlow (instrumented).
 # nx: a point as thousandths of its own frame (the whole screen for the home, the miniature's phone for the preview).
 FAV="com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;f:alpha"
 FOLDER='{&quot;name&quot;:&quot;Folder Alpha&quot;,&quot;where&quot;:&quot;fav&quot;,&quot;apps&quot;:[&quot;com.google.android.contacts/com.android.contacts.activities.PeopleActivity&quot;]}'

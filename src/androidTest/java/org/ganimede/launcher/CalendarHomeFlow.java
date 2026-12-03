@@ -183,20 +183,16 @@ public final class CalendarHomeFlow {
         assertEquals("the row's text is 20 sp (px)", want, ((TextView) rows(list).get(0)).getTextSize(), 0.5f);
     }
 
-    /**
-     * The place comes from the settings the preview writes: list_event_y -8 dp, moved last (Settings writes last_moved with
-     * every move, so Fit lets the section push its neighbours). The home stacks from the bottom: the bottom edge is the
-     * one a move shifts, whatever the section's height.
-     */
-    @Test public void homeSectionMovesByTheSettingsOffset() {
+    /** The place comes from the settings the preview writes (issue 184): the section's box at m_event_x, m_event_y dp. */
+    @Test public void homeSectionSitsAtItsSavedPlace() {
         calendar.event("Test event 1", 60, 30);
-        View list = open();
-        int atRest = WidgetPanelKit.bounds(list).bottom;
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true), "event", 52, 120).commit();
+        Rect atRest = WidgetPanelKit.bounds(launch());
         WidgetPanelKit.destroyForRelaunch(home);
-        ganimede.seed().putBoolean("event_preview", true).putInt("list_event_y", -8).putString("last_moved", "list_event_y").commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true), "event", 52, 112).commit();
         View moved = launch();
-        assertEquals("the section's bottom sits 8 dp higher than at rest (px)", atRest - 8 * dp(moved),
-                WidgetPanelKit.bounds(moved).bottom, 1f);
+        assertEquals("the section's top sits 8 dp higher (px)", atRest.top - 8 * dp(moved), WidgetPanelKit.bounds(moved).top, 1f);
+        assertEquals("and as far from the edge (px)", atRest.left, WidgetPanelKit.bounds(moved).left);
     }
 
     /** Review of 111: a read giving the same texts (every resume, every minute) keeps the rows it has. */

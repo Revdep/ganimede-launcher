@@ -35,7 +35,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** #178: the real App position row on a 360 dp phone window, including Android's 200% font setting. */
+/**
+ * #178, in the terms of issue 184 (Magneti): the real sheet of the favourites (its title, Size −/+ with its value, the four
+ * "Move by 4 dp" arrows with the place) on a 360 dp phone window, including Android's 200% font setting.
+ */
 @RunWith(AndroidJUnit4.class)
 public final class PositionRowFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
@@ -61,44 +64,44 @@ public final class PositionRowFlow {
 
     private void position(String language, float scale) {
         fontScale(Float.toString(scale));
-        assertTrue(ganimede.seed().putString("lang", language).putInt("list_apps_y", 8).commit());
+        assertTrue(ganimede.seed().putString("lang", language).commit());
         settings = SettingsPress.openCustomize();
         // Resize the actual window, so a wide CI device cannot mask the phone regression.
         settings.onActivity(activity -> activity.getWindow().setLayout(
                 Math.min(activity.getWindow().getDecorView().getWidth(),
                         Math.round(360 * activity.getResources().getDisplayMetrics().density)), -1));
         onView(withId(R.id.settings_brick_apps)).perform(scrollTo(), click());
-        onView(withId(R.id.settings_position_row)).perform(scrollTo());
-        SettingsPress.awaitReady(withId(R.id.settings_position_row));
-        onView(withId(R.id.settings_position_row)).check((view, missing) -> {
+        SettingsPress.awaitReady(withId(R.id.settings_position_value));
+        onView(withId(R.id.settings_position_value)).check((view, missing) -> {
             if (missing != null) throw missing;
             assertTrue("regression runs at phone width", view.getRootView().getWidth()
                     <= Math.round(360 * view.getResources().getDisplayMetrics().density) + 1);
         });
 
-        onView(withId(R.id.settings_position_title)).check(matches(isDisplayed())).check((view, missing) -> {
+        onView(withId(R.id.magnet_title)).check(matches(isDisplayed())).check((view, missing) -> {
             if (missing != null) throw missing;
             assertEquals("the requested font scale reached the real view", scale,
                     view.getResources().getConfiguration().fontScale, 0.001f);
-            assertEquals("the requested language is in use", language.equals("it") ? "Posizione" : "Position",
+            assertEquals("the requested language is in use", language.equals("it") ? "App" : "Apps",
                     ((TextView) view).getText().toString());
             assertTextFits((TextView) view, Locale.forLanguageTag(language));
         });
-        onView(withId(R.id.settings_position_value)).check(matches(isDisplayed())).check((view, missing) -> {
-            if (missing != null) throw missing;
-            assertEquals("the position value has its own readable width", 1, ((TextView) view).getLineCount());
-            assertTextFits((TextView) view, Locale.forLanguageTag(language));
-        });
+        for (int value : new int[]{R.id.settings_position_value, R.id.magnet_size_value})
+            onView(withId(value)).check(matches(isDisplayed())).check((view, missing) -> {
+                if (missing != null) throw missing;
+                assertEquals("the value has its own readable width", 1, ((TextView) view).getLineCount());
+                assertTextFits((TextView) view, Locale.forLanguageTag(language));
+            });
 
         List<Rect> targets = new ArrayList<>();
-        int[] buttons = {R.id.settings_position_left, R.id.settings_position_up, R.id.settings_position_down,
-                R.id.settings_position_right, R.id.settings_position_reset};
+        int[] buttons = {R.id.magnet_size_minus, R.id.magnet_size_plus, R.id.settings_position_left, R.id.settings_position_up,
+                R.id.settings_position_down, R.id.settings_position_right};
         for (int id : buttons) onView(withId(id)).check(matches(isDisplayed())).check((view, missing) -> {
             if (missing != null) throw missing;
             int minimum = Math.round(48 * view.getResources().getDisplayMetrics().density);
             assertTrue("48 dp wide touch target", view.getWidth() >= minimum);
             assertTrue("48 dp high touch target", view.getHeight() >= minimum);
-            assertTrue("the arrow/reset is actionable", view.isClickable() && view.isEnabled());
+            assertTrue("the button is actionable", view.isClickable() && view.isEnabled());
             Rect bounds = assertFullyVisible(view);
             for (Rect other : targets) assertFalse("touch targets do not overlap", Rect.intersects(bounds, other));
             targets.add(bounds);

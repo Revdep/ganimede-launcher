@@ -25,7 +25,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 
-/** Issue 102: the alphabet's 58 dp edge zones and the favourites stay aligned on Home and preview. */
+/**
+ * Issue 102, in the terms of issue 184 (Magneti): the alphabet's 58 dp edge zones (its own band and the opposite edge's)
+ * answer a swipe; the favourites keep out of both zones wherever they are saved (Magnets.begin and end), and the preview
+ * draws them where the Home does.
+ */
 @RunWith(AndroidJUnit4.class)
 public final class AlphabetZonesFlow {
     private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
@@ -43,11 +47,12 @@ public final class AlphabetZonesFlow {
         }
     }
 
+    /** Saved at the start edge or far past the alphabet, the favourites stay out of both 58 dp zones, on either hand. */
     @Test
     public void appBlockOutsideBothZones() {
         for (boolean left : new boolean[]{false, true})
-            for (int stored : new int[]{4, 40}) {
-                ganimede.seed().putBoolean("left_handed", left).putInt("apps_offset", stored).putString("fav", CALENDAR).commit();
+            for (int stored : new int[]{4, 1000}) {
+                PlaceholderKit.place(ganimede.seed().putBoolean("left_handed", left).putString("fav", CALENDAR), "apps", stored, 400).commit();
                 try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
                     View favourites = WidgetPanelKit.capture(R.id.home_favourites);
                     ViewConditionIdlingResource.await("favourite rows laid out", favourites, view -> FavouriteBounds.rowsAtRest(view, 1));
@@ -56,7 +61,7 @@ public final class AlphabetZonesFlow {
                         Rect row = WidgetPanelKit.bounds(((ViewGroup) panel).getChildAt(0));
                         View root = panel.getRootView();
                         float dp = panel.getResources().getDisplayMetrics().density;
-                        String what = (left ? "left-handed" : "right-handed") + ", apps_offset " + stored
+                        String what = (left ? "left-handed" : "right-handed") + ", m_apps_x " + stored
                                 + ": the favourites span " + row.left / dp + ".." + row.right / dp + " dp of "
                                 + root.getWidth() / dp + ", the zones are 0..58 and " + (root.getWidth() / dp - 58) + "..";
                         assertTrue(what, row.left >= 58 * dp - 1 && row.right <= root.getWidth() - 58 * dp + 1);
@@ -65,9 +70,10 @@ public final class AlphabetZonesFlow {
             }
     }
 
+    /** The favourites saved 4 dp from the start edge: the Home and the preview both draw them at the zone's 58 dp. */
     @Test
     public void previewDrawsTheFavouritesWhereTheHomeDoes() {
-        ganimede.seed().putInt("apps_offset", 4).putString("fav", CALENDAR).commit();
+        PlaceholderKit.place(ganimede.seed().putString("fav", CALENDAR), "apps", 4, 400).commit();
         int[] homeBounds;
         float want;
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {

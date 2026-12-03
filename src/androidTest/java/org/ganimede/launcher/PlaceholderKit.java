@@ -6,11 +6,18 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
+import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.view.View;
 
-/** Bounds of real preview parts: selecting or moving an empty part must leave all of them alone. */
+import org.ganimede.launcher.core.Bricks;
+
+/**
+ * Bounds of real preview parts: selecting or moving an empty part must leave all of them alone. And a known layout for a
+ * flow (issue 184): a part placed at x, y dp from the Home area's top start corner, as Customize saves it.
+ */
 final class PlaceholderKit {
     private static final int[] PARTS = {R.id.preview_clock_mark, R.id.preview_line,
             R.id.settings_preview_favourites, R.id.settings_preview_favourite_rows,
@@ -43,22 +50,30 @@ final class PlaceholderKit {
         for (int i = 0; i < PARTS.length; i++) assertEquals("part " + PARTS[i] + " stays put", before[i], after[i]);
     }
 
-    /** Each arrow changes both the mark's bounds and its saved offset by four dp. */
-    static void move(GanimedeRule ganimede, int id, String xKey, String yKey) {
+    /** The part's box saved at x, y dp (m_placed set): the parts not placed here take their start places, clear of it. */
+    static SharedPreferences.Editor place(SharedPreferences.Editor e, String part, int x, int y) {
+        Bricks.Spec s = Bricks.find(part);
+        return e.putBoolean(MagnetFrame.PLACED, true).putInt(s.kx(), x).putInt(s.ky(), y);
+    }
+
+    /** Each arrow changes both the mark's bounds and the part's saved place by four dp. */
+    static void move(GanimedeRule ganimede, int id, String part) {
         View mark = shown(id), preview = WidgetPanelKit.capture(R.id.settings_preview);
         float step = 4 * FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(preview);
         Rect before = PreviewFrame.bounds(mark);
-        int x = ganimede.prefs().getInt(xKey, 40), y = ganimede.prefs().getInt(yKey, 0);
+        String xKey = Bricks.find(part).kx(), yKey = Bricks.find(part).ky();
+        assertTrue("the part has a saved place", ganimede.prefs().contains(xKey) && ganimede.prefs().contains(yKey));
+        int x = ganimede.prefs().getInt(xKey, 0), y = ganimede.prefs().getInt(yKey, 0);
         onView(withId(R.id.settings_position_right)).perform(SettingsPress.tap());
         ViewConditionIdlingResource.await("placeholder moved right", mark,
                 v -> PreviewFrame.bounds(v).left > before.left && !v.getRootView().isLayoutRequested());
         assertEquals("right: four dp on screen", step, PreviewFrame.bounds(mark).left - before.left, 1f);
-        assertEquals("right: saved offset", x + 4, ganimede.prefs().getInt(xKey, -1));
+        assertEquals("right: saved place", x + 4, ganimede.prefs().getInt(xKey, -1));
         onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
         ViewConditionIdlingResource.await("placeholder moved down", mark,
                 v -> PreviewFrame.bounds(v).top > before.top && !v.getRootView().isLayoutRequested());
         assertEquals("down: four dp on screen", step, PreviewFrame.bounds(mark).top - before.top, 1f);
-        assertEquals("down: saved offset", y + 4, ganimede.prefs().getInt(yKey, -1));
+        assertEquals("down: saved place", y + 4, ganimede.prefs().getInt(yKey, -1));
     }
 
     private PlaceholderKit() {}

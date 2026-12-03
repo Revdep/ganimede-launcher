@@ -39,8 +39,9 @@ public final class PreviewParityFlow {
     }
 
     /**
-     * Three events and a playing session: on the Home the weather line, the media row, the events and the apps are
-     * read top to bottom; the preview draws the same blocks at the same fractions of its own frame.
+     * Three events and a playing session, in the start arrangement (issue 184, spec 10): on the Home the weather line and
+     * the events side by side, then the media row, then the apps; the preview draws the same blocks at the same fractions
+     * of its own frame.
      */
     @Test public void mediaAndEventsInTheSameOrderAsHome() {
         CalendarKit.grantRead();
@@ -55,7 +56,8 @@ public final class PreviewParityFlow {
         MediaKit.awaitHomeRow(row);
         float clockTop = PreviewFrame.onHome(WidgetPanelKit.capture(R.id.home_clock))[1];
         float w = PreviewFrame.onHome(weather)[1], m = PreviewFrame.onHome(row)[1], e = PreviewFrame.onHome(events)[1], a = PreviewFrame.onHome(apps)[1];
-        assertTrue("the Home stacks weather, media, events, apps from the top: " + w + " " + m + " " + e + " " + a, w < m && m < e && e < a);
+        assertTrue("the Home has the clock, the weather line and the events side by side, the media, the apps from the top: "
+                + clockTop + " " + w + " " + e + " " + m + " " + a, clockTop < w && clockTop < e && w < m && e < m && m < a);
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
 
@@ -66,7 +68,7 @@ public final class PreviewParityFlow {
         CalendarKit.awaitRead(pe);
         MediaKit.awaitPreviewRow(pm);
         float[] shown = {PreviewFrame.inPreview(preview, pm)[1], PreviewFrame.inPreview(preview, pe)[1], PreviewFrame.inPreview(preview, pa)[1]};
-        assertTrue("the preview stacks media, events, apps in the Home's order", shown[0] < shown[1] && shown[1] < shown[2]);
+        assertTrue("the preview has events, media, apps in the Home's order", shown[1] < shown[0] && shown[0] < shown[2]);
         assertEquals("clock top, as a fraction of the screen", clockTop, PreviewFrame.inPreview(preview, WidgetPanelKit.capture(R.id.preview_clock_mark))[1], TOLERANCE);
         assertEquals("media row top, as a fraction of the screen", m, shown[0], TOLERANCE);
         assertEquals("events top, as a fraction of the screen", e, shown[1], TOLERANCE);
@@ -97,12 +99,16 @@ public final class PreviewParityFlow {
         assertEquals("same side as the Home's", onHome[2], inPreview[2], 0.03f);
     }
 
-    /** Final decision, 2026-12-02: empty parts reserve no room, including with a folder in the favourites. */
+    /**
+     * Issue 184, spec 7 and 8 (replacing the decision of 2026-12-02): empty parts keep their boxes on the Home and in the
+     * preview alike, so the favourites (with a folder), the clock and the date sit at the same places in both; the preview
+     * shows the empty events and player as faint boxes, with no separate box for the music apps.
+     */
     @Test public void favouritesClockAndDateSitWhereTheHomeHasThem() {
         emptyHomeParity(true, java.util.Set.of());
     }
 
-    /** Chosen music apps without headphones reserve no room either. */
+    /** Chosen music apps without headphones, the player off: the part keeps its box all the same. */
     @Test public void disconnectedMusicAppsDoNotChangeHomeParity() {
         emptyHomeParity(false, java.util.Set.of("com.google.android.deskclock/com.android.deskclock.DeskClock"));
     }
@@ -148,9 +154,9 @@ public final class PreviewParityFlow {
         assertEquals("date line top", lineAt[1], lineShown[1], TOLERANCE);
         assertEquals("date line bottom", lineBottom,
                 lineShown[1] + PreviewFrame.bounds(line).height() / PreviewFrame.frame(preview)[3], TOLERANCE);
-        PlaceholderKit.hidden(R.id.preview_media_mark);
+        PlaceholderKit.shown(R.id.preview_media_mark);
         PlaceholderKit.hidden(R.id.preview_music_mark);
-        PlaceholderKit.hidden(R.id.preview_event_mark);
+        PlaceholderKit.shown(R.id.preview_event_mark);
     }
 
     /** Issue 168: the events' bottom to the favourites panel's top is the same number of dp on the Home and in the preview. */
@@ -203,7 +209,6 @@ public final class PreviewParityFlow {
     @Test public void dateAndWeatherLineUsesTheHomesBounds() {
         for (String style : new String[]{"dayofweek", "basic"}) for (boolean weather : new boolean[]{true, false}) {
             ganimede.seed().putString("clock_style", style).putBoolean("show_weather", weather)
-                    .putBoolean(org.ganimede.launcher.core.Preferences.CLOCK_PLACED, true)
                     .putBoolean("media_player", false).putInt("line_size", 18).commit();
             home = WidgetPanelKit.launchHome();
             View line = (View) WidgetPanelKit.capture(R.id.home_weather).getParent();

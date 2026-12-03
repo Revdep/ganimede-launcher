@@ -10,7 +10,7 @@ n=$(A shell dumpsys activity activities | grep -o "Hist *#[0-9]*: ActivityRecord
 
 step "Pop-up: open shows its text, Back removes text and dim"
 home_at_rest
-A shell input swipe 540 1300 540 1300 1500   # long-press on an empty spot: the home menu
+A shell input swipe 540 "$FREE_Y" 540 "$FREE_Y" 1500   # long-press on an empty spot: the home menu
 expect "Impostazioni Ganimede"
 wait_until 3 wall_not "$w0" && ok "the pop-up dims the wallpaper" || ko "the wallpaper isn't dimmed behind the pop-up"
 A shell input keyevent KEYCODE_BACK
@@ -19,7 +19,7 @@ wait_until 3 wall_is "$w0" && ok "Back: the dim is removed (wallpaper pixels as 
 
 step "Pop-up: open and immediately Back"
 home_at_rest
-A shell input swipe 540 1300 540 1300 1500
+A shell input swipe 540 "$FREE_Y" 540 "$FREE_Y" 1500
 wait_until 5 has "Impostazioni Ganimede"   # long-press fired: the pop-up is opening
 A shell input keyevent KEYCODE_BACK
 wait_until 5 hasnt "Impostazioni Ganimede" && ok "open + immediate Back: closed" || ko "pop-up not closed after an immediate Back"

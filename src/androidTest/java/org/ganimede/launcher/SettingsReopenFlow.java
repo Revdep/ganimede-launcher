@@ -6,7 +6,12 @@ import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -64,7 +69,9 @@ public final class SettingsReopenFlow {
         onView(withId(R.id.settings_brick_screen)).check(SettingsPress.checked(true));
         onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(false));
         onView(SettingsPress.toggle("left_handed")).check((v, missing) -> { if (missing != null) throw missing; });
-        onView(withId(R.id.settings_position_value)).check(doesNotExist());
+        // no part picked: the sheet has no place to show and its arrows are off (issue 184)
+        onView(withId(R.id.settings_position_value)).check(matches(withText("")));
+        onView(withId(R.id.settings_position_right)).check(matches(not(isEnabled())));
     }
 
     /** A guard, green today: the same Settings built again (rotation, process death) keeps its page and its pill. */
@@ -76,6 +83,7 @@ public final class SettingsReopenFlow {
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
         scenario.recreate();
         onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
-        onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_position_value)).check(matches(allOf(isDisplayed(), withText(startsWith("x ")))));
+        onView(withId(R.id.settings_position_right)).check(matches(isEnabled()));
     }
 }
