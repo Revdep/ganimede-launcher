@@ -112,7 +112,7 @@ public final class MediaBrickFlow {
         android.graphics.Rect restored = PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_media_mark));
         assertEquals("reselect keeps the saved x", 4 * dp, restored.left - m.left, 1f);
         assertEquals("reselect keeps the saved y", 4 * dp, restored.top - m.top, 1f);
-        if (player) assertMediaMarkAtHomePosition(at, X, Y); // the music apps alone draw no player on the Home
+        if (player) assertMediaMarkAtHomePosition(at, X, Y, 4); // the music apps alone draw no player on the Home
     }
 
     @Test public void emptyMediaMarkIsWhereTheHomeWillShowThePlayer() {
@@ -141,15 +141,18 @@ public final class MediaBrickFlow {
         float[] at = PreviewFrame.inPreview(preview, PlaceholderKit.shown(R.id.preview_media_mark));
         selectPill();
         PlaceholderKit.unchanged(before);
-        assertMediaMarkAtHomePosition(at, X, 160);
+        assertMediaMarkAtHomePosition(at, X, 160, 0);
     }
 
-    /** The faint box (at, its fractions of the preview's frame) is where the Home's player shows once playback starts. */
-    private void assertMediaMarkAtHomePosition(float[] at, int x, int y) {
+    /**
+     * The faint box (at, its fractions of the preview's frame, drawn at x, y) is where the Home's player shows once playback
+     * starts; moved: the dp the arrows moved it right and down, which its saved place keeps.
+     */
+    private void assertMediaMarkAtHomePosition(float[] at, int x, int y, int moved) {
         WidgetPanelKit.destroyForRelaunch(settings);
         settings = null;
-        assertEquals("the place the box was drawn at is still saved", x, ganimede.prefs().getInt("m_media_x", -1));
-        assertEquals(y, ganimede.prefs().getInt("m_media_y", -1));
+        assertEquals("the saved place keeps the arrows' moves", x + moved, ganimede.prefs().getInt("m_media_x", -1));
+        assertEquals(y + moved, ganimede.prefs().getInt("m_media_y", -1));
         PlaceholderKit.place(ganimede.prefs().edit(), "media", x, y).commit(); // the arrows' moves undone: the box as first drawn
         media = new MediaKit();
         home = WidgetPanelKit.launchHome();
@@ -223,7 +226,7 @@ public final class MediaBrickFlow {
         MediaKit.awaitHomeRow(row);
         float dp = FavouriteBounds.density(row);
         assertEquals("a short title still takes the whole box (px)", MagnetFrame.MEDIA_W * dp, row.getWidth(), 1f);
-        int before = row.getLeft(), width = row.getWidth();
+        int before = PreviewFrame.bounds(row).left, width = row.getWidth(); // the box moves, not the row inside it
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
         settings = SettingsPress.openCustomize();
@@ -243,7 +246,7 @@ public final class MediaBrickFlow {
         home = WidgetPanelKit.launchHome();
         row = WidgetPanelKit.capture(R.id.home_media_row);
         MediaKit.awaitHomeRow(row);
-        assertEquals("Home moved 4 dp", 4 * dp, row.getLeft() - before, 1f);
+        assertEquals("Home moved 4 dp", 4 * dp, PreviewFrame.bounds(row).left - before, 1f);
         assertEquals("Home width stayed", width, row.getWidth());
     }
 

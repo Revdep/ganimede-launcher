@@ -124,7 +124,7 @@ public final class SettingsPagesFlow {
             ViewGroup card = (ViewGroup) view.getParent();
             ViewGroup page = (ViewGroup) card.getParent();
             assertEquals("instruction, screen and wallpaper cards, with their two headings", 5, page.getChildCount());
-            assertEquals("screen card contains one slider and three switches", 4, card.getChildCount());
+            assertEquals("screen card contains the three switches (the bottom edge slider is gone, spec 184 point 11)", 3, card.getChildCount());
             java.util.Set<String> keys = new java.util.HashSet<>();
             for (View row : WidgetPanelKit.<View>descendantsWithId(page, R.id.settings_toggle))
                 keys.add(String.valueOf(row.getTag()));
