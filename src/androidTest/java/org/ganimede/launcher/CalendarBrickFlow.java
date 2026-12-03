@@ -20,7 +20,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.ganimede.launcher.core.EventList;
-import org.ganimede.launcher.core.Magnets;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -208,25 +207,6 @@ public final class CalendarBrickFlow {
         View preview = WidgetPanelKit.capture(R.id.preview_event);
         CalendarKit.awaitRead(preview);
         assertEquals("the preview's section is as tall as the home's with the same three events (px)", onHome, preview.getHeight(), 1f);
-    }
-
-    /**
-     * Review of 111 (platform P1), in boxes: the preview and the Home place the section by the same rules, so the Home never
-     * writes back another place. The section was saved 400 dp above the screen: the preview brings it inside the Home area
-     * (its top at the 4 dp edge) and saves that; the Home keeps it.
-     */
-    @Test public void homeKeepsThePlaceThePreviewSettled() {
-        threeEvents();
-        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true), "event", X, -400).commit();
-        settings = SettingsPress.openCustomize();
-        CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.preview_event));
-        int settled = ganimede.prefs().getInt("m_event_y", 0);
-        assertEquals("the preview brought the section to the top edge and saved it", Magnets.EDGE, settled);
-        settings.close();
-        settings = null;
-        home = WidgetPanelKit.launchHome();
-        CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.home_event_list));
-        assertEquals("the home leaves the place the preview settled", settled, ganimede.prefs().getInt("m_event_y", 0));
     }
 
     private static int screenLeft(View v) { return WidgetPanelKit.bounds(v).left; }

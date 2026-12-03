@@ -182,4 +182,41 @@ public class MagnetsTest {
         eq(40, s.sizes()[0], "the clock went down to its least first");
         eq(true, apps.h() < 300 && apps.h() >= 48, "the favourites' box is shorter: " + apps);
     }
+
+    /**
+     * CI 47212109595, shell alphabet and MagnetPreviewFlow.reset: on the emulator (density 2.625, 852 dp of Home area, size 12
+     * sp, 12 rows) the letters start where Wave puts them. By hand: text 12 x 2.625 = 31.5 px, row min(37.8, 31.5 x 19/16 =
+     * 37.40625) = 37.40625 px = 14.25 dp, column 12 x 14.25 = 171 dp, top max(48, min(0.64 x 852 - 85.5 = 459.78, 852 - 64 -
+     * 171 = 617)) = 459.78, on the 4 dp grid 460.
+     */
+    public static void testTheAlphabetStartsAtWavesOwnPlaceForTheRowsItHas() {
+        float d = 2.625f;
+        int rows = 12;
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 852), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> id.equals("alpha")
+                        ? new int[]{Magnets.BAND, (int) Math.ceil(Wave.geometry(rows, size * d, 852 * d, d)[1] * rows / d)} : null);
+        eq(box("alpha", 353, 460, 58, 171), s.boxes().get(0), "12 rows: the column Wave draws, 171 dp tall, from 460");
+    }
+
+    /** CI 47212109595, MediaBrickFlow: an arrow moves the whole box by 4 dp, its width stays, nothing else moves. */
+    public static void testAnArrowMovesTheWholePlayerBoxByFourDpAndNothingElse() {
+        Magnets.Box media = box("media", 24, 400, 297, 48), line = box("line", 24, 300, 110, 22);
+        List<Magnets.Box> parts = List.of(line, media);
+        Magnets.Box right = media.at(media.x() + Magnets.GRID, media.y()), down = media.at(media.x(), media.y() + Magnets.GRID);
+        eq(null, Magnets.refuses(parts, media, right, PHONE), "4 dp right: free");
+        eq(null, Magnets.refuses(parts, media, down, PHONE), "4 dp down: free");
+        eq(box("media", 28, 400, 297, 48), right, "the x moved by 4 and the width is the same 297");
+        eq(box("media", 24, 404, 297, 48), down, "the y moved by 4 and the height is the same");
+        eq(box("line", 24, 300, 110, 22), parts.get(0), "the other part stays");
+    }
+
+    /**
+     * CI 47212109595, CalendarBrickFlow: the events saved 400 dp above the area are drawn at the 4 dp edge, and drawing
+     * that again (the Home after the preview) leaves them there.
+     */
+    public static void testAPartSavedAboveTheAreaIsDrawnAtTheEdgeAndStaysThere() {
+        List<Magnets.Box> once = Magnets.settle(List.of(box("event", 24, -400, 189, 67)), PHONE);
+        eq(List.of(box("event", 24, 4, 189, 67)), once, "top at the 4 dp edge, x kept");
+        eq(once, Magnets.settle(once, PHONE), "settled once is settled: the Home draws what the preview drew");
+    }
 }
