@@ -88,7 +88,7 @@ final class BrickOverlay extends FrameLayout {
         v.setId(id);
         v.setVisibility(GONE);
         v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        addView(v, new LayoutParams(0, 0));
+        addView(v, new LayoutParams(0, 0, android.view.Gravity.TOP | android.view.Gravity.LEFT)); // placed by left margins, mirrored by rect()
         return v;
     }
 
@@ -151,8 +151,10 @@ final class BrickOverlay extends FrameLayout {
         }
         RectF r = grown(rect(b), px(6));
         put(outline, r);
-        float target = px(Bricks.TARGET) / scale, cx = rtl() ? r.left : r.right;
-        put(handle, new RectF(cx - target / 2, r.bottom - target / 2, cx + target / 2, r.bottom + target / 2));
+        // Its 48 dp touch area stays whole inside the Home area, even for a part at the edge (review 184 D13).
+        float target = px(Bricks.TARGET) / scale, half = target / 2;
+        float cx = Math.max(half, Math.min(getWidth() - half, rtl() ? r.left : r.right)), cy = Math.max(half, Math.min(getHeight() - half, r.bottom));
+        put(handle, new RectF(cx - half, cy - half, cx + half, cy + half));
         handle.invalidate();
     }
 
@@ -226,7 +228,7 @@ final class BrickOverlay extends FrameLayout {
     }
 
     @Override
-    public boolean performClick() {
+    public boolean performClick() { // lint: a view that handles touches says its click
         return super.performClick();
     }
 
@@ -293,7 +295,7 @@ final class BrickOverlay extends FrameLayout {
         Magnets.Box to = drag.land();
         Bricks.Spec s = Bricks.find(to.id());
         if (to.x() != from.x() || to.y() != from.y()) {
-            p.edit().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
+            home.keep().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
             hint(tr("Done: the other parts did not move."));
         }
         if (onChange != null) onChange.run();
@@ -312,7 +314,7 @@ final class BrickOverlay extends FrameLayout {
         if (b == null) return;
         Magnets.Sized r = Magnets.size(home.boxes, b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
         if (r.size() != home.size(s)) {
-            p.edit().putInt(s.ksize(), r.size()).apply();
+            home.keep().putInt(s.ksize(), r.size()).apply();
             if (onChange != null) onChange.run();
         }
         if (r.stop() != null) blocked(r.stop());
@@ -329,6 +331,7 @@ final class BrickOverlay extends FrameLayout {
     void align(int where) {
         Magnets.Box b = home.find(selected);
         if (b == null) return;
+        if (rtl()) where = 2 - where; // Left and Right are the screen's: in left-hand use the start edge is the right one
         int end = Magnets.end(b.id(), home.area) - b.w();
         moveTo(b, b.at(where == 0 ? Magnets.begin(b.id(), home.area) : where == 2 ? Magnets.down(end) : Magnets.round((home.area.w() - b.w()) / 2), b.y()));
     }
@@ -340,7 +343,7 @@ final class BrickOverlay extends FrameLayout {
         String stop = Magnets.refuses(home.boxes, b, to, home.area);
         if (stop != null) { blocked(stop); return; }
         Bricks.Spec s = Bricks.find(to.id());
-        p.edit().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
+        home.keep().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
         hint("x " + to.x() + " · y " + to.y() + " dp");
         if (onChange != null) onChange.run();
     }

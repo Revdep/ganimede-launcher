@@ -46,20 +46,8 @@ final class DateWeatherLine extends LinearLayout {
     /** In its fixed box the line shrinks, both texts alike, down to a readable size; past that the date ends in "…" (issue 184). */
     @Override
     protected void onMeasure(int w, int h) {
-        if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY) {
-            float scaled = getResources().getDisplayMetrics().scaledDensity, sp = sizeSp;
-            int room = MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
-            android.text.TextPaint paint = new android.text.TextPaint(date.getPaint());
-            while (sp > EventSection.MIN_SP) {
-                paint.setTextSize(sp * scaled);
-                int need = 0;
-                for (TextView t : new TextView[]{date, weather})
-                    if (t.getVisibility() == VISIBLE) need += Math.ceil(paint.measureText(t.getText().toString())) + t.getPaddingLeft() + t.getPaddingRight();
-                if (need <= room) break;
-                sp--;
-            }
-            for (TextView t : new TextView[]{date, weather}) if (t.getTextSize() != sp * scaled) t.setTextSize(sp);
-        }
+        if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY)
+            Ui.fit(MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight(), sizeSp, EventSection.MIN_SP, date, weather);
         super.onMeasure(w, h);
     }
 

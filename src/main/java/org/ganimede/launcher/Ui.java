@@ -303,18 +303,21 @@ final class Ui {
     }
 
     /**
-     * A one-line text in a fixed width: from {@code maxSp} it goes down 1 sp at a time while it does not fit, never under
-     * {@code minSp}; past that its ellipsis ends it. Issue 184: the Home's parts are fixed boxes.
+     * One-line texts side by side in a fixed width: from {@code maxSp} they go down together 1 sp at a time while they
+     * do not fit, never under {@code minSp}; past that their ellipsis ends them. Issue 184: the Home's parts are fixed boxes.
      */
-    static void fit(android.widget.TextView t, int widthPx, float maxSp, float minSp) {
-        float sp = maxSp, scaled = t.getResources().getDisplayMetrics().scaledDensity;
-        int room = widthPx - t.getPaddingLeft() - t.getPaddingRight();
-        android.text.TextPaint paint = new android.text.TextPaint(t.getPaint());
+    static void fit(int widthPx, float maxSp, float minSp, android.widget.TextView... texts) {
+        float sp = maxSp, scaled = texts[0].getResources().getDisplayMetrics().scaledDensity;
+        android.text.TextPaint paint = new android.text.TextPaint(texts[0].getPaint());
         while (sp > minSp) {
             paint.setTextSize(sp * scaled);
-            if (paint.measureText(t.getText(), 0, t.getText().length()) <= room) break;
+            float need = 0;
+            for (android.widget.TextView t : texts)
+                if (t.getVisibility() != android.view.View.GONE)
+                    need += paint.measureText(t.getText(), 0, t.getText().length()) + t.getPaddingLeft() + t.getPaddingRight();
+            if (need <= widthPx) break;
             sp--;
         }
-        if (t.getTextSize() != sp * scaled) t.setTextSize(sp);
+        for (android.widget.TextView t : texts) if (t.getTextSize() != sp * scaled) t.setTextSize(sp);
     }
 }

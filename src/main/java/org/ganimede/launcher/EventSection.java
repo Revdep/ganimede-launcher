@@ -166,7 +166,7 @@ final class EventSection extends LinearLayout {
     @Override
     protected void onMeasure(int w, int h) {
         if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY)
-            for (int i = 0; i < getChildCount(); i++) Ui.fit((TextView) getChildAt(i), MeasureSpec.getSize(w), sizeSp, MIN_SP);
+            for (int i = 0; i < getChildCount(); i++) Ui.fit(MeasureSpec.getSize(w), sizeSp, MIN_SP, (TextView) getChildAt(i));
         super.onMeasure(w, h);
     }
 

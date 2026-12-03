@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.FavouriteRow;
+import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Magnets;
 import org.ganimede.launcher.core.Wave;
 
@@ -18,7 +19,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 
 /**
  * The Home area with its parts at absolute places (issue 184): each part is a fixed box (its largest footprint) at the
@@ -41,8 +41,6 @@ final class MagnetFrame extends FrameLayout {
     /** The boxes of the last measure, in dp, and the area they were placed in. */
     List<Magnets.Box> boxes = List.of();
     Magnets.Area area = new Magnets.Area(0, 0);
-    /** Told after each measure: where the parts are now. */
-    Consumer<List<Magnets.Box>> onPlaced;
 
     MagnetFrame(Context c, SharedPreferences p) {
         super(c);
@@ -112,6 +110,7 @@ final class MagnetFrame extends FrameLayout {
         boolean names = !p.getBoolean("hide_labels", false);
         java.util.Set<String> hidden = p.getStringSet("hidden", java.util.Set.of());
         for (String f : p.getString("fav", "").split("\n")) if (!f.isEmpty() && !hidden.contains(f)) rows++;
+        if (p.getBoolean("suggest", false)) rows += Favourites.MOST_SUGGESTED; // the faint suggestions under them
         int row = FavouriteRow.rowHeightDp(icon, gap);
         if (names) row = Math.max(row, text(Typeface.DEFAULT_BOLD, 22 * p.getInt("label_scale", 100) / 100f) + Badge.OVERHANG_DP + gap);
         int h = Math.max(rows, EMPTY_ROWS) * row; // with none, the hint that says how to fill the column
@@ -138,26 +137,25 @@ final class MagnetFrame extends FrameLayout {
         return (int) Math.ceil((m.descent - m.ascent) / d);
     }
 
-    /** Every part's footprint at a size, for the Magnets rules. */
-    Magnets.Foot feet() {
-        return this::foot;
-    }
-
-    /** The boxes from the settings: the start arrangement once, then the saved places; parts that touch move to a free place. */
+    /**
+     * The boxes from the settings. Once (a new install, an update, an old backup, in a portrait area) the start
+     * arrangement is saved, sizes included. After that a layout only draws: parts that touch, a part switched on later or
+     * an area that changed (a rotation, the keyboard) are settled for the drawing, and the saved places stay as the user
+     * left them; only Customize writes them (review 184 D2).
+     */
     private void place(Magnets.Area a) {
         area = a;
         Bricks.Spec[] specs = Bricks.of();
-        SharedPreferences.Editor save = p.edit();
-        boolean changed = false;
         List<Magnets.Box> placed;
         if (!p.getBoolean(PLACED, false)) {
-            int[] sizes = new int[specs.length], mins = new int[specs.length], steps = new int[specs.length];
-            for (int i = 0; i < specs.length; i++) { sizes[i] = size(specs[i]); mins[i] = specs[i].smin(); steps[i] = specs[i].sstep(); }
-            Magnets.Start s = Magnets.start(a, sizes, mins, steps, feet());
-            for (int i = 0; i < specs.length; i++) save.putInt(specs[i].ksize(), s.sizes()[i]);
+            Magnets.Start s = start(a, false);
             placed = s.boxes();
-            save.putBoolean(PLACED, true);
-            changed = true;
+            if (a.h() > a.w()) {
+                SharedPreferences.Editor save = p.edit().putBoolean(PLACED, true);
+                for (int i = 0; i < specs.length; i++) save.putInt(specs[i].ksize(), s.sizes()[i]);
+                for (Magnets.Box b : placed) save.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
+                save.apply();
+            }
         } else {
             List<Magnets.Box> kept = new ArrayList<>(), fresh = new ArrayList<>();
             Magnets.Start start = null;
@@ -165,31 +163,39 @@ final class MagnetFrame extends FrameLayout {
                 int[] f = foot(s.id(), size(s));
                 if (f == null) continue;
                 if (p.contains(s.kx()) && p.contains(s.ky())) { kept.add(new Magnets.Box(s.id(), p.getInt(s.kx(), 0), p.getInt(s.ky(), 0), f[0], f[1])); continue; }
-                if (start == null) start = startNow(a);
+                if (start == null) start = start(a, true);
                 for (Magnets.Box b : start.boxes()) if (b.id().equals(s.id())) fresh.add(b.sized(f[0], f[1])); // a part switched on later: where it starts
             }
             kept.addAll(fresh);
             placed = Magnets.settle(Magnets.clip(kept, "apps", Bricks.TARGET, a), a);
         }
-        for (Magnets.Box b : placed) {
-            Bricks.Spec s = Bricks.find(b.id());
-            if (p.getInt(s.kx(), Integer.MIN_VALUE) != b.x() || p.getInt(s.ky(), Integer.MIN_VALUE) != b.y()) {
-                save.putInt(s.kx(), b.x()).putInt(s.ky(), b.y());
-                changed = true;
-            }
-        }
-        if (changed) save.apply();
         boxes = placed;
         apply();
-        if (onPlaced != null) onPlaced.accept(placed);
     }
 
-    /** The start arrangement at today's sizes, without saving it. */
-    Magnets.Start startNow(Magnets.Area a) {
+    /**
+     * An editor for Customize's changes: while the start was never saved (Settings opened first in a landscape area),
+     * the places drawn now are saved with it, so the change is not lost to a start arrangement later.
+     */
+    SharedPreferences.Editor keep() {
+        SharedPreferences.Editor e = p.edit();
+        if (p.getBoolean(PLACED, false)) return e;
+        e.putBoolean(PLACED, true);
+        for (Bricks.Spec s : Bricks.of()) e.putInt(s.ksize(), size(s));
+        for (Magnets.Box b : boxes) e.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
+        return e;
+    }
+
+    /** The start arrangement in this area, at the start sizes (Reset) or at today's (the first placing). */
+    Magnets.Start start(Magnets.Area a, boolean startSizes) {
         Bricks.Spec[] specs = Bricks.of();
         int[] sizes = new int[specs.length], mins = new int[specs.length], steps = new int[specs.length];
-        for (int i = 0; i < specs.length; i++) { sizes[i] = specs[i].sdef(); mins[i] = specs[i].smin(); steps[i] = specs[i].sstep(); }
-        return Magnets.start(a, sizes, mins, steps, feet());
+        for (int i = 0; i < specs.length; i++) {
+            sizes[i] = startSizes ? specs[i].sdef() : size(specs[i]);
+            mins[i] = specs[i].smin();
+            steps[i] = specs[i].sstep();
+        }
+        return Magnets.start(a, sizes, mins, steps, this::foot);
     }
 
     /** Set once the parts have places: until then (a new install, an update, an old backup) they take the start arrangement. */

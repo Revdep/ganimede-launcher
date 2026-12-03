@@ -96,6 +96,7 @@ public class AlphabetView extends View {
     View passTo;
     /** The touch-down on such a part, while it is not yet a tap or a swipe. */
     private MotionEvent held;
+    private boolean swiped;
 
     /** Gives a touch on a part over the letters to the part, in the Home area's coordinates. */
     private void pass(MotionEvent e) {
@@ -151,7 +152,7 @@ public class AlphabetView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (!isEnabled()) return false; // the Settings preview draws this view, it doesn't use it
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && inColumn(e.getX()) && passTo instanceof MagnetFrame f
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && !swiped && inColumn(e.getX()) && passTo instanceof MagnetFrame f
                 && f.passes(e.getRawX(), e.getRawY())) {
             held = MotionEvent.obtain(e); // a part lies on the letters: a tap is the part's, a swipe up or down the letters'
             getParent().requestDisallowInterceptTouchEvent(true);
@@ -167,7 +168,9 @@ public class AlphabetView extends View {
                     held = null;
                     MotionEvent down = MotionEvent.obtain(e);
                     down.setAction(MotionEvent.ACTION_DOWN);
+                    swiped = true; // this down is the letters': it must not be held for the part again (review 184 D1)
                     boolean r = onTouchEvent(down); // from here the letters follow the finger
+                    swiped = false;
                     down.recycle();
                     return r;
                 case MotionEvent.ACTION_UP:
