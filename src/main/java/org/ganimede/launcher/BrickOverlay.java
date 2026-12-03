@@ -345,7 +345,9 @@ final class BrickOverlay extends FrameLayout {
         Bricks.Spec s = Bricks.find(to.id());
         home.keep().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
         hint("x " + to.x() + " · y " + to.y() + " dp");
-        if (onChange != null) onChange.run();
+        // Only the place changed: the frame reads it at its next measure and the sheet follows that layout. A whole refresh
+        // (the favourites' icons, media, events) per held arrow step made each step far slower than its 60 ms.
+        home.requestLayout();
     }
 
     /** A change refused: the part that stopped it flashes red for 700 ms and the hint names it. */
