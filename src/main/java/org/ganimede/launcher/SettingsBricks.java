@@ -294,8 +294,8 @@ final class SettingsBricks {
     }
 
     /**
-     * The prototype's sheet, kept in view under the preview: the hint line, then the picked part's name with Size −/+,
-     * then "Move by 4 dp" with four arrows and its absolute x · y. With no part picked it says "Touch a part" and is off.
+     * The prototype's sheet, kept in view under the preview: the hint line, the picked part's name with its absolute
+     * x · y, Size −/+, then "Move by 4 dp" with four arrows. With no part picked it says "Touch a part" and is off.
      */
     private void sheet(Brick b) {
         LinearLayout sheet = new LinearLayout(kit.activity());
@@ -309,11 +309,17 @@ final class SettingsBricks {
         sheet.addView(hintView);
         hint(hint);
         String name = b == null ? "" : kit.ui.tr(b.title) + ": ";
-        LinearLayout size = row(sheet);
+        // Each label takes the room its controls leave, so a 360 dp phone at the largest font keeps every control in
+        // view (PositionRowFlow): the name with its x · y, then Size −/+, then the four arrows.
+        LinearLayout head = row(sheet, 0);
         TextView title = kit.text("", 17, kit.ui.pal().text);
         title.setId(R.id.magnet_title);
-        size.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        size.addView(kit.text(kit.ui.tr("Size"), 13, kit.ui.pal().subText));
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView xy = kit.text("", 14, kit.ui.accent);
+        xy.setId(R.id.settings_position_value);
+        head.addView(xy);
+        LinearLayout size = row(sheet, 52);
+        size.addView(kit.text(kit.ui.tr("Size"), 13, kit.ui.pal().subText), new LinearLayout.LayoutParams(0, -2, 1));
         TextView value = kit.text("", 14, kit.ui.accent);
         value.setId(R.id.magnet_size_value);
         value.setMinWidth(kit.ui.dp(56));
@@ -322,8 +328,8 @@ final class SettingsBricks {
         buttons.add(button(size, "−", name + kit.ui.tr("Smaller"), R.id.magnet_size_minus, b == null ? null : () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep)));
         size.addView(value);
         buttons.add(button(size, "+", name + kit.ui.tr("Bigger"), R.id.magnet_size_plus, b == null ? null : () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep)));
-        LinearLayout move = row(sheet);
-        move.addView(kit.text(kit.ui.tr("Move by 4 dp"), 13, kit.ui.pal().subText));
+        LinearLayout move = row(sheet, 52);
+        move.addView(kit.text(kit.ui.tr("Move by 4 dp"), 13, kit.ui.pal().subText), new LinearLayout.LayoutParams(0, -2, 1));
         // {glyph, dx, dy, description, id}; left and right are the screen's, mirrored with the preview in left-hand use
         boolean mirrored = kit.prefs().getBoolean("left_handed", false);
         Object[][] keys = {{"←", mirrored ? 1 : -1, 0, "Move left", R.id.settings_position_left}, {"↑", 0, -1, "Move up", R.id.settings_position_up},
@@ -334,11 +340,6 @@ final class SettingsBricks {
             if (b != null) kit.repeating(arrow, () -> preview.edit.nudge(dx, dy));
             buttons.add(arrow);
         }
-        View gap = new View(kit.activity());
-        move.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
-        TextView xy = kit.text("", 14, kit.ui.accent);
-        xy.setId(R.id.settings_position_value);
-        move.addView(xy);
         // The part's box comes with the preview's layout: a page built before it (Settings recreated) starts off and
         // turns on here. This runs after every layout, so only a change is set (diag 47210425472: a setText each time
         // laid the page out forever).
@@ -349,7 +350,7 @@ final class SettingsBricks {
             set(value, on ? preview.home.size(b.spec) + b.unit : "");
             set(xy, on ? "x " + box.x() + " · y " + box.y() : "");
             float alpha = on ? 1 : .35f;
-            for (View r : new View[]{size, move}) if (r.getAlpha() != alpha) r.setAlpha(alpha);
+            for (View r : new View[]{head, size, move}) if (r.getAlpha() != alpha) r.setAlpha(alpha);
             for (View t : buttons) if (t.isEnabled() != on) t.setEnabled(on);
         };
         show.run();
@@ -361,10 +362,10 @@ final class SettingsBricks {
         if (!text.contentEquals(t.getText())) t.setText(text);
     }
 
-    private LinearLayout row(LinearLayout sheet) {
+    private LinearLayout row(LinearLayout sheet, int minDp) {
         LinearLayout r = new LinearLayout(kit.activity());
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(kit.ui.dp(52));
+        r.setMinimumHeight(kit.ui.dp(minDp));
         sheet.addView(r, new LinearLayout.LayoutParams(-1, -2));
         return r;
     }
