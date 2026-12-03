@@ -307,10 +307,11 @@ final class Ui {
      * do not fit, never under {@code minSp}; past that their ellipsis ends them. Issue 184: the Home's parts are fixed boxes.
      */
     static void fit(int widthPx, float maxSp, float minSp, android.widget.TextView... texts) {
-        float sp = maxSp, scaled = texts[0].getResources().getDisplayMetrics().scaledDensity;
+        android.util.DisplayMetrics m = texts[0].getResources().getDisplayMetrics();
+        float sp = maxSp;
         android.text.TextPaint paint = new android.text.TextPaint(texts[0].getPaint());
-        while (sp > minSp) {
-            paint.setTextSize(sp * scaled);
+        while (sp > minSp) { // in px as setTextSize makes them (the font scale may not be linear)
+            paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, m));
             float need = 0;
             for (android.widget.TextView t : texts)
                 if (t.getVisibility() != android.view.View.GONE)
@@ -318,6 +319,7 @@ final class Ui {
             if (need <= widthPx) break;
             sp--;
         }
-        for (android.widget.TextView t : texts) if (t.getTextSize() != sp * scaled) t.setTextSize(sp);
+        float px = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, m);
+        for (android.widget.TextView t : texts) if (t.getTextSize() != px) t.setTextSize(sp);
     }
 }

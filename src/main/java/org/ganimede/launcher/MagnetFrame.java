@@ -111,8 +111,11 @@ final class MagnetFrame extends FrameLayout {
         java.util.Set<String> hidden = p.getStringSet("hidden", java.util.Set.of());
         for (String f : p.getString("fav", "").split("\n")) if (!f.isEmpty() && !hidden.contains(f)) rows++;
         if (p.getBoolean("suggest", false)) rows += Favourites.MOST_SUGGESTED; // the faint suggestions under them
-        int row = FavouriteRow.rowHeightDp(icon, gap);
-        if (names) row = Math.max(row, text(Typeface.DEFAULT_BOLD, 22 * p.getInt("label_scale", 100) / 100f) + Badge.OVERHANG_DP + gap);
+        // As the Home's row (Entries.view): its paddings around the taller of the icon's box and the name (a TextView keeps
+        // its font padding), plus 1 dp for the pixels each row rounds to: the box never squeezes its last row.
+        int content = icon + FavouriteRow.CELL_EXTRA_DP;
+        if (names) content = Math.max(content, text(Typeface.DEFAULT_BOLD, 22 * p.getInt("label_scale", 100) / 100f, true));
+        int row = Math.max(FavouriteRow.rowHeightDp(icon, gap), FavouriteRow.topPaddingDp(gap) + Badge.OVERHANG_DP + content + gap) + 1;
         int h = Math.max(rows, EMPTY_ROWS) * row; // with none, the hint that says how to fill the column
         return new int[]{appsWidth(icon, names), Math.max(Bricks.TARGET, Math.min(h, area.h() * p.getInt("list_apps_h", 58) / 100))};
     }
@@ -130,11 +133,16 @@ final class MagnetFrame extends FrameLayout {
 
     /** dp of one line of text in this face at this size, without font padding. */
     private int text(Typeface face, float sp) {
+        return text(face, sp, false);
+    }
+
+    /** The same; padded: with the font's own padding, as a TextView draws it by default. */
+    private int text(Typeface face, float sp, boolean padded) {
         Paint paint = new Paint();
         paint.setTypeface(face);
-        paint.setTextSize(sp * getResources().getDisplayMetrics().scaledDensity);
+        paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics()));
         Paint.FontMetrics m = paint.getFontMetrics();
-        return (int) Math.ceil((m.descent - m.ascent) / d);
+        return (int) Math.ceil((padded ? m.bottom - m.top : m.descent - m.ascent) / d);
     }
 
     /**

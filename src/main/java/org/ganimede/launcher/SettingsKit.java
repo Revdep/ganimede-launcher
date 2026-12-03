@@ -55,6 +55,7 @@ final class SettingsKit {
         dp = a.getResources().getDisplayMetrics().density;
         box = new LinearLayout(a);
         pinned = new LinearLayout(a);
+        pinned.setOrientation(LinearLayout.VERTICAL); // the pills, then the Magneti sheet under them (184: horizontal, the sheet got 0 px and laid out forever)
     }
 
     /** The screen the pages are built in (views, system services, permissions, results): pages ask for it here, as a Fragment asks its host. */
