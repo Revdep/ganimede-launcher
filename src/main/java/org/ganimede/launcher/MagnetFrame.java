@@ -122,7 +122,7 @@ final class MagnetFrame extends FrameLayout {
     private static final int EMPTY_ROWS = 3;
 
     private int appsWidth(int icon, boolean names) {
-        return names ? area.w() - Magnets.BAND - Magnets.EDGE - Magnets.START_X : icon + 2 + Badge.OVERHANG_DP;
+        return names ? area.w() - 2 * Magnets.BAND - Magnets.EDGE : icon + 2 + Badge.OVERHANG_DP;
     }
 
     private static int wide(int w, int sp, int size) {

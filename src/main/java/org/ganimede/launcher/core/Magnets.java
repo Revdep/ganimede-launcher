@@ -51,6 +51,11 @@ public final class Magnets {
         return id.equals("apps") || id.equals("media");
     }
 
+    /** The nearest the start of this part may come: the favourites keep out of the opposite gesture zone too (issue 102). */
+    public static int begin(String id) {
+        return id.equals("apps") ? BAND : EDGE;
+    }
+
     /** The furthest the end of this part may reach. */
     public static int end(String id, Area a) {
         return a.w() - (keepsOut(id) ? BAND : EDGE);
@@ -66,7 +71,7 @@ public final class Magnets {
 
     /** How far a box is outside its limits, added over the four sides; 0 inside. */
     public static int outside(Box b, Area a) {
-        return Math.max(0, EDGE - b.x()) + Math.max(0, EDGE - b.y())
+        return Math.max(0, begin(b.id()) - b.x()) + Math.max(0, EDGE - b.y())
                 + Math.max(0, b.right() - end(b.id(), a)) + Math.max(0, b.bottom() - (a.h() - EDGE));
     }
 
@@ -97,7 +102,7 @@ public final class Magnets {
     /** The part {@code from} (its box when the drag began) dragged by dx, dy among the others. */
     public static Drag drag(List<Box> parts, Box from, int dx, int dy, Area a) {
         int hi = down(end(from.id(), a) - from.w()), lo = a.h() - EDGE - from.h();
-        int x = clamp(round(from.x() + dx), EDGE, hi), y = clamp(round(from.y() + dy), EDGE, down(lo));
+        int x = clamp(round(from.x() + dx), begin(from.id()), hi), y = clamp(round(from.y() + dy), EDGE, down(lo));
         Pull px = new Pull(x), py = new Pull(y);
         px.offer(round((a.w() - from.w()) / 2), a.w() / 2, CENTRE);
         py.offer(round((a.h() - from.h()) / 2), a.h() / 2, CENTRE);
@@ -118,7 +123,7 @@ public final class Magnets {
                 py.offer(down(o.y() - BESIDE - from.h()), o.y() - BESIDE / 2, o.id());
             }
         }
-        Box me = from.at(clamp(px.v, EDGE, hi), clamp(py.v, EDGE, down(lo)));
+        Box me = from.at(clamp(px.v, begin(from.id()), hi), clamp(py.v, EDGE, down(lo)));
         String to = px.to != null && !px.to.equals(CENTRE) ? px.to : py.to != null && !py.to.equals(CENTRE) ? py.to
                 : px.to != null ? px.to : py.to;
         List<Box> in = blockers(parts, me);
@@ -225,7 +230,7 @@ public final class Magnets {
         List<Box> out = new ArrayList<>();
         int bottom = a.h() - FREE_BELOW;
         int[] apps = f[4], media = f[3], line = f[1], event = f[2], clock = f[0];
-        if (apps != null) { out.add(new Box("apps", START_X, down(bottom - apps[1]), apps[0], apps[1])); bottom = down(bottom - apps[1]) - BESIDE; }
+        if (apps != null) { out.add(new Box("apps", Math.max(START_X, begin("apps")), down(bottom - apps[1]), apps[0], apps[1])); bottom = down(bottom - apps[1]) - BESIDE; }
         if (media != null) { out.add(new Box("media", START_X, down(bottom - media[1]), media[0], media[1])); bottom = down(bottom - media[1]) - BESIDE; }
         boolean beside = line != null && event != null && START_X + line[0] + BESIDE + event[0] <= a.w() - EDGE;
         if (beside) {
@@ -250,7 +255,7 @@ public final class Magnets {
     public static List<Box> settle(List<Box> boxes, Area a) {
         List<Box> placed = new ArrayList<>();
         for (Box b : boxes) {
-            Box in = b.at(clamp(b.x(), EDGE, Math.max(EDGE, end(b.id(), a) - b.w())), clamp(b.y(), EDGE, Math.max(EDGE, a.h() - EDGE - b.h())));
+            Box in = b.at(clamp(b.x(), begin(b.id()), Math.max(begin(b.id()), end(b.id(), a) - b.w())), clamp(b.y(), EDGE, Math.max(EDGE, a.h() - EDGE - b.h())));
             if (!blockers(placed, in).isEmpty()) {
                 Box f = free(placed, in, a);
                 if (f != null) in = f;

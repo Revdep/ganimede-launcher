@@ -71,6 +71,9 @@ public class MagnetsTest {
         eq(Magnets.BORDER, Magnets.refuses(parts, apart, apart.at(0, 0), PHONE), "past the edge");
         eq(Magnets.BORDER, Magnets.refuses(List.of(), box("apps", 300, 100, 40, 40), box("apps", 320, 100, 40, 40), PHONE),
                 "the favourites keep out of the alphabet's 58 dp");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), box("apps", 60, 100, 40, 40), box("apps", 56, 100, 40, 40), PHONE),
+                "and out of the opposite gesture zone, 58 dp from the start edge (issue 102)");
+        eq(null, Magnets.refuses(List.of(), box("clock", 60, 100, 40, 40), box("clock", 8, 100, 40, 40), PHONE), "the clock may go there");
         eq(null, Magnets.refuses(List.of(), box("line", 300, 100, 40, 40), box("line", 340, 100, 40, 40), PHONE),
                 "the line may go over the alphabet's band");
     }
@@ -98,7 +101,7 @@ public class MagnetsTest {
                     case "apps" -> new int[]{44, 324};
                     default -> new int[]{58, 330};
                 });
-        eq(List.of(box("apps", 24, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
+        eq(List.of(box("apps", 58, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
                 box("event", 144, 320, 189, 67), box("clock", 24, 240, 179, 72), box("alpha", 353, 268, 58, 330)), s.boxes(),
                 "favourites end 90 dp above the bottom (779 on the grid), 8 dp between parts");
     }
@@ -120,10 +123,10 @@ public class MagnetsTest {
 
     public static void testSettleMovesOnlyAPartThatTouchesOneBeforeIt() {
         List<Magnets.Box> out = Magnets.settle(List.of(box("clock", 24, 100, 200, 100), box("line", 24, 150, 110, 22),
-                box("apps", 24, 400, 44, 100)), PHONE);
+                box("apps", 58, 400, 44, 100)), PHONE);
         eq(box("clock", 24, 100, 200, 100), out.get(0), "the first stays");
         eq(box("line", 24, 208, 110, 22), out.get(1), "the line goes 8 dp under the clock");
-        eq(box("apps", 24, 400, 44, 100), out.get(2), "a part apart stays");
+        eq(box("apps", 58, 400, 44, 100), out.get(2), "a part apart stays");
     }
 
     public static void testMoreFavouritesStopShortOfThePartUnderThemAndKeepTheirPlace() {
