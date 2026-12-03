@@ -148,6 +148,30 @@ public class MagnetsTest {
         eq(alpha, Magnets.settle(List.of(alpha), PHONE).get(0), "settled where it is");
     }
 
+    /** Rule 27, CI 47225791910 (was SettingsArrowsFlow's held arrow): held down, the alphabet stops where one step more crosses the bottom limit. */
+    public static void testTheAlphabetHeldDownStopsFourDpAboveTheBottom() {
+        Magnets.Area a = new Magnets.Area(411, 846);
+        Magnets.Box alpha = box("alpha", 353, 460, 58, 157); // 11 rows at 12 sp, at the start
+        while (Magnets.refuses(List.of(), alpha, alpha.at(353, alpha.y() + 4), a) == null) alpha = alpha.at(353, alpha.y() + 4);
+        eq(684, alpha.y(), "684 + 157 = 841 is inside 846 - 4; 688 + 157 is not");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), alpha, alpha.at(353, 688), a), "one more step is refused by the edge");
+    }
+
+    /** Rule 27, CI 47225791910 (was CalendarHomeFlow's 20 sp row): a column that fits keeps the event size the user chose. */
+    public static void testTheStartKeepsTheChosenEventSizeWhenTheColumnFits() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 846), new int[]{72, 16, 20, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> switch (id) {
+                    case "clock" -> new int[]{179, 108};
+                    case "line" -> new int[]{110, 27};
+                    case "event" -> new int[]{Math.round(189 * size / 16f), 3 * ((int) Math.ceil(size * 1.171875) + 8)};
+                    case "media" -> new int[]{297, 60};
+                    case "apps" -> new int[]{291, 189};
+                    default -> null;
+                });
+        eq(20, s.sizes()[2], "the events keep 20 sp");
+        eq(true, s.boxes().stream().allMatch(b -> b.y() >= Magnets.EDGE), "every part starts inside the top limit");
+    }
+
     /** Review 184 D5: on a 360 dp phone the 297 dp player starts where it fits, on the grid. */
     public static void testTheStartFitsANarrowPhone() {
         Magnets.Start s = Magnets.start(new Magnets.Area(360, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {

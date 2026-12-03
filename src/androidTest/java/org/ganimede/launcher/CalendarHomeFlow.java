@@ -22,7 +22,6 @@ import android.content.ContentUris;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.provider.CalendarContract;
-import android.util.TypedValue;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
@@ -172,15 +171,6 @@ public final class CalendarHomeFlow {
         ganimede.seed().putBoolean("event_preview", false).commit();
         launch();
         onView(withId(R.id.home_event_list)).check(matches(not(isDisplayed())));
-    }
-
-    /** The text size comes from the setting the preview reads: event_size 20 sp. */
-    @Test public void homeTextSizeIsTheSettingsSize() {
-        calendar.event("Test event 1", 60, 30);
-        ganimede.seed().putBoolean("event_preview", true).putInt("event_size", 20).commit();
-        View list = launch();
-        float want = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 20, list.getResources().getDisplayMetrics());
-        assertEquals("the row's text is 20 sp (px)", want, ((TextView) rows(list).get(0)).getTextSize(), 0.5f);
     }
 
     /** The place comes from the settings the preview writes (issue 184): the section's box at m_event_x, m_event_y dp. */

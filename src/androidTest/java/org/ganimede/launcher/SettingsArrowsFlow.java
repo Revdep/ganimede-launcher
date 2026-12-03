@@ -3,27 +3,18 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.UiController;
-import androidx.test.espresso.ViewAction;
-import androidx.test.espresso.action.GeneralLocation;
-import androidx.test.espresso.action.MotionEvents;
-import androidx.test.espresso.action.Press;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.ganimede.launcher.core.Bricks;
-import org.ganimede.launcher.core.Magnets;
-import org.hamcrest.Matcher;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -76,35 +67,6 @@ public final class SettingsArrowsFlow {
         assertDisplayedMatchesMemory(key, x);
     }
 
-    /**
-     * Held down, the alphabet stops at the bottom of the Home area: its box ends 4 dp above it, and one more step would
-     * cross it. The area and the box are read on the device: the editing layer covers the Home area, the green outline goes
-     * 6 dp round the picked part's box.
-     */
-    @Test public void alphabetRepeatStopsAtTheBottomAndTheDisplayedValueStillMatchesMemory() {
-        open(R.id.settings_brick_alpha);
-        String key = Bricks.find("alpha").ky();
-        View outline = WidgetPanelKit.capture(R.id.magnet_outline);
-        ViewConditionIdlingResource.await("the alphabet is picked", outline, v -> v.isShown() && v.getHeight() > 0 && !v.getRootView().isLayoutRequested());
-        float dp = FavouriteBounds.density(outline);
-        int area = (int) (((View) outline.getParent()).getHeight() / dp), box = Math.round(outline.getHeight() / dp) - 12;
-        int start = ganimede.prefs().getInt(key, -1), bottom = area - Magnets.EDGE;
-        final int limit = start + (bottom - box - start) / Bricks.STEP * Bricks.STEP;
-        assertTrue("fixture: room for steps down (" + start + " to " + limit + ")", limit > start);
-        PressHold held = new PressHold();
-        onView(withId(R.id.settings_position_down)).perform(held.down());
-        try {
-            awaitValue(key, false, value -> value == limit);
-        } finally {
-            onView(withId(R.id.settings_position_down)).perform(held.up());
-        }
-        assertEquals(limit, ganimede.prefs().getInt(key, -1));
-        assertTrue("the box ends inside the area, a step more would cross it", limit + box <= bottom && limit + Bricks.STEP + box > bottom);
-        onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
-        assertEquals("another step never exceeds the limit", limit, ganimede.prefs().getInt(key, -1));
-        assertDisplayedMatchesMemory(key, false);
-    }
-
     private void awaitValue(String key, boolean x, java.util.function.IntPredicate reached) {
         View value = WidgetPanelKit.capture(R.id.settings_position_value);
         WidgetPanelKit.awaitOrFail("position shown equals current memory value for " + key, value,
@@ -125,30 +87,5 @@ public final class SettingsArrowsFlow {
         String text = value.getText().toString();
         return Integer.parseInt(x ? text.substring(text.indexOf("x ") + 2, text.indexOf(" ·")).trim()
                 : text.substring(text.indexOf("y ") + 2).trim());
-    }
-
-    /** Espresso owns the whole press stream; ViewConditionIdlingResource waits for its observable effect. */
-    private static final class PressHold {
-        private MotionEvent down;
-        ViewAction down() { return action(false); }
-        ViewAction up() { return action(true); }
-        private ViewAction action(boolean release) {
-            return new ViewAction() {
-                @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-                @Override public String getDescription() { return release ? "release the held arrow" : "press and hold the arrow"; }
-                @Override public void perform(UiController ui, View view) {
-                    float[] point = GeneralLocation.CENTER.calculateCoordinates(view);
-                    if (release) {
-                        assertNotNull("there is a held DOWN", down);
-                        assertTrue("Espresso injected UP", MotionEvents.sendUp(ui, down, point));
-                        down.recycle();
-                        down = null;
-                    } else {
-                        down = MotionEvents.sendDown(ui, point, Press.FINGER.describePrecision()).down;
-                        assertNotNull("Espresso injected DOWN", down);
-                    }
-                }
-            };
-        }
     }
 }
