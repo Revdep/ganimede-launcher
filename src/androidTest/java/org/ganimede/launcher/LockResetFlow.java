@@ -360,6 +360,7 @@ public final class LockResetFlow {
     @Test public void configurationRecreationKeepsSettingsExplanation() throws Exception {
         openSettingsExplanation();
         settings.recreate();
+        WidgetPanelKit.inFocusedDialog(R.id.ask_message); // the dialog shown again on the new page, once its window has the focus
         assertBounds(R.id.ask_message);
         assertTrue("configuration is not a refusal in Settings", ganimede.prefs().getBoolean("quick_lock", false));
         onView(withId(R.id.ask_negative)).perform(click());
