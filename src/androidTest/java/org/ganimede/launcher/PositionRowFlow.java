@@ -16,6 +16,7 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.text.Layout;
 import android.view.View;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -36,8 +37,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * #178, in the terms of issue 184 (Magneti): the real sheet of the favourites (its title, Size −/+ with its value, the four
- * "Move by 4 dp" arrows with the place) on a 360 dp phone window, including Android's 200% font setting.
+ * #178, in the terms of issue 194 (Fader A): the real column of the favourites (its label, the size's value, − and +, the
+ * place and the four arrows) on a 360 dp phone window, including Android's 200% font setting.
  */
 @RunWith(AndroidJUnit4.class)
 public final class PositionRowFlow {
@@ -82,29 +83,35 @@ public final class PositionRowFlow {
             if (missing != null) throw missing;
             assertEquals("the requested font scale reached the real view", scale,
                     view.getResources().getConfiguration().fontScale, 0.001f);
-            assertEquals("the requested language is in use", language.equals("it") ? "App" : "Apps",
+            assertEquals("the requested language is in use", language.equals("it") ? "Icone" : "Icons",
                     ((TextView) view).getText().toString());
             assertTextFits((TextView) view, Locale.forLanguageTag(language));
         });
-        for (int value : new int[]{R.id.settings_position_value, R.id.magnet_size_value})
-            onView(withId(value)).check(matches(isDisplayed())).check((view, missing) -> {
-                if (missing != null) throw missing;
-                assertEquals("the value has its own readable width", 1, ((TextView) view).getLineCount());
-                assertTextFits((TextView) view, Locale.forLanguageTag(language));
-            });
-
+        onView(withId(R.id.magnet_size_value)).check(matches(isDisplayed())).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the size has its own readable width", 1, ((TextView) view).getLineCount());
+            assertTextFits((TextView) view, Locale.forLanguageTag(language));
+        });
+        // The 96 dp column scrolls at the largest font: each control is scrolled to, then checked whole; the overlap is
+        // checked in the column's own (unscrolled) coordinates.
         List<Rect> targets = new ArrayList<>();
         int[] buttons = {R.id.magnet_size_minus, R.id.magnet_size_plus, R.id.settings_position_left, R.id.settings_position_up,
                 R.id.settings_position_down, R.id.settings_position_right};
-        for (int id : buttons) onView(withId(id)).check(matches(isDisplayed())).check((view, missing) -> {
+        for (int id : buttons) onView(withId(id)).perform(scrollTo()).check(matches(isDisplayed())).check((view, missing) -> {
             if (missing != null) throw missing;
             int minimum = Math.round(48 * view.getResources().getDisplayMetrics().density);
             assertTrue("48 dp wide touch target", view.getWidth() >= minimum);
             assertTrue("48 dp high touch target", view.getHeight() >= minimum);
             assertTrue("the button is actionable", view.isClickable() && view.isEnabled());
             Rect bounds = assertFullyVisible(view);
+            for (View up = view; up.getParent() instanceof View parent; up = parent)
+                if (parent instanceof ScrollView scroll) bounds.offset(0, scroll.getScrollY());
             for (Rect other : targets) assertFalse("touch targets do not overlap", Rect.intersects(bounds, other));
             targets.add(bounds);
+        });
+        onView(withId(R.id.settings_position_value)).perform(scrollTo()).check(matches(isDisplayed())).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertTextFits((TextView) view, Locale.forLanguageTag(language)); // it may wrap in the narrow column, between words
         });
     }
 

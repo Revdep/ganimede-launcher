@@ -90,7 +90,7 @@ public final class MagnetPreviewFlow {
         assertEquals("the handle's centre is on the outline's end edge", outline.right, handle.exactCenterX(), 2);
         assertEquals("the handle's centre is on the outline's bottom", outline.bottom, handle.exactCenterY(), 2);
         SharedPreferences p = ganimede.prefs();
-        onView(withId(R.id.magnet_title)).check(matches(withText("Orologio")));
+        onView(withId(R.id.magnet_title)).check(matches(withText("Dimensione")));
         onView(withId(R.id.magnet_size_value)).check(matches(withText(p.getInt("clock_dp", 0) + " dp")));
         onView(withId(R.id.settings_position_value)).check(matches(withText(xy("clock"))));
         for (int id : sheetButtons()) onView(withId(id)).check(matches(isEnabled()));
@@ -102,7 +102,7 @@ public final class MagnetPreviewFlow {
         settle();
         onView(withId(R.id.magnet_outline)).check(matches(withEffectiveVisibility(Visibility.GONE)));
         onView(withId(R.id.magnet_handle)).check(matches(withEffectiveVisibility(Visibility.GONE)));
-        onView(withId(R.id.magnet_title)).check(matches(withText("Tocca un pezzo")));
+        onView(withId(R.id.magnet_size_value)).check(matches(withText("–")));
         for (int id : sheetButtons()) onView(withId(id)).check(matches(not(isEnabled())));
     }
 
@@ -115,7 +115,6 @@ public final class MagnetPreviewFlow {
         onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
         SettingsPress.awaitReady(withId(R.id.settings_position_value));
         onView(withId(R.id.settings_position_value)).check(matches(allOf(isDisplayed(), withText(xy("clock")))));
-        onView(withId(R.id.magnet_title)).check(matches(withText("Orologio")));
         onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
     }
 

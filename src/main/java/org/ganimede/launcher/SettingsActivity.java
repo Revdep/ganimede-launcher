@@ -310,14 +310,18 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         if (page.preview) {
             int screen = getResources().getDisplayMetrics().heightPixels;
             // At most half the screen, less where the controls need the room: the settings get the rest.
-            preview.setHeight(wiz || page == Page.HOMESCREEN ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
+            preview.setHeight(page == Page.HOMESCREEN ? customizeHeight() : wiz ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
             // The preview is the way in: touch a brick on any settings page to open its controls, move it on its page.
             // The wizard keeps its own flow: a touch there never leaves it.
             preview.edit.mode = page == Page.HOMESCREEN ? BrickOverlay.EDIT : wiz ? BrickOverlay.OFF : BrickOverlay.PICK;
             preview.refresh();
             if (preview.getParent() != null) ((android.view.ViewGroup) preview.getParent()).removeView(preview);
             if (page == Page.HOME) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
-            else slot.addView(preview, new FrameLayout.LayoutParams(-1, -2));
+            else if (page == Page.HOMESCREEN) { // on the left: the controls' column (SettingsBricks) is on the right
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.START);
+                lp.setMarginStart(kit.ui.dp(16));
+                slot.addView(preview, lp);
+            } else slot.addView(preview, new FrameLayout.LayoutParams(-1, -2));
         }
         slot.setVisibility(slot.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         slot.setPadding(0, wiz ? kit.ui.dp(8) : 0, 0, 0);
@@ -342,6 +346,14 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         kit.pinned.setVisibility(kit.pinned.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         sv.scrollTo(0, y);
         SettingsKit.afterLayout(sv, () -> sv.scrollTo(0, y));
+    }
+
+    /** Customize's preview height (px): 268 dp wide, less where the 96 dp column and the 16 dp margins need the width of this window. */
+    private int customizeHeight() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        int window = getWindow().getDecorView().getWidth();
+        int wide = Math.min(kit.ui.dp(268), (window > 0 ? window : m.widthPixels) - kit.ui.dp(144));
+        return Math.round((float) wide * m.heightPixels / m.widthPixels);
     }
 
     @Override
