@@ -437,7 +437,8 @@ final class SettingsBricks {
                 {"↑", 0, -1, "Move up", R.id.settings_position_up, 0}, {"↓", 0, 1, "Move down", R.id.settings_position_down, 2}};
         for (Object[] k : arrows) {
             int dx = (int) k[1], dy = (int) k[2], row = (int) k[5];
-            View arrow = key(rows[row], keys, (String) k[0], (int) k[4], name + kit.ui.tr((String) k[3]), row == 1 ? 0 : kit.ui.dp(48), kit.ui.dp(48));
+            // each key fills its share of the capsule, so the cross ends at the column's foot (centred 48 dp keys left a third's margin under ↓)
+            View arrow = key(rows[row], keys, (String) k[0], (int) k[4], name + kit.ui.tr((String) k[3]), row == 1 ? 0 : -1, -1);
             if (b != null) kit.repeating(arrow, () -> preview.edit.nudge(dx, dy));
         }
         if (b != null) {
@@ -483,7 +484,7 @@ final class SettingsBricks {
         return c;
     }
 
-    /** A key of the column, {@code w} × {@code h} px (w 0: half of the row): the column turns it off while no part is picked. */
+    /** A key of the column, {@code w} × {@code h} px (w 0: a share of the row; -1: all of it): the column turns it off while no part is picked. */
     private View key(LinearLayout row, List<View> keys, String glyph, int id, String description, int w, int h) {
         FrameLayout k = kit.glyphButton(glyph, 0, description);
         k.setId(id);
