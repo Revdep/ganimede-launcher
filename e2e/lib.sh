@@ -238,6 +238,11 @@ pref() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | _val "$1"; }
 prefs_read() { PREFS_XML=$(A exec-out run-as $PK cat shared_prefs/ganimede.xml); grep -q '</map>' <<<"$PREFS_XML"; }
 pref_lacks() { prefs_read && ! grep -q "$2" <<<"$(_val "$1" <<<"$PREFS_XML")"; }
 set_lacks() { prefs_read && ! awk -v k="name=\"$1\"" 'index($0,k) { if ($0 ~ /\/>[ \t]*$/) next; on=1 } on { print } /<\/set>/ { on=0 }' <<<"$PREFS_XML" | grep -q "$2"; } # a self-closed <set name="x" /> is an empty set
+rcx() { # centre of the view with this resource id, read fresh: "x y"
+  local b; b=$(dump | grep -o "resource-id=\"$PK:id/$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' ')
+  [ -n "$b" ] || return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+mv_to() { A shell input motionevent MOVE "$1" "$2"; } # a finger already down
 # bounds of the first node whose text (or content-desc with "desc:") is exactly $1: "x1 y1 x2 y2", empty if none
 bounds() {
   local attr=text v="$1" r; case "$v" in desc:*) attr=content-desc; v="${v#desc:}";; esac

@@ -31,11 +31,13 @@ if [ ! -f "$LEGACY_APK" ]; then ko "no $LEGACY_APK"; else
   start_home; shot 185-after-home
   list_bottom; shot 185-after-list-bottom
   A shell input keyevent KEYCODE_HOME; wait_until 10 focus; wait_until 10 settled
-  read -r fx fy <<<"$(cx Fixture)"
-  if [ -n "$fx" ]; then
-    hold "$fx" "$fy"; wait_until 5 has "Rimuovi dai preferiti"; shot 185-after-folder-menu
-    tap "Rimuovi dai preferiti"; wait_until 10 settled
-  else ko "no Fixture folder on the home"; fi
+  # the names are hidden on the Home: the folder is found by its id, and so is the menu's favourite row
+  wait_until 10 eval 'rcx folder_row >/dev/null' || ko "no folder_row on the home"
+  read -r fx fy <<<"$(rcx folder_row)"
+  hold "$fx" "$fy"; wait_until 5 eval 'rcx menu_favourite >/dev/null' || ko "no menu_favourite in the folder's menu"
+  shot 185-after-folder-menu
+  read -r mx my <<<"$(rcx menu_favourite)"; A shell input tap "$mx" "$my"; wait_until 10 settled
+  wait_until 10 pref_lacks fav "f:fix" && ok "the folder left the favourites" || ko "f:fix is still in fav: $(pref fav)"
   shot 185-after-removed-home
   list_bottom; shot 185-after-removed-list-bottom
   for f in before-home before-list-bottom after-home after-list-bottom after-folder-menu after-removed-home after-removed-list-bottom; do
