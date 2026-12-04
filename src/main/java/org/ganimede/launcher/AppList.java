@@ -20,7 +20,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.widget.AbsListView;
+import android.widget.FrameLayout;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -321,22 +321,37 @@ final class AppList {
             if (r instanceof Item) v = entries.appRow((Item) r, false);
             else if (r instanceof Extra) return extraRow((Extra) r);
             else if (r instanceof FolderRow) v = entries.folderRow(((FolderRow) r).id, false);
-            else if (r == DIVIDER) {
-                v = new View(ui.a);
-                v.setId(R.id.folder_divider);
-                v.setBackgroundColor(Colors.listLine(ui.fg));
-                v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                v.setLayoutParams(new AbsListView.LayoutParams(-1, Math.max(1, ui.dp(1))));
-            } else {
-                TextView h = ui.text(15, true);
-                if (ui.tr("Hidden").equals(r)) h.setId(R.id.app_hidden_section);
-                h.setTextColor(ui.accent);
-                h.setText((String) r);
-                h.setPaddingRelative(ui.dp(14), ui.dp(18), 0, ui.dp(4));
-                v = h;
-            }
+            else if (r == DIVIDER) v = dash();
+            else v = sectionRow((String) r);
             rowCache.put(key, v);
             return v;
         }
+    }
+
+    /** A section letter ("Hidden" and "Web" too) in the accent. */
+    private TextView sectionRow(String text) {
+        TextView h = ui.text(15, true);
+        h.setId(ui.tr("Hidden").equals(text) ? R.id.app_hidden_section : R.id.section_letter);
+        h.setTextColor(Colors.sectionColour(ui.accent));
+        h.setText(text);
+        h.setPaddingRelative(ui.dp(14), ui.dp(18), 0, ui.dp(4));
+        return h;
+    }
+
+    /** The row before the folders: as tall as a letter's, with a short dash under the letters' own column, as wide as the narrowest letter. */
+    private View dash() {
+        TextView ruler = sectionRow(""); // gives the row a letter's height and the dash its width and left edge
+        View bar = new View(ui.a);
+        bar.setId(R.id.folder_divider);
+        bar.setBackgroundColor(Colors.sectionColour(ui.accent));
+        FrameLayout row = new FrameLayout(ui.a);
+        ruler.setId(View.NO_ID); // not a letter to look up
+        row.addView(ruler);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams((int) ruler.getPaint().measureText("I"), ui.dp(2), Gravity.START | Gravity.CENTER_VERTICAL);
+        p.setMarginStart(ruler.getPaddingStart());
+        p.topMargin = ui.dp(14); // the text's line, not the row, is what the dash sits on: the letter's 18 dp above less its 4 below
+        row.addView(bar, p);
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return row;
     }
 }

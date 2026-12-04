@@ -76,6 +76,7 @@
     <item type="id" name="favourite_row" />
     <item type="id" name="folder_row" />
     <item type="id" name="folder_divider" />
+    <item type="id" name="section_letter" />
     <item type="id" name="menu_add_to_folder" />
     <item type="id" name="menu_new_folder" />
     <item type="id" name="folder_popup" />
