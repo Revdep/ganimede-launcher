@@ -9,7 +9,7 @@ public final class ButtonPlace {
 
     public static float[] anchor(Map<String, ?> prefs, float widthDp, float heightDp, int sizeDp) {
         float free = Math.max(0, heightDp - sizeDp);
-        boolean placed = prefs.containsKey("fab_y");
+        boolean placed = prefs.containsKey("fab_left");
         float x = placed && Boolean.TRUE.equals(prefs.get("fab_left")) ? 16 : widthDp - sizeDp - (placed ? 16 : 28);
         return new float[]{Math.max(0, Math.min(Math.max(0, widthDp - sizeDp), x)), top(prefs, free)};
     }
@@ -22,8 +22,19 @@ public final class ButtonPlace {
     public static Map<String, Object> nudge(Map<String, ?> prefs, int dx, int dy, float heightDp, int sizeDp) {
         float free = Math.max(0, heightDp - sizeDp);
         float y = Math.max(0, Math.min(free, top(prefs, free) + Integer.signum(dy) * 4));
-        return Map.of("fab_left", dx == 0 ? Boolean.TRUE.equals(prefs.get("fab_left")) : dx < 0,
-                "fab_y", free == 0 ? 0f : y / free);
+        Map<String, Object> patch = new HashMap<>();
+        patch.put("fab_y", free == 0 ? 0f : y / free);
+        if (dx != 0 || prefs.containsKey("fab_left"))
+            patch.put("fab_left", dx == 0 ? Boolean.TRUE.equals(prefs.get("fab_left")) : dx < 0);
+        return patch;
+    }
+
+    /** A 48 screen-dp handle, kept whole inside the preview; coordinates are virtual Home dp. */
+    public static float[] handle(float cx, float cy, float widthDp, float heightDp, float scale) {
+        float side = Bricks.TARGET / scale, half = side / 2;
+        float x = Math.max(0, Math.min(widthDp - side, cx - half));
+        float y = Math.max(0, Math.min(heightDp - side, cy - half));
+        return new float[]{x, y, x + side, y + side};
     }
 
     public static Map<String, Object> drop(float x, float y, float widthDp, float heightDp, int sizeDp) {

@@ -530,7 +530,6 @@ final class SettingsPreview extends FrameLayout {
             if (t == mediaRow && !shown(mediaRow)) t = mediaHolder;
             if (e.getKey() == event) m.setContentDescription(T.t(getContext(), t == event ? "Preview: next events" : "Placeholder: Next event"));
             boolean on = shown(t);
-            m.setEnabled(edit.mode != BrickOverlay.BUTTON || t == fab);
             m.setVisibility(on ? VISIBLE : GONE);
             if (!on) continue;
             android.graphics.RectF r = inStage(t);

@@ -89,7 +89,7 @@ public class MainActivity extends Activity implements Actions.Home {
     private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (p, key) -> {
         if (Preferences.rebuildsHome(key, p.getBoolean("smart_sort", false), p.getBoolean("suggest", false))) prefChanges++;
         if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
-        else if ("fab_icon".equals(key)) handler.post(() -> fab.style(!listMode)); // a late import, restore or fallback
+        else if (key != null && key.startsWith("fab")) handler.post(() -> fab.style(!listMode)); // live size, position, import or restore
     };
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
         @Override public void onPackageRemoved(String p, UserHandle u) { IconPacks.forget(p); forgetApp(p, u); loadAppsSoon(); }
@@ -161,7 +161,13 @@ public class MainActivity extends Activity implements Actions.Home {
         layout = new Layout(this, prefs);
         apps = new Apps(this, prefs, launcherApps, handler);
         sheets = new Sheets(ui);
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            @Override public boolean dispatchTouchEvent(MotionEvent event) {
+                // The Home beneath consumes empty-space touches, so its sibling's target goes first.
+                if (fab != null && fab.view.isShown() && getTouchDelegate() != null && getTouchDelegate().onTouchEvent(event)) return true;
+                return super.dispatchTouchEvent(event);
+            }
+        };
         landing = new Landing(this, layout, handler);
         launcher = new Launcher(ui, apps, launcherApps, handler, () -> { if (listMode) showHome(); }, landing);
         notices = new Notices(ui, apps, root, launcher::launch);

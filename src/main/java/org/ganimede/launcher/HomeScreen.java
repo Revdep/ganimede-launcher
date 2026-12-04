@@ -175,6 +175,8 @@ final class HomeScreen {
         int buttonSize = ui.dp(ButtonSize.read(prefs.getAll()));
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         root.addView(fab.view, fp);
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                QuickButton.anchor(fab.view, prefs, root, false));
 
         gestures = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
             boolean listAtTop; // on touch-down: a downward fling then closes the list instead of scrolling it

@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Magnets;
 
@@ -127,7 +128,8 @@ final class BrickOverlay extends FrameLayout {
     /** Where a box is in this layer, in px: x counts from the start edge, so left-hand use mirrors it. */
     private RectF rect(Magnets.Box b) {
         float l = rtl() ? getWidth() - (b.x() + b.w()) * d : b.x() * d;
-        return new RectF(l, b.y() * d, l + b.w() * d, (b.y() + b.h()) * d);
+        float top = b.y() * d + (mode == BUTTON ? home.getTop() : 0);
+        return new RectF(l, top, l + b.w() * d, top + b.h() * d);
     }
 
     private boolean rtl() { return getLayoutDirection() == LAYOUT_DIRECTION_RTL; }
@@ -158,9 +160,7 @@ final class BrickOverlay extends FrameLayout {
             }
             RectF r = grown(new RectF(button.getX(), button.getY(), button.getX() + button.getWidth(), button.getY() + button.getHeight()), px(6));
             put(outline, r);
-            float half = px(Bricks.TARGET) / scale / 2;
-            put(handle, new RectF(r.left - half, r.top - half, r.left + half, r.top + half));
-            handle.invalidate();
+            placeHandle(r.left, r.top);
             return;
         }
         Magnets.Box b = mode == EDIT ? home.find(selected) : null;
@@ -172,9 +172,12 @@ final class BrickOverlay extends FrameLayout {
         RectF r = grown(rect(b), px(6));
         put(outline, r);
         // Its 48 dp touch area stays whole inside the Home area, even for a part at the edge (review 184 D13).
-        float target = px(Bricks.TARGET) / scale, half = target / 2;
-        float cx = Math.max(half, Math.min(getWidth() - half, rtl() ? r.left : r.right)), cy = Math.max(half, Math.min(getHeight() - half, r.bottom));
-        put(handle, new RectF(cx - half, cy - half, cx + half, cy + half));
+        placeHandle(rtl() ? r.left : r.right, r.bottom);
+    }
+
+    private void placeHandle(float cx, float cy) {
+        float[] r = ButtonPlace.handle(cx / d, cy / d, getWidth() / d, getHeight() / d, scale);
+        put(handle, new RectF(r[0] * d, r[1] * d, r[2] * d, r[3] * d));
         handle.invalidate();
     }
 
@@ -200,12 +203,9 @@ final class BrickOverlay extends FrameLayout {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (mode == OFF) return false;
-        if (mode == BUTTON) {
-            boolean grip = buttonGrip(e);
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && !grip &&
-                    !new RectF(button.getX(), button.getY(), button.getX() + button.getWidth(), button.getY() + button.getHeight()).contains(e.getX(), e.getY())) return false;
-            return buttonTouch(e, grip);
-        }
+        if (mode == BUTTON && (buttonHeld || e.getActionMasked() == MotionEvent.ACTION_DOWN && (buttonGrip(e) ||
+                new RectF(button.getX(), button.getY(), button.getX() + button.getWidth(), button.getY() + button.getHeight()).contains(e.getX(), e.getY()))))
+            return buttonTouch(e, buttonGrip(e));
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
@@ -242,7 +242,8 @@ final class BrickOverlay extends FrameLayout {
                 end();
                 if (!wasMoved) performClick(); // a tap picks: announced like any click
                 if (wasMoved && onEnd != null) onEnd.run();
-                if (onPicked != null) onPicked.accept(wasMoved || wasSizing ? selected : was == null ? Brick.SCREEN : was.id());
+                if (onPicked != null && (mode != BUTTON || was != null))
+                    onPicked.accept(wasMoved || wasSizing ? selected : was == null ? Brick.SCREEN : was.id());
                 if (!wasMoved && was == null && mode == EDIT && onHint != null) onHint.accept(null); // a tap on nothing: the idle hint
                 return true;
             }
@@ -288,7 +289,7 @@ final class BrickOverlay extends FrameLayout {
                 if (!moved && Math.hypot(dx, dy) < px(6) / scale) return true;
                 moved = true;
                 if (sizing) {
-                    int size = ButtonSize.clamp(size0 + Math.round(-dy / d / ButtonSize.STEP) * ButtonSize.STEP);
+                    int size = ButtonSize.pull(size0, dy / d);
                     if (ButtonSize.read(p.getAll()) != size) {
                         p.edit().putInt(ButtonSize.KEY, size).apply();
                         if (onChange != null) onChange.run();

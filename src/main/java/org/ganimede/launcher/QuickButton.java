@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 
@@ -10,11 +11,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Outline;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
@@ -103,6 +106,7 @@ final class QuickButton {
     void show(boolean homeShown) {
         this.homeShown = homeShown;
         view.setVisibility(ui.prefs.getBoolean("fab", false) && homeShown && !covered ? View.VISIBLE : View.GONE);
+        target(view);
     }
 
     void covered(boolean covered) {
@@ -161,8 +165,19 @@ final class QuickButton {
         int size = ButtonSize.read(prefs.getAll());
         float[] room = room(view, parent, size);
         float[] at = ButtonPlace.anchor(prefs.getAll(), room[0], room[1], size);
-        if (glide) Anim.to(view, Morph.SNAP_MS).x(at[0] * d).y(at[1] * d).start();
-        else { view.setX(at[0] * d); view.setY(at[1] * d); }
+        if (glide) Anim.to(view, Morph.SNAP_MS).x(at[0] * d).y(at[1] * d).withEndAction(() -> target(view)).start();
+        else { view.setX(at[0] * d); view.setY(at[1] * d); target(view); }
+    }
+
+    /** The drawn diameter can be smaller than the Home's touch target. */
+    private static void target(View view) {
+        if (view.getId() != R.id.ganimede_button || !(view.getParent() instanceof View parent)) return;
+        if (view.getVisibility() != View.VISIBLE) { parent.setTouchDelegate(null); return; }
+        float d = view.getResources().getDisplayMetrics().density;
+        int side = Math.round(Bricks.target(Math.round(view.getWidth() / d)) * d);
+        int x = Math.max(0, Math.min(parent.getWidth() - side, Math.round(view.getX() + (view.getWidth() - side) / 2f)));
+        int y = Math.max(0, Math.min(parent.getHeight() - side, Math.round(view.getY() + (view.getHeight() - side) / 2f)));
+        parent.setTouchDelegate(new TouchDelegate(new Rect(x, y, x + side, y + side), view));
     }
 
     /** The one rule for the button's icon (star, gray, colours or the custom image), shared by the home and the preview. */

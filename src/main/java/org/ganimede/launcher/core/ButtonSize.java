@@ -18,5 +18,9 @@ public final class ButtonSize {
         return clamp(size + Integer.signum(direction) * STEP);
     }
 
+    public static int pull(int size, float dyDp) {
+        return clamp(size + Math.round(-dyDp / STEP) * STEP);
+    }
+
     public static int clamp(int size) { return Math.max(MIN, Math.min(MAX, size)); }
 }

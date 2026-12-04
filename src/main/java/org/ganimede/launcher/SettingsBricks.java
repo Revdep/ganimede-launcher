@@ -247,13 +247,27 @@ final class SettingsBricks {
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
         row.setContentDescription(title + ". " + summary);
         row.setOnClickListener(v -> open.run());
-        row.addView(kit.text(title, 16, kit.ui.pal().text)); // the title in full; what is left of the row goes to the summary
+        TextView heading = kit.text(title, 16, kit.ui.pal().text);
         TextView what = kit.text(summary, 13, kit.ui.pal().veilText);
-        what.setPadding(kit.ui.dp(8), 0, kit.ui.dp(4), 0);
-        what.setGravity(Gravity.END);
-        what.setMaxLines(1);
-        what.setEllipsize(TextUtils.TruncateAt.END);
-        row.addView(what, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout words = new LinearLayout(kit.activity()) {
+            @Override protected void onMeasure(int w, int h) {
+                boolean stacked = heading.getPaint().measureText(title) + what.getPaint().measureText(summary)
+                        + kit.ui.dp(12) > MeasureSpec.getSize(w);
+                int orientation = stacked ? VERTICAL : HORIZONTAL;
+                if (getOrientation() != orientation) {
+                    setOrientation(orientation);
+                    heading.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : -2, -2));
+                    what.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : 0, -2, stacked ? 0 : 1));
+                    what.setPaddingRelative(stacked ? 0 : kit.ui.dp(8), 0, kit.ui.dp(4), 0);
+                    what.setGravity(stacked ? Gravity.START : Gravity.END);
+                }
+                super.onMeasure(w, h);
+            }
+        };
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        words.addView(what, new LinearLayout.LayoutParams(-1, -2));
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(kit.text("›", 16, kit.ui.pal().veilText));
         parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
