@@ -310,6 +310,8 @@ final class ItSettings {
         it("Decrease", "Diminuisci");
         it("Increase", "Aumenta");
         it("Whole screen", "Tutto lo schermo");
+        it("Screen", "Schermo");
+        it("Date", "Data");
         it("Line it up", "Allinea");
         it("Left", "Sinistra");
         it("Centre", "Centro");

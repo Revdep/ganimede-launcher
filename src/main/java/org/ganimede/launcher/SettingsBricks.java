@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Choices;
+import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.History;
@@ -10,6 +11,8 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.os.SystemClock;
 import android.text.SpannableString;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.util.TypedValue;
 import android.graphics.Typeface;
@@ -88,15 +91,16 @@ final class SettingsBricks {
     /** Takes over the undo steps of the screen this one replaces. */
     void adopt(History<Map<String, Object>> steps) { history = steps; }
 
-    /** Undo covers what is done on this page, from the moment it opens. */
-    void track(boolean open) {
+    /** Undo covers what is done on this page, from the moment it opens (and on Themes and Folders, opened from it); Reset only on this page. */
+    void track(boolean open, boolean home) {
         if (!open) history = null;
+        if (!open && more != null) more.dismissNow(); // the sheet does not outlast the page (Home, then Settings again)
         else if (history == null) history = new History<>(now(), 30, 700);
         undo.setText(kit.ui.tr("Undo"));
         undo.setContentDescription(kit.ui.tr("Undo"));
         reset.setText(kit.ui.tr("Reset"));
         reset.setContentDescription(kit.ui.tr("Reset"));
-        reset.setVisibility(open ? View.VISIBLE : View.GONE);
+        reset.setVisibility(home ? View.VISIBLE : View.GONE);
         if (!open) hint = null;
         showUndo();
     }
@@ -172,18 +176,20 @@ final class SettingsBricks {
         if (more != null && more.isShowing()) options(b); // built again after a choice in the sheet: its rows show it
     }
 
+    /** The tabs' names where the part's full name (the sheet's title) is too long for a tab. */
+    private static final Map<String, String> SHORT = Map.of("Whole screen", "Screen", "Date and weather", "Date");
+
     /** The tabs by name, always in view under the preview: another way to pick a part. */
     private void chips(List<String[]> pills) {
         HorizontalScrollView hs = new HorizontalScrollView(kit.activity());
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout strip = new LinearLayout(kit.activity());
-        strip.setPadding(kit.ui.dp(12), kit.ui.dp(8), kit.ui.dp(12), kit.ui.dp(8));
+        strip.setPadding(kit.ui.dp(12), 0, kit.ui.dp(12), 0);
         hs.addView(strip);
         for (String[] pill : pills) {
-            String id = pill[0], title = pill[1];
-            String name = kit.ui.tr(title);
+            String id = pill[0];
             boolean on = id.equals(picked);
-            TextView chip = kit.text(name, 16, on ? kit.ui.pal().text : kit.ui.pal().subText);
+            TextView chip = kit.text(kit.ui.tr(SHORT.getOrDefault(pill[1], pill[1])), 16, on ? kit.ui.pal().text : kit.ui.pal().veilText);
             switch (id) {
                 case "screen" -> chip.setId(R.id.settings_brick_screen);
                 case "clock" -> chip.setId(R.id.settings_brick_clock);
@@ -197,12 +203,8 @@ final class SettingsBricks {
             chip.setGravity(Gravity.CENTER);
             chip.setMinHeight(kit.ui.dp(48));
             chip.setPadding(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
-            LayerDrawable underline = new LayerDrawable(new Drawable[]{new ColorDrawable(kit.ui.accent)}); // the picked tab: a 2 dp line
-            underline.setLayerGravity(0, Gravity.BOTTOM);
-            underline.setLayerHeight(0, kit.ui.dp(2));
-            chip.setSelected(on);
-            chip.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), on ? underline : null, null));
-            SettingsKit.selectable(chip, on);
+            chip.setSelected(on); // the one state of a tab: picked or not
+            chip.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), on ? underline() : null, null));
             chip.setOnClickListener(v -> { picked = id; kit.render(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(kit.ui.dp(4), 0, kit.ui.dp(4), 0);
@@ -212,15 +214,37 @@ final class SettingsBricks {
         kit.pinned.addView(hs, new LinearLayout.LayoutParams(-1, -2));
     }
 
+    /** The picked tab's line: 2 dp at its foot, in the accent as text (readable on the page's ground in either theme). */
+    private Drawable underline() {
+        LayerDrawable line = new LayerDrawable(new Drawable[]{new ColorDrawable(kit.ui.accentText())});
+        line.setLayerGravity(0, Gravity.BOTTOM);
+        line.setLayerHeight(0, kit.ui.dp(2));
+        return line;
+    }
+
     // ---- one brick each: the options of the sheet "More for <part>"
 
-    /** The row under the tabs: "More for <part>" and what it holds; it opens the part's options in a sheet from the bottom. */
+    /** The row under the tabs: "More for <part>" and, at its end, what it holds; it opens the part's options in a sheet from the bottom. */
     private void moreRow(Brick b) {
         String id = b == null ? Brick.SCREEN : b.id, name = kit.ui.tr(b == null ? "Whole screen" : b.title);
-        LinearLayout holder = new LinearLayout(kit.activity());
-        holder.setOrientation(LinearLayout.VERTICAL);
-        kit.link(holder, null, kit.ui.f("More for %s", name), kit.ui.tr(SUMMARY.get(id)), () -> more(b, name)).setId(R.id.personalize_more);
-        kit.pinned.addView(holder, new LinearLayout.LayoutParams(-1, -2));
+        String title = kit.ui.f("More for %s", name), summary = kit.ui.tr(SUMMARY.get(id));
+        LinearLayout row = new LinearLayout(kit.activity());
+        row.setId(R.id.personalize_more);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(kit.ui.dp(48));
+        row.setPadding(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
+        row.setContentDescription(title + ". " + summary);
+        row.setOnClickListener(v -> more(b, name));
+        row.addView(kit.text(title, 16, kit.ui.pal().text)); // the title in full; what is left of the row goes to the summary
+        TextView what = kit.text(summary, 13, kit.ui.pal().veilText);
+        what.setPadding(kit.ui.dp(8), 0, kit.ui.dp(4), 0);
+        what.setGravity(Gravity.END);
+        what.setMaxLines(1);
+        what.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(what, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(kit.text("›", 16, kit.ui.pal().veilText));
+        kit.pinned.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static final Map<String, String> SUMMARY = Map.of(Brick.SCREEN, "Hand · Status bar · Wallpaper", "clock", "Style · Align · 24-hour clock",
@@ -232,7 +256,7 @@ final class SettingsBricks {
     private LinearLayout moreBody;
 
     private void more(Brick b, String name) {
-        LinearLayout box = Sheets.box(kit.ui, kit.ui.f("More for %s", name));
+        LinearLayout box = Sheets.box(kit.ui, name); // the part's name only, as in the design
         moreBody = new LinearLayout(kit.activity());
         moreBody.setOrientation(LinearLayout.VERTICAL);
         box.addView(moreBody);
@@ -250,16 +274,32 @@ final class SettingsBricks {
     }
 
     private void options(Brick b) {
+        View held = moreBody.findFocus();
+        int[] at = held == null ? null : childPath(moreBody, held);
         moreBody.removeAllViews();
-        if (b == null) { screen(moreBody); return; }
-        switch (b.id) {
+        if (b == null) screen(moreBody);
+        else switch (b.id) {
             case "clock": clock(moreBody); break;
-            case "line": outlook(moreBody); break;
+            case "line":
+                kit.toggle(moreBody, kit.ui.tr("Show date"), null, "show_date", true, kit::render);
+                kit.toggle(moreBody, kit.ui.tr("Show weather"), null, "show_weather", true, kit::render);
+                kit.toggle(moreBody, kit.ui.tr("Show battery percentage"), null, "show_battery", false, kit::render);
+                break;
             case "media": pages.music(moreBody); break;
             case "event": event(moreBody); break;
             case "apps": apps(moreBody); break;
             default: alphabet(moreBody);
         }
+        View back = moreBody; // the rows are new: focus goes to the one that held it (the same place), not away
+        for (int i = 0; at != null && back instanceof ViewGroup g && i < at.length; i++) back = g.getChildAt(Math.min(at[i], g.getChildCount() - 1));
+        if (at != null) back.requestFocus();
+    }
+
+    /** The child indexes from {@code root} down to {@code view}. */
+    private static int[] childPath(ViewGroup root, View view) {
+        List<Integer> path = new ArrayList<>();
+        for (View v = view; v != root; v = (View) v.getParent()) path.add(0, ((ViewGroup) v.getParent()).indexOfChild(v));
+        return path.stream().mapToInt(Integer::intValue).toArray();
     }
 
     private void clock(LinearLayout c) {
@@ -278,7 +318,8 @@ final class SettingsBricks {
 
     private void apps(LinearLayout c) {
         kit.stepper(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8, 1);
-        labels(c);
+        kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
+        kit.stepper(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100, 5);
         kit.stepper(c, kit.ui.tr("Height of the column (%)"), "list_apps_h", 20, 95, 58, 5);
     }
 
@@ -311,25 +352,13 @@ final class SettingsBricks {
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim", dims[i]));
     }
 
-    // ---- shared controls
-
-    private void outlook(LinearLayout c) {
-        kit.toggle(c, kit.ui.tr("Show date"), null, "show_date", true, kit::render);
-        kit.toggle(c, kit.ui.tr("Show weather"), null, "show_weather", true, kit::render);
-        kit.toggle(c, kit.ui.tr("Show battery percentage"), null, "show_battery", false, kit::render);
-    }
-
-    private void labels(LinearLayout c) {
-        kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
-        kit.stepper(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100, 5);
-    }
-
-    /** The hint line between the preview and the tabs: what the last gesture did (null: how to start), read out as it changes. */
+    /** The hint line between the preview and the tabs: what the last gesture did (null: how to start), two lines, read out as it changes. */
     private void hintLine() {
-        hintView = kit.text("", 13, kit.ui.pal().subText);
+        hintView = kit.text("", 13, kit.ui.pal().veilText);
         hintView.setId(R.id.magnet_hint);
-        hintView.setPadding(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
-        hintView.setMinHeight(kit.ui.dp(34));
+        hintView.setPadding(kit.ui.dp(16), kit.ui.dp(2), kit.ui.dp(16), kit.ui.dp(2));
+        hintView.setLines(2); // always two: a hint of one line would give the preview's height back and move it under a drag
+        hintView.setEllipsize(TextUtils.TruncateAt.END);
         hintView.setGravity(Gravity.CENTER_VERTICAL);
         hintView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         hint(hint);
@@ -338,12 +367,20 @@ final class SettingsBricks {
 
     /**
      * The column right of the preview (spec 194, Fader A): what is sized and its value in big figures, − and + (a hold
-     * repeats), the picked part's x · y, and the 4 dp cross that fills the column to its foot. With no part picked it is
-     * dimmed and off. The column is as tall as the preview and never makes it taller.
+     * repeats), the picked part's x and y with the key that puts it back, and the 4 dp cross that fills the column to its
+     * foot. With no part picked it is dimmed and off. It sits in the preview's own row, as tall as the preview and no taller:
+     * both are measured in the same pass.
      */
     private void rail(Brick b) {
         String name = b == null ? "" : kit.ui.tr(b.title) + ": ";
-        ScrollView rail = new ScrollView(kit.activity());
+        ScrollView rail = new ScrollView(kit.activity()) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                // Asked how tall it wants to be, it wants none: the row takes the preview's height and then makes it its own.
+                if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) super.onMeasure(w, h);
+                else setMeasuredDimension(MeasureSpec.getSize(w), 0);
+            }
+        };
         rail.setId(R.id.personalize_rail);
         rail.setFillViewport(true);
         rail.setVerticalScrollBarEnabled(false);
@@ -351,7 +388,7 @@ final class SettingsBricks {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         rail.addView(col);
-        TextView label = kit.text("", 13, kit.ui.pal().subText);
+        TextView label = kit.text("", 13, kit.ui.pal().veilText);
         label.setId(R.id.magnet_title);
         col.addView(label);
         TextView value = kit.text("", 40, kit.ui.pal().text);
@@ -363,19 +400,26 @@ final class SettingsBricks {
         col.addView(value, new LinearLayout.LayoutParams(-1, -2));
         List<View> keys = new ArrayList<>();
         int step = kit.ui.dp(64);
-        LinearLayout pill = capsule(col, kit.ui.dp(128), 0);
+        LinearLayout pill = capsule(col, -2, 0);
         View plus = key(pill, keys, "+", R.id.magnet_size_plus, name + kit.ui.tr("Bigger"), -1, step);
+        View divider = new View(kit.activity());
+        divider.setBackgroundColor(kit.ui.pal().line);
+        pill.addView(divider, new LinearLayout.LayoutParams(-1, Math.max(1, kit.ui.dp(1))));
         View minus = key(pill, keys, "−", R.id.magnet_size_minus, name + kit.ui.tr("Smaller"), -1, step);
-        TextView note = kit.text(kit.ui.tr("or pull the dot"), 13, kit.ui.pal().subText);
+        SpannableString pull = new SpannableString(kit.ui.tr("or pull the dot") + " ●"); // the dot is the one on the part
+        pull.setSpan(new ForegroundColorSpan(kit.ui.accent), pull.length() - 1, pull.length(), 0);
+        TextView note = kit.text(pull, 13, kit.ui.pal().veilText);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, kit.ui.dp(8), 0, kit.ui.dp(8));
         col.addView(note, new LinearLayout.LayoutParams(-1, -2));
-        TextView xy = kit.text("", 13, kit.ui.accent);
+        // x and y on two lines, the key beside them; at a large font there is no room for both side by side: the key goes under
+        boolean crowded = kit.activity().getResources().getConfiguration().fontScale > 1.3f;
+        TextView xy = kit.text("", 13, kit.ui.accentText());
         xy.setId(R.id.settings_position_value);
-        xy.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout where = new LinearLayout(kit.activity());
-        where.setGravity(Gravity.CENTER_VERTICAL);
-        where.addView(xy, new LinearLayout.LayoutParams(0, -2, 1));
+        where.setOrientation(crowded ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        where.setGravity(crowded ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
+        where.addView(xy, crowded ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         View restore = key(where, keys, "reset", R.id.settings_position_reset, name + kit.ui.tr("Restore position"), kit.ui.dp(48), kit.ui.dp(48));
         col.addView(where, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout cross = capsule(col, 0, 1);
@@ -386,6 +430,7 @@ final class SettingsBricks {
             rows[i].setGravity(Gravity.CENTER);
             cross.addView(rows[i], new LinearLayout.LayoutParams(-1, 0, 1));
         }
+        rows[1].setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // left is on the left in every language (mirrored for left-hand use below)
         // {glyph, dx, dy, description, id, row}; left and right are the screen's, mirrored with the preview in left-hand use
         boolean mirrored = kit.prefs().getBoolean("left_handed", false);
         Object[][] arrows = {{"←", mirrored ? 1 : -1, 0, "Move left", R.id.settings_position_left, 1}, {"→", mirrored ? -1 : 1, 0, "Move right", R.id.settings_position_right, 1},
@@ -408,16 +453,16 @@ final class SettingsBricks {
             boolean on = box != null;
             set(label, kit.ui.tr(on && b.id.equals("apps") ? "Icons" : "Size"));
             set(value, on ? figure(preview.home.size(b.spec), b.unit) : "–");
-            set(xy, on ? "x " + box.x() + " · y " + box.y() : "");
+            set(xy, on ? "x " + box.x() + "\ny " + box.y() : "");
             float alpha = on ? 1 : .35f;
             if (col.getAlpha() != alpha) col.setAlpha(alpha);
             for (View t : keys) if (t.isEnabled() != on) t.setEnabled(on);
-            ViewGroup.LayoutParams lp = rail.getLayoutParams();
-            if (lp.height != preview.getHeight()) { lp.height = preview.getHeight(); rail.setLayoutParams(lp); }
         };
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(kit.ui.dp(96), 0, Gravity.END);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kit.ui.dp(96), -1);
+        lp.setMargins(0, preview.getPaddingTop(), 0, preview.getPaddingBottom()); // level with the phone's frame
+        lp.setMarginStart(kit.ui.dp(16));
         lp.setMarginEnd(kit.ui.dp(16));
-        ((FrameLayout) preview.getParent()).addView(rail, lp);
+        ((LinearLayout) preview.getParent()).addView(rail, lp);
         show.run();
         preview.afterFit(show);
     }
@@ -429,7 +474,7 @@ final class SettingsBricks {
         return s;
     }
 
-    /** A rounded faint capsule in the column, {@code h} px high or, when 0, taking the room that is left. */
+    /** A rounded faint capsule in the column, {@code h} px high (-2: as its keys) or, when 0, taking the room that is left (its weight). */
     private LinearLayout capsule(LinearLayout col, int h, float weight) {
         LinearLayout c = new LinearLayout(kit.activity());
         c.setOrientation(LinearLayout.VERTICAL);

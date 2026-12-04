@@ -8,6 +8,7 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -75,7 +76,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             @Override
             protected void onMeasure(int w, int h) {
                 super.onMeasure(w, h);
-                if (preview.getParent() != slot || kit.pinned.getVisibility() == GONE) return;
+                if (slot.findViewById(R.id.settings_preview) == null || kit.pinned.getVisibility() == GONE) return;
                 // The controls pinned under the preview stay whole (spec 184, a 360 dp phone at the largest font): the
                 // preview gives them what they lack, measured at their full height, and takes back what the page leaves.
                 int got = kit.pinned.getMeasuredHeight();
@@ -86,7 +87,6 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         root.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = topBar = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setBackgroundColor(kit.ui.pal().scrim);
         back = new TextView(this);
         back.setText("←");
         back.setTextSize(24);
@@ -110,11 +110,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
 
         slot = new FrameLayout(this); // the preview sits here, over the bare wallpaper
         root.addView(slot, new LinearLayout.LayoutParams(-1, -2));
-        kit.pinned.setBackgroundColor(kit.ui.pal().scrim); // stays in view under the preview while the page scrolls
         root.addView(kit.pinned, new LinearLayout.LayoutParams(-1, -2));
 
         sv = new ScrollView(this);
-        sv.setBackgroundColor(kit.ui.pal().scrim);
         sv.setClipToPadding(false);
         kit.box.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kit.box);
@@ -299,11 +297,16 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         wizNext.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.round(kit.ui.accent, 26), null));
         // The wizard is a full-screen flow of its own: no settings header, a deep scrim so text reads on any wallpaper.
         topBar.setVisibility(wiz ? View.GONE : View.VISIBLE);
-        sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Colors.alpha(kit.ui.pal().sheet, 0xF0), kit.ui.pal().sheet}) : new ColorDrawable(kit.ui.pal().scrim));
+        // Customize stands on the page's solid ground (the sheet's), the other pages on the veil over the wallpaper.
+        int ground = page == Page.HOMESCREEN ? kit.ui.pal().sheet : kit.ui.pal().scrim;
+        topBar.setBackgroundColor(ground);
+        kit.pinned.setBackgroundColor(ground); // stays in view under the preview while the page scrolls
+        slot.setBackgroundColor(page == Page.HOMESCREEN ? ground : Color.TRANSPARENT);
+        sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Colors.alpha(kit.ui.pal().sheet, 0xF0), kit.ui.pal().sheet}) : new ColorDrawable(ground));
         int side = kit.ui.dp(wiz ? 20 : 16), top = kit.ui.dp(!wiz ? 12 : page.preview ? 16 : 20);
         kit.box.setPadding(side, top, side, kit.ui.dp(24));
         back.setContentDescription(kit.ui.tr("Back"));
-        bricks.track(page == Page.HOMESCREEN || page == Page.THEMES || page == Page.FOLDERS); // one Undo for the three
+        bricks.track(page == Page.HOMESCREEN || page == Page.THEMES || page == Page.FOLDERS, page == Page.HOMESCREEN); // one Undo for the three, Reset on Customize
         title.setText(kit.ui.tr(page.title));
         slot.removeAllViews();
         kit.pinned.removeAllViews();
@@ -317,10 +320,12 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             preview.refresh();
             if (preview.getParent() != null) ((android.view.ViewGroup) preview.getParent()).removeView(preview);
             if (page == Page.HOME) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
-            else if (page == Page.HOMESCREEN) { // on the left: the controls' column (SettingsBricks) is on the right
-                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.START);
+            else if (page == Page.HOMESCREEN) { // on the left, in a row: the controls' column (SettingsBricks) joins it on the right
+                LinearLayout row = new LinearLayout(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.setMarginStart(kit.ui.dp(16));
-                slot.addView(preview, lp);
+                row.addView(preview, lp);
+                slot.addView(row, new FrameLayout.LayoutParams(-1, -2));
             } else slot.addView(preview, new FrameLayout.LayoutParams(-1, -2));
         }
         slot.setVisibility(slot.getChildCount() > 0 ? View.VISIBLE : View.GONE);
