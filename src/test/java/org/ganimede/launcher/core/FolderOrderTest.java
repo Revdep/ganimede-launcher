@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,25 @@ public class FolderOrderTest {
         eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), names::get, picked::get)), "a new icon: rebuilt");
         eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), names::get, Map.of("b", "arcticons|maps")::get)),
                 "an entry no longer drawn (uninstalled): rebuilt");
+    }
+
+    // issue 198: a widget leaves a folder
+    public static void testRemovingAWidgetKeepsTheFolderOtherWidgetsInOrder() {
+        eq(List.of("12", "56"), FolderOrder.withoutWidget(List.of("12", "34", "56"), "34"),
+                "the middle widget leaves, the others keep their order");
+        eq(List.of(), FolderOrder.withoutWidget(List.of("34"), "34"), "the folder's only widget leaves: none left");
+        eq(List.of("12", "56"), FolderOrder.withoutWidget(List.of("12", "56"), "34"),
+                "an id the folder no longer holds (a pop-up out of date): nothing changes");
+    }
+
+    public static void testAnOpenPopUpThatLostAWidgetIsBuiltAgain() {
+        Map<String, String> names = Map.of("a", "Mail", "b", "Maps"), icons = Map.of("a", "", "b", "");
+        List<String> apps = List.of("a", "b");
+        var two = FolderOrder.looks(apps, List.of("12", "34"), names::get, icons::get);
+        var one = FolderOrder.looks(apps, List.of("12"), names::get, icons::get);
+        yes(!two.equals(one), "one of two widgets removed: the open pop-up is rebuilt without it");
+        yes(!one.equals(FolderOrder.looks(apps, List.of(), names::get, icons::get)),
+                "the only widget removed, the apps unchanged: the open pop-up is rebuilt without it");
     }
 
     public static void testAnUpdateOfAnAppInTheFolderRedrawsItsIconOtherAppsUpdatesChangeNothing() {
