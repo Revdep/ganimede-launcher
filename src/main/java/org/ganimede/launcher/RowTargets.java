@@ -23,10 +23,10 @@ final class RowTargets extends TouchDelegate {
     RowTargets(ViewGroup column, int targetPx) {
         super(new Rect(), column); // the bounds are unused: the rows' own, widened, are looked up on every touch
         this.targetPx = targetPx;
-        and(column, (View) column.getParent());
+        and(column, null); // its parent, read on touch: the column may not be attached yet (crash of 8d654e0)
     }
 
-    /** One more column (or row) of targets, each kept inside {@code panel}. */
+    /** One more column (or row) of targets, each kept inside {@code panel} (null: the column's parent). */
     RowTargets and(ViewGroup column, View panel) {
         columns.add(column);
         panels.add(panel);
@@ -56,7 +56,8 @@ final class RowTargets extends TouchDelegate {
         Rect r = new Rect(), panel = new Rect();
         for (int c = 0; c < columns.size(); c++) {
             ViewGroup column = columns.get(c);
-            if (!panels.get(c).getGlobalVisibleRect(panel)) continue;
+            View within = panels.get(c) != null ? panels.get(c) : (View) column.getParent();
+            if (within == null || !within.getGlobalVisibleRect(panel)) continue;
             for (int i = 0; i < column.getChildCount(); i++) {
                 View row = column.getChildAt(i);
                 if (!row.isClickable() || !row.getGlobalVisibleRect(r)) continue;
