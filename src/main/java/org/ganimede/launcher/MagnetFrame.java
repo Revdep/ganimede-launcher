@@ -37,6 +37,7 @@ final class MagnetFrame extends FrameLayout {
     final Map<String, View> parts = new LinkedHashMap<>();
     ClockView clock;
     DateWeatherLine line;
+    EventSection events;
     AlphabetView alpha;
     /** The boxes of the last measure, in dp, and the area they were placed in. */
     List<Magnets.Box> boxes = List.of();
@@ -84,8 +85,8 @@ final class MagnetFrame extends FrameLayout {
         if (!on(id)) return null;
         switch (id) {
             case "clock": return clock.box(size / 70f, Math.round((area.w() - 2 * Magnets.EDGE) * d));
-            case "line": return new int[]{wide(LINE_W, LINE_SP, size), text(line.date.getTypeface(), size) + 8};
-            case "event": return new int[]{wide(EVENT_W, EVENT_SP, size), EVENT_ROWS * EventSection.rowDp(text(Typeface.DEFAULT, size))};
+            case "line": return new int[]{wide(LINE_W, LINE_SP, size), Bricks.textRowsDp(1, linePx(line.date.getTypeface(), size), d)};
+            case "event": return new int[]{wide(EVENT_W, EVENT_SP, size), Bricks.textRowsDp(EVENT_ROWS, linePx(events.face, size), d)};
             case "media": {
                 int h = Bricks.mediaRowDp(text(Typeface.DEFAULT_BOLD, size * 22f / Bricks.find("media").sdef()));
                 if (p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty()) h += MediaRows.MUSIC_ROW_DP;
@@ -138,11 +139,21 @@ final class MagnetFrame extends FrameLayout {
 
     /** The same; padded: with the font's own padding, as a TextView draws it by default. */
     private int text(Typeface face, float sp, boolean padded) {
+        Paint.FontMetrics m = paint(face, sp).getFontMetrics();
+        return (int) Math.ceil((padded ? m.bottom - m.top : m.descent - m.ascent) / d);
+    }
+
+    /** px of one line of text in this face at this size as a {@link Ui#fixedLine} lays it out: whole-pixel ascent to descent. */
+    private int linePx(Typeface face, float sp) {
+        Paint.FontMetricsInt m = paint(face, sp).getFontMetricsInt();
+        return m.descent - m.ascent;
+    }
+
+    private Paint paint(Typeface face, float sp) {
         Paint paint = new Paint();
         paint.setTypeface(face);
         paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics()));
-        Paint.FontMetrics m = paint.getFontMetrics();
-        return (int) Math.ceil((padded ? m.bottom - m.top : m.descent - m.ascent) / d);
+        return paint;
     }
 
     /**

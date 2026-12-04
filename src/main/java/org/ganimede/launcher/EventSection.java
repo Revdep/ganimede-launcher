@@ -38,7 +38,8 @@ final class EventSection extends LinearLayout {
     /** The smallest text a fixed box shrinks a row to. */
     static final int MIN_SP = 10;
     private int textColor, sizeSp = 16;
-    private Typeface face = Typeface.DEFAULT;
+    /** The rows' face: MagnetFrame measures the box with it. */
+    Typeface face = Typeface.DEFAULT;
     private float shadow;
     private String shown;
     private boolean reading, again;
@@ -138,8 +139,8 @@ final class EventSection extends LinearLayout {
                 t.setSingleLine();
                 t.setEllipsize(TextUtils.TruncateAt.END);
                 t.setMaxLines(1);
-                t.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
-                t.setIncludeFontPadding(false);
+                t.setPaddingRelative(dp(8), dp(Bricks.TEXT_PAD), dp(8), dp(Bricks.TEXT_PAD));
+                Ui.fixedLine(t);
                 t.setText(texts.get(i));
                 t.setContentDescription(descriptions.get(i));
                 style(t);
@@ -168,11 +169,6 @@ final class EventSection extends LinearLayout {
         if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY)
             for (int i = 0; i < getChildCount(); i++) Ui.fit(MeasureSpec.getSize(w), sizeSp, MIN_SP, (TextView) getChildAt(i));
         super.onMeasure(w, h);
-    }
-
-    /** A row's height in dp around a line of text {@code textDp} high: the rows' 4 dp paddings. */
-    static int rowDp(int textDp) {
-        return textDp + 8;
     }
 
     private void style(TextView t) {

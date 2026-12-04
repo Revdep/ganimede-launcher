@@ -107,6 +107,7 @@ final class SettingsPreview extends FrameLayout {
         home.line = line;
         home.part("line", line);
         event = new EventSection(c, R.id.preview_event);
+        home.events = event;
         eventHolder = new Placeholder(c);
         home.part("event", withHolder(event, eventHolder));
         mediaRow = new MediaRow(c, R.id.preview_media);

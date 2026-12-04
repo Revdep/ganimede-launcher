@@ -121,6 +121,7 @@ final class HomeScreen {
         home.part("line", line);
 
         events = new EventSection(ui.a, R.id.home_event_list);
+        home.events = events;
         home.part("event", events);
 
         mediaBox = new LinearLayout(activity); // the player and the music apps: one part

@@ -303,6 +303,15 @@ final class Ui {
     }
 
     /**
+     * A line of text as MagnetFrame's boxes measure it: the face's own height in whole pixels, with no font padding, and
+     * no taller line for a glyph drawn from a fallback font (● or an emoji): a fixed box never makes it scroll (spec 184 point 7).
+     */
+    static void fixedLine(TextView t) {
+        t.setIncludeFontPadding(false);
+        if (Build.VERSION.SDK_INT >= 28) t.setFallbackLineSpacing(false);
+    }
+
+    /**
      * One-line texts side by side in a fixed width: from {@code maxSp} they go down together 1 sp at a time while they
      * do not fit, never under {@code minSp}; past that their ellipsis ends them. Issue 184: the Home's parts are fixed boxes.
      */

@@ -25,9 +25,12 @@ public final class Bricks {
     /** dp above and below a line of text in the events' rows and the date line's weather. */
     public static final int TEXT_PAD = 4;
 
-    /** The box (dp) of {@code rows} rows of text, each a line {@code linePx} high between its {@link #TEXT_PAD}s. */
+    /**
+     * The box (dp) of {@code rows} rows of text, each a line {@code linePx} high between its {@link #TEXT_PAD}s: summed in
+     * pixels as the layout rounds them (each padding to whole pixels), then up to dp, so the box never comes out shorter.
+     */
     public static int textRowsDp(int rows, int linePx, float density) {
-        return rows * ((int) Math.ceil(linePx / density) + 2 * TEXT_PAD);
+        return (int) Math.ceil(rows * (linePx + 2 * Math.round(TEXT_PAD * density)) / density);
     }
 
     /**

@@ -24,10 +24,11 @@ final class DateWeatherLine extends LinearLayout {
         setGravity(Gravity.CENTER_VERTICAL);
         date = new TextView(c);
         weather = new TextView(c);
-        weather.setPaddingRelative(Math.round(14 * dp), Math.round(4 * dp), Math.round(8 * dp), Math.round(4 * dp));
+        weather.setPaddingRelative(Math.round(14 * dp), Math.round(Bricks.TEXT_PAD * dp), Math.round(8 * dp), Math.round(Bricks.TEXT_PAD * dp));
         for (TextView t : new TextView[]{date, weather}) {
             t.setSingleLine(true);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            Ui.fixedLine(t);
             addView(t);
         }
     }
@@ -35,7 +36,6 @@ final class DateWeatherLine extends LinearLayout {
     void look(SharedPreferences p, int fg, Typeface face, boolean light) {
         float dp = getResources().getDisplayMetrics().density;
         for (TextView t : new TextView[]{date, weather}) {
-            t.setIncludeFontPadding(false);
             t.setTextColor(fg);
             t.setTextSize(sizeSp = Bricks.clampSize(SPEC, p.getInt(SPEC.ksize(), SPEC.sdef())));
             t.setTypeface(Typeface.create(face, Typeface.BOLD));
