@@ -115,7 +115,7 @@ public final class MagnetPreviewFlow {
         onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
         SettingsPress.awaitReady(withId(R.id.settings_position_value));
         onView(withId(R.id.settings_position_value)).check(matches(allOf(isDisplayed(), withText(xy("clock")))));
-        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.selected(true));
     }
 
     @Test public void aDragMovesThePartOnTheGridAndNothingElse() {
@@ -159,10 +159,10 @@ public final class MagnetPreviewFlow {
         SharedPreferences p = ganimede.prefs();
         int start = p.getInt("clock_dp", 0);
         for (int i = 0; i <= (160 - start) / 4 && !text(R.id.magnet_hint).startsWith(BLOCKED); i++)
-            onView(withId(R.id.magnet_size_plus)).perform(click());
+            onView(withId(R.id.magnet_size_plus)).perform(SettingsPress.tap()); // + repeats while held: one timed stream, not click()
         onView(withId(R.id.magnet_hint)).check(matches(withText(startsWith(BLOCKED))));
         int stopped = p.getInt("clock_dp", 0);
-        onView(withId(R.id.magnet_size_plus)).perform(click());
+        onView(withId(R.id.magnet_size_plus)).perform(SettingsPress.tap());
         assertEquals("a refused step leaves the size", stopped, p.getInt("clock_dp", 0));
         settle();
         Rect clock = box(R.id.preview_clock_mark);
@@ -170,7 +170,7 @@ public final class MagnetPreviewFlow {
         assertFalse("the clock does not reach the events", Rect.intersects(clock, box(R.id.preview_event_mark)));
         onView(withId(R.id.magnet_size_value)).check(matches(withText(stopped + " dp")));
 
-        onView(withId(R.id.magnet_size_minus)).perform(click());
+        onView(withId(R.id.magnet_size_minus)).perform(SettingsPress.tap());
         settle();
         assertEquals("Size − takes one step", stopped - 4, p.getInt("clock_dp", 0));
         onView(withId(R.id.magnet_size_value)).check(matches(withText((stopped - 4) + " dp")));
@@ -190,7 +190,7 @@ public final class MagnetPreviewFlow {
         settle();
         assertEquals("↓ moves 4 dp", y0 + 4, p.getInt("m_clock_y", -1));
         assertEquals("↓ keeps x", x0, p.getInt("m_clock_x", -1));
-        onView(withId(R.id.settings_position_value)).check(matches(withText("x " + x0 + " · y " + (y0 + 4))));
+        onView(withId(R.id.settings_position_value)).check(matches(withText(SettingsPress.position(x0, y0 + 4))));
         assertEquals("and 4 dp on screen", 4 * dpOnScreen(), box(R.id.preview_clock_mark).top - before.top, 2);
 
         onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap()); // 8 to 11 dp less 4: it would touch
@@ -344,12 +344,15 @@ public final class MagnetPreviewFlow {
         SettingsPress.openMore();
 
         onView(alignTile(0)).perform(scrollTo(), click()); // Sinistra
+        SettingsPress.closeMore(); // the sheet's window has the focus: the preview is read once it is closed
         settle();
         Rect area = area(), clock = box(R.id.preview_clock_mark);
         assertTrue("Left: the clock at the left edge on screen, within 8 dp: " + clock + " in " + area,
                 clock.left - area.left <= 8 * dp + 2);
 
+        SettingsPress.openMore();
         onView(alignTile(2)).perform(scrollTo(), click()); // Destra
+        SettingsPress.closeMore();
         settle();
         clock = box(R.id.preview_clock_mark);
         assertTrue("Right: the clock at the right edge on screen, within 8 dp: " + clock + " in " + area,
@@ -525,7 +528,7 @@ public final class MagnetPreviewFlow {
     /** The sheet's absolute place of a part, from its saved keys. */
     private String xy(String part) {
         SharedPreferences p = ganimede.prefs();
-        return "x " + p.getInt("m_" + part + "_x", -1) + " · y " + p.getInt("m_" + part + "_y", -1);
+        return SettingsPress.position(p.getInt("m_" + part + "_x", -1), p.getInt("m_" + part + "_y", -1));
     }
 
     /** Every saved place (m_<part>_x/y, dp) and size. */

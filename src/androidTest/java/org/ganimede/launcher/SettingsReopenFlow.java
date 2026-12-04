@@ -64,11 +64,11 @@ public final class SettingsReopenFlow {
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
-        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.selected(true));
         leaveAndReopen();
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
-        onView(withId(R.id.settings_brick_screen)).check(SettingsPress.checked(true));
-        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(false));
+        onView(withId(R.id.settings_brick_screen)).check(SettingsPress.selected(true));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.selected(false));
         onView(withId(R.id.personalize_more)).check(matches(withContentDescription(startsWith("Altro per Tutto lo schermo"))));
         // no part picked: the sheet has no place to show and its arrows are off (issue 184)
         onView(withId(R.id.settings_position_value)).check(matches(withText("")));
@@ -83,7 +83,7 @@ public final class SettingsReopenFlow {
         onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_right));
         scenario.recreate();
-        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.selected(true));
         onView(withId(R.id.settings_position_value)).check(matches(allOf(isDisplayed(), withText(startsWith("x ")))));
         onView(withId(R.id.settings_position_right)).check(matches(isEnabled()));
     }

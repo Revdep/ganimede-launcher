@@ -55,7 +55,7 @@ public final class MediaBrickFlow {
         ganimede.seed().commit();
         settings = SettingsPress.openCustomize();
         selectPill();
-        onView(withId(R.id.settings_brick_media)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_media)).check(SettingsPress.selected(true));
         onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
     }
 
@@ -66,7 +66,7 @@ public final class MediaBrickFlow {
         settings = SettingsPress.openCustomize();
         MediaKit.awaitPreviewRow(WidgetPanelKit.capture(R.id.preview_media));
         onView(withId(R.id.preview_media_mark)).perform(click());
-        onView(withId(R.id.settings_brick_media)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_media)).check(SettingsPress.selected(true));
     }
 
     @Test public void emptyPlayerIsAFaintBoxWhateverPillIsPicked() {

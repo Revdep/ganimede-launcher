@@ -22,7 +22,7 @@ import org.junit.runner.RunWith;
 
 /**
  * #114, in the terms of issue 184 (Magneti): the sheet's arrows click and repeat in 4 dp steps, and the sheet shows the
- * part's absolute place as it is in memory ("x N · y N"). Each part starts in the start arrangement, moved where it has
+ * part's absolute place as it is in memory ("x N" over "y N"). Each part starts in the start arrangement, moved where it has
  * room: the clock up (the column ends far below the top), the line right (the events and the player off), the
  * favourites down (the band of about 87 dp kept free under them), the alphabet down (it starts in the middle of its band).
  * Reset is the top bar's, for every part at once: MagnetPreviewFlow.resetPutsBackTheStartAndUndoTakesItBack.
@@ -82,10 +82,8 @@ public final class SettingsArrowsFlow {
         });
     }
 
-    /** "x N · y N": the x or the y. */
+    /** "x N" over "y N" (SettingsPress.position): the x or the y. */
     private static int shown(TextView value, boolean x) {
-        String text = value.getText().toString();
-        return Integer.parseInt(x ? text.substring(text.indexOf("x ") + 2, text.indexOf(" ·")).trim()
-                : text.substring(text.indexOf("y ") + 2).trim());
+        return Integer.parseInt(value.getText().toString().split("\n")[x ? 0 : 1].substring(2).trim());
     }
 }

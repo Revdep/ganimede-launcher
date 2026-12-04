@@ -65,12 +65,17 @@ final class SettingsPress {
         awaitReady(withId(R.id.personalize_more));
     }
 
-    /** Pills expose their selection as a checked accessibility node, as TalkBack reads it. */
-    static ViewAssertion checked(boolean expected) {
+    /** Customize's tabs show the picked one by their one state, selected (issue 194: a tab, not a checkable pill). */
+    static ViewAssertion selected(boolean expected) {
         return (view, missing) -> {
             if (missing != null) throw missing;
-            assertEquals("the pill's checked state", expected, view.createAccessibilityNodeInfo().isChecked());
+            assertEquals("the tab's selected state", expected, view.isSelected());
         };
+    }
+
+    /** A part's place as the column shows it: x and y on two lines. */
+    static String position(int x, int y) {
+        return "x " + x + "\ny " + y;
     }
 
     static Matcher<View> toggle(String key) {

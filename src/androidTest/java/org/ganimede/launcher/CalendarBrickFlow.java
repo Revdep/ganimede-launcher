@@ -66,7 +66,7 @@ public final class CalendarBrickFlow {
     @Test public void pillSelectsTheEventPart() {
         customize();
         selectPill();
-        onView(withId(R.id.settings_brick_event)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_event)).check(SettingsPress.selected(true));
         onView(withId(R.id.settings_position_value)).check(matches(isDisplayed()));
     }
 
@@ -80,7 +80,7 @@ public final class CalendarBrickFlow {
         customize();
         CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.preview_event));
         onView(withId(R.id.preview_event_mark)).perform(click());
-        onView(withId(R.id.settings_brick_event)).check(SettingsPress.checked(true));
+        onView(withId(R.id.settings_brick_event)).check(SettingsPress.selected(true));
     }
 
     /**
@@ -172,7 +172,7 @@ public final class CalendarBrickFlow {
         selectPill();
         int before = ganimede.prefs().getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA);
         SettingsPress.openMore();
-        onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_event_alpha)))).perform(scrollTo(), click());
+        onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_event_alpha)))).perform(scrollTo(), SettingsPress.tap()); // + repeats while held: one timed stream, not click()
         assertEquals("one tap on + is one percent more opacity", before + 1, ganimede.prefs().getInt(EventList.ALPHA_KEY, -1));
         onView(allOf(withId(R.id.settings_slider_value), isDescendantOfA(withId(R.id.settings_event_alpha)))).perform(scrollTo())
                 .check(matches(isDisplayed()));
