@@ -233,30 +233,32 @@ public class FolderLookTest {
         eq(390, FolderLook.popupMargins(2400, 2200, 1500, 66, false)[0], "more rows: the card grows upward, top 1890 - 1500");
     }
 
-    // Specifica 1: "Dimensione etichette" in sp, labelSp(folder, folders): the folder's own, else the folders' default, else
-    // today's 19 sp; null is "not set". Steps 0 ("nessuno": no names), 11, 13, 15, 17, 19.
+    // Specifica 1 and 7: "Dimensione etichette" is a percent of today's name size, the slider of "App name size (%)"
+    // (label_scale): 60-150 in steps of 5, base 100 = today's size, and before 60 the step "nessuno", 0 = no names.
+    // labelScale(folder, folders): the folder's own, else the folders' default, else 100; null is "not set".
     public static void testLabelStepNoneHidesNames() {
-        eq(0, FolderLook.labelSp(0, null), "the first step, 0, is nessuno: no name");
-        eq(19, FolderLook.labelSp(null, null), "untouched: 19 sp, today's size");
-        eq(19, FolderLook.labelSp(19, null), "the last step is today's 19 sp");
-        eq(19, FolderLook.LABEL_SP, "today's size is still 19 sp");
-        eq(13, FolderLook.labelSp(13, null), "a step is kept");
+        eq(0, FolderLook.labelScale(0, null), "the first step, 0, is nessuno: no name");
+        eq(100, FolderLook.labelScale(null, null), "untouched: 100 %, today's size");
+        eq(60, FolderLook.labelScale(60, null), "the smallest size after nessuno is 60 %, as App name size");
+        eq(150, FolderLook.labelScale(150, null), "the biggest is 150 %, as App name size");
+        eq(80, FolderLook.labelScale(80, null), "a step is kept");
     }
 
-    public static void testLabelSizeOffTheStepsLandsOnTheNearest() {
-        eq(19, FolderLook.labelSp(25, null), "above the scale: the biggest, 19");
-        eq(0, FolderLook.labelSp(-3, null), "below the scale: nessuno");
-        eq(0, FolderLook.labelSp(4, null), "4 is nearer to nessuno (0) than to 11");
-        eq(11, FolderLook.labelSp(7, null), "7 is nearer to 11 than to nessuno");
-        eq(17, FolderLook.labelSp(null, 17), "an inherited value lands on the steps too");
+    public static void testLabelScaleOffTheStepsLandsOnTheNearest() {
+        eq(150, FolderLook.labelScale(180, null), "above the scale: 150");
+        eq(0, FolderLook.labelScale(-10, null), "below the scale: nessuno");
+        eq(0, FolderLook.labelScale(20, null), "20 is nearer to nessuno (0) than to 60");
+        eq(60, FolderLook.labelScale(45, null), "45 is nearer to 60 than to nessuno");
+        eq(85, FolderLook.labelScale(84, null), "84 lands on the nearest 5 % step, 85");
+        eq(110, FolderLook.labelScale(null, 111), "an inherited value lands on the steps too");
     }
 
-    public static void testLabelSizeInheritsFolderThenFoldersDefault() {
-        eq(15, FolderLook.labelSp(null, 15), "nothing set for the folder: the folders' default");
-        eq(11, FolderLook.labelSp(11, 15), "a folder's own size wins over the default");
-        eq(0, FolderLook.labelSp(null, 0), "nessuno as the folders' default hides every folder's names");
-        eq(0, FolderLook.labelSp(0, 15), "a folder's own nessuno wins over a default size");
-        eq(19, FolderLook.labelSp(19, 0), "a folder's own size wins over a default nessuno");
+    public static void testLabelScaleInheritsFolderThenFoldersDefault() {
+        eq(90, FolderLook.labelScale(null, 90), "nothing set for the folder: the folders' default");
+        eq(80, FolderLook.labelScale(80, 120), "a folder's own percent wins over the default");
+        eq(0, FolderLook.labelScale(null, 0), "nessuno as the folders' default hides every folder's names");
+        eq(0, FolderLook.labelScale(0, 120), "a folder's own nessuno wins over a default size");
+        eq(100, FolderLook.labelScale(100, 0), "a folder's own size wins over a default nessuno");
     }
 
     // Specifica 2: "Righe", rows(folder, folders): the folder's own, else the folders' default, else 0 = today's 50 % cap.

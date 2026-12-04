@@ -12,8 +12,10 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.SeekBar;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -33,7 +35,8 @@ import java.util.List;
  * Issue 197, Specifica approvata 1-6: "Dimensione etichette" (first step nessuno = no names, the message bubble stays) and
  * "Righe" (apps' rows before the scroll) for every folder and for one folder; every folder's bottom edge on one line; a card
  * whose apps all fit in one row as wide as those apps. Rule 25's configuration, no personal data: "Due", 4 columns and 2 apps;
- * "Nove", 2 columns and 9 apps of the emulator; layout values untouched. Stored values: "folder_label" (sp, 0 = nessuno) and
+ * "Nove", 2 columns and 9 apps of the emulator; layout values untouched. Stored values: "folder_label" (Specifica 7: a percent
+ * of today's name size as "App name size (%)", 60-150 by 5, 100 untouched, 0 = nessuno) and
  * "folder_rows" (0 = today's 50 % cap) in the prefs, "label" and "rows" in a folder's JSON, as "folder_cols"/"cols".
  * New ids for the dev: folder_label_control, folder_rows_control (the two sliders, as folder_icon_control), ask_neutral
  * (Ask's neutral button, "Use the defaults").
@@ -154,6 +157,28 @@ public final class FolderLabelRowsFlow {
         closePopup();
     }
 
+    /**
+     * Specifica 7: the percent multiplies today's size, which already follows "App name size (%)": with label_scale 120 an
+     * untouched folder keeps 19 sp x 1.2 = 22.8 sp, a folder at 80 % gets 22.8 x 0.8 = 18.24 sp.
+     */
+    @Test public void labelPercentScalesTodaysSize() {
+        realConfig().putInt("label_scale", 120)
+                .putString("folder:due", withColumns(FolderLookFlow.folder("Due", FolderPopupSizeFlow.list(FolderPopupSizeFlow.others(0, 2))), 4)
+                        .replace("\"apps\"", "\"label\":80,\"apps\"")).commit();
+        launch();
+        android.util.DisplayMetrics metrics = InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getDisplayMetrics();
+        open(1, 9);
+        assertEquals("untouched Nove: today's size, 19 sp x 120 % (px)", TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 22.8f, metrics),
+                firstLabelSize(), 0.5f);
+        closePopup();
+        open(0, 2);
+        assertEquals("Due at 80 %: 22.8 sp x 80 % (px)", TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 18.24f, metrics),
+                firstLabelSize(), 0.5f);
+        closePopup();
+    }
+
+    private static float firstLabelSize() { return ((TextView) entries().get(0).findViewById(R.id.entry_label)).getTextSize(); }
+
     /** Specifica 2 and 3: 2 rows show 2 rows of apps and scroll; 4 rows grow the card upward, its bottom edge where it was. */
     @Test public void maxRowsScrollAndKeepTheBottomEdge() {
         realConfig().putInt("folder_rows", 2).commit();
@@ -207,7 +232,7 @@ public final class FolderLabelRowsFlow {
         FolderLookFlow.customize(0);
         FolderLookFlow.step(R.id.folder_label_control, true, 1);
         FolderLookFlow.step(R.id.folder_rows_control, true, 1);
-        assertEquals("Due's own label size: the step after nessuno, 11 sp", 11, look("folder:due").getInt("label"));
+        assertEquals("Due's own label size: the step after nessuno, 60 %", 60, look("folder:due").getInt("label"));
         assertEquals("Due's own rows: one more than the folders' 2", 3, look("folder:due").getInt("rows"));
         FolderLookFlow.closeCustomization();
         assertFalse("Nove keeps the folders' label size", look("folder:nove").has("label"));
