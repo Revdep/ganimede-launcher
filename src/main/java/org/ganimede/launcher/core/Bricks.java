@@ -22,6 +22,14 @@ public final class Bricks {
      */
     public static int mediaRowDp(int glyphDp) { return 2 * MEDIA_ROW_PAD + glyphDp + 2 * MEDIA_BUTTON_PAD; }
 
+    /** dp above and below a line of text in the events' rows and the date line's weather. */
+    public static final int TEXT_PAD = 4;
+
+    /** The box (dp) of {@code rows} rows of text, each a line {@code linePx} high between its {@link #TEXT_PAD}s. */
+    public static int textRowsDp(int rows, int linePx, float density) {
+        return rows * ((int) Math.ceil(linePx / density) + 2 * TEXT_PAD);
+    }
+
     /**
      * Customize's preview height (px) now at {@code now}: its own {@code want}, less what the controls pinned under it
      * {@code lack} (spec 184: the sheet stays whole on a 360 dp phone at the largest font), back up to {@code want} with

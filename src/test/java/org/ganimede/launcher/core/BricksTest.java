@@ -134,4 +134,26 @@ public class BricksTest {
         eq(62, Bricks.mediaRowDp(42), "24 sp, the biggest");
         yes(Bricks.mediaRowDp(21) < Bricks.TARGET, "the smallest row is thinner than a touch target: it is a line of text");
     }
+
+    /**
+     * Spec 184 point 7, CI 47243979240: the events' three rows and the date line fit their box in pixels as the layout
+     * rounds them: the line in whole pixels (Roboto: ascent 0.9277 em, descent 0.2441 em, each rounded as
+     * Paint.getFontMetricsInt does), each 4 dp padding rounded to pixels, the box's dp rounded up to pixels. With no
+     * more than one dp spare.
+     */
+    public static void testTextRowsFitTheirBoxInPixels() {
+        java.util.List<String> cramped = new java.util.ArrayList<>(), loose = new java.util.ArrayList<>();
+        for (float d : new float[]{1, 1.5f, 2, 2.625f, 3, 3.5f})
+            for (int sp = 12; sp <= 30; sp++)
+                for (int rows : new int[]{1, 3}) {
+                    float em = sp * d;
+                    int line = Math.round(0.9277f * em) + Math.round(0.2441f * em);
+                    int need = rows * (line + 2 * Math.round(Bricks.TEXT_PAD * d)), dp = Bricks.textRowsDp(rows, line, d);
+                    String at = rows + "x" + sp + "sp@" + d + ": " + need + "px in " + dp + "dp";
+                    if ((int) Math.ceil(dp * d) < need) cramped.add(at);
+                    if ((dp - 1) * d >= need) loose.add(at);
+                }
+        eq(java.util.List.of(), cramped, "boxes shorter than their rows");
+        eq(java.util.List.of(), loose, "boxes with more than one dp spare");
+    }
 }
