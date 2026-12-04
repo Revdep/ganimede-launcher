@@ -230,6 +230,15 @@ public final class Search {
         return !query.trim().isEmpty() ? Shown.RESULTS : searchOpen ? Shown.FOLDERS : Shown.LIST;
     }
 
+    /** The folders (id to name) the list holds: all in the A-Z list, those not on the Home in the empty search, none in the results (issue 193). */
+    public static Map<String, String> foldersFor(Shown what, Map<String, String> folderName, List<String> favourites) {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        if (what == Shown.RESULTS) return out;
+        for (Map.Entry<String, String> f : folderName.entrySet())
+            if (what == Shown.LIST || !favourites.contains("f:" + f.getKey())) out.put(f.getKey(), f.getValue());
+        return out;
+    }
+
     /** One row of the drawer: a section letter, or a folder, or the apps (indexes into the names) it holds; a row with none of them is the line before the folders. */
     public record Row(String letter, String folder, List<Integer> apps) {
         /** The line before the folders. */

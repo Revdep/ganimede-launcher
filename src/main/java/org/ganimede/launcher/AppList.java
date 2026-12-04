@@ -200,7 +200,7 @@ final class AppList {
             List<Item> shown = what == Search.Shown.FOLDERS ? List.of() : visible; // an empty search lists the folders only (164: no apps)
             List<String> names = new ArrayList<>();
             for (Item it : shown) names.add(apps.label(it));
-            for (Search.Row r : Search.drawerRows(names, folderNames)) {
+            for (Search.Row r : Search.drawerRows(names, Search.foldersFor(what, folderNames, layout.favourites()))) {
                 if (r.letter() != null) rows.add(r.letter());
                 else if (r.isLine()) rows.add(DIVIDER);
                 else if (r.folder() != null) rows.add(new FolderRow(r.folder()));
