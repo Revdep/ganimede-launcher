@@ -36,8 +36,20 @@ public record FolderLook(int color, int columns, int text) {
     /** Width in px of every pop-up: 80 % of the screen, whatever it holds. */
     public static int cardWidth(int screenPx) { return Math.round(0.8f * screenPx); }
 
-    /** Height in px of a pop-up whose content is {@code content} px tall in {@code usable} px between the bars: at most 60 % of it. */
-    public static int popupHeight(int content, int usable) { return Math.max(0, Math.min(content, Math.round(0.6f * usable))); }
+    /** Height in px of a pop-up whose content is {@code content} px tall in {@code usable} px between the bars: at most half of it. */
+    public static int popupHeight(int content, int usable) { return popupHeight(content, usable, 0.5f); }
+
+    /** As {@link #popupHeight(int, int)} with the share of {@code usable} it may take (the Ganimede button's pop-up keeps 0.6). */
+    public static int popupHeight(int content, int usable, float share) { return Math.max(0, Math.min(content, Math.round(share * usable))); }
+
+    /**
+     * How far in px a pop-up sits below the centre of the usable height: a tenth of the screen, less if the card would then
+     * come closer than {@code margin} to the bottom; 0 when the screen or the usable height is not laid out yet.
+     */
+    public static int popupDrop(int screenPx, int usablePx, int cardPx, int margin) {
+        if (screenPx <= 0 || usablePx <= 0) return 0;
+        return Math.min(Math.round(screenPx / 10f), Math.max(0, (usablePx - cardPx) / 2 - margin));
+    }
 
     /**
      * Size in dp of the icons in a folder: its own ({@code folder}), else the folders' default ({@code folders}), else the

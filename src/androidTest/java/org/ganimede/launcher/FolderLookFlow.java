@@ -165,10 +165,10 @@ public final class FolderLookFlow {
 
     /**
      * Issue 173 (was untouchedFolderKeeps24dpMarginsAndWraps): an untouched folder is 80 % of the screen wide in one column
-     * and in two, tall or short, and at most 60 % of the usable height tall; a short one is still as tall as its content;
+     * and in two, tall or short, and at most 50 % of the usable height tall; a short one is still as tall as its content;
      * the 24 dp clear of the bars of a tall one still holds.
      */
-    @Test public void untouchedFolderIsEightyPercentWideAndAtMostSixtyPercentTall() {
+    @Test public void untouchedFolderIsEightyPercentWideAndAtMostFiftyPercentTall() {
         List<String> apps = launcherApps(40);
         assertTrue("enough installed activities for a tall folder", apps.size() >= 15);
         String many = new org.json.JSONArray(apps).toString();
@@ -178,18 +178,18 @@ public final class FolderLookFlow {
                 .putString("folder:two", folder("Doppia", many).replace("\"apps\"", "\"cols\":2,\"apps\"")).commit();
         launchHome();
         int[] bars = bars();
-        int wide = Math.round(0.8f * bars[2]), cap = Math.round(0.6f * (bars[1] - bars[0])) + 1;
+        int wide = Math.round(0.8f * bars[2]), cap = Math.round(0.5f * (bars[1] - bars[0])) + 1;
         int gap = Math.round(24 * dp) - 2;
         open(0); Rect tall = card();
         assertEquals("a tall folder is 80 % of the screen wide (px)", wide, tall.width(), 1f);
-        assertTrue("a tall folder is at most 60 % of the usable height: " + tall.height() + " > " + cap, tall.height() <= cap);
+        assertTrue("a tall folder is at most 50 % of the usable height: " + tall.height() + " > " + cap, tall.height() <= cap);
         assertTrue("top margin of a tall folder", tall.top - bars[0] >= gap);
         assertTrue("bottom margin of a tall folder", bars[1] - tall.bottom >= gap);
         closePopup();
         assertTrue("enough activities for a tall two-column folder", apps.size() >= 20);
         open(2); Rect two = card();
         assertEquals("a two-column folder is as wide (px)", wide, two.width(), 1f);
-        assertTrue("a tall two-column folder is at most 60 % of the usable height: " + two.height() + " > " + cap, two.height() <= cap);
+        assertTrue("a tall two-column folder is at most 50 % of the usable height: " + two.height() + " > " + cap, two.height() <= cap);
         assertTrue("top margin of a tall two-column folder", two.top - bars[0] >= gap);
         assertTrue("bottom margin of a tall two-column folder", bars[1] - two.bottom >= gap);
         closePopup(); open(1);
