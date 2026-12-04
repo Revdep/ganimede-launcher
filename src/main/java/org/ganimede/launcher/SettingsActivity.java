@@ -212,10 +212,15 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         super.onDestroy();
     }
 
-    /** A brick was touched in the preview: show its controls (opening the home-screen page from anywhere else). */
+    /**
+     * A brick was touched in the preview: show its controls, back on the home-screen page when it lies under this one
+     * (the button's page opened from it), else opening it.
+     */
     private void pick(String brick) {
         bricks.pick(brick);
-        if (stack.peek() == Page.HOMESCREEN) render(); else open(Page.HOMESCREEN);
+        if (!stack.contains(Page.HOMESCREEN)) { open(Page.HOMESCREEN); return; }
+        while (stack.peek() != Page.HOMESCREEN) scrolls.remove(stack.pop().name());
+        render();
     }
 
     @Override
@@ -306,8 +311,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             int screen = getResources().getDisplayMetrics().heightPixels;
             // At most half the screen, less where the controls need the room: the settings get the rest.
             preview.setHeight(wiz || page == Page.HOMESCREEN ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
-            // The preview is the way in: touch a brick on the settings home to open its controls, move it on its page.
-            preview.edit.mode = page == Page.HOMESCREEN ? BrickOverlay.EDIT : page == Page.HOME ? BrickOverlay.PICK : BrickOverlay.OFF;
+            // The preview is the way in: touch a brick on any settings page to open its controls, move it on its page.
+            // The wizard keeps its own flow: a touch there never leaves it.
+            preview.edit.mode = page == Page.HOMESCREEN ? BrickOverlay.EDIT : wiz ? BrickOverlay.OFF : BrickOverlay.PICK;
             preview.refresh();
             if (preview.getParent() != null) ((android.view.ViewGroup) preview.getParent()).removeView(preview);
             if (page == Page.HOME) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
