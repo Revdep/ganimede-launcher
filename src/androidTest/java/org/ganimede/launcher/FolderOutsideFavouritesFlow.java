@@ -20,8 +20,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.ListAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -32,9 +30,7 @@ import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.ViewInteraction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.hamcrest.Description;
 import org.hamcrest.Matcher;
-import org.hamcrest.TypeSafeMatcher;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -46,11 +42,8 @@ import java.util.function.Predicate;
  * configuration, as MagnetStartFlow has it: icons 32, no gap, names hidden, the condensed font, the Weekday clock, letters at
  * 12; the favourites are the fixture's apps and one fixture folder saved as today ("where": "fav", "f:fix" in "fav"), holding
  * one fixture app. Views by id, gestures with ViewActions, waits on the views' own state (rule 23).
- * Ids used: folder_row, favourite_row, app_entry (tag entry_key), app_list, home_favourites_panel, home_screen, menu_sheet,
- * menu_favourite, ask_positive, ask_negative, folder_popup. The two rows of the apps' menu and of the folder chooser have no
- * id yet: they are found by their place among the sheet's rows (the menu's "Always the same seven first" is the order in
- * Menus.app, the chooser opens with "New folder"), the name field by its type; ids would be better, the green step may add
- * them and replace sheetRow / the EditText match.
+ * Ids used: folder_row, folder_divider, favourite_row, app_entry (tag entry_key), app_list, home_favourites_panel, home_screen,
+ * menu_sheet, menu_favourite, menu_add_to_folder, menu_new_folder, ask_input, ask_positive, ask_negative, folder_popup.
  */
 @RunWith(AndroidJUnit4.class)
 public final class FolderOutsideFavouritesFlow {
@@ -58,8 +51,6 @@ public final class FolderOutsideFavouritesFlow {
             CLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
     private static final String FOLDER = "f:fix";
     private static final String IN_FAVOURITES_JSON = "{\"name\":\"Fixture\",\"where\":\"fav\",\"apps\":[\"" + CLOCK + "\"]}";
-    /** Menus.app: favourite, then "Add to pop-up folder…"; Folders.choose: "New folder" first. */
-    private static final int APP_MENU_FOLDER_ROW = 1, CHOOSER_NEW_FOLDER_ROW = 0;
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
@@ -91,6 +82,7 @@ public final class FolderOutsideFavouritesFlow {
             openList();
             scrollList(last()); // spec 2: at the bottom
             assertLastRowIsFolder(FOLDER);
+            assertDividerAbove(FOLDER); // spec 11
         }
     }
 
@@ -156,10 +148,10 @@ public final class FolderOutsideFavouritesFlow {
     // ---- the flow of "Add to a pop-up folder…" → "New folder" → a name → "Later"
 
     private void createFolderFromTheOpenMenu(String name) {
-        tapSheetRow(APP_MENU_FOLDER_ROW);
-        tapSheetRow(CHOOSER_NEW_FOLDER_ROW);
+        tapSheetRow(R.id.menu_add_to_folder);
+        tapSheetRow(R.id.menu_new_folder);
         WidgetPanelKit.inFocusedDialog(R.id.ask_positive);
-        onView(isAssignableFrom(EditText.class)).inRoot(isDialog()).perform(replaceText(name), closeSoftKeyboard());
+        onView(withId(R.id.ask_input)).inRoot(isDialog()).perform(replaceText(name), closeSoftKeyboard());
         View create = WidgetPanelKit.captureInDialog(R.id.ask_positive);
         WidgetPanelKit.inFocusedDialog(R.id.ask_positive).perform(click());
         ViewConditionIdlingResource.await("the name dialog closed", create, v -> !v.isAttachedToWindow());
@@ -242,29 +234,22 @@ public final class FolderOutsideFavouritesFlow {
         });
     }
 
-    private static void tapSheetRow(int index) {
-        View sheet = WidgetPanelKit.awaitSheet(R.id.menu_sheet);
-        onView(sheetRow(index)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet)).perform(click());
-        ViewConditionIdlingResource.await("the sheet closed", sheet, v -> !v.isAttachedToWindow());
+    /** The separating line is above the folder's row (bounds read from the views), the row of the last app above it. */
+    private static void assertDividerAbove(String key) {
+        onView(withId(R.id.app_list)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            java.util.List<View> lines = WidgetPanelKit.descendantsWithId(view, R.id.folder_divider);
+            assertEquals("one line before the folders", 1, lines.size());
+            View folder = WidgetPanelKit.entryIn(view, R.id.folder_row, key);
+            assertTrue("the line is above the folder row: " + WidgetPanelKit.bounds(lines.get(0)) + " / " + WidgetPanelKit.bounds(folder),
+                    WidgetPanelKit.bounds(lines.get(0)).bottom <= WidgetPanelKit.bounds(folder).top);
+        });
     }
 
-    /** The index-th tappable row of the sheet; the grip and the title come before and are not tappable. */
-    private static Matcher<View> sheetRow(int index) {
-        return new TypeSafeMatcher<View>() {
-            @Override protected boolean matchesSafely(View view) {
-                if (!view.hasOnClickListeners() || !(view.getParent() instanceof ViewGroup) || ((View) view.getParent()).getId() != R.id.menu_sheet)
-                    return false;
-                ViewGroup sheet = (ViewGroup) view.getParent();
-                int n = 0;
-                for (int i = 0; i < sheet.getChildCount(); i++) {
-                    View child = sheet.getChildAt(i);
-                    if (child == view) return n == index;
-                    if (child.hasOnClickListeners()) n++;
-                }
-                return false;
-            }
-            @Override public void describeTo(Description description) { description.appendText("tappable row " + index + " of the sheet"); }
-        };
+    private static void tapSheetRow(int id) {
+        View sheet = WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+        inMenu(id).perform(click());
+        ViewConditionIdlingResource.await("the sheet closed", sheet, v -> !v.isAttachedToWindow());
     }
 
     private static ViewInteraction inMenu(int id) {
