@@ -222,6 +222,9 @@ public final class Search {
         return v;
     }
 
+    /** The empty search lists the folders, and only while the field is empty (issue 191). */
+    public static boolean showsFolders(String query) { return query.isEmpty(); }
+
     /** One row of the drawer: a section letter, or a folder, or the apps (indexes into the names) it holds; a row with none of them is the line before the folders. */
     public record Row(String letter, String folder, List<Integer> apps) {
         /** The line before the folders. */
