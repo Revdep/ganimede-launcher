@@ -119,13 +119,21 @@ public class FolderLookTest {
     // Issue 173 (user, 2026-12-02): every folder pop-up is 80 % of the screen wide, whatever it holds and however many
     // columns it has, and at most 50 % of the usable height tall; past that the apps scroll.
     public static void testPopupHeightIsCapped() {
-        eq(1100, FolderLook.popupHeight(2000, 2200), "content 2000 in 2200 usable: 50 % = 1100");
-        eq(500, FolderLook.popupHeight(500, 2200), "content under the cap: as tall as its content");
-        eq(1100, FolderLook.popupHeight(1100, 2200), "content exactly at the cap");
-        eq(0, FolderLook.popupHeight(0, 2200), "no content: no height");
-        eq(0, FolderLook.popupHeight(2000, 0), "a window not laid out (usable 0) gives 0, never negative");
-        eq(0, FolderLook.popupHeight(-5, 2200), "negative content gives 0");
-        eq(501, FolderLook.popupHeight(2000, 1001), "50 % of 1001 = 500.5, rounded up");
+        eq(1100, FolderLook.popupHeight(2000, 2200, false), "content 2000 in 2200 usable: 50 % = 1100");
+        eq(500, FolderLook.popupHeight(500, 2200, false), "content under the cap: as tall as its content");
+        eq(1100, FolderLook.popupHeight(1100, 2200, false), "content exactly at the cap");
+        eq(0, FolderLook.popupHeight(0, 2200, false), "no content: no height");
+        eq(0, FolderLook.popupHeight(2000, 0, false), "a window not laid out (usable 0) gives 0, never negative");
+        eq(0, FolderLook.popupHeight(-5, 2200, false), "negative content gives 0");
+        eq(501, FolderLook.popupHeight(2000, 1001, false), "50 % of 1001 = 500.5, rounded up");
+    }
+
+    // The Ganimede button's own pop-up is not a folder: it keeps 60 % and the centre. One function for the height.
+    public static void testTheButtonPopupKeepsSixtyPercent() {
+        eq(1320, FolderLook.popupHeight(2000, 2200, true), "the button's pop-up: 60 % of 2200 = 1320");
+        eq(1100, FolderLook.popupHeight(2000, 2200, false), "a folder: 50 % of 2200 = 1100");
+        eq(500, FolderLook.popupHeight(500, 2200, true), "under the cap: its content, for both");
+        eq(0, FolderLook.popupHeight(2000, 0, true), "not laid out: 0");
     }
 
     // Issue 192: the pop-up sits 1/10 of the screen's height lower than centred, and never lower than 24 dp above the bar.
@@ -152,5 +160,52 @@ public class FolderLookTest {
         eq(864, FolderLook.cardWidth(1080), "80 % of 1080");
         eq(865, FolderLook.cardWidth(1081), "80 % of 1081 = 864.8, rounded");
         eq(0, FolderLook.cardWidth(0), "a screen not laid out gives 0");
+    }
+
+    /**
+     * Issue 192, the card's margins in the pop-up's window: {top, bottom} in px, the card with Gravity.TOP so that the shift is
+     * the top margin alone. popupMargins(windowPx, usablePx, cardPx, marginPx, button): windowPx is the WINDOW's height
+     * (the decor view's, as Widgets.java does), not the display metrics' heightPixels; usablePx is the room between the bars as
+     * the pop-up's window has it (a keyboard shortens it); the margins sum to 2 * marginPx, so the room the card is measured in
+     * (and the height cap) does not move. Centred top c = (usable - card) / 2 (integer); the card goes down by
+     * min(round(window / 10), max(0, c - margin)); the button's pop-up goes down by 0. Worked by hand, margin 66 (24 dp at 2.75):
+     */
+    public static void testPopupMarginsPutTheCardATenthLowerWithMarginsThatKeepTheirSum() {
+        eq(new int[]{1090, -958}, FolderLook.popupMargins(2400, 2200, 500, 66, false), "card 500: c 850 + 240 = 1090; 132 - 1090 = -958");
+        eq(new int[]{790, -658}, FolderLook.popupMargins(2400, 2200, 1100, 66, false), "card 1100 (the cap): c 550 + 240 = 790; 132 - 790");
+        eq(new int[]{1091, -959}, FolderLook.popupMargins(2410, 2200, 500, 66, false), "an odd drop, 241: 850 + 241 = 1091, to the pixel");
+        eq(new int[]{1090, -958}, FolderLook.popupMargins(2399, 2200, 500, 66, false), "2399 / 10 = 239.9 rounds to 240");
+        eq(new int[]{1090, -958}, FolderLook.popupMargins(2400, 2201, 500, 66, false), "usable 2201: c = 1701 / 2 = 850 (integer), still 1090");
+        eq(new int[]{850, -718}, FolderLook.popupMargins(0, 2200, 500, 66, false), "a window not laid out: centred, no drop");
+    }
+
+    public static void testPopupMarginsStopAtTheMarginAboveTheBottom() {
+        eq(new int[]{134, -2}, FolderLook.popupMargins(2400, 2200, 2000, 66, false), "card 2000: c 100, room 34 < 240: top 134, bottom edge 2134 = 2200 - 66");
+        eq(new int[]{66, 66}, FolderLook.popupMargins(2400, 2200, 2068, 66, false), "card 2068: c 66, no room: where it is centred, margins as they were");
+        eq(new int[]{0, 132}, FolderLook.popupMargins(2400, 2200, 2200, 66, false), "a card as tall as the window: c 0, never lower than that");
+    }
+
+    public static void testPopupMarginsInLandscape() {
+        eq(new int[]{350, -218}, FolderLook.popupMargins(1080, 970, 485, 66, false), "1080 window, 970 usable, card 485: c 242 + 108 = 350; bottom edge 835 <= 904");
+    }
+
+    public static void testPopupMarginsWithTheKeyboardUp() {
+        eq(new int[]{565, -433}, FolderLook.popupMargins(2400, 1300, 650, 66, false), "usable 1300, card 650: c 325 + 240 = 565; bottom edge 1215 <= 1234");
+        eq(new int[]{434, -302}, FolderLook.popupMargins(2400, 1300, 800, 66, false), "card 800: c 250, room 184 < 240: top 434, bottom edge 1234 = 1300 - 66");
+    }
+
+    public static void testTheButtonPopupStaysCentred() {
+        eq(new int[]{440, -308}, FolderLook.popupMargins(2400, 2200, 1320, 66, true), "the button's pop-up, 60 % of 2200: c 440, no drop; sum 132");
+        eq(new int[]{850, -718}, FolderLook.popupMargins(2400, 2200, 500, 66, true), "centred, whatever the screen's height");
+    }
+
+    public static void testPopupMarginsAlwaysSumToTwiceTheMargin() {
+        for (int window : new int[]{0, 1080, 2399, 2400, 2410})
+            for (int usable : new int[]{0, 970, 1300, 2200, 2201})
+                for (int card : new int[]{0, 485, 650, 1100, 2000, 2200})
+                    for (boolean button : new boolean[]{false, true}) {
+                        int[] m = FolderLook.popupMargins(window, usable, card, 66, button);
+                        eq(132, m[0] + m[1], "window " + window + " usable " + usable + " card " + card + " button " + button + ": the margins' sum");
+                    }
     }
 }

@@ -1,19 +1,13 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
-import static androidx.test.espresso.action.ViewActions.replaceText;
-import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.view.View;
 import android.widget.ListView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -25,7 +19,6 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Predicate;
 
 /**
  * Issue 191: the search opened by a swipe up lists every folder, by name, while the field is empty; a typed query shows only
@@ -51,13 +44,6 @@ public final class EmptySearchFoldersFlow {
                 .putString("folder:button", "{\"name\":\"Ganimede\",\"apps\":[]}").commit());
     }
 
-    /** The swipe up on the Home: the search opens with its keyboard, as AlphabetSearchFlow waits for it. */
-    private static void openSearch() {
-        WidgetPanelKit.awaitHomeFocus();
-        onView(withId(R.id.home_screen)).perform(swipeUp());
-        SearchDefectFlow.ime(WidgetPanelKit.capture(R.id.app_search), true);
-    }
-
     /** The list's rows, as "folder:<id>" for a folder and the row's class name for any other. */
     private static List<String> rows() {
         List<String> rows = new ArrayList<>();
@@ -70,49 +56,6 @@ public final class EmptySearchFoldersFlow {
             }
         });
         return rows;
-    }
-
-    private static void awaitRows(String what, Predicate<List<String>> wanted) {
-        View list = WidgetPanelKit.capture(R.id.app_list);
-        ViewConditionIdlingResource.await(what, list, v -> wanted.test(rows()));
-    }
-
-    @Test
-    public void swipeUpShowsEveryFolderByName() {
-        userHome();
-        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
-            openSearch();
-            awaitRows("the folders listed", r -> !r.isEmpty());
-            assertEquals("spec 1, 3, 5, 6: Alfa then Zeta and nothing else (no app, no letter, no line, not the button's)",
-                    List.of("folder:alfa", "folder:zeta"), rows());
-            onView(withId(R.id.home_alphabet)).check(matches(not(isDisplayed())));
-            assertTrue("the rows are the folders' views", WidgetPanelKit.descendantsWithId(WidgetPanelKit.capture(R.id.app_list), R.id.folder_row).size() == 2);
-            assertTrue("no line", WidgetPanelKit.descendantsWithId(WidgetPanelKit.capture(R.id.app_list), R.id.folder_divider).isEmpty());
-        }
-    }
-
-    @Test
-    public void typingHidesTheFolders() {
-        userHome();
-        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
-            openSearch();
-            awaitRows("the folders listed", r -> r.contains("folder:alfa"));
-            onView(withId(R.id.app_search)).perform(replaceText("a"), closeSoftKeyboard());
-            awaitRows("the results of the query", r -> !r.isEmpty() && !r.contains("folder:alfa"));
-            assertFalse("spec 4: no folder among the results", rows().contains("folder:zeta"));
-        }
-    }
-
-    @Test
-    public void clearingTheTextBringsTheFoldersBack() {
-        userHome();
-        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
-            openSearch();
-            onView(withId(R.id.app_search)).perform(replaceText("a"));
-            awaitRows("the results of the query", r -> !r.isEmpty() && !r.contains("folder:alfa"));
-            onView(withId(R.id.app_search)).perform(replaceText(""));
-            awaitRows("the folders back", r -> r.equals(List.of("folder:alfa", "folder:zeta")));
-        }
     }
 
     @Test

@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * Issue 173 (user decision of 2026-12-02): every folder pop-up has the same width, 80 % of the screen, whatever its names,
- * its notification bubble or its columns, and is at most 60 % of the usable height tall; past that only the apps scroll,
+ * its notification bubble or its columns, and is at most 50 % of the usable height tall; past that only the apps scroll,
  * the title and "Modifica pop-up" stay put. Ids: folder_popup (the pop-up's root), folder_card (its background),
  * folder_scroll (new: the ScrollView holding the widgets and the apps, inside the card), folder_title, folder_edit, folder_entry.
  * R8 strips an id no view has: a NoSuchFieldError on folder_scroll is the red of a dev who has not assigned it yet.
@@ -182,7 +182,7 @@ public final class FolderPopupSizeFlow {
         open(0);
         View popup = WidgetPanelKit.capture(R.id.folder_popup), scroll = WidgetPanelKit.capture(R.id.folder_scroll);
         View title = WidgetPanelKit.capture(R.id.folder_title), edit = WidgetPanelKit.capture(R.id.folder_edit);
-        assertTrue("at most 60 % of the usable height: " + popup.getHeight(), popup.getHeight() <= Math.round(0.6f * (bars[1] - bars[0])) + 1);
+        assertTrue("at most 50 % of the usable height: " + popup.getHeight(), popup.getHeight() <= Math.round(0.5f * (bars[1] - bars[0])) + 1);
         Rect box = WidgetPanelKit.bounds(popup);
         assertTrue("the title is whole inside the pop-up", box.contains(WidgetPanelKit.bounds(title)));
         assertTrue("“Modifica pop-up” is whole inside the pop-up", box.contains(WidgetPanelKit.bounds(edit)));

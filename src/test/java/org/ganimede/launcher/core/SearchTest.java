@@ -61,11 +61,21 @@ public class SearchTest {
         eq(false, new Search.Row(null, null, List.of(0)).isLine(), "an app");
     }
 
-    // Issue 191. API asked of the dev: Search.showsFolders(query), true when the field is empty (spec 1, 4, 7).
-    public static void testTheSearchListsTheFoldersOnlyWhileTheFieldIsEmpty() {
-        eq(true, Search.showsFolders(""), "spec 1, 7: just opened, or the text deleted: the folders");
-        eq(false, Search.showsFolders("a"), "spec 4: one letter typed: only the results");
-        eq(false, Search.showsFolders("maps roma"), "spec 4: a query with a space");
+    // Issue 191. API asked of the dev: Search.shown(query, searchOpen) -> Search.Shown {FOLDERS, RESULTS, LIST}: what the
+    // list under the field holds. A query of spaces only counts as empty (the results of " " would be every app).
+    public static void testTheEmptyOpenSearchShowsTheFolders() {
+        eq(Search.Shown.FOLDERS, Search.shown("", true), "spec 1, 7: just opened, or the text deleted: the folders only");
+        eq(Search.Shown.FOLDERS, Search.shown("   ", true), "spaces only are an empty field");
+    }
+
+    public static void testATypedQueryShowsTheResults() {
+        eq(Search.Shown.RESULTS, Search.shown("a", true), "spec 4: one letter typed: only the results");
+        eq(Search.Shown.RESULTS, Search.shown(" maps roma ", true), "a query with spaces around it");
+    }
+
+    public static void testTheClosedSearchShowsTheAZList() {
+        eq(Search.Shown.LIST, Search.shown("", false), "no search open: the A-Z list, apps then the line then the folders");
+        eq(Search.Shown.LIST, Search.shown("  ", false), "spaces only, no search open: the list too");
     }
 
     // Spec 1, 3, 5 (a guard, green today): with no app, drawerRows is the folders by name, without the button's, no line.
