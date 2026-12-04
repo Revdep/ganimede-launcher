@@ -295,7 +295,19 @@ final class Folders {
     void show(String id) {
         if (popup != null && popup.isShowing()) popup.dismiss(); // "New folder" from inside one must not open a second over it
         Dialog[] dlg = new Dialog[1];
-        FrameLayout root = new FrameLayout(ui.a);
+        boolean button = id.equals("button"); // not a folder for the user: centred and up to 60 %, as before
+        int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
+        FrameLayout root = new FrameLayout(ui.a) {
+            /** A tenth of the screen below the centre, by margins that keep their sum (so the cap's room is the same; translation is Motion's). */
+            @Override protected void onMeasure(int w, int h) {
+                super.onMeasure(w, h);
+                if (button) return;
+                int drop = FolderLook.popupDrop(getResources().getDisplayMetrics().heightPixels, MeasureSpec.getSize(h) + 2 * m, getMeasuredHeight(), m);
+                FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) getLayoutParams();
+                p.topMargin = m + drop;
+                p.bottomMargin = m - drop;
+            }
+        };
         root.setId(R.id.folder_popup);
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
@@ -307,7 +319,6 @@ final class Folders {
         popupIcon = icon;
         root.addView(card(id, icon, dlg), new FrameLayout.LayoutParams(-1, -2));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.CENTER);
-        int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
         lp.setMargins(m, m, m, m);
         root.setLayoutParams(lp);
         Motion shown = Motion.pop(ui, root, null); // out of the folder's icon, back into it
@@ -331,24 +342,26 @@ final class Folders {
     }
 
     /**
-     * The card: at most 60 % of the usable height tall, the title and "Edit pop-up" fixed and the widgets and apps between
+     * The card: at most {@code share} of the usable height tall, the title and "Edit pop-up" fixed and the widgets and apps between
      * them scrolling when they do not fit.
      */
     private static final class Card extends LinearLayout {
         private final ScrollView scroll;
         private final int margin;
+        private final float share;
 
-        Card(android.content.Context c, ScrollView scroll, int margin) {
+        Card(android.content.Context c, ScrollView scroll, int margin, float share) {
             super(c);
             this.scroll = scroll;
             this.margin = margin;
+            this.share = share;
         }
 
         @Override protected void onMeasure(int w, int h) {
             scroll.getLayoutParams().height = -2;
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             int whole = getMeasuredHeight(), usable = MeasureSpec.getSize(h) + 2 * margin;
-            int capped = usable > 2 * margin ? FolderLook.popupHeight(whole, usable) : whole;
+            int capped = usable > 2 * margin ? FolderLook.popupHeight(whole, usable, share) : whole;
             if (capped < whole) { // only the list gives way
                 scroll.getLayoutParams().height = Math.max(0, scroll.getMeasuredHeight() - (whole - capped));
                 super.onMeasure(w, h);
@@ -365,7 +378,7 @@ final class Folders {
         ScrollView scroll = new ScrollView(ui.a);
         scroll.setId(R.id.folder_scroll);
         scroll.addView(list);
-        Card box = new Card(ui.a, scroll, ui.dp(24));
+        Card box = new Card(ui.a, scroll, ui.dp(24), id.equals("button") ? 0.6f : 0.5f);
         box.setId(R.id.folder_card);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(PAD_DP), ui.dp(12), ui.dp(PAD_DP), ui.dp(6));
