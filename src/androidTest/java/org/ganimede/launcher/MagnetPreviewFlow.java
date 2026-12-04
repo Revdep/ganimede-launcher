@@ -106,6 +106,19 @@ public final class MagnetPreviewFlow {
         for (int id : sheetButtons()) onView(withId(id)).check(matches(not(isEnabled())));
     }
 
+    /** Spec 11 and 12 (giro 3, defect 3): after the button's page is open, a tap on another part still picks it and shows its sheet. */
+    @Test public void aTapOnAPartAfterTheButtonsPagePicksItAndShowsItsSheet() {
+        ganimede.seed().putBoolean("fab", true).commit();
+        open();
+        onView(withId(R.id.preview_button_mark)).perform(SettingsPress.tap());
+        SettingsPress.awaitReady(withId(R.id.settings_button_toggle));
+        onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
+        SettingsPress.awaitReady(withId(R.id.settings_position_value));
+        onView(withId(R.id.settings_position_value)).check(matches(allOf(isDisplayed(), withText(xy("clock")))));
+        onView(withId(R.id.magnet_title)).check(matches(withText("Orologio")));
+        onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(true));
+    }
+
     @Test public void aDragMovesThePartOnTheGridAndNothingElse() {
         ganimede.seed().commit();
         open();

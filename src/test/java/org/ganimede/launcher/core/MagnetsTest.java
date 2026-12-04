@@ -264,4 +264,22 @@ public class MagnetsTest {
         eq(true, Magnets.keepsStart(portrait, true), "the rows known: the start is saved");
         eq(false, Magnets.keepsStart(new Magnets.Area(846, 411), true), "a landscape area only draws it");
     }
+
+    /**
+     * Giro 3, defect 2: Date and weather at x 256 · y 16, 22 sp on 411 dp (the user's screenshot): 110 * 22 / 16 = 151 dp wide,
+     * so its end is 407 = 411 - 4, flush to the end limit. The arrows down, left and up each take 4 dp and go no further
+     * out of the limits (spec 5: the editor never locks), so none is refused; only right (a step further out) is.
+     */
+    public static void testTheLineAtTheTopEdgeAt22SpIsFreeToStepAwayFromTheEdge() {
+        Magnets.Area area = new Magnets.Area(411, 860);
+        Magnets.Box line = box("line", 256, 16, 151, 31);
+        List<Magnets.Box> parts = List.of(line);
+        eq(null, Magnets.refuses(parts, line, line.at(256, 20), area), "a step down");
+        eq(null, Magnets.refuses(parts, line, line.at(252, 16), area), "a step left");
+        eq(null, Magnets.refuses(parts, line, line.at(256, 12), area), "a step up");
+        eq(Magnets.BORDER, Magnets.refuses(parts, line, line.at(260, 16), area), "right goes 4 dp past the end limit");
+        Magnets.Box over = box("line", 256, 4, 155, 31); // 4 dp over the end limit and touching the top limit
+        eq(null, Magnets.refuses(parts, over, over.at(256, 8), area), "touching the top and over the end: down is taken");
+        eq(null, Magnets.refuses(parts, over, over.at(252, 4), area), "left is taken");
+    }
 }
