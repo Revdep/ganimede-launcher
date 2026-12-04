@@ -114,6 +114,7 @@ final class T {
         it("Remove widget", "Rimuovi widget");
         it("Edit widget", "Modifica widget");
         it("Remove this widget from the panel?", "Togliere questo widget dal pannello?");
+        it("Remove this widget from the pop-up?", "Togliere questo widget dal pop-up?");
         it("Taller", "Più alto");
         it("Shorter", "Più basso");
         it("Move to the next page", "Sposta alla pagina successiva");

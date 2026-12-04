@@ -189,6 +189,11 @@ final class Ui {
         return new Ask(this);
     }
 
+    /** Asks `message` ("Cancel" / "Remove") before something is taken away, against an accidental touch. */
+    void confirmRemove(String message, Runnable remove) {
+        ask().setMessage(message).setNegativeButton(tr("Cancel"), null).setPositiveButton(tr("Remove"), (d, w) -> remove.run()).show();
+    }
+
     /** A screen that closes its dialogs itself when it goes: no leaked window, and each dialog's OnDismiss runs. */
     interface Owner {
         void own(Dialog d);

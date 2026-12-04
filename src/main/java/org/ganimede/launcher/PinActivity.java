@@ -95,7 +95,7 @@ public class PinActivity extends Activity {
                         fav.add(entry);
                         layout.saveFavourites(fav);
                     } else {
-                        layout.editFolderApps(ids.get(w - 1), a -> a.add(entry));
+                        layout.editFolder(ids.get(w - 1), "apps", a -> { a.add(entry); return a; });
                     }
                     Ui.toast(this, T.t(this, "Added"), Toast.LENGTH_SHORT);
                 }))

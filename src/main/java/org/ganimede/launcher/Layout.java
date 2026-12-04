@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * What the home holds, as saved in settings: the favourites and the pop-up folders. Entries are apps ("component",
@@ -163,12 +163,10 @@ final class Layout {
         return strings(folder(id).optJSONArray("apps"));
     }
 
-    /** Changes a folder's entries and saves it; false (nothing saved) if it can't be written. */
-    boolean editFolderApps(String id, Consumer<List<String>> change) {
+    /** Replaces a folder's list ("apps" or "widgets") by `change` of it and saves; false (nothing saved) if it can't be written. */
+    boolean editFolder(String id, String list, UnaryOperator<List<String>> change) {
         JSONObject f = folder(id);
-        List<String> a = strings(f.optJSONArray("apps"));
-        change.accept(a);
-        try { f.put("apps", new JSONArray(a)); } catch (Exception e) { return false; }
+        try { f.put(list, new JSONArray(change.apply(strings(f.optJSONArray(list))))); } catch (Exception e) { return false; }
         saveFolder(id, f);
         return true;
     }

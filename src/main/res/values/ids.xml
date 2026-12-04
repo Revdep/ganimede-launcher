@@ -87,6 +87,7 @@
     <item type="id" name="menu_sheet" />
     <item type="id" name="menu_add_widget" />
     <item type="id" name="menu_remove_from_folder" />
+    <item type="id" name="menu_remove_widget" />
     <item type="id" name="entry_label" />
     <item type="id" name="entry_badge" />
     <item type="id" name="app_search" />

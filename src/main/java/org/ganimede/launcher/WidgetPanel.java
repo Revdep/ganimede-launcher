@@ -448,9 +448,7 @@ final class WidgetPanel {
     }
 
     private void confirmRemove(FrameLayout cell) {
-        ui.ask().setMessage(ui.tr("Remove this widget from the panel?"))
-                .setNegativeButton(ui.tr("Cancel"), null)
-                .setPositiveButton(ui.tr("Remove"), (d, which) -> remove(cell)).show();
+        ui.confirmRemove(ui.tr("Remove this widget from the panel?"), () -> remove(cell));
     }
 
     private void enter(FrameLayout cell) {

@@ -11,10 +11,12 @@ import org.ganimede.launcher.core.FolderOrder;
 
 import android.app.Dialog;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -67,7 +69,36 @@ final class Folders {
 
     /** "Remove from this folder" in an entry's menu: out of the folder; the open pop-up follows (reshowIfChanged). */
     void remove(String id, String entry) {
-        if (layout.editFolderApps(id, a -> a.remove(entry))) refresh.run();
+        if (layout.editFolder(id, "apps", a -> { a.remove(entry); return a; })) refresh.run();
+    }
+
+    /** A folder's widget offers "Remove widget": its long-press menu (as an entry's) and a TalkBack action. */
+    private void removable(View v, String id, String widget) {
+        ui.onLongPress(v, x -> {
+            sheets.show(ui.tr("Widget"), List.of(item(R.id.menu_remove_widget, "close", ui.tr("Remove widget"), () -> removeWidget(id, widget))));
+            return true;
+        });
+        v.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_remove_widget, ui.tr("Remove widget")));
+            }
+
+            @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                if (action != R.id.action_remove_widget) return super.performAccessibilityAction(host, action, args);
+                removeWidget(id, widget);
+                return true;
+            }
+        });
+    }
+
+    /** Once confirmed: out of the folder and freed at the host; the open pop-up follows (reshowIfChanged). */
+    private void removeWidget(String id, String widget) {
+        ui.confirmRemove(ui.tr("Remove this widget from the pop-up?"), () -> {
+            if (!layout.editFolder(id, "widgets", w -> FolderOrder.withoutWidget(w, widget))) return;
+            widgets.delete(widget);
+            refresh.run();
+        });
     }
 
     /**
@@ -76,12 +107,13 @@ final class Folders {
      * other apps' updates change nothing here. A shortcut draws its picked icon straight from the setting.
      */
     private Set<String> looks(String id) {
-        Set<String> out = new HashSet<>(FolderOrder.looks(Layout.strings(layout.folder(id).optJSONArray("apps")), entries::name, k -> {
+        JSONObject f = layout.folder(id);
+        Set<String> out = new HashSet<>(FolderOrder.looks(Layout.strings(f.optJSONArray("apps")), Layout.strings(f.optJSONArray("widgets")), entries::name, k -> {
             if (k.startsWith("s:")) return ui.prefs.getString(IconSet.pickedKey(k), "");
             Item it = apps.find(k);
             return it == null ? null : FolderOrder.drawnIcon(it.picked, it.installed);
         }));
-        out.add("background " + look(layout.folder(id)).color()); // a day/night change of the system repaints an open pop-up
+        out.add("background " + look(f).color()); // a day/night change of the system repaints an open pop-up
         return out;
     }
 
@@ -165,7 +197,7 @@ final class Folders {
         rows.add(item(R.id.menu_new_folder, "plus", ui.tr("+ New folder").replace("+ ", ""), () -> create(entry, favourite)));
         for (String id : layout.folderIds()) {
             rows.add(item("folder", layout.folder(id).optString("name", ui.tr("Folder")), () -> {
-                if (!layout.editFolderApps(id, a -> { if (!a.contains(entry)) a.add(entry); })) return;
+                if (!layout.editFolder(id, "apps", a -> { if (!a.contains(entry)) a.add(entry); return a; })) return;
                 refresh.run();
                 ui.toast(ui.f("Added to %s", layout.folder(id).optString("name")));
             }));
@@ -431,6 +463,7 @@ final class Folders {
                 View v = widgets.view(w);
                 if (v != null) {
                     v.setId(R.id.folder_widget);
+                    if (!button) removable(v, id, w);
                     list.addView(v);
                     content++;
                 }
@@ -438,7 +471,7 @@ final class Folders {
             List<View> appViews = new ArrayList<>();
             FolderDrag drag = popupDrag = new FolderDrag(ui, entry -> entryMenu.accept(entry, id), sheets::dismissLast,
                     this::reshowIfChanged, shown -> {
-                layout.editFolderApps(id, a -> { List<String> sorted = FolderOrder.reorderShown(a, shown); a.clear(); a.addAll(sorted); });
+                layout.editFolder(id, "apps", a -> FolderOrder.reorderShown(a, shown));
                 refresh.run();
             });
             float labelSp = FolderLook.LABEL_SP * (button ? FolderLook.DEFAULT_LABEL : labelScale(f)) / 100f;
