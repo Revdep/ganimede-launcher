@@ -32,6 +32,7 @@ public final class FolderHintFlow {
     @Test public void foldersPageExplainsPopUpFolders() {
         try (ActivityScenario<Activity> s = settings()) {
             onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
+            SettingsPress.openMore();
             onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
             onView(withId(R.id.folder_hint)).perform(scrollTo()).check(matches(isDisplayed()));
         }

@@ -303,7 +303,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         int side = kit.ui.dp(wiz ? 20 : 16), top = kit.ui.dp(!wiz ? 12 : page.preview ? 16 : 20);
         kit.box.setPadding(side, top, side, kit.ui.dp(24));
         back.setContentDescription(kit.ui.tr("Back"));
-        bricks.track(page == Page.HOMESCREEN);
+        bricks.track(page == Page.HOMESCREEN || page == Page.THEMES || page == Page.FOLDERS); // one Undo for the three
         title.setText(kit.ui.tr(page.title));
         slot.removeAllViews();
         kit.pinned.removeAllViews();
@@ -328,6 +328,8 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         switch (page) {
             case HOME -> pages.home();
             case HOMESCREEN -> bricks.page();
+            case THEMES -> look.themes();
+            case FOLDERS -> look.folders();
             case BUTTON -> look.button();
             case WIDGETS -> pages.widgets();
             case WEATHER -> pages.weather();

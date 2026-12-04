@@ -29,7 +29,7 @@ shot 28-reordered
 # the exact launch count, and the changed ordering on reopening search.
 
 step "Font: Sottile and Maiuscoletto are chosen in Settings, Monospaziato draws the home and the search"
-# The user's path for each choice: Settings → Personalizza → Temi → the font, Back to the home. Its home is set against the
+# The user's path for each choice: Settings → Personalizza → Altro per Tutto lo schermo → Temi → the font, Back to the home. Its home is set against the
 # Default's, written right after (setp) in the same minute: the clock draws the time, a turning minute would change it too.
 # Date, label and alphabet don't follow the time: every two choices must draw them apart as well (issue 092: on a phone
 # whose system font replaces Roboto, choices fall back to the same font in silence).
@@ -37,7 +37,7 @@ FONT_OPTS=("Sottile:sans-serif-thin" "Maiuscoletto:sans-serif-smallcaps")
 acrop="$(dp 58)x1100+$((W - $(dp 58)))+1000" # the alphabet's letters
 font_pick() { # font_pick label value: the choice made in Settings (the saved pref proves the right row was tapped), then Back home
   FV=$2; picked() { [ "$(pref font)" = "$FV" ]; }
-  pg_settings && stap "Personalizza" && pill "Temi" && tap "Temi" && tapn "$1" 12 || { ko "$1: not found in Settings"; return 1; }
+  pg_settings && stap "Personalizza" && tap "Altro per Tutto lo schermo" && tap "Temi" && tapn "$1" 12 || { ko "$1: not found in Settings"; return 1; }
   wait_until 5 picked || { ko "$1: tapped, font saved as “$(pref font)”, not $2"; return 1; }
   local n; for n in 1 2 3 4; do A shell input keyevent KEYCODE_BACK; wait_until 3 focus && return 0; done
   ko "$1: Back did not reach the home"; return 1

@@ -70,6 +70,7 @@ public final class UiThemeFlow {
         onView(withId(R.id.settings_customize)).check(themed("night: Settings did not turn dark with light text", true, false));
         ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.night(false));
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click()); // a page with section labels, in the accent colour
+        SettingsPress.openMore();
         onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
         onView(withId(R.id.settings_folders_title)).check(readable("day: the section label “CARTELLE” is under 4.5:1 on the page", 2));
     }

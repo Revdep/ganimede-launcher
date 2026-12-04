@@ -33,7 +33,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Customize page: its pills select the whole screen, one home brick, the theme or the folders.
+ * The Customize page: the preview, the column of size and position on its right, the tabs (the whole screen or one home
+ * part) and "More for <part>", a sheet with the part's other options.
  */
 final class SettingsBricks {
     private static final Set<String> KEYS = Preferences.UNDO_KEYS;
@@ -162,16 +163,12 @@ final class SettingsBricks {
         List<String[]> pills = Bricks.pills(kit.ui::tr, T.locale(kit.activity()));
         if (pills.stream().noneMatch(p -> p[0].equals(picked))) picked = Brick.SCREEN; // a pill that is gone
         Brick b = Brick.find(all, picked);
-        boolean themes = picked.equals("look"), folders = picked.equals("folders");
-        boolean special = themes || folders;
-        preview.edit.mode = special ? BrickOverlay.OFF : BrickOverlay.EDIT;
-        preview.edit.selected = special ? Brick.SCREEN : picked;
+        preview.edit.mode = BrickOverlay.EDIT;
+        preview.edit.selected = picked;
         hintLine();
         chips(pills);
         moreRow(b);
         rail(b);
-        if (themes) { look.themes(); return; }
-        if (folders) look.folders();
         if (more != null && more.isShowing()) options(b); // built again after a choice in the sheet: its rows show it
     }
 
@@ -188,8 +185,6 @@ final class SettingsBricks {
             boolean on = id.equals(picked);
             TextView chip = kit.text(name, 16, on ? kit.ui.pal().text : kit.ui.pal().subText);
             switch (id) {
-                case "folders" -> chip.setId(R.id.settings_folders);
-                case "look" -> chip.setId(R.id.settings_themes);
                 case "screen" -> chip.setId(R.id.settings_brick_screen);
                 case "clock" -> chip.setId(R.id.settings_brick_clock);
                 case "line" -> chip.setId(R.id.settings_brick_line);
@@ -248,6 +243,12 @@ final class SettingsBricks {
         more.show();
     }
 
+    /** Leaves the sheet for one of the pages opened from "More for Whole screen". */
+    private void pageOf(Page page) {
+        more.dismiss();
+        kit.open(page);
+    }
+
     private void options(Brick b) {
         moreBody.removeAllViews();
         if (b == null) { screen(moreBody); return; }
@@ -295,6 +296,8 @@ final class SettingsBricks {
 
     /** No part picked: what belongs to the whole screen. */
     private void screen(LinearLayout c) {
+        kit.link(c, "palette", kit.ui.tr("Themes"), null, () -> pageOf(Page.THEMES)).setId(R.id.settings_themes);
+        kit.link(c, "folder", kit.ui.tr("Folders"), null, () -> pageOf(Page.FOLDERS)).setId(R.id.settings_folders);
         kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
         kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);

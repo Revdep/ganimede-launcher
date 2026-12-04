@@ -76,22 +76,23 @@ public final class SettingsPagesFlow {
     public void customizeThemesFontsAndFolderPill() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
+        SettingsPress.openMore();
         tap(withId(R.id.settings_themes));
         present(withId(R.id.settings_themes_title));
         changes("clock_style", "vertical", () -> tap(allOf(withId(R.id.settings_preset), withTagValue(is((Object) "Misty forest")))));
         changes("font", "monospace", () -> tap(choice("monospace")));
-        back();
+        pressBack(); // the Themes page is under Customize: back to it
 
-        tap(withId(R.id.settings_customize));
+        SettingsPress.openMore();
         tap(withId(R.id.settings_folders));
         for (int control : new int[]{R.id.folder_background_automatic, R.id.folder_alpha_control, R.id.folder_columns_control}) present(withId(control));
-        back();
-        tap(withId(R.id.settings_customize));
+        pressBack();
+        SettingsPress.openMore();
         tap(withId(R.id.settings_themes));
         present(withId(R.id.settings_themes_title));
         onView(withId(R.id.folder_columns_control)).check(doesNotExist());
         onView(withId(R.id.folder_background_automatic)).check(doesNotExist());
-        back();
+        backHome();
     }
 
     /** Issue 171: the strip of pills, read in the order it is drawn; "Tutto lo schermo" first, the rest sorted by the Italian names. */
@@ -99,8 +100,8 @@ public final class SettingsPagesFlow {
     public void customizePillsAreAlphabetical() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
-        int[] expected = {R.id.settings_brick_screen, R.id.settings_brick_alpha, R.id.settings_brick_apps, R.id.settings_folders,
-                R.id.settings_brick_line, R.id.settings_brick_media, R.id.settings_brick_clock, R.id.settings_brick_event, R.id.settings_themes};
+        int[] expected = {R.id.settings_brick_screen, R.id.settings_brick_alpha, R.id.settings_brick_apps,
+                R.id.settings_brick_line, R.id.settings_brick_media, R.id.settings_brick_clock, R.id.settings_brick_event};
         onView(withId(R.id.settings_brick_screen)).check((first, missing) -> {
             if (missing != null) throw missing;
             ViewGroup strip = (ViewGroup) first.getParent();
@@ -109,7 +110,7 @@ public final class SettingsPagesFlow {
                 shown[i] = strip.getChildAt(i).getId();
                 assertEquals("only the picked tab is underlined (selected)", shown[i] == R.id.settings_brick_screen, strip.getChildAt(i).isSelected());
             }
-            assertEquals("Tutto lo schermo, Alfabeto, App, Cartelle, Data e meteo, Lettore musicale, Orologio, Prossimi eventi, Temi",
+            assertEquals("Tutto lo schermo, Alfabeto, App, Data e meteo, Lettore musicale, Orologio, Prossimi eventi",
                     java.util.Arrays.toString(expected), java.util.Arrays.toString(shown));
         });
     }
@@ -127,7 +128,7 @@ public final class SettingsPagesFlow {
             if (missing != null) throw missing;
             ViewGroup card = (ViewGroup) view.getParent();
             ViewGroup page = (ViewGroup) card.getParent();
-            assertEquals("the sheet's body: the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows", 7, card.getChildCount());
+            assertEquals("the sheet's body: the Themes and Folders links, the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows", 9, card.getChildCount());
             java.util.Set<String> keys = new java.util.HashSet<>();
             for (View row : WidgetPanelKit.<View>descendantsWithId(page, R.id.settings_toggle))
                 keys.add(String.valueOf(row.getTag()));
@@ -135,7 +136,8 @@ public final class SettingsPagesFlow {
             for (View child : WidgetPanelKit.descendants(page, View.class)) {
                 if (!child.isClickable()) continue;
                 assertTrue("Customize has an unexpected clickable row: " + child,
-                        child.getId() == R.id.settings_toggle || child.getId() == R.id.settings_slider_less
+                        child.getId() == R.id.settings_toggle || child.getId() == R.id.settings_themes || child.getId() == R.id.settings_folders
+                        || child.getId() == R.id.settings_slider_less
                         || child.getId() == R.id.settings_slider_more || child.getId() == R.id.settings_slider_value
                         || child.getId() == R.id.settings_tile || child.getId() == R.id.settings_slider);
             }

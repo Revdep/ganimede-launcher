@@ -63,24 +63,24 @@ public class BricksTest {
 
     private static final java.util.Map<String, String> ITALIAN = java.util.Map.of("Whole screen", "Tutto lo schermo", "Clock", "Orologio",
             "Date and weather", "Data e meteo", "Media player", "Lettore musicale", "Next events", "Prossimi eventi", "Apps", "App",
-            "Alphabet", "Alfabeto", "Themes", "Temi", "Folders", "Cartelle");
+            "Alphabet", "Alfabeto");
 
     /** Issue 171: the strip is sorted by the name shown, "Whole screen" (not a part, the screen itself) stays first. */
     public static void testPillsInAlphabeticalOrderItalian() {
-        eq(java.util.List.of("screen", "alpha", "apps", "folders", "line", "media", "clock", "event", "look"), pillIds(ITALIAN, java.util.Locale.ITALIAN),
-                "Alfabeto, App, Cartelle, Data e meteo, Lettore musicale, Orologio, Prossimi eventi, Temi after Tutto lo schermo");
+        eq(java.util.List.of("screen", "alpha", "apps", "line", "media", "clock", "event"), pillIds(ITALIAN, java.util.Locale.ITALIAN),
+                "Alfabeto, App, Data e meteo, Lettore musicale, Orologio, Prossimi eventi after Tutto lo schermo");
     }
 
     public static void testPillsInAlphabeticalOrderEnglish() {
-        eq(java.util.List.of("screen", "alpha", "apps", "clock", "line", "folders", "media", "event", "look"), pillIds(java.util.Map.of(), java.util.Locale.ENGLISH),
-                "Alphabet, Apps, Clock, Date and weather, Folders, Media player, Next events, Themes after Whole screen");
+        eq(java.util.List.of("screen", "alpha", "apps", "clock", "line", "media", "event"), pillIds(java.util.Map.of(), java.util.Locale.ENGLISH),
+                "Alphabet, Apps, Clock, Date and weather, Media player, Next events after Whole screen");
     }
 
     /** The order is the locale's (case and accents folded), not the code points': "abc" < "Alphabet", "Écoute" between "Date" and "Fiche". */
     public static void testPillsSortByTheLocalesRulesNotByCodePoints() {
-        eq(java.util.List.of("screen", "apps", "alpha", "line", "clock", "folders", "media", "event", "look"),
-                pillIds(java.util.Map.of("Apps", "abc", "Clock", "Écoute", "Folders", "Fiche"), java.util.Locale.ENGLISH),
-                "abc, Alphabet, Date and weather, Écoute, Fiche, Media player, Next events, Themes");
+        eq(java.util.List.of("screen", "apps", "alpha", "line", "clock", "media", "event"),
+                pillIds(java.util.Map.of("Apps", "abc", "Clock", "Écoute"), java.util.Locale.ENGLISH),
+                "abc, Alphabet, Date and weather, Écoute, Media player, Next events");
     }
 
     /** What the home stacks does not change: only the strip is sorted. */

@@ -70,7 +70,6 @@ public final class FolderLookFlow {
                 v -> (v.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                         == android.content.res.Configuration.UI_MODE_NIGHT_YES);
         folderSettings();
-        onView(withId(R.id.settings_folders)).check(target48());
         onView(control(R.id.folder_columns_control, R.id.settings_slider_less)).perform(scrollTo()).check(target48());
         onView(control(R.id.folder_columns_control, R.id.settings_slider_more)).check(target48());
         onView(control(R.id.folder_columns_control, R.id.settings_slider)).check((v, missing) -> {
@@ -286,10 +285,12 @@ public final class FolderLookFlow {
     private void folderSettings() {
         settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
-        onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
+        SettingsPress.openMore();
+        onView(withId(R.id.settings_folders)).check(target48()).perform(scrollTo(), click());
         onView(control(R.id.folder_alpha_control, R.id.settings_slider_title)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
     }
-    private void leaveSettings() { WidgetPanelKit.backFromSettingsPage(settings); settings = null; }
+    /** Back from the Folders page to Customize, then the usual way out of Settings. */
+    private void leaveSettings() { pressBack(); WidgetPanelKit.backFromSettingsPage(settings); settings = null; }
     private void open(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(click());

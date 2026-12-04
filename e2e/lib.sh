@@ -297,7 +297,7 @@ pill() {
     prev=
     for n in 1 2 3 4 5 6; do
       has "$1" && return 0
-      row=$(screen | grep -oE "text=\"(Tutto lo schermo|Orologio|Temi|Cartelle|Data e meteo|Alfabeto)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]")
+      row=$(screen | grep -oE "text=\"(Tutto lo schermo|Orologio|Data e meteo|Alfabeto)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]")
       [ "$row" = "$prev" ] && break # the strip did not move: that end is reached, go the other way
       prev=$row
       y=$(echo "$row" | head -1 | sed -E 's/.*\[[0-9]+,([0-9]+)\]\[[0-9]+,([0-9]+)\]/\1 \2/' | awk '{print int(($1+$2)/2)}')

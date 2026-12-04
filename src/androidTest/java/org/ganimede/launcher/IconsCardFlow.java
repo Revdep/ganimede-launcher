@@ -141,6 +141,7 @@ public final class IconsCardFlow {
     static void themes(GanimedeRule ganimede) throws InterruptedException {
         ganimede.openSettings();
         tap(withId(R.id.settings_customize));
+        SettingsPress.openMore();
         tap(withId(R.id.settings_themes));
         onView(withId(R.id.settings_pack_none)).perform(centred()).check(matches(isDisplayed()));
     }
