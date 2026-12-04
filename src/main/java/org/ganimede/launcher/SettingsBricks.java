@@ -2,7 +2,6 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Bricks;
-import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.History;
 import org.ganimede.launcher.core.Magnets;
@@ -14,7 +13,9 @@ import android.text.SpannableString;
 import android.text.style.RelativeSizeSpan;
 import android.util.TypedValue;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -181,7 +182,7 @@ final class SettingsBricks {
         }
     }
 
-    /** The pills by name, always in view under the preview: another way to pick one. */
+    /** The tabs by name, always in view under the preview: another way to pick a part. */
     private void chips(List<String[]> pills) {
         HorizontalScrollView hs = new HorizontalScrollView(kit.activity());
         hs.setHorizontalScrollBarEnabled(false);
@@ -192,7 +193,7 @@ final class SettingsBricks {
             String id = pill[0], title = pill[1];
             String name = kit.ui.tr(title);
             boolean on = id.equals(picked);
-            TextView chip = kit.text(name, 15, on ? kit.ui.pal().text : kit.ui.pal().subText);
+            TextView chip = kit.text(name, 16, on ? kit.ui.pal().text : kit.ui.pal().subText);
             switch (id) {
                 case "folders" -> chip.setId(R.id.settings_folders);
                 case "look" -> chip.setId(R.id.settings_themes);
@@ -208,9 +209,11 @@ final class SettingsBricks {
             chip.setGravity(Gravity.CENTER);
             chip.setMinHeight(kit.ui.dp(48));
             chip.setPadding(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
-            GradientDrawable g = kit.round(on ? Colors.alpha(kit.ui.accent, 0x44) : kit.ui.pal().faint, 24);
-            if (on) g.setStroke(kit.ui.dp(2), kit.ui.accent);
-            chip.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), g, null));
+            LayerDrawable underline = new LayerDrawable(new Drawable[]{new ColorDrawable(kit.ui.accent)}); // the picked tab: a 2 dp line
+            underline.setLayerGravity(0, Gravity.BOTTOM);
+            underline.setLayerHeight(0, kit.ui.dp(2));
+            chip.setSelected(on);
+            chip.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), on ? underline : null, null));
             SettingsKit.selectable(chip, on);
             chip.setOnClickListener(v -> { picked = id; kit.render(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

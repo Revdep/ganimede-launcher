@@ -105,7 +105,10 @@ public final class SettingsPagesFlow {
             if (missing != null) throw missing;
             ViewGroup strip = (ViewGroup) first.getParent();
             int[] shown = new int[strip.getChildCount()];
-            for (int i = 0; i < shown.length; i++) shown[i] = strip.getChildAt(i).getId();
+            for (int i = 0; i < shown.length; i++) {
+                shown[i] = strip.getChildAt(i).getId();
+                assertEquals("only the picked tab is underlined (selected)", shown[i] == R.id.settings_brick_screen, strip.getChildAt(i).isSelected());
+            }
             assertEquals("Tutto lo schermo, Alfabeto, App, Cartelle, Data e meteo, Lettore musicale, Orologio, Prossimi eventi, Temi",
                     java.util.Arrays.toString(expected), java.util.Arrays.toString(shown));
         });
