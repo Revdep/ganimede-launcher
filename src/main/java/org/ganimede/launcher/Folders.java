@@ -297,11 +297,13 @@ final class Folders {
         Dialog[] dlg = new Dialog[1];
         boolean button = id.equals("button"); // not a folder for the user: centred and up to 60 %, as before
         int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
+        int home = ui.a.getWindow().getDecorView().getHeight(); // the Home's window, already laid out
+        int window = home > 0 ? home : ui.a.getResources().getDisplayMetrics().heightPixels;
         FrameLayout root = new FrameLayout(ui.a) {
             /** The card's margins once its height is known: lower than the centre, their sum kept (translation is Motion's). */
             @Override protected void onMeasure(int w, int h) {
                 super.onMeasure(w, h);
-                int[] tb = FolderLook.popupMargins(getRootView().getMeasuredHeight(), MeasureSpec.getSize(h) + 2 * m, getMeasuredHeight(), m, button);
+                int[] tb = FolderLook.popupMargins(window, MeasureSpec.getSize(h) + 2 * m, getMeasuredHeight(), m, button);
                 FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) getLayoutParams();
                 p.topMargin = tb[0];
                 p.bottomMargin = tb[1];
