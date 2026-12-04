@@ -61,6 +61,20 @@ public class SearchTest {
         eq(false, new Search.Row(null, null, List.of(0)).isLine(), "an app");
     }
 
+    // Issue 191. API asked of the dev: Search.showsFolders(query), true when the field is empty (spec 1, 4, 7).
+    public static void testTheSearchListsTheFoldersOnlyWhileTheFieldIsEmpty() {
+        eq(true, Search.showsFolders(""), "spec 1, 7: just opened, or the text deleted: the folders");
+        eq(false, Search.showsFolders("a"), "spec 4: one letter typed: only the results");
+        eq(false, Search.showsFolders("maps roma"), "spec 4: a query with a space");
+    }
+
+    // Spec 1, 3, 5 (a guard, green today): with no app, drawerRows is the folders by name, without the button's, no line.
+    public static void testDrawerRowsWithoutAppsListsEveryFolderByNameWithoutTheButton() {
+        eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
+                Search.drawerRows(List.of(), Map.of("zeta", "Zeta", "alfa", "Alfa", "button", "Ganimede")),
+                "Alfa, Zeta; the button's pop-up out; no line row above them");
+    }
+
     public static void testQuickSplitsTheAppFromItsTerms() {
         eq(null, Search.quick("maps "), "no terms yet");
         eq(null, Search.quick("maps"), "one word");
