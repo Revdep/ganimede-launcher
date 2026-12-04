@@ -3,20 +3,35 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Rect;
+import android.text.TextUtils;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.SeekBar;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.UiDevice;
 
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -103,6 +118,103 @@ public final class PersonalizeFaderLayoutFlow {
         assertEquals("gap between apps, size of names, height of the column: three steppers",
                 3, WidgetPanelKit.descendantsWithId(sheet, R.id.settings_slider_more).size());
         onView(SettingsPress.toggle("hide_labels")).check(matches(isDisplayed()));
+    }
+
+    /** Round 1 of 194 (points 8-21 of the issue's list). The tabs are short names (spec 2); the sheet's title is the part's full name. */
+    @Test public void tabsHaveShortNamesAndTheSheetTheFullName() {
+        open();
+        onView(withId(R.id.settings_brick_screen)).check(matches(withText("Schermo")));
+        onView(withId(R.id.settings_brick_line)).check(matches(withText("Data")));
+        onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
+        SettingsPress.openMore();
+        assertEquals("the sheet is titled with the part's name only", "Data e meteo", sheetTitle());
+        SettingsPress.closeMore();
+        onView(withId(R.id.settings_brick_apps)).perform(scrollTo(), click());
+        SettingsPress.openMore();
+        assertEquals("the sheet is titled with the part's name only", "App", sheetTitle());
+    }
+
+    @Test public void tabsHaveOneStateSelectedNotCheckable() {
+        open();
+        for (int id : new int[]{R.id.settings_brick_screen, R.id.settings_brick_clock}) {
+            View tab = WidgetPanelKit.capture(id);
+            AccessibilityNodeInfo info = tab.createAccessibilityNodeInfo();
+            assertTrue("the tab is selected or not, never checkable: " + tab, !info.isCheckable() && !info.isChecked());
+            assertEquals("selected only for the picked tab", id == R.id.settings_brick_screen, tab.isSelected());
+        }
+    }
+
+    @Test public void appsSteppersMoveFiveAndTheValueIsLive() {
+        open();
+        onView(withId(R.id.settings_brick_apps)).perform(scrollTo(), click());
+        SettingsPress.openMore();
+        // the sheet's steppers in order: gap between apps, size of names, height of the column
+        onView(inSheet(R.id.settings_slider_more, 1)).perform(SettingsPress.tap());
+        assertEquals("+ on the size of names: 100 -> 105", 105, ganimede.prefs().getInt("label_scale", 100));
+        onView(inSheet(R.id.settings_slider_more, 2)).perform(SettingsPress.tap());
+        assertEquals("+ on the height of the column: 58 -> 60", 60, ganimede.prefs().getInt("list_apps_h", 58));
+        for (View value : WidgetPanelKit.<View>descendantsWithId(WidgetPanelKit.capture(R.id.menu_sheet), R.id.settings_slider_value))
+            assertTrue("TalkBack reads the new value: a live region", value.getAccessibilityLiveRegion() != View.ACCESSIBILITY_LIVE_REGION_NONE);
+    }
+
+    @Test public void sizeOfNamesHasOneControlNotInThemes() {
+        open();
+        onView(withId(R.id.settings_brick_screen)).perform(click());
+        SettingsPress.openMore();
+        onView(withId(R.id.settings_themes)).perform(click());
+        SettingsPress.awaitReady(withId(R.id.settings_themes_title));
+        onView(allOf(withId(R.id.settings_slider), withContentDescription("Dimensione nomi delle app (%)"))).check(doesNotExist());
+    }
+
+    @Test public void hintIsAtMostTwoLinesWithAnEllipsis() {
+        open();
+        TextView hint = (TextView) WidgetPanelKit.capture(R.id.magnet_hint);
+        assertEquals("the hint takes two lines at most", 2, hint.getMaxLines());
+        assertEquals("and ends with an ellipsis", TextUtils.TruncateAt.END, hint.getEllipsize());
+    }
+
+    @Test public void resetIsOnlyOnTheHomePage() {
+        open();
+        onView(withId(R.id.settings_reset)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_brick_screen)).perform(click());
+        SettingsPress.openMore();
+        onView(withId(R.id.settings_themes)).perform(click());
+        SettingsPress.awaitReady(withId(R.id.settings_themes_title));
+        onView(withId(R.id.settings_reset)).check(matches(not(isDisplayed())));
+    }
+
+    @Test public void positionIsTwoLinesXAndY() {
+        open();
+        onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
+        SettingsPress.awaitReady(withId(R.id.settings_position_value));
+        onView(withId(R.id.settings_position_value)).check(matches(withText(
+                "x " + ganimede.prefs().getInt("m_clock_x", -1) + "\ny " + ganimede.prefs().getInt("m_clock_y", -1))));
+    }
+
+    @Test public void theSheetDoesNotSurviveHomeAndReopening() {
+        open();
+        SettingsPress.openMore();
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressHome();
+        InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(new Intent()
+                .setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        // a page of Settings in front, not the sheet's window: with the sheet left over neither of these is in the focused window
+        SettingsPress.awaitReady(anyOf(withId(R.id.settings_customize), withId(R.id.personalize_more)));
+        onView(withId(R.id.menu_sheet)).check(doesNotExist());
+    }
+
+    private static String sheetTitle() {
+        return ((TextView) ((android.view.ViewGroup) WidgetPanelKit.capture(R.id.menu_sheet)).getChildAt(1)).getText().toString();
+    }
+
+    /** The n-th view with this id in the window it is in (the sheet's steppers share one id). */
+    private static Matcher<View> inSheet(int id, int n) {
+        return new TypeSafeMatcher<View>() {
+            @Override protected boolean matchesSafely(View v) {
+                java.util.List<View> all = WidgetPanelKit.descendantsWithId(v.getRootView(), id);
+                return n < all.size() && all.get(n) == v;
+            }
+            @Override public void describeTo(Description d) { d.appendText("the #" + n + " view with id " + id); }
+        };
     }
 
     private void open() {
