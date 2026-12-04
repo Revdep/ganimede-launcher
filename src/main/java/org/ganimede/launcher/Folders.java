@@ -125,12 +125,12 @@ final class Folders {
     }
 
     /**
-     * New folder: a name, then "add apps now?", and if yes the list of every app with check boxes. The folder lands on
-     * the favourites and opens to show what's inside.
-     * firstItem: an app or shortcut to put in.
+     * New folder: a name, then "add apps now?", and if yes the list of every app with check boxes.
+     * firstItem: an app or shortcut to put in. favourite: it lands on the favourites (made from there or the home menu), else only in the list.
      */
-    void create(String firstItem) {
+    void create(String firstItem, boolean favourite) {
         EditText input = new EditText(ui.dialogContext());
+        input.setId(R.id.ask_input);
         input.setHint(ui.tr("Folder name"));
         input.setSingleLine(true);
         ui.ask()
@@ -140,9 +140,11 @@ final class Folders {
                     String typed = input.getText().toString().trim(), name = typed.isEmpty() ? ui.tr("Folder") : typed;
                     String id = layout.newFolder(name, firstItem == null ? List.of() : List.of(firstItem));
                     if (id == null) return;
-                    List<String> fav = layout.favourites();
-                    fav.add("f:" + id);
-                    layout.saveFavourites(fav);
+                    if (favourite) {
+                        List<String> fav = layout.favourites();
+                        fav.add("f:" + id);
+                        layout.saveFavourites(fav);
+                    }
                     refresh.run();
                     ui.ask()
                             .setTitle(name)
@@ -157,9 +159,9 @@ final class Folders {
     }
 
     /** Puts an app (component key) or a shortcut ("s:…") into an existing folder or a new one. */
-    void choose(String entry) {
+    void choose(String entry, boolean favourite) {
         List<Sheets.Row> rows = new ArrayList<>();
-        rows.add(item("plus", ui.tr("+ New folder").replace("+ ", ""), () -> create(entry)));
+        rows.add(item(R.id.menu_new_folder, "plus", ui.tr("+ New folder").replace("+ ", ""), () -> create(entry, favourite)));
         for (String id : layout.folderIds()) {
             rows.add(item("folder", layout.folder(id).optString("name", ui.tr("Folder")), () -> {
                 if (!layout.editFolderApps(id, a -> { if (!a.contains(entry)) a.add(entry); })) return;
@@ -172,6 +174,13 @@ final class Folders {
 
     void menu(String id) {
         List<Sheets.Row> rows = new ArrayList<>();
+        List<String> fav = layout.favourites();
+        boolean isFav = fav.contains("f:" + id);
+        rows.add(item(R.id.menu_favourite, "star", isFav ? ui.tr("Remove from favourites") : ui.tr("Add to favourites"), () -> {
+            if (isFav) fav.remove("f:" + id); else fav.add("f:" + id);
+            layout.saveFavourites(fav);
+            refresh.run();
+        }));
         rows.add(item(R.id.menu_choose_apps, "check", ui.tr("Choose apps"), () -> chooseApps(id)));
         rows.add(item(R.id.menu_add_widget, "widget", ui.tr("Add widget"), () -> widgets.pick(id)));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose("f:" + id)));

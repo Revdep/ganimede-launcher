@@ -81,7 +81,7 @@ final class Menus {
     /** Long-press on a pinned shortcut or web app: put it in a folder, or take it away from where it is. */
     private void shortcut(String entry, String inFolder) {
         List<Sheets.Row> rows = new ArrayList<>();
-        rows.add(item("folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(entry)));
+        rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(entry, inFolder == null)));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose(entry)));
         if (inFolder != null) rows.add(removeFromFolder(entry, inFolder));
         else rows.add(item(R.id.menu_favourite, "close", ui.tr("Remove from favourites"), () -> {
@@ -108,7 +108,7 @@ final class Menus {
             if (isFav) fav.remove(it.key); else fav.add(it.key);
             saveFavourites(fav);
         }));
-        rows.add(item("folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key)));
+        rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key, onFavourites)));
         rows.add(item("edit", ui.tr("Rename"), () -> rename(it)));
         rows.add(item(R.id.menu_app_icon, "image", ui.tr("App icon…"), () -> icons.choose(it.key)));
         rows.add(item(R.id.menu_hide, "eyeoff", hidden ? ui.tr("Unhide") : ui.tr("Hide"), () -> {
@@ -205,7 +205,7 @@ final class Menus {
     void home() {
         List<Sheets.Row> rows = new ArrayList<>();
         rows.add(item("check", ui.tr("Choose favourites"), this::chooseFavourites));
-        rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null)));
+        rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null, true)));
         rows.add(item(R.id.menu_notifications, "bell", ui.tr("Notifications"), () -> notices.show(null)));
         rows.add(item("image", ui.tr("Wallpaper"), () -> ui.open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), ui.tr("Wallpaper")))));
         rows.add(item(R.id.menu_settings, "gear", ui.tr("Ganimede settings"), ui::settings));

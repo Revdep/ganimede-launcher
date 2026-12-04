@@ -222,34 +222,28 @@ public final class Search {
         return v;
     }
 
-    /** One row of the drawer: a section letter, or a list folder, or the apps (indexes into the names) it holds. */
+    /** One row of the drawer: a section letter, or a folder, or the apps (indexes into the names) it holds; a row with none of them is the line before the folders. */
     public record Row(String letter, String folder, List<Integer> apps) {}
 
     /**
-     * The drawer's rows for the names in order: each section letter, the list folders filed under it (folderLetter: id →
-     * letter), then its apps, one per row.
+     * The drawer's rows for the names in order: each section letter, then its apps, one per row; after the last app a
+     * line row and the folders (folderName: id to name) by name. The button's pop-up never shows here.
      */
-    public static List<Row> drawerRows(List<String> labels, Map<String, String> folderLetter) {
+    public static List<Row> drawerRows(List<String> labels, Map<String, String> folderName) {
         List<Row> rows = new ArrayList<>();
-        java.util.SortedSet<String> folderLetters = new java.util.TreeSet<>(folderLetter.values()); // "#" sorts before "A"
         String cur = null;
         for (int i = 0; i < labels.size(); i++) {
             String l = letter(labels.get(i));
-            if (!l.equals(cur)) {
-                while (!folderLetters.isEmpty() && folderLetters.first().compareTo(l) < 0) section(rows, folderLetters.first(), folderLetter, folderLetters);
-                section(rows, cur = l, folderLetter, folderLetters);
-            }
+            if (!l.equals(cur)) rows.add(new Row(cur = l, null, List.of()));
             rows.add(new Row(null, null, List.of(i)));
         }
-        while (!folderLetters.isEmpty()) section(rows, folderLetters.first(), folderLetter, folderLetters);
+        List<Map.Entry<String, String>> folders = new ArrayList<>(folderName.entrySet());
+        folders.removeIf(f -> f.getKey().equals("button"));
+        if (folders.isEmpty()) return rows;
+        folders.sort((a, b) -> a.getValue().compareToIgnoreCase(b.getValue()));
+        rows.add(new Row(null, null, List.of()));
+        for (Map.Entry<String, String> f : folders) rows.add(new Row(null, f.getKey(), List.of()));
         return rows;
-    }
-
-    /** A section letter row followed by the list folders filed under it; the letter is then done. */
-    private static void section(List<Row> rows, String l, Map<String, String> folderLetter, java.util.Set<String> todo) {
-        todo.remove(l);
-        rows.add(new Row(l, null, List.of()));
-        for (Map.Entry<String, String> f : folderLetter.entrySet()) if (f.getValue().equals(l)) rows.add(new Row(null, f.getKey(), List.of()));
     }
 
     /** QuickSearch: "<app name> <terms>" is {name, terms}; null when there is no second word yet. */

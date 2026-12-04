@@ -120,7 +120,7 @@ final class Layout {
         prefs.edit().putString("stack", WidgetPages.serialize(pages)).apply();
     }
 
-    // ---- pop-up folders: "folder:<id>" → {"name", "where", "apps": [...], "widgets": [...]}
+    // ---- pop-up folders: "folder:<id>" → {"name", "apps": [...], "widgets": [...]}
 
     JSONObject folder(String id) {
         try {
@@ -166,12 +166,12 @@ final class Layout {
         return true;
     }
 
-    /** A new folder ("where": fav) holding these entries; returns its id, or null if it can't be written. */
+    /** A new folder holding these entries; returns its id, or null if it can't be written. */
     String newFolder(String name, List<String> apps) {
         String id = String.valueOf(System.currentTimeMillis());
         JSONObject f = new JSONObject();
         try {
-            f.put("name", name).put("where", "fav").put("apps", new JSONArray(apps));
+            f.put("name", name).put("apps", new JSONArray(apps));
         } catch (Exception e) {
             return null;
         }

@@ -19,6 +19,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -51,6 +52,9 @@ final class AppList {
 
     /** A glyph-only button, so TalkBack reads its description ("Call Anna") instead of the glyph. */
     private record Button(String glyph, String description, Runnable action) {}
+
+    /** The line between the last app and the folders. */
+    private static final Object DIVIDER = new Object();
 
     static final class FolderRow {
         final String id;
@@ -189,15 +193,13 @@ final class AppList {
             // Search shortcuts: my links with %s become "search there for what I typed".
             for (Sunflower.Hit h : Sunflower.searches(ui.a, links, q)) rows.add(new Extra("⌕", h.label, () -> Sunflower.open(ui.a, h)));
         } else if (!searching) {
-            Map<String, String> listFolders = new LinkedHashMap<>(); // id → section letter, each folder read once
-            for (String id : layout.folderIds()) {
-                JSONObject f = layout.folder(id);
-                if ("list".equals(f.optString("where"))) listFolders.put(id, Search.letter(f.optString("name")));
-            }
+            Map<String, String> folderNames = new LinkedHashMap<>(); // id → name, each folder read once
+            for (String id : layout.folderIds()) folderNames.put(id, layout.folder(id).optString("name"));
             List<String> names = new ArrayList<>();
             for (Item it : visible) names.add(apps.label(it));
-            for (Search.Row r : Search.drawerRows(names, listFolders)) {
+            for (Search.Row r : Search.drawerRows(names, folderNames)) {
                 if (r.letter() != null) rows.add(r.letter());
+                else if (r.apps().isEmpty() && r.folder() == null) rows.add(DIVIDER);
                 else if (r.folder() != null) rows.add(new FolderRow(r.folder()));
                 else rows.add(visible.get(r.apps().get(0)));
             }
@@ -301,10 +303,10 @@ final class AppList {
         public int getCount() { return rows.size(); }
         public Object getItem(int i) { return rows.get(i); }
         public long getItemId(int i) { return i; }
-        public int getViewTypeCount() { return 4; }
+        public int getViewTypeCount() { return 5; }
         public int getItemViewType(int i) {
             Object r = rows.get(i);
-            return r instanceof String ? 0 : r instanceof Item ? 1 : r instanceof Extra ? 2 : 3;
+            return r instanceof String ? 0 : r instanceof Item ? 1 : r instanceof Extra ? 2 : r == DIVIDER ? 4 : 3;
         }
 
         public View getView(int i, View old, ViewGroup parent) {
@@ -316,7 +318,12 @@ final class AppList {
             if (r instanceof Item) v = entries.appRow((Item) r, false);
             else if (r instanceof Extra) return extraRow((Extra) r);
             else if (r instanceof FolderRow) v = entries.folderRow(((FolderRow) r).id, false);
-            else {
+            else if (r == DIVIDER) {
+                v = new View(ui.a);
+                v.setId(R.id.folder_divider);
+                v.setBackgroundColor(ui.pal().line);
+                v.setLayoutParams(new AbsListView.LayoutParams(-1, Math.max(1, ui.dp(1))));
+            } else {
                 TextView h = ui.text(15, true);
                 if (ui.tr("Hidden").equals(r)) h.setId(R.id.app_hidden_section);
                 h.setTextColor(ui.accent);
