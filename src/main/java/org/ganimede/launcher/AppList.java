@@ -177,7 +177,8 @@ final class AppList {
         if (!Search.showAllHolds(contactsAll, q)) contactsAll = ""; // another text, or search closed: the first few again
         if (visibleCache == null) visibleCache = apps.visible(); // reordered once, not at every key
         List<Item> visible = visibleCache;
-        if (!Search.showsFolders(q)) {
+        Search.Shown what = Search.shown(q, searching);
+        if (what == Search.Shown.RESULTS) {
             JSONArray links = Sunflower.links(ui.a); // parsed once per key
             // Ranked by the search score, worked out once per app; ties go to the app you open most.
             rows.addAll(Search.rank(visible, apps::label, apps::uses, ql));
@@ -196,7 +197,7 @@ final class AppList {
         } else {
             Map<String, String> folderNames = new LinkedHashMap<>(); // id → name, each folder read once
             for (String id : layout.folderIds()) folderNames.put(id, layout.folder(id).optString("name"));
-            List<Item> shown = searching ? List.of() : visible; // an empty search lists the folders only (164: no apps)
+            List<Item> shown = what == Search.Shown.FOLDERS ? List.of() : visible; // an empty search lists the folders only (164: no apps)
             List<String> names = new ArrayList<>();
             for (Item it : shown) names.add(apps.label(it));
             for (Search.Row r : Search.drawerRows(names, folderNames)) {

@@ -104,7 +104,7 @@ final class Folders {
         // here; seeing the new look it returns, instead of adding a second card
         popupLook = looks(popupId);
         release(root);
-        root.addView(card(popupId, popupIcon, new Dialog[]{popup}), new FrameLayout.LayoutParams(-1, -2));
+        root.addView(card(popupId, popupIcon, new Dialog[]{popup}, popupId.equals("button")), new FrameLayout.LayoutParams(-1, -2));
         ScrollView scroller = scroll(root);
         scroller.post(() -> scroller.scrollTo(0, scrolled));
         if (focused != null) popupDrag.focus(focused);
@@ -298,14 +298,13 @@ final class Folders {
         boolean button = id.equals("button"); // not a folder for the user: centred and up to 60 %, as before
         int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
         FrameLayout root = new FrameLayout(ui.a) {
-            /** A tenth of the screen below the centre, by margins that keep their sum (so the cap's room is the same; translation is Motion's). */
+            /** The card's margins once its height is known: lower than the centre, their sum kept (translation is Motion's). */
             @Override protected void onMeasure(int w, int h) {
                 super.onMeasure(w, h);
-                if (button) return;
-                int drop = FolderLook.popupDrop(getResources().getDisplayMetrics().heightPixels, MeasureSpec.getSize(h) + 2 * m, getMeasuredHeight(), m);
+                int[] tb = FolderLook.popupMargins(getRootView().getMeasuredHeight(), MeasureSpec.getSize(h) + 2 * m, getMeasuredHeight(), m, button);
                 FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) getLayoutParams();
-                p.topMargin = m + drop;
-                p.bottomMargin = m - drop;
+                p.topMargin = tb[0];
+                p.bottomMargin = tb[1];
             }
         };
         root.setId(R.id.folder_popup);
@@ -317,8 +316,8 @@ final class Folders {
         if (look.columns() > 1) // cells squeezed by the width draw a smaller icon, never a clipped one
             icon = (int) (FolderLook.fitIcon(ui.dp(icon), width, look.columns(), ui.dp(PAD_DP), ui.dp(CELL_PAD_DP)) / screen.density);
         popupIcon = icon;
-        root.addView(card(id, icon, dlg), new FrameLayout.LayoutParams(-1, -2));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.CENTER);
+        root.addView(card(id, icon, dlg, button), new FrameLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.setMargins(m, m, m, m);
         root.setLayoutParams(lp);
         Motion shown = Motion.pop(ui, root, null); // out of the folder's icon, back into it
@@ -342,26 +341,26 @@ final class Folders {
     }
 
     /**
-     * The card: at most {@code share} of the usable height tall, the title and "Edit pop-up" fixed and the widgets and apps between
+     * The card: at most half of the usable height tall (60 % for the button's), the title and "Edit pop-up" fixed and the widgets and apps between
      * them scrolling when they do not fit.
      */
     private static final class Card extends LinearLayout {
         private final ScrollView scroll;
         private final int margin;
-        private final float share;
+        private final boolean button;
 
-        Card(android.content.Context c, ScrollView scroll, int margin, float share) {
+        Card(android.content.Context c, ScrollView scroll, int margin, boolean button) {
             super(c);
             this.scroll = scroll;
             this.margin = margin;
-            this.share = share;
+            this.button = button;
         }
 
         @Override protected void onMeasure(int w, int h) {
             scroll.getLayoutParams().height = -2;
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             int whole = getMeasuredHeight(), usable = MeasureSpec.getSize(h) + 2 * margin;
-            int capped = usable > 2 * margin ? FolderLook.popupHeight(whole, usable, share) : whole;
+            int capped = usable > 2 * margin ? FolderLook.popupHeight(whole, usable, button) : whole;
             if (capped < whole) { // only the list gives way
                 scroll.getLayoutParams().height = Math.max(0, scroll.getMeasuredHeight() - (whole - capped));
                 super.onMeasure(w, h);
@@ -370,7 +369,7 @@ final class Folders {
     }
 
     /** What a pop-up holds: the title, the widgets, the apps ({@code icon} dp icons) and "Edit pop-up". Sets popupDrag. */
-    private View card(String id, int icon, Dialog[] dlg) {
+    private View card(String id, int icon, Dialog[] dlg, boolean button) {
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
         LinearLayout list = new LinearLayout(ui.a); // the widgets, then the apps
@@ -378,7 +377,7 @@ final class Folders {
         ScrollView scroll = new ScrollView(ui.a);
         scroll.setId(R.id.folder_scroll);
         scroll.addView(list);
-        Card box = new Card(ui.a, scroll, ui.dp(24), id.equals("button") ? 0.6f : 0.5f);
+        Card box = new Card(ui.a, scroll, ui.dp(24), button);
         box.setId(R.id.folder_card);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(PAD_DP), ui.dp(12), ui.dp(PAD_DP), ui.dp(6));

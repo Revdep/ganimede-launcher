@@ -36,11 +36,13 @@ public record FolderLook(int color, int columns, int text) {
     /** Width in px of every pop-up: 80 % of the screen, whatever it holds. */
     public static int cardWidth(int screenPx) { return Math.round(0.8f * screenPx); }
 
-    /** Height in px of a pop-up whose content is {@code content} px tall in {@code usable} px between the bars: at most half of it. */
-    public static int popupHeight(int content, int usable) { return popupHeight(content, usable, 0.5f); }
-
-    /** As {@link #popupHeight(int, int)} with the share of {@code usable} it may take (the Ganimede button's pop-up keeps 0.6). */
-    public static int popupHeight(int content, int usable, float share) { return Math.max(0, Math.min(content, Math.round(share * usable))); }
+    /**
+     * Height in px of a pop-up whose content is {@code content} px tall in {@code usable} px between the bars: at most half of
+     * it, 60 % for the Ganimede button's (not a folder for the user).
+     */
+    public static int popupHeight(int content, int usable, boolean button) {
+        return Math.max(0, Math.min(content, Math.round((button ? 0.6f : 0.5f) * usable)));
+    }
 
     /**
      * How far in px a pop-up sits below the centre of the usable height: a tenth of the screen, less if the card would then
@@ -49,6 +51,16 @@ public record FolderLook(int color, int columns, int text) {
     public static int popupDrop(int screenPx, int usablePx, int cardPx, int margin) {
         if (screenPx <= 0 || usablePx <= 0) return 0;
         return Math.min(Math.round(screenPx / 10f), Math.max(0, (usablePx - cardPx) / 2 - margin));
+    }
+
+    /**
+     * The card's {top, bottom} margins in its window, laid out with Gravity.TOP: centred at c = (usable - card) / 2, then
+     * {@link #popupDrop} lower (nothing for the button's pop-up). They sum to 2 * margin, so the room the card is measured in
+     * does not change.
+     */
+    public static int[] popupMargins(int windowPx, int usablePx, int cardPx, int margin, boolean button) {
+        int top = (usablePx - cardPx) / 2 + (button ? 0 : popupDrop(windowPx, usablePx, cardPx, margin));
+        return new int[]{top, 2 * margin - top};
     }
 
     /**

@@ -222,8 +222,13 @@ public final class Search {
         return v;
     }
 
-    /** The empty search lists the folders, and only while the field is empty (issue 191). */
-    public static boolean showsFolders(String query) { return query.isEmpty(); }
+    /** What the list under the search field holds. */
+    public enum Shown { FOLDERS, RESULTS, LIST }
+
+    /** A typed query shows its results; an open search with nothing typed (spaces are nothing) the folders only; no search the A-Z list (issue 191). */
+    public static Shown shown(String query, boolean searchOpen) {
+        return !query.trim().isEmpty() ? Shown.RESULTS : searchOpen ? Shown.FOLDERS : Shown.LIST;
+    }
 
     /** One row of the drawer: a section letter, or a folder, or the apps (indexes into the names) it holds; a row with none of them is the line before the folders. */
     public record Row(String letter, String folder, List<Integer> apps) {
