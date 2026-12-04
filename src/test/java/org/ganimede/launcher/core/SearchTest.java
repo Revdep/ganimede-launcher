@@ -7,21 +7,38 @@ import java.util.List;
 import java.util.Map;
 
 public class SearchTest {
-    public static void testDrawerRowsPutsAListFolderUnderItsLetter() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Beta", "Bravo"), Map.of("f1", "B"));
+    // Issue 185: drawerRows(labels, folders): folders is id -> the folder's name; the folders close the list.
+    private static final Search.Row SEPARATOR = new Search.Row(null, null, List.of());
+
+    public static void testDrawerRowsPutsFoldersAfterEveryApp() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "B"));
         eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
-                new Search.Row("B", null, List.of()), new Search.Row(null, "f1", List.of()),
-                new Search.Row(null, null, List.of(1)), new Search.Row(null, null, List.of(2))), rows, "list: letter, folder under it, one app per row");
+                new Search.Row("Z", null, List.of()), new Search.Row(null, null, List.of(1))),
+                rows.subList(0, 4), "spec 2: the letters and apps stay A, Alpha, Z, Zulu, the folder is not under letter B");
+        eq(new Search.Row(null, "f1", List.of()), rows.get(rows.size() - 1), "spec 2: the folder comes after the last app");
     }
 
-    public static void testDrawerRowsKeepsAListFolderWhoseLetterHasNoApps() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "M", "f2", "Y", "f3", "#"));
-        eq(List.of(new Search.Row("#", null, List.of()), new Search.Row(null, "f3", List.of()),
-                new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
-                new Search.Row("M", null, List.of()), new Search.Row(null, "f1", List.of()),
-                new Search.Row("Y", null, List.of()), new Search.Row(null, "f2", List.of()),
-                new Search.Row("Z", null, List.of()), new Search.Row(null, null, List.of(1))), rows, "an empty letter still shows its folder, in alphabet order");
-        eq(List.of(new Search.Row("Z", null, List.of()), new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Z")), "no apps at all");
+    public static void testDrawerRowsOrdersTheFoldersByNameAtTheBottom() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Zeta", "f2", "Beta", "f3", "alfa"));
+        List<String> ids = new java.util.ArrayList<>();
+        for (Search.Row r : rows) if (r.folder() != null) ids.add(r.folder());
+        eq(List.of("f3", "f2", "f1"), ids, "spec 8: alfa, Beta, Zeta, alphabetical by name, ignoring case");
+    }
+
+    public static void testDrawerRowsSeparatesTheFoldersWithARowOfTheirOwn() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Beta"));
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)), SEPARATOR,
+                new Search.Row(null, "f1", List.of())), rows, "spec 11: a line row between the last app and the folders, no title row");
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0))),
+                Search.drawerRows(List.of("Alpha"), Map.of()), "no folder, no separator");
+    }
+
+    public static void testDrawerRowsLeavesTheButtonPopupOutOfTheList() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button", "f1", "Beta"));
+        for (Search.Row r : rows) yes(!"button".equals(r.folder()), "spec 10: the Ganimede button's pop-up has no row in the list");
+        yes(rows.contains(new Search.Row(null, "f1", List.of())), "the other folder is still there");
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0))),
+                Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button")), "only the button's pop-up: no folder, no separator");
     }
 
     public static void testQuickSplitsTheAppFromItsTerms() {
