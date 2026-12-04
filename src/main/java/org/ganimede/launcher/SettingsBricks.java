@@ -372,9 +372,12 @@ final class SettingsBricks {
         col.addView(note, new LinearLayout.LayoutParams(-1, -2));
         TextView xy = kit.text("", 13, kit.ui.accent);
         xy.setId(R.id.settings_position_value);
-        xy.setGravity(Gravity.CENTER);
-        xy.setMinHeight(kit.ui.dp(48));
-        col.addView(xy, new LinearLayout.LayoutParams(-1, -2));
+        xy.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout where = new LinearLayout(kit.activity());
+        where.setGravity(Gravity.CENTER_VERTICAL);
+        where.addView(xy, new LinearLayout.LayoutParams(0, -2, 1));
+        View restore = key(where, keys, "reset", R.id.settings_position_reset, name + kit.ui.tr("Restore position"), kit.ui.dp(48), kit.ui.dp(48));
+        col.addView(where, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout cross = capsule(col, 0, 1);
         cross.setMinimumHeight(kit.ui.dp(144));
         LinearLayout[] rows = new LinearLayout[3]; // up; left and right; down
@@ -393,6 +396,7 @@ final class SettingsBricks {
             if (b != null) kit.repeating(arrow, () -> preview.edit.nudge(dx, dy));
         }
         if (b != null) {
+            restore.setOnClickListener(v -> preview.edit.restore());
             kit.repeating(more, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep));
             kit.repeating(less, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep));
         }

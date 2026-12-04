@@ -323,6 +323,7 @@ final class ItSettings {
                 "Prova: trascina un pezzo accanto a un altro (si aggancia), poi sopra un altro; tocca l'orologio e tira il pallino verde.");
         it("Touch a part",
                 "Tocca un pezzo");
+        it("Restore position", "Ripristina posizione");
         it("or pull the dot",
                 "oppure tira il pallino");
         it("More for %s", "Altro per %s");

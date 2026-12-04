@@ -329,6 +329,13 @@ final class BrickOverlay extends FrameLayout {
         if (b != null) moveTo(b, b.at(b.x() + dx * Magnets.GRID, b.y() + dy * Magnets.GRID));
     }
 
+    /** The picked part back where the start arrangement puts it, its size kept; refused like any move that makes a contact new. */
+    void restore() {
+        Magnets.Box b = home.find(selected);
+        if (b == null) return;
+        for (Magnets.Box s : home.start(home.area, false).boxes()) if (s.id().equals(b.id())) moveTo(b, b.at(s.x(), s.y()));
+    }
+
     /** "Line it up": the picked part to the start limit (0), the centre (1) or the end limit (2) of its row. */
     void align(int where) {
         Magnets.Box b = home.find(selected);
