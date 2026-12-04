@@ -69,6 +69,9 @@ final class SettingsLook {
         FolderControls.add(kit, c, d[0], d[1], d[2],
                 v -> kit.put(FolderLook.BACKGROUND_KEY, v), v -> kit.save(FolderLook.ALPHA_KEY, v),
                 v -> kit.save(FolderLook.COLUMNS_KEY, v));
+        FolderControls.rowsAndLabel(kit, c, FolderLook.rows(null, kit.prefs().getInt(FolderLook.ROWS_KEY, 0)),
+                FolderLook.labelScale(null, kit.prefs().getInt(FolderLook.LABEL_KEY, FolderLook.DEFAULT_LABEL)),
+                v -> kit.save(FolderLook.ROWS_KEY, v), v -> kit.save(FolderLook.LABEL_KEY, v));
         FolderControls.iconSize(kit, c, FolderControls.iconDefault(kit.prefs()), new Layout(kit.activity(), kit.prefs()).iconSize(),
                 v -> kit.save(FolderLook.ICON_KEY, v), () -> {
                     kit.prefs().edit().remove(FolderLook.ICON_KEY).apply();

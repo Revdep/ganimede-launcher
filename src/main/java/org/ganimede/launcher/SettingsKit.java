@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
+import java.util.function.IntUnaryOperator;
 
 /** The widgets every settings page is built from, added to the page being built; the look comes from ui, read per page. */
 final class SettingsKit {
@@ -144,7 +145,12 @@ final class SettingsKit {
 
     /** The same control in steps of {@code step} from {@code min} (− and + move one step), e.g. 4 dp for a size. */
     void slider(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
-        sliderLine(card, title, current, min, max, step, pick);
+        sliderLine(card, title, current, min, max, step, null, pick);
+    }
+
+    /** The same with one more step before {@code min}, shown as {@code none} and picked as 0 (e.g. no names at all). */
+    void slider(LinearLayout card, String title, int current, int min, int max, int step, String none, IntConsumer pick) {
+        sliderLine(card, title, current, min, max, step, none, pick);
     }
 
     /**
@@ -156,7 +162,7 @@ final class SettingsKit {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(6), ui.dp(12), ui.dp(6));
         r.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = valueView(p.getInt(key, def));
+        TextView value = valueView(String.valueOf(p.getInt(key, def)));
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(ui.dp(48));
         value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads the new value; there is no bar to say it
@@ -181,8 +187,8 @@ final class SettingsKit {
     }
 
     /** The value shown on a setting's row, in the accent. */
-    private TextView valueView(int shown) {
-        TextView value = text(String.valueOf(shown), 15, ui.accentText());
+    private TextView valueView(String shown) {
+        TextView value = text(shown, 15, ui.accentText());
         value.setId(R.id.settings_slider_value);
         return value;
     }
@@ -204,7 +210,7 @@ final class SettingsKit {
     void inheritingSlider(LinearLayout card, String title, Integer own, int inherited, int min, int max, int step,
             IntConsumer pick, Runnable reset) {
         FrameLayout[] button = new FrameLayout[1]; // made after the slider, shown by its first move
-        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, v -> {
+        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, null, v -> {
             pick.accept(v);
             button[0].setVisibility(View.VISIBLE);
         });
@@ -220,17 +226,19 @@ final class SettingsKit {
         line.addView(button[0]);
     }
 
-    /** The slider's row; returns its line (−, bar, +) for a button beside it. */
-    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
-        int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
-        current = min + at * step;
+    /** The slider's row, with a step 0 named {@code none} before min unless null; returns its line (−, bar, +) for a button beside it. */
+    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, String none, IntConsumer pick) {
+        int lead = none == null ? 0 : 1;
+        int steps = (max - min) / step + lead, at = Math.max(0, Math.min(steps, lead + Math.round((float) (current - min) / step)));
+        IntUnaryOperator valueAt = v -> v < lead ? 0 : min + (v - lead) * step;
+        IntFunction<String> shown = v -> v < lead ? none : String.valueOf(valueAt.applyAsInt(v));
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
         head.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = valueView(current);
+        TextView value = valueView(shown.apply(at));
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
@@ -242,8 +250,8 @@ final class SettingsKit {
         bar.setContentDescription(title);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
-                value.setText(String.valueOf(min + v * step));
-                pick.accept(min + v * step);
+                value.setText(shown.apply(v));
+                pick.accept(valueAt.applyAsInt(v));
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}

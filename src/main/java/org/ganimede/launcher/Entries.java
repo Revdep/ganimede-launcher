@@ -177,7 +177,7 @@ final class Entries {
         TextView nameView = null;
         LinearLayout messages = null;
         if (label) {
-            nameView = vertical ? new TextView(ui.a) : ui.text(ui.labelSp(big ? 22 : FolderLook.LABEL_SP), big);
+            nameView = vertical ? new TextView(ui.a) : ui.text(ui.labelSp(labelBase > 0 ? labelBase : big ? 22 : FolderLook.LABEL_SP), big);
             nameView.setId(R.id.entry_label);
             if (vertical) nameView.setMaxLines(2); // a grid name wraps once, then ends in an ellipsis
             else nameView.setSingleLine(true);
@@ -205,11 +205,11 @@ final class Entries {
             v.setMinimumHeight(ui.dp(big ? rowDp : Bricks.target(rowDp)));
             // The spacing is room around the content, names or not; the badge's room above the icon is part of it.
             if (big) v.setPadding(0, ui.dp(FavouriteRow.topPaddingDp(spaceDp)), 0, ui.dp(spaceDp));
-            if (nameView != null) {
+            if (nameView != null || !big) { // a small row is a pop-up's: its messages stay without the name (197); hide_labels takes a big row's
                 LinearLayout col = new LinearLayout(ui.a);
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPaddingRelative(ui.dp(big ? 14 : 8), reach, 0, 0); // the name keeps the icon's centre line, the box's room above it counted
-                col.addView(nameView);
+                if (nameView != null) col.addView(nameView);
                 if (preview && it != null) { // a folder's count has no message of its own to preview
                     StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
                     if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
@@ -248,7 +248,8 @@ final class Entries {
             if (count > 0) shown++;
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
-            if (row.messages.getChildCount() > 1) row.messages.removeViews(1, row.messages.getChildCount() - 1);
+            int name = row.messages.findViewById(R.id.entry_label) != null ? 1 : 0; // a pop-up row may have none (197)
+            row.messages.removeViews(name, row.messages.getChildCount() - name);
             StatusBarNotification latest = count > 0 ? NotifService.latest(row.app.notifGroup) : null;
             if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count, row.accent));
         }
@@ -341,13 +342,16 @@ final class Entries {
         return view(entry, true, !hideLabels(), true);
     }
 
-    /** A row of a one-column folder pop-up, an app or a shortcut alike: an {@code iconDp} icon, its name and newest message. */
-    View row(String entry, int iconDp) {
-        return view(entry, false, false, true, true, iconDp, 0, 0);
+    /**
+     * A row of a one-column folder pop-up, an app or a shortcut alike: an {@code iconDp} icon, its {@code labelBase} sp name
+     * (times the label-size setting; 0: no name) and newest message.
+     */
+    View row(String entry, int iconDp, float labelBase) {
+        return view(entry, false, false, labelBase > 0, true, iconDp, labelBase, 0);
     }
 
-    /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (times the label-size setting), {@code gapDp} between. */
+    /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (as row's), {@code gapDp} between. */
     View cell(String entry, int iconDp, float labelBase, int gapDp) {
-        return view(entry, true, false, true, true, iconDp, labelBase, gapDp);
+        return view(entry, true, false, labelBase > 0, true, iconDp, labelBase, gapDp);
     }
 }

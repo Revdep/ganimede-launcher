@@ -35,7 +35,8 @@ public final class Preferences {
             "fab_left", "fab_y", ButtonSize.KEY, "fab_icon", "fab_tap", "fab_double", "fab_triple", "fab_long",
             "hide_status_bar", "rotate", "dim", "dim_home",
             "font", "text_color", "accent", "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_pack", "icon_category",
-            FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY);
+            FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
+            FolderLook.LABEL_KEY, FolderLook.ROWS_KEY);
 
     /** The settings of the removed Classic home: an old install or backup may still hold them, and they are dropped unread. */
     public static final Set<String> CLASSIC_KEYS = Set.of("mode", "grid", "dock", "blocks", "grid_cols", "grid_rows", "grid_pages", "grid_icon",
@@ -61,7 +62,8 @@ public final class Preferences {
     public static final String[] THEME_KEYS = {"clock_style", "font", "text_color", "accent",
             "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_size",
             "hide_labels", "show_battery", "show_date", "alpha_home", "fab", "dim", "dim_home", "hide_status_bar",
-            FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY};
+            FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
+            FolderLook.LABEL_KEY, FolderLook.ROWS_KEY};
 
     /** Theme presets: name, description, then setting/value pairs. */
     public static final Object[][] PRESETS = {

@@ -129,6 +129,9 @@ final class T {
         it("Choose apps", "Scegli app");
         it("Customize folder", "Personalizza cartella");
         it("Use the defaults", "Usa i valori predefiniti");
+        it("Rows", "Righe");
+        it("Label size (%)", "Dimensione etichette (%)");
+        it("None", "Nessuno");
         it("Delete folder", "Elimina cartella");
         it("Apps in this pop-up", "App in questo pop-up");
         it("This pop-up is empty. Add apps or a widget below.", "Questo pop-up è vuoto. Aggiungi app o un widget qui sotto.");

@@ -30,6 +30,8 @@
     <item type="id" name="folder_alpha_control" />
     <item type="id" name="folder_columns_control" />
     <item type="id" name="folder_icon_control" />
+    <item type="id" name="folder_rows_control" />
+    <item type="id" name="folder_label_control" />
     <item type="id" name="settings_slider_less" />
     <item type="id" name="settings_slider_more" />
     <item type="id" name="settings_slider_reset" />
@@ -115,6 +117,7 @@
     <item type="id" name="ask_message" />
     <item type="id" name="menu_notification_summary" />
     <item type="id" name="ask_negative" />
+    <item type="id" name="ask_neutral" />
     <item type="id" name="folder_title" />
     <item type="id" name="notification_clear_all" />
     <item type="id" name="notification_app_name" />

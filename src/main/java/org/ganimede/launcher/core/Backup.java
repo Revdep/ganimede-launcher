@@ -24,6 +24,8 @@ public final class Backup {
         RANGES.put(EventList.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
         RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
+        RANGES.put(FolderLook.LABEL_KEY, new int[]{0, FolderLook.LABEL_MAX});
+        RANGES.put(FolderLook.ROWS_KEY, new int[]{0, FolderLook.ROWS_MAX});
         // Where Customize puts each part (dp in the Home area, on any phone up to a tablet) and its sizes.
         for (Bricks.Spec s : Bricks.of()) {
             RANGES.put(s.kx(), new int[]{0, 4000});
@@ -38,6 +40,7 @@ public final class Backup {
             "fav", "s", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
             "clock_style", "s", "clock24", "b", "font", "s", "text_color", "s", "accent", "i", "icon_shape", "s", "themed_shape", "s",
             FolderLook.BACKGROUND_KEY, "i", FolderLook.ALPHA_KEY, "i", FolderLook.COLUMNS_KEY, "i", FolderLook.ICON_KEY, "i",
+            FolderLook.LABEL_KEY, "i", FolderLook.ROWS_KEY, "i",
             WidgetPages.BACKGROUND_KEY, "i", WidgetPages.ALPHA_KEY, "i",
             EventList.BACKGROUND_KEY, "i", EventList.ALPHA_KEY, "i",
             Preferences.WIDGET_PANEL_KEY, "b",
