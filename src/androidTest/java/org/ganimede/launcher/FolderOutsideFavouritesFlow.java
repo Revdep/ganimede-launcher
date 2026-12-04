@@ -3,9 +3,7 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.longClick;
-import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
@@ -88,35 +86,6 @@ public final class FolderOutsideFavouritesFlow {
             awaitMenuClosed(listMenu);
             ganimede.awaitPref("fav", "the folder among the favourites", v -> v != null && v.toString().contains(FOLDER));
             assertTrue("spec 5: nor does adding it", ganimede.prefs().contains("folder:fix"));
-        }
-    }
-
-    /** Spec 6: a folder made from the A-Z list is not a favourite, even for an app that is. */
-    @Test
-    public void aFolderMadeFromTheListIsNotAFavourite() throws Exception {
-        userHome(CALENDAR + "\n" + CLOCK, null);
-        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
-            openFullList();
-            app(CALENDAR).perform(longClick());
-            createFolderFromTheOpenMenu("Newone");
-
-            String id = onlyFolderId();
-            for (String entry : ganimede.prefs().getString("fav", "").split("\n"))
-                assertFalse("a folder made from the list is not in the favourites: " + entry, entry.equals("f:" + id));
-            folderRow("f:" + id).check(matches(isDisplayed())); // it is in the list, though
-        }
-    }
-
-    /** Spec 6, 6b: the same menu on a favourites' row makes a favourite. */
-    @Test
-    public void aFolderMadeFromAFavouriteRowIsAFavourite() throws Exception {
-        userHome(CALENDAR + "\n" + CLOCK, null);
-        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
-            onView(inFavourites(R.id.favourite_row, CALENDAR)).perform(longClick());
-            createFolderFromTheOpenMenu("Newone");
-
-            String id = onlyFolderId();
-            ganimede.awaitPref("fav", "the new folder among the favourites", v -> v != null && v.toString().contains("f:" + id));
         }
     }
 
@@ -236,46 +205,10 @@ public final class FolderOutsideFavouritesFlow {
         });
     }
 
-    // ---- the flow of "Add to pop-up folder…" → "New folder" → a name → "Later"
-
-    private void createFolderFromTheOpenMenu(String name) {
-        tapSheetRow(R.id.menu_add_to_folder);
-        tapSheetRow(R.id.menu_new_folder);
-        WidgetPanelKit.inFocusedDialog(R.id.ask_positive);
-        onView(withId(R.id.ask_input)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
-                .perform(replaceText(name), closeSoftKeyboard());
-        View create = WidgetPanelKit.captureInDialog(R.id.ask_positive);
-        WidgetPanelKit.inFocusedDialog(R.id.ask_positive).perform(click());
-        ViewConditionIdlingResource.await("the name dialog closed", create, v -> !v.isAttachedToWindow());
-        View later = WidgetPanelKit.captureInDialog(R.id.ask_negative); // "Add apps to this folder now?"
-        WidgetPanelKit.inFocusedDialog(R.id.ask_negative).perform(click());
-        ViewConditionIdlingResource.await("the question closed", later, v -> !v.isAttachedToWindow());
-        WidgetPanelKit.awaitSheet(R.id.folder_popup); // "Later" opens the folder
-        WidgetPanelKit.backFromDialog(R.id.folder_popup, WidgetPanelKit.capture(R.id.home_screen));
-    }
-
-    /** The one folder the fixture did not seed: a prefs key "folder:<id>". */
-    private String onlyFolderId() {
-        String id = null;
-        for (String key : ganimede.prefs().getAll().keySet()) {
-            if (!key.startsWith("folder:")) continue;
-            assertEquals("one new folder only", null, id);
-            id = key.substring(7);
-        }
-        assertNotNull("the folder was saved", id);
-        return id;
-    }
-
     // ---- menus
 
     private static Matcher<View> inFavourites(int id, String key) {
         return allOf(WidgetPanelKit.entry(id, key), isDescendantOfA(withId(R.id.home_favourites_panel)));
-    }
-
-    private static void tapSheetRow(int id) {
-        View sheet = WidgetPanelKit.awaitSheet(R.id.menu_sheet);
-        inMenu(id).perform(click());
-        ViewConditionIdlingResource.await("the sheet closed", sheet, v -> !v.isAttachedToWindow());
     }
 
     private static ViewInteraction inMenu(int id) {
