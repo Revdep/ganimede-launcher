@@ -8,6 +8,22 @@ import java.util.Map;
 
 /** Issue 196. Expected shared API: ButtonPlace.nudge, anchor and reset; coordinates are Home dp, y is a fraction. */
 public class ButtonPlaceTest {
+    public static void testVerticalMovesAfterResetKeepTheHorizontalAnchor() {
+        for (int size : new int[]{40, 60, 80}) for (int direction : new int[]{-1, 1}) {
+            Map<String, Object> prefs = new HashMap<>(Map.of("fab_left", true, "fab_y", .2f));
+            ButtonPlace.reset().forEach((key, value) -> prefs.remove(key));
+            float[] before = ButtonPlace.anchor(prefs, 400, 800, size);
+            prefs.putAll(ButtonPlace.nudge(prefs, 0, direction, 800, size));
+            float[] after = ButtonPlace.anchor(prefs, 400, 800, size);
+            close(before[0], after[0], "a vertical move after reset must keep x (size " + size + ")");
+            close(before[1] + direction * 4, after[1], "only y moves four dp");
+            prefs.putAll(ButtonPlace.nudge(prefs, 0, -direction, 800, size));
+            float[] back = ButtonPlace.anchor(prefs, 400, 800, size);
+            close(before[0], back[0], "opposite vertical moves keep x");
+            close(before[1], back[1], "opposite vertical moves return to the original y");
+        }
+    }
+
     public static void test00TheUsersConfigurationWithoutPersonalData() {
         // SEED194, verbatim; the private image is replaced with the existing colour icon.
         Map<String, Object> prefs = new HashMap<>(Map.of(

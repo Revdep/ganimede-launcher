@@ -17,12 +17,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Rect;
+import android.graphics.Insets;
+import android.view.TouchDelegate;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.espresso.action.GeneralClickAction;
-import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Tap;
 
@@ -96,13 +98,67 @@ public final class ButtonFaderLayoutFlow {
         assertEquals("button remains round", home.getWidth(), home.getHeight());
     }
 
-    @Test public void sizeDotResizesTheButton() throws Exception {
-        open();
-        onView(withId(R.id.magnet_handle)).perform(swipeUp());
+    // The pull arithmetic moved to ButtonGeometryTest; rendering the saved result still needs Android.
+    @Test public void previewDrawsTheSizeSavedByAPull() throws Exception {
+        ButtonEditorKit.seed(ganimede);
+        ganimede.prefs().edit().putInt("fab_size", 76).commit();
+        ButtonEditorKit.open(ganimede);
         ready();
-        int size = ganimede.prefs().getInt("fab_size", 60);
-        assertTrue("pulling the top-left dot grows the button in 4 dp steps up to 80", size > 60 && size <= 80 && (size - 40) % 4 == 0);
-        assertEquals("preview draws the new size", size * density(button()), button().getWidth(), 1);
+        assertEquals("preview draws the saved result of a 16 dp upward pull", 76 * density(button()), button().getWidth(), 1);
+    }
+
+    @Test public void homeSmallButtonsKeepFortyEightDpTouchTargets() throws Exception {
+        ButtonEditorKit.seed(ganimede);
+        ganimede.prefs().edit().putInt("fab_size", 40).commit();
+        ganimede.launchHome();
+        for (int size : new int[]{40, 44, 60, 80}) {
+            for (boolean left : new boolean[]{true, false}) {
+                ganimede.prefs().edit().putInt("fab_size", size).putBoolean("fab_left", left).putFloat("fab_y", .5f).commit();
+                View home = WidgetPanelKit.capture(R.id.ganimede_button);
+                ViewConditionIdlingResource.await("Home button laid out after resizing/moving", home,
+                        v -> v.isShown() && v.isLaidOut() && !v.getRootView().isLayoutRequested()
+                                && Math.abs(v.getWidth() - size * density(v)) <= 1);
+                onView(withId(R.id.ganimede_button)).check((view, missing) -> {
+                    if (missing != null) throw missing;
+                    float minimum = 48 * density(view);
+                    if (view.getWidth() >= minimum - 1 && view.getHeight() >= minimum - 1) return;
+                    Rect drawn = new Rect();
+                    view.getHitRect(drawn);
+                    View parent = (View) view.getParent();
+                    TouchDelegate delegate = parent.getTouchDelegate();
+                    assertTrue("a " + size + " dp Home button needs an extended touch target", delegate != null);
+                    android.view.accessibility.AccessibilityNodeInfo.TouchDelegateInfo info = delegate.getTouchDelegateInfo();
+                    boolean whole = false;
+                    for (int i = 0; i < info.getRegionCount(); i++) {
+                        Rect target = info.getRegionAt(i).getBounds();
+                        whole |= target.contains(drawn) && target.width() >= minimum - 1 && target.height() >= minimum - 1
+                                && new Rect(0, 0, parent.getWidth(), parent.getHeight()).contains(target);
+                    }
+                    assertTrue("the registered target contains the drawn button and at least 48 x 48 dp", whole);
+                });
+            }
+        }
+    }
+
+    @Test public void sizeDotTargetStaysWholeAtThePreviewEdges() throws Exception {
+        open();
+        for (boolean left : new boolean[]{true, false}) for (float y : new float[]{0, 1}) {
+            ganimede.prefs().edit().putBoolean("fab_left", left).putFloat("fab_y", y).commit();
+            ready();
+            View previewView = WidgetPanelKit.capture(R.id.settings_preview);
+            onView(withId(R.id.magnet_handle)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                Rect target = PreviewFrame.bounds(view), visible = new Rect();
+                float[] frame = PreviewFrame.frame(previewView);
+                Rect preview = new Rect(Math.round(frame[0]), Math.round(frame[1]),
+                        Math.round(frame[0] + frame[2]), Math.round(frame[1] + frame[3]));
+                assertTrue("the whole handle target stays in the phone preview: " + target + " in " + preview, preview.contains(target));
+                assertEquals("handle width remains 48 screen dp", 48 * density(view), target.width(), 2);
+                assertEquals("handle height remains 48 screen dp", 48 * density(view), target.height(), 2);
+                assertTrue("handle has visible bounds", view.getGlobalVisibleRect(visible));
+                assertTrue("ancestors do not clip the handle", visible.contains(target));
+            });
+        }
     }
 
     @Test public void arrowsMoveTheButtonAndRepeat() throws Exception {
@@ -158,8 +214,10 @@ public final class ButtonFaderLayoutFlow {
         assertEquals("exactly the existing four icon choices", 4, tiles.size());
         String[] names = {"Predefinita", "Grigia", "Colori", "Immagine personale…"};
         Rect first = WidgetPanelKit.bounds(tiles.get(0)), sheetBounds = WidgetPanelKit.bounds(sheet);
+        View row = WidgetPanelKit.capture(R.id.settings_button_icons_1);
         for (int i = 0; i < tiles.size(); i++) {
             View tile = WidgetPanelKit.capture(IconsCardFlow.tileAt(R.id.settings_button_icons_1, i));
+            assertEquals("every icon belongs to the single real row", row, tile.getParent());
             onView(IconsCardFlow.tileAt(R.id.settings_button_icons_1, i)).check(matches(isDisplayed()));
             Rect b = WidgetPanelKit.bounds(tile);
             assertTrue("all four tiles fit without horizontal scrolling", b.left >= sheetBounds.left && b.right <= sheetBounds.right);
@@ -175,7 +233,6 @@ public final class ButtonFaderLayoutFlow {
             for (int line = 0; line < label.getLineCount(); line++) assertEquals("no truncated text", 0, label.getLayout().getEllipsisCount(line));
             if (i == 3) assertEquals("personal image label takes two lines", 2, label.getLineCount());
         }
-        onView(withId(R.id.settings_button_icons_2)).check(doesNotExist());
         int previous = first.bottom;
         View tapRow = WidgetPanelKit.capture(R.id.settings_button_tap);
         assertTrue("popup summary keeps the button's name", WidgetPanelKit.descendants(tapRow, TextView.class).stream()
@@ -206,8 +263,18 @@ public final class ButtonFaderLayoutFlow {
         SettingsPress.awaitReady(withId(R.id.button_more));
         onView(withId(R.id.menu_sheet)).check(doesNotExist());
         ButtonEditorKit.more();
-        // The real sheet backdrop receives the tap above the panel; no fixed screen coordinates.
-        onView(withId(R.id.menu_sheet_scrim)).perform(new GeneralClickAction(Tap.SINGLE, GeneralLocation.TOP_CENTER, Press.FINGER));
+        // The real backdrop, between the system bars and the panel, receives the tap.
+        View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
+        onView(withId(R.id.menu_sheet_scrim)).perform(new GeneralClickAction(Tap.SINGLE, view -> {
+            Rect bounds = WidgetPanelKit.bounds(view), panel = WidgetPanelKit.bounds(sheet);
+            Insets insets = view.getRootWindowInsets().getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Rect window = WidgetPanelKit.bounds(view.getRootView());
+            int top = Math.max(bounds.top + view.getPaddingTop(), window.top + insets.top);
+            int bottom = Math.min(panel.top, window.bottom - insets.bottom);
+            assertTrue("there is tappable backdrop above the panel within the insets", bottom > top);
+            return new float[]{(Math.max(bounds.left, window.left + insets.left)
+                    + Math.min(bounds.right, window.right - insets.right)) / 2f, (top + bottom) / 2f};
+        }, Press.FINGER));
         SettingsPress.awaitReady(withId(R.id.button_more));
         onView(withId(R.id.menu_sheet)).check(doesNotExist());
     }

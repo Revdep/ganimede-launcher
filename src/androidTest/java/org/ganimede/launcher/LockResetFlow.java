@@ -136,8 +136,10 @@ public final class LockResetFlow {
         if (typing) {
             onView(withId(R.id.home_screen)).perform(swipeUp());
             onView(withId(R.id.app_search)).perform(replaceText("clock"));
-            ViewConditionIdlingResource.await("search keyboard open", pane,
-                    v -> v.getRootWindowInsets().isVisible(WindowInsets.Type.ime()));
+            ViewConditionIdlingResource.await("search keyboard open and list laid out", pane,
+                    v -> v.getRootWindowInsets().isVisible(WindowInsets.Type.ime())
+                            && v.getWidth() > 0 && v.getHeight() > 0
+                            && !v.isLayoutRequested() && !v.getRootView().isLayoutRequested());
             onView(withId(R.id.app_search)).check((view, missing) -> {
                 if (missing != null) throw missing;
                 assertEquals("typed query", "clock", ((TextView) view).getText().toString());
