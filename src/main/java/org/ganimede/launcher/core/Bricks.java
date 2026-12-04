@@ -8,6 +8,12 @@ public final class Bricks {
     public static final int STEP = 4;
     /** The icon size slider, in dp, everywhere an icon size is chosen or restored; both are multiples of STEP. */
     public static final int ICON_MIN = 20, ICON_MAX = 80;
+    /** {@code value} moved one {@code step} in {@code dir} (+1 or -1) to the next multiple of step, kept within [min, max]. */
+    public static int step(int value, int dir, int step, int min, int max) {
+        int next = dir > 0 ? (Math.floorDiv(value, step) + 1) * step : (Math.floorDiv(value + step - 1, step) - 1) * step;
+        return Math.max(min, Math.min(max, next));
+    }
+
     /** dp: the smallest touch target. */
     public static final int TARGET = 48;
     /** The height of a row or slot whose content is {@code dp} high: never under the smallest touch target. */
