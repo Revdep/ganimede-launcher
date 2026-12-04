@@ -37,7 +37,7 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class FolderPopupSizeFlow {
-    private static final String CLOCK_APP = "com.google.android.deskclock/com.android.deskclock.DeskClock";
+    static final String CLOCK_APP = "com.google.android.deskclock/com.android.deskclock.DeskClock";
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> home;
 
@@ -46,13 +46,13 @@ public final class FolderPopupSizeFlow {
         Notifications.noClock();
     }
 
-    private static String list(List<String> apps) {
+    static String list(List<String> apps) {
         String json = new JSONArray(apps).toString();
         return json.substring(1, json.length() - 1);
     }
 
     /** The first {@code n} launcher activities that are not the Clock app (it carries the notification of the tests). */
-    private static List<String> others(int from, int n) {
+    static List<String> others(int from, int n) {
         List<String> out = new ArrayList<>(FolderLookFlow.launcherApps(60));
         out.remove(CLOCK_APP);
         return out.subList(from, from + n);
@@ -79,14 +79,14 @@ public final class FolderPopupSizeFlow {
 
     private static int popupWidth() { return WidgetPanelKit.capture(R.id.folder_popup).getWidth(); }
 
-    private static void awaitNotice() {
+    static void awaitNotice() {
         View popup = WidgetPanelKit.capture(R.id.folder_popup);
         ViewConditionIdlingResource.await("the notification bubble in the pop-up", popup,
                 v -> v.findViewById(R.id.home_notice_row) != null && v.findViewById(R.id.home_notice_row).isShown()
                         && !v.getRootView().isLayoutRequested());
     }
 
-    private void withTimer(View screen) {
+    static void withTimer(View screen) {
         Notifications.noClock();
         Notifications.listenerOn();
         ViewConditionIdlingResource.await("notification listener binding", screen, v -> NotifService.connected);

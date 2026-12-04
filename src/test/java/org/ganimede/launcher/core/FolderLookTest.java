@@ -167,22 +167,26 @@ public class FolderLookTest {
      * the top margin alone. popupMargins(windowPx, usablePx, cardPx, marginPx, button): windowPx is the WINDOW's height
      * (the decor view's, as Widgets.java does), not the display metrics' heightPixels; usablePx is the room between the bars as
      * the pop-up's window has it (a keyboard shortens it); the margins sum to 2 * marginPx, so the room the card is measured in
-     * (and the height cap) does not move. Centred top c = (usable - card) / 2 (integer); the card goes down by
-     * min(round(window / 10), max(0, c - margin)); the button's pop-up goes down by 0. Worked by hand, margin 66 (24 dp at 2.75):
+     * (and the height cap) does not move.
+     * Issue 197, Specifica 3: a folder's bottom edge stays where a full-height card (the 50 % cap) has it today, whatever the
+     * card's height: the line L = t + cap, cap = round(usable / 2), t = (usable - cap) / 2 (integer) + min(round(window / 10),
+     * max(0, (usable - cap) / 2 - margin)); the folder's top = max(min(margin, (usable - card) / 2), L - card). Margin 66
+     * (24 dp at 2.75), window 2400, usable 2200: cap 1100, t = 550 + 240 = 790, L = 1890 (= 0.75 x 2200 + 0.1 x 2400).
      */
-    public static void testPopupMarginsPutTheCardATenthLowerWithMarginsThatKeepTheirSum() {
-        eq(new int[]{1090, -958}, FolderLook.popupMargins(2400, 2200, 500, 66, false), "card 500: c 850 + 240 = 1090; 132 - 1090 = -958");
-        eq(new int[]{790, -658}, FolderLook.popupMargins(2400, 2200, 1100, 66, false), "card 1100 (the cap): c 550 + 240 = 790; 132 - 790");
-        eq(new int[]{1091, -959}, FolderLook.popupMargins(2410, 2200, 500, 66, false), "an odd drop, 241: 850 + 241 = 1091, to the pixel");
-        eq(new int[]{1090, -958}, FolderLook.popupMargins(2399, 2200, 500, 66, false), "2399 / 10 = 239.9 rounds to 240");
-        eq(new int[]{1090, -958}, FolderLook.popupMargins(2400, 2201, 500, 66, false), "usable 2201: c = 1701 / 2 = 850 (integer), still 1090");
-        eq(new int[]{850, -718}, FolderLook.popupMargins(0, 2200, 500, 66, false), "a window not laid out: centred, no drop");
+    public static void testPopupMarginsPutTheBottomEdgeOnTheLineWithMarginsThatKeepTheirSum() {
+        eq(new int[]{1390, -1258}, FolderLook.popupMargins(2400, 2200, 500, 66, false), "card 500: L 1890 - 500 = 1390; 132 - 1390 = -1258");
+        eq(new int[]{790, -658}, FolderLook.popupMargins(2400, 2200, 1100, 66, false), "card 1100 (the cap): where it is today, 790");
+        eq(new int[]{1391, -1259}, FolderLook.popupMargins(2410, 2200, 500, 66, false), "an odd drop, 241: L 1891, top 1391, to the pixel");
+        eq(new int[]{1390, -1258}, FolderLook.popupMargins(2399, 2200, 500, 66, false), "2399 / 10 = 239.9 rounds to 240: L 1890");
+        eq(new int[]{1391, -1259}, FolderLook.popupMargins(2400, 2201, 500, 66, false),
+                "usable 2201: cap round(1100.5) = 1101, t = 1100 / 2 + 240 = 790, L 1891, top 1391");
+        eq(new int[]{1150, -1018}, FolderLook.popupMargins(0, 2200, 500, 66, false), "a window not laid out: no drop, L = 550 + 1100 = 1650");
     }
 
-    public static void testPopupMarginsStopAtTheMarginAboveTheBottom() {
-        eq(new int[]{134, -2}, FolderLook.popupMargins(2400, 2200, 2000, 66, false), "card 2000: c 100, room 34 < 240: top 134, bottom edge 2134 = 2200 - 66");
-        eq(new int[]{66, 66}, FolderLook.popupMargins(2400, 2200, 2068, 66, false), "card 2068: c 66, no room: where it is centred, margins as they were");
-        eq(new int[]{0, 132}, FolderLook.popupMargins(2400, 2200, 2200, 66, false), "a card as tall as the window: c 0, never lower than that");
+    public static void testPopupMarginsStopAtTheMarginBelowTheStatusBar() {
+        eq(new int[]{66, 66}, FolderLook.popupMargins(2400, 2200, 1824, 66, false), "card 1824 = L - 66: its top reaches the 24 dp margin");
+        eq(new int[]{66, 66}, FolderLook.popupMargins(2400, 2200, 2000, 66, false), "a card taller than L - 66 never goes above the margin");
+        eq(new int[]{0, 132}, FolderLook.popupMargins(2400, 2200, 2200, 66, false), "a card as tall as the window: top 0, never negative");
     }
 
     public static void testPopupMarginsInLandscape() {
@@ -190,8 +194,8 @@ public class FolderLookTest {
     }
 
     public static void testPopupMarginsWithTheKeyboardUp() {
-        eq(new int[]{565, -433}, FolderLook.popupMargins(2400, 1300, 650, 66, false), "usable 1300, card 650: c 325 + 240 = 565; bottom edge 1215 <= 1234");
-        eq(new int[]{434, -302}, FolderLook.popupMargins(2400, 1300, 800, 66, false), "card 800: c 250, room 184 < 240: top 434, bottom edge 1234 = 1300 - 66");
+        eq(new int[]{565, -433}, FolderLook.popupMargins(2400, 1300, 650, 66, false), "usable 1300, card 650 (the cap): c 325 + 240 = 565; bottom edge 1215 <= 1234");
+        eq(new int[]{415, -283}, FolderLook.popupMargins(2400, 1300, 800, 66, false), "card 800: cap 650, t 325 + 240 = 565, L 1215: top 1215 - 800 = 415");
     }
 
     public static void testTheButtonPopupStaysCentred() {
@@ -207,5 +211,119 @@ public class FolderLookTest {
                         int[] m = FolderLook.popupMargins(window, usable, card, 66, button);
                         eq(132, m[0] + m[1], "window " + window + " usable " + usable + " card " + card + " button " + button + ": the margins' sum");
                     }
+    }
+
+    // Issue 197, Specifica 3: the line every folder's bottom edge sits on, popupBottom(windowPx, usablePx, marginPx), px from the
+    // top of the usable room: the bottom of a card at the 50 % cap placed as issue 192 places it (formula above testPopupMargins).
+    public static void testBottomLineIsWhereAFullHeightCardEndsToday() {
+        eq(1890, FolderLook.popupBottom(2400, 2200, 66), "portrait: 550 + 240 + 1100 = 1890, 0.75 x 2200 + 0.1 x 2400");
+        eq(835, FolderLook.popupBottom(1080, 970, 66), "landscape: cap 485, 242 + 108 + 485 = 835");
+        eq(1215, FolderLook.popupBottom(2400, 1300, 66), "keyboard up: cap 650, 325 + 240 + 650 = 1215");
+        eq(534, FolderLook.popupBottom(2400, 600, 66), "little room: cap 300, drop only 150 - 66 = 84: 534 = 600 - 66");
+        eq(1650, FolderLook.popupBottom(0, 2200, 66), "a window not laid out: no drop, 550 + 1100");
+        eq(0, FolderLook.popupBottom(2400, 0, 66), "usable 0: 0");
+    }
+
+    // Specifica 3, the criterion's numbers: usable 2200, window 2400, margin 66; the bottom edge (top + card) stays on 1890.
+    public static void testBottomEdgeIsFixed() {
+        for (int card : new int[]{300, 600, 1100, 1500, 1824})
+            eq(1890, FolderLook.popupMargins(2400, 2200, card, 66, false)[0] + card,
+                    "card " + card + ": the bottom edge stays on the line of a full-height card, a short folder is not centred");
+        eq(1590, FolderLook.popupMargins(2400, 2200, 300, 66, false)[0], "card 300: top 1890 - 300");
+        eq(390, FolderLook.popupMargins(2400, 2200, 1500, 66, false)[0], "more rows: the card grows upward, top 1890 - 1500");
+    }
+
+    // Specifica 1: "Dimensione etichette" in sp, labelSp(folder, folders): the folder's own, else the folders' default, else
+    // today's 19 sp; null is "not set". Steps 0 ("nessuno": no names), 11, 13, 15, 17, 19.
+    public static void testLabelStepNoneHidesNames() {
+        eq(0, FolderLook.labelSp(0, null), "the first step, 0, is nessuno: no name");
+        eq(19, FolderLook.labelSp(null, null), "untouched: 19 sp, today's size");
+        eq(19, FolderLook.labelSp(19, null), "the last step is today's 19 sp");
+        eq(19, FolderLook.LABEL_SP, "today's size is still 19 sp");
+        eq(13, FolderLook.labelSp(13, null), "a step is kept");
+    }
+
+    public static void testLabelSizeOffTheStepsLandsOnTheNearest() {
+        eq(19, FolderLook.labelSp(25, null), "above the scale: the biggest, 19");
+        eq(0, FolderLook.labelSp(-3, null), "below the scale: nessuno");
+        eq(0, FolderLook.labelSp(4, null), "4 is nearer to nessuno (0) than to 11");
+        eq(11, FolderLook.labelSp(7, null), "7 is nearer to 11 than to nessuno");
+        eq(17, FolderLook.labelSp(null, 17), "an inherited value lands on the steps too");
+    }
+
+    public static void testLabelSizeInheritsFolderThenFoldersDefault() {
+        eq(15, FolderLook.labelSp(null, 15), "nothing set for the folder: the folders' default");
+        eq(11, FolderLook.labelSp(11, 15), "a folder's own size wins over the default");
+        eq(0, FolderLook.labelSp(null, 0), "nessuno as the folders' default hides every folder's names");
+        eq(0, FolderLook.labelSp(0, 15), "a folder's own nessuno wins over a default size");
+        eq(19, FolderLook.labelSp(19, 0), "a folder's own size wins over a default nessuno");
+    }
+
+    // Specifica 2: "Righe", rows(folder, folders): the folder's own, else the folders' default, else 0 = today's 50 % cap.
+    public static void testRowsInheritFolderThenFoldersDefault() {
+        eq(0, FolderLook.rows(null, null), "untouched: 0, today's behaviour");
+        eq(3, FolderLook.rows(null, 3), "the folders' default");
+        eq(5, FolderLook.rows(5, 3), "a folder's own rows win");
+        eq(0, FolderLook.rows(0, 3), "a folder's own 0 is today's behaviour for that folder");
+        eq(0, FolderLook.rows(-2, null), "a negative value is today's behaviour");
+    }
+
+    /**
+     * Specifica 2 and 3: folderHeight(fixedPx, rowPx, maxRows, windowPx, usablePx, marginPx). fixedPx is everything but the
+     * apps' rows (title, widgets on top, "Edit pop-up", paddings), rowPx the height of each row of apps in order. With maxRows
+     * > 0: fixed + the first maxRows rows, at most the line L less the 24 dp margin (the bottom never moves, the top stops at the
+     * margin); maxRows 0: popupHeight of today. Window 2400, usable 2200, margin 66: L 1890, ceiling 1824.
+     */
+    public static void testRowsSetThePopupHeight() {
+        int[] twenty = rows(20, 120);
+        eq(560, FolderLook.folderHeight(200, twenty, 3, 2400, 2200, 66), "3 rows of 120 under 200 fixed: 560, the rest scrolls");
+        eq(1640, FolderLook.folderHeight(200, twenty, 12, 2400, 2200, 66), "12 rows: 200 + 1440 = 1640 < 1824");
+        eq(480, FolderLook.folderHeight(200, new int[]{120, 160, 120, 120}, 2, 2400, 2200, 66),
+                "rows of different heights (a name on two lines): 200 + 120 + 160 = 480");
+    }
+
+    public static void testRowsBeyondTheAppsShowThemAll() {
+        eq(800, FolderLook.folderHeight(200, rows(5, 120), 12, 2400, 2200, 66), "5 rows with 12 allowed: all of them, 800, no scroll");
+        eq(300, FolderLook.folderHeight(300, new int[0], 2, 2400, 2200, 66), "no app (the empty message is in fixed): fixed alone");
+    }
+
+    public static void testRowsStopAtTheMarginBelowTheStatusBar() {
+        eq(1824, FolderLook.folderHeight(200, rows(20, 120), 15, 2400, 2200, 66),
+                "15 rows: 2000 > L 1890 - 66 = 1824: 1824, the top on the 24 dp margin");
+        eq(1149, FolderLook.folderHeight(200, rows(20, 120), 15, 2400, 1300, 66), "keyboard up: L 1215 - 66 = 1149");
+    }
+
+    public static void testDefaultRowsKeepTodaysHalfHeight() {
+        eq(1100, FolderLook.folderHeight(200, rows(20, 120), 0, 2400, 2200, 66), "rows 0: 50 % of 2200 = 1100, as today");
+        eq(800, FolderLook.folderHeight(200, rows(5, 120), 0, 2400, 2200, 66), "rows 0, short folder: as tall as its content");
+    }
+
+    public static void testRowsOfAWindowNotLaidOut() {
+        eq(0, FolderLook.folderHeight(200, rows(20, 120), 3, 2400, 0, 66), "usable 0: 0, never negative");
+        eq(0, FolderLook.folderHeight(200, rows(20, 120), 0, 2400, 0, 66), "usable 0, default rows: 0");
+    }
+
+    private static int[] rows(int n, int px) {
+        int[] out = new int[n];
+        java.util.Arrays.fill(out, px);
+        return out;
+    }
+
+    /**
+     * Specifica 4: cardWidth(screenPx, columns, apps, paddingPx). When every app fits in one row (1 <= apps < columns) the card
+     * is as wide as the apps' cells of the 80 % card plus its two paddings: (round(0.8 x screen) - 2 x padding) x apps / columns
+     * + 2 x padding; else 80 % (173). Screen 1080, padding 42 (14 dp at 3): 80 % = 864, a cell (864 - 84) / 4 = 195.
+     */
+    public static void testWidthShrinksOnlyWhenOneRowFits() {
+        eq(474, FolderLook.cardWidth(1080, 4, 2, 42), "2 apps, 4 columns: 2 cells, 390 + 84 = 474");
+        eq(669, FolderLook.cardWidth(1080, 4, 3, 42), "3 apps, 4 columns: 585 + 84 = 669");
+        eq(279, FolderLook.cardWidth(1080, 4, 1, 42), "1 app, 4 columns: 195 + 84 = 279");
+        eq(604, FolderLook.cardWidth(1080, 3, 2, 42), "2 apps, 3 columns: cells of 260, 520 + 84 = 604");
+        eq(864, FolderLook.cardWidth(1080, 4, 4, 42), "4 apps fill the row: the whole 80 %, never more");
+        eq(864, FolderLook.cardWidth(1080, 4, 5, 42), "5 apps, 4 columns: two rows, 80 % as today");
+        eq(864, FolderLook.cardWidth(1080, 1, 2, 42), "one column: 80 %");
+        eq(864, FolderLook.cardWidth(1080, 1, 1, 42), "one app in one column: 80 %");
+        eq(864, FolderLook.cardWidth(1080, 4, 0, 42), "an empty folder (its message) keeps 80 %");
+        eq(0, FolderLook.cardWidth(0, 4, 2, 42), "a screen not laid out: 0");
     }
 }

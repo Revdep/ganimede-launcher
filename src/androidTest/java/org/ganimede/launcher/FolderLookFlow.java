@@ -282,15 +282,19 @@ public final class FolderLookFlow {
             return false;
         });
     }
-    private void folderSettings() {
-        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
+    private void folderSettings() { settings = openFolderSettings(); }
+    /** Settings > Personalizza > Cartelle, opened fresh. */
+    static ActivityScenario<Activity> openFolderSettings() {
+        ActivityScenario<Activity> page = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         SettingsPress.openMore();
         onView(withId(R.id.settings_folders)).check(target48()).perform(scrollTo(), click());
         onView(control(R.id.folder_alpha_control, R.id.settings_slider_title)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
+        return page;
     }
+    private void leaveSettings() { leaveSettings(settings); settings = null; }
     /** Back from the Folders page to Customize, then the usual way out of Settings. */
-    private void leaveSettings() { pressBack(); WidgetPanelKit.backFromSettingsPage(settings); settings = null; }
+    static void leaveSettings(ActivityScenario<Activity> page) { pressBack(); WidgetPanelKit.backFromSettingsPage(page); }
     private void open(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(click());
@@ -299,17 +303,17 @@ public final class FolderLookFlow {
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1 && entriesLaidOut(v));
     }
     private void closePopup() { View popup = WidgetPanelKit.capture(R.id.folder_popup); pressBack(); ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow()); }
-    private void customize(int index) {
+    static void customize(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(longClick());
         WidgetPanelKit.tapInSheet(R.id.menu_customize_folder);
         View content = WidgetPanelKit.capture(R.id.folder_look_content);
         ViewConditionIdlingResource.await("folder settings focused", content, View::hasWindowFocus);
     }
-    private void closeCustomization() { View content = WidgetPanelKit.capture(R.id.folder_look_content); pressBack(); ViewConditionIdlingResource.await("folder settings closed", content, v -> !v.isAttachedToWindow()); }
-    private static Matcher<View> control(int parent, int id) { return allOf(withId(id), isDescendantOfA(withId(parent))); }
+    static void closeCustomization() { View content = WidgetPanelKit.capture(R.id.folder_look_content); pressBack(); ViewConditionIdlingResource.await("folder settings closed", content, v -> !v.isAttachedToWindow()); }
+    static Matcher<View> control(int parent, int id) { return allOf(withId(id), isDescendantOfA(withId(parent))); }
     private static void pick(int id) { onView(withId(id)).perform(scrollTo(), click()); }
-    private static void step(int parent, boolean more, int count) {
+    static void step(int parent, boolean more, int count) {
         for (int i = 0; i < count; i++) {
             Matcher<View> arrow = control(parent, more ? R.id.settings_slider_more : R.id.settings_slider_less);
             onView(arrow).perform(scrollTo());
@@ -345,12 +349,14 @@ public final class FolderLookFlow {
             @Override public void describeTo(Description d) { d.appendText("id " + id + " occurrence " + index + " within id " + ancestor); }
         });
     }
-    static boolean entriesLaidOut(View popup) {
+    static boolean entriesLaidOut(View popup) { return entriesLaidOut(popup, 3); }
+    /** The card and at least {@code atLeast} of its entries are attached and laid out. */
+    static boolean entriesLaidOut(View popup, int atLeast) {
         View card = popup.findViewById(R.id.folder_card);
         if (card == null || !card.isAttachedToWindow() || card.isLayoutRequested()
                 || card.getWidth() == 0 || card.getHeight() == 0) return false;
         List<View> entries = WidgetPanelKit.descendantsWithId(card, R.id.folder_entry);
-        if (entries.size() < 3) return false;
+        if (entries.size() < atLeast) return false;
         for (View entry : entries)
             if (entry.isLayoutRequested() || entry.getWidth() == 0 || entry.getHeight() == 0) return false;
         return true;
