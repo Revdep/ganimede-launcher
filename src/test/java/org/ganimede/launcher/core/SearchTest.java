@@ -78,6 +78,44 @@ public class SearchTest {
         eq(Search.Shown.LIST, Search.shown("  ", false), "spaces only, no search open: the list too");
     }
 
+    // Issue 193. API asked of the dev: Search.foldersFor(Shown what, Map<String, String> folderName, List<String> favourites): the
+    // id -> name map to hand to drawerRows (keeping its order): every folder for the A-Z list, only those whose "f:<id>" is not in
+    // the favourites for the empty search, none for the results. drawerRows still drops the button's and sorts by name.
+    private static final Map<String, String> USER_FOLDERS = new java.util.LinkedHashMap<>();
+    static {
+        USER_FOLDERS.put("zeta", "Zeta");
+        USER_FOLDERS.put("alfa", "Alfa");
+        USER_FOLDERS.put("button", "Ganimede");
+    }
+
+    private static List<Search.Row> rowsOf(Search.Shown what, List<String> apps, List<String> favourites) {
+        return Search.drawerRows(what == Search.Shown.FOLDERS ? List.of() : apps, Search.foldersFor(what, USER_FOLDERS, favourites));
+    }
+
+    public static void testTheUsersEmptySearchListsOnlyTheFolderThatIsNotAFavourite() {
+        List<String> fav = List.of("cal/Main", "f:zeta");
+        eq(List.of(new Search.Row(null, "alfa", List.of())), rowsOf(Search.Shown.FOLDERS, List.of("Calendar"), fav),
+                "spec 1: Zeta is on the Home, so the empty search shows Alfa alone (the button's pop-up never)");
+        eq(List.of(new Search.Row("C", null, List.of()), new Search.Row(null, null, List.of(0)), new Search.Row(null, null, List.of()),
+                new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())), rowsOf(Search.Shown.LIST, List.of("Calendar"), fav),
+                "spec 3: the A-Z list keeps both, after the line");
+    }
+
+    public static void testTheEmptySearchShowsNothingWhenEveryFolderIsAFavourite() {
+        eq(List.of(), rowsOf(Search.Shown.FOLDERS, List.of(), List.of("f:zeta", "f:alfa")), "spec 4: no row, and no line");
+    }
+
+    public static void testTheEmptySearchShowsEveryFolderWhenNoneIsAFavourite() {
+        eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
+                rowsOf(Search.Shown.FOLDERS, List.of(), List.of("cal/Main")), "all of them, Alfa then Zeta");
+        eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
+                rowsOf(Search.Shown.FOLDERS, List.of(), List.of("zeta", "alfa")), "an app keyed like a folder's id is not that folder: only f:<id> counts");
+    }
+
+    public static void testTheResultsListNoFolder() {
+        eq(Map.of(), Search.foldersFor(Search.Shown.RESULTS, USER_FOLDERS, List.of()), "spec 2: typing hides the folders");
+    }
+
     // Spec 1, 3, 5 (a guard, green today): with no app, drawerRows is the folders by name, without the button's, no line.
     public static void testDrawerRowsWithoutAppsListsEveryFolderByNameWithoutTheButton() {
         eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
