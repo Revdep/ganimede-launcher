@@ -227,7 +227,7 @@ final class SettingsBricks {
             "line", "Date · Weather · Battery", "media", "Player · Music apps", "event", "Calendar · Background",
             "apps", "Space · Names · Column", "alpha", "Show · Letter colour");
 
-    /** The sheet is open: {@code options} is its body, built again while it shows (the page is built again after a choice). */
+    /** The open "More for" sheet and its body: the body is filled again when the page is built again (a choice made in it). */
     private Motion more;
     private LinearLayout moreBody;
 
@@ -364,8 +364,8 @@ final class SettingsBricks {
         List<View> keys = new ArrayList<>();
         int step = kit.ui.dp(64);
         LinearLayout pill = capsule(col, kit.ui.dp(128), 0);
-        View more = key(pill, keys, "+", R.id.magnet_size_plus, name + kit.ui.tr("Bigger"), -1, step);
-        View less = key(pill, keys, "−", R.id.magnet_size_minus, name + kit.ui.tr("Smaller"), -1, step);
+        View plus = key(pill, keys, "+", R.id.magnet_size_plus, name + kit.ui.tr("Bigger"), -1, step);
+        View minus = key(pill, keys, "−", R.id.magnet_size_minus, name + kit.ui.tr("Smaller"), -1, step);
         TextView note = kit.text(kit.ui.tr("or pull the dot"), 13, kit.ui.pal().subText);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, kit.ui.dp(8), 0, kit.ui.dp(8));
@@ -397,8 +397,8 @@ final class SettingsBricks {
         }
         if (b != null) {
             restore.setOnClickListener(v -> preview.edit.restore());
-            kit.repeating(more, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep));
-            kit.repeating(less, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep));
+            kit.repeating(plus, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep));
+            kit.repeating(minus, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep));
         }
         // The part's box comes with the preview's layout: a page built before it (Settings recreated) starts off and
         // turns on here. This runs after every layout, so only a change is set (diag 47210425472: a setText each time
