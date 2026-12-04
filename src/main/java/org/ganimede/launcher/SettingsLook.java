@@ -110,7 +110,6 @@ final class SettingsLook {
         // The preview follows the finger.
         kit.slider(c, kit.ui.tr("Icon size"), IconLook.SIZE_KEY, Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.DEFAULT_SIZE, Bricks.STEP);
         kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
-        kit.slider(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100);
 
         iconPacks(kit.card("Icon pack"));
 

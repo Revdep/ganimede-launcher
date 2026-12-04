@@ -56,7 +56,7 @@ final class SettingsKit {
         dp = a.getResources().getDisplayMetrics().density;
         box = new LinearLayout(a);
         pinned = new LinearLayout(a);
-        pinned.setOrientation(LinearLayout.VERTICAL); // the pills, then the Magneti sheet under them (184: horizontal, the sheet got 0 px and laid out forever)
+        pinned.setOrientation(LinearLayout.VERTICAL); // the controls under the preview (184: horizontal, the sheet got 0 px and laid out forever)
     }
 
     /** The screen the pages are built in (views, system services, permissions, results): pages ask for it here, as a Fragment asks its host. */
@@ -155,30 +155,46 @@ final class SettingsKit {
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(6), ui.dp(12), ui.dp(6));
-        TextView heading = text(title, 17, ui.pal().text);
-        heading.setId(R.id.settings_slider_title);
-        r.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = text(String.valueOf(p.getInt(key, def)), 15, ui.accentText());
-        value.setId(R.id.settings_slider_value);
+        r.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = valueView(p.getInt(key, def));
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(ui.dp(48));
+        value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads the new value; there is no bar to say it
+        FrameLayout[] pair = minusPlus(title, d -> {
+            int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
+            if (next == now) return;
+            p.edit().putInt(key, next).apply();
+            value.setText(String.valueOf(next));
+            refresh.run();
+        });
+        r.addView(pair[0]);
+        r.addView(value);
+        r.addView(pair[1]);
+        card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** The heading of a setting's row. */
+    private TextView heading(String title) {
+        TextView heading = text(title, 17, ui.pal().text);
+        heading.setId(R.id.settings_slider_title);
+        return heading;
+    }
+
+    /** The value shown on a setting's row, in the accent. */
+    private TextView valueView(int shown) {
+        TextView value = text(String.valueOf(shown), 15, ui.accentText());
+        value.setId(R.id.settings_slider_value);
+        return value;
+    }
+
+    /** The − and + of a setting's row (a hold repeats): {@code step} gets -1 or +1. */
+    private FrameLayout[] minusPlus(String title, IntConsumer step) {
         FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
         less.setId(R.id.settings_slider_less);
         more.setId(R.id.settings_slider_more);
-        for (int dir = -1; dir <= 1; dir += 2) {
-            int d = dir;
-            repeating(d < 0 ? less : more, () -> {
-                int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
-                if (next == now) return;
-                p.edit().putInt(key, next).apply();
-                value.setText(String.valueOf(next));
-                refresh.run();
-            });
-        }
-        r.addView(less);
-        r.addView(value);
-        r.addView(more);
-        card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        repeating(less, () -> step.accept(-1));
+        repeating(more, () -> step.accept(1));
+        return new FrameLayout[]{less, more};
     }
 
     /**
@@ -213,11 +229,8 @@ final class SettingsKit {
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
-        TextView heading = text(title, 17, ui.pal().text);
-        heading.setId(R.id.settings_slider_title);
-        head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = text(String.valueOf(current), 15, ui.accentText());
-        value.setId(R.id.settings_slider_value);
+        head.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = valueView(current);
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
@@ -237,14 +250,10 @@ final class SettingsKit {
         });
         LinearLayout line = new LinearLayout(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
-        less.setId(R.id.settings_slider_less);
-        more.setId(R.id.settings_slider_more);
-        repeating(less, () -> bar.setProgress(bar.getProgress() - 1));
-        repeating(more, () -> bar.setProgress(bar.getProgress() + 1));
-        line.addView(less);
+        FrameLayout[] pair = minusPlus(title, d -> bar.setProgress(bar.getProgress() + d));
+        line.addView(pair[0]);
         line.addView(bar, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
-        line.addView(more);
+        line.addView(pair[1]);
         r.addView(line);
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
         return line;
