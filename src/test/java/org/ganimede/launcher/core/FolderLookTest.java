@@ -117,15 +117,35 @@ public class FolderLookTest {
     }
 
     // Issue 173 (user, 2026-12-02): every folder pop-up is 80 % of the screen wide, whatever it holds and however many
-    // columns it has, and at most 60 % of the usable height tall; past that the apps scroll.
+    // columns it has, and at most 50 % of the usable height tall; past that the apps scroll.
     public static void testPopupHeightIsCapped() {
-        eq(1320, FolderLook.popupHeight(2000, 2200), "content 2000 in 2200 usable: 60 % = 1320");
+        eq(1100, FolderLook.popupHeight(2000, 2200), "content 2000 in 2200 usable: 50 % = 1100");
         eq(500, FolderLook.popupHeight(500, 2200), "content under the cap: as tall as its content");
-        eq(1320, FolderLook.popupHeight(1320, 2200), "content exactly at the cap");
+        eq(1100, FolderLook.popupHeight(1100, 2200), "content exactly at the cap");
         eq(0, FolderLook.popupHeight(0, 2200), "no content: no height");
         eq(0, FolderLook.popupHeight(2000, 0), "a window not laid out (usable 0) gives 0, never negative");
         eq(0, FolderLook.popupHeight(-5, 2200), "negative content gives 0");
-        eq(601, FolderLook.popupHeight(2000, 1001), "60 % of 1001 = 600.6, rounded");
+        eq(501, FolderLook.popupHeight(2000, 1001), "50 % of 1001 = 500.5, rounded up");
+    }
+
+    // Issue 192: the pop-up sits 1/10 of the screen's height lower than centred, and never lower than 24 dp above the bar.
+    // Screen 2400 px, usable 2200 px, margin 66 px (24 dp at 2.75): centred top = (2200 - card) / 2, room below = top - 66.
+    public static void testPopupDropIsATenthOfTheScreen() {
+        eq(240, FolderLook.popupDrop(2400, 2200, 500, 66), "card 500: centred 850-1350, 784 px of room: the whole tenth, 240");
+        eq(240, FolderLook.popupDrop(2400, 2200, 1100, 66), "card 1100 (the 50 % cap): centred 550-1650, 484 px of room: 240");
+        eq(240, FolderLook.popupDrop(2400, 2200, 0, 66), "no card yet: the tenth");
+        eq(300, FolderLook.popupDrop(3000, 2200, 500, 66), "a taller screen, 3000 px: 300");
+    }
+
+    public static void testPopupDropStopsAtTheBottomMargin() {
+        eq(84, FolderLook.popupDrop(2400, 2200, 1900, 66), "card 1900: centred top 150, room below 150 - 66 = 84, less than 240");
+        eq(0, FolderLook.popupDrop(2400, 2200, 2068, 66), "card 2068: centred top 66, no room left");
+        eq(0, FolderLook.popupDrop(2400, 2200, 2200, 66), "a card as tall as the window: already past the margin, never a negative drop");
+    }
+
+    public static void testPopupDropOfAScreenNotLaidOutIsZero() {
+        eq(0, FolderLook.popupDrop(0, 2200, 500, 66), "screen 0");
+        eq(0, FolderLook.popupDrop(2400, 0, 500, 66), "usable 0");
     }
 
     public static void testCardWidthIsEightyPercentOfTheScreenWhateverTheContent() {

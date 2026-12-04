@@ -156,7 +156,7 @@ public final class FolderOutsideFavouritesFlow {
     // ---- the A-Z list
 
     /** As SearchDefectFlow opens the full list: the Home's accessibility action, then no keyboard, then the list laid out. */
-    private static void openFullList() {
+    static void openFullList() {
         WidgetPanelKit.awaitHomeFocus();
         int action = WidgetPanelKit.idNamed("action_all_apps");
         assertTrue("declare action_all_apps in main res/values/ids.xml", action != 0);
@@ -166,7 +166,7 @@ public final class FolderOutsideFavouritesFlow {
                 v.isShown() && v.getHeight() > 0 && !v.isLayoutRequested() && ((ListView) v).getChildCount() > 0);
     }
 
-    private static DataInteraction inList(Matcher<Object> row) {
+    static DataInteraction inList(Matcher<Object> row) {
         return onData(row).inAdapterView(withId(R.id.app_list));
     }
 
@@ -178,7 +178,7 @@ public final class FolderOutsideFavouritesFlow {
     }
 
     /** The row of the folder with this entry key ("f:<id>"). */
-    private static DataInteraction folderRow(String key) {
+    static DataInteraction folderRow(String key) {
         return inList(new TypeSafeMatcher<Object>() {
             @Override protected boolean matchesSafely(Object item) { return item instanceof AppList.FolderRow && ("f:" + ((AppList.FolderRow) item).id).equals(key); }
             @Override public void describeTo(Description d) { d.appendText("the folder row " + key); }
