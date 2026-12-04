@@ -282,4 +282,19 @@ public class MagnetsTest {
         eq(null, Magnets.refuses(parts, over, over.at(256, 8), area), "touching the top and over the end: down is taken");
         eq(null, Magnets.refuses(parts, over, over.at(252, 4), area), "left is taken");
     }
+
+    /**
+     * Giro 3, defect 2 ("rimangono incollati"), the user's screenshot in Home dp: Date and weather at x 256 · y 16, 151 x 31,
+     * in a preview shrunk to 0.39. The handle's 48 dp touch area is 61.5 dp of the Home each way from its centre, which
+     * the top and end edges push in to (349.4, 61.5): it covered x 288-411 · y 0-123, four fifths of the line, so a drag
+     * there pulled the size ("+" at the end limit: «Bloccato: bordo dello schermo.») and the part never moved. On a part
+     * only the drawn dot (20 dp) takes the handle; off every part its whole touch area does.
+     */
+    public static void testOnAPartOnlyTheHandlesDotTakesTheFinger() {
+        float cx = 349.4f, cy = 61.5f, half = 61.5f, dot = 20;
+        eq(false, Magnets.grips(330 - cx, 31 - cy, half, dot, true), "on the line, inside the touch area: the line is dragged");
+        eq(true, Magnets.grips(349 - cx, 45 - cy, half, dot, true), "on the line where the dot is drawn: the handle");
+        eq(true, Magnets.grips(380 - cx, 100 - cy, half, dot, false), "under the line, on no part: the handle's 48 dp");
+        eq(false, Magnets.grips(200 - cx, 31 - cy, half, dot, false), "outside the touch area: not the handle");
+    }
 }

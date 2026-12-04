@@ -100,7 +100,7 @@ final class BrickOverlay extends FrameLayout {
 
         @Override
         protected void onDraw(Canvas c) {
-            float r = getRootWidth() * 20f / 412, cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float r = dot(), cx = getWidth() / 2f, cy = getHeight() / 2f;
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFF1B1B1F);
             c.drawCircle(cx, cy, r, paint);
@@ -115,7 +115,8 @@ final class BrickOverlay extends FrameLayout {
         }
     }
 
-    private float getRootWidth() { return home.getWidth(); }
+    /** The handle's drawn dot's radius, px: 20 of the Home's 412 wide. */
+    private float dot() { return home.getWidth() * 20f / 412; }
 
     /** Where a box is in this layer, in px: x counts from the start edge, so left-hand use mirrors it. */
     private RectF rect(Magnets.Box b) {
@@ -183,8 +184,9 @@ final class BrickOverlay extends FrameLayout {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
-                sizing = mode == EDIT && handle.getVisibility() == VISIBLE && x >= handle.getLeft() && x <= handle.getRight()
-                        && y >= handle.getTop() && y <= handle.getBottom();
+                // On a part only the dot takes the handle: its 48 dp area covered most of a small part (giro 3, defect 2).
+                sizing = mode == EDIT && handle.getVisibility() == VISIBLE && Magnets.grips(x - (handle.getLeft() + handle.getRight()) / 2f,
+                        y - (handle.getTop() + handle.getBottom()) / 2f, handle.getWidth() / 2f, dot(), smallest(x, y, 0) != null);
                 held = sizing ? home.find(selected) : hit(x, y);
                 from = held;
                 if (held != null) size0 = home.size(Bricks.find(held.id()));

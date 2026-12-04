@@ -140,6 +140,15 @@ public final class Magnets {
         return new Drag(me, me.x() == px.v ? px.line : NONE, me.y() == py.v ? py.line : NONE, to, in, land);
     }
 
+    /**
+     * Whether a finger down at dx, dy from the picked part's handle takes the handle rather than what lies there: inside
+     * its square touch area (half a side {@code half}), but on a part ({@code onPart}) only on the dot drawn there
+     * (radius {@code dot}), so the 48 dp area never covers a small part's body. Any one unit.
+     */
+    public static boolean grips(float dx, float dy, float half, float dot, boolean onPart) {
+        return Math.abs(dx) <= half && Math.abs(dy) <= half && (!onPart || Math.hypot(dx, dy) <= dot);
+    }
+
     /** The nearest snap within reach on one axis. */
     private static final class Pull {
         final int start;
