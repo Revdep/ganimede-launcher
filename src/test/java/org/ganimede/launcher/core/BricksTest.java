@@ -14,6 +14,15 @@ public class BricksTest {
         throw new AssertionError("no brick " + id);
     }
 
+    /** Issue 194: the percent steppers go by 5 within their limits and land on multiples of 5. */
+    public static void testStepperFivesWithinRange() {
+        eq(150, Bricks.step(150, 1, 5, 60, 150), "names at 150 % stay there on +");
+        eq(60, Bricks.step(60, -1, 5, 60, 150), "names at 60 % stay there on -");
+        eq(25, Bricks.step(20, 1, 5, 20, 95), "column height 20 % goes to 25 on +");
+        eq(105, Bricks.step(103, 1, 5, 60, 150), "103 + goes to the next multiple of 5");
+        eq(100, Bricks.step(103, -1, 5, 60, 150), "103 - goes to the previous multiple of 5");
+    }
+
     public static void testTable() {
         eq("clock", Bricks.of()[0].id(), "the home starts with the clock");
         eq(6, Bricks.of().length, "clock, date and weather, next events, media player, apps, alphabet");
