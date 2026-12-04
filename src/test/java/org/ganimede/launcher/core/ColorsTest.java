@@ -100,4 +100,18 @@ public class ColorsTest {
                         "accent " + Integer.toHexString(accent) + " on card " + Integer.toHexString(card) + " keeps its line icon");
             }
     }
+
+    /**
+     * Issue 185 platform P1: the line before the folders in the A-Z list is drawn in a colour made from the list's text colour
+     * (white or ink by the text_color setting), not the palette's faint line. API asked of the dev: Colors.listLine(textColour),
+     * an ARGB colour. It must reach 3:1 (non-text contrast) on the veil over the worst wallpaper (the colour of the text), at the
+     * default darkening of 60 %: light text over a dark veil, dark text over a warm white one.
+     */
+    public static void testTheListLineReachesThreeToOneOnTheVeil() {
+        for (int text : new int[]{Colors.WHITE, Colors.INK}) {
+            int ground = Colors.over(Colors.veil(60, text == Colors.INK), text);
+            double c = Colors.contrast(Colors.over(Colors.listLine(text), ground), ground);
+            yes(c >= 3, (text == Colors.WHITE ? "light" : "dark") + " text: the line is " + c + ":1 on the veil, needs 3:1");
+        }
+    }
 }

@@ -41,6 +41,26 @@ public class SearchTest {
                 Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button")), "only the button's pop-up: no folder, no separator");
     }
 
+    public static void testDrawerRowsWithoutAppsHasNoSeparator() {
+        eq(List.of(new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Zeta")),
+                "spec 11: the line goes between the last app and the folders; with no app there is nothing above to separate");
+    }
+
+    public static void testDrawerRowsListsAFolderThatIsStillAFavouriteToo() {
+        // spec 7: the list takes every folder id it is given (favourites are not asked); only the button's pop-up is dropped
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("fav", "Beta", "other", "Gamma"));
+        eq(List.of("fav", "other"), rows.stream().map(Search.Row::folder).filter(f -> f != null).toList(), "a favourite folder is at the bottom too");
+    }
+
+    // Issue 185 platform P0. API asked of the dev: Search.Row.isLine(); the adapter's isEnabled / areAllItemsEnabled and the
+    // view's importantForAccessibility follow it (Android, not provable here).
+    public static void testOnlyTheSeparatorRowIsALine() {
+        eq(true, new Search.Row(null, null, List.of()).isLine(), "the row with no letter, folder or app");
+        eq(false, new Search.Row("A", null, List.of()).isLine(), "a letter");
+        eq(false, new Search.Row(null, "f1", List.of()).isLine(), "a folder");
+        eq(false, new Search.Row(null, null, List.of(0)).isLine(), "an app");
+    }
+
     public static void testQuickSplitsTheAppFromItsTerms() {
         eq(null, Search.quick("maps "), "no terms yet");
         eq(null, Search.quick("maps"), "one word");
