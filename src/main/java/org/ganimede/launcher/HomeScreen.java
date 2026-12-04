@@ -149,9 +149,10 @@ final class HomeScreen {
         favScroll.setFadingEdgeLength(ui.dp(24));
         favScroll.setVerticalFadingEdgeEnabled(true);
         favScroll.setClipChildren(false);
-        RowTargets targets = new RowTargets(favBox, ui.dp(Bricks.TARGET)); // rows can be shorter than the touch target
-        favBox.setTouchDelegate(targets); // below the last row, in the panel
-        home.setTouchDelegate(targets); // above the first
+        int target = ui.dp(Bricks.TARGET); // rows can be shorter than the touch target
+        favBox.setTouchDelegate(new RowTargets(favBox, target)); // below the last row, in the panel
+        // Above the first; and the player's buttons, as tall as their glyphs (spec 184 point 14), around their row.
+        home.setTouchDelegate(new RowTargets(favBox, target).and(media.media, home));
         favScroll.addView(favBox);
         home.part("apps", favScroll);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));

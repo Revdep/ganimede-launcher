@@ -87,7 +87,7 @@ final class MagnetFrame extends FrameLayout {
             case "line": return new int[]{wide(LINE_W, LINE_SP, size), text(line.date.getTypeface(), size) + 8};
             case "event": return new int[]{wide(EVENT_W, EVENT_SP, size), EVENT_ROWS * EventSection.rowDp(text(Typeface.DEFAULT, size))};
             case "media": {
-                int h = MediaRow.heightDp(text(Typeface.DEFAULT_BOLD, size * 22f / Bricks.find("media").sdef()));
+                int h = Bricks.mediaRowDp(text(Typeface.DEFAULT_BOLD, size * 22f / Bricks.find("media").sdef()));
                 if (p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty()) h += MediaRows.MUSIC_ROW_DP;
                 return new int[]{wide(MEDIA_W, MEDIA_SP, size), h};
             }

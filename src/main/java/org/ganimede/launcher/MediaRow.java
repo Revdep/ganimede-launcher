@@ -21,23 +21,17 @@ import java.util.function.Consumer;
  */
 final class MediaRow extends LinearLayout {
     static final Bricks.Spec SPEC = Bricks.find("media");
-    private static final int PAD_DP = 6;
     private final float dp = getResources().getDisplayMetrics().density;
 
     MediaRow(Context c, int id) {
         super(c);
         setId(id);
         setGravity(Gravity.CENTER_VERTICAL);
-        setPaddingRelative(px(4), px(PAD_DP), 0, px(PAD_DP));
+        setPaddingRelative(px(4), px(Bricks.MEDIA_ROW_PAD), 0, px(Bricks.MEDIA_ROW_PAD));
         setVisibility(GONE);
     }
 
     private int px(float v) { return Math.round(v * dp); }
-
-    /** The row's height in dp when its buttons' glyphs are {@code glyphDp} high: never under a 48 dp button. */
-    static int heightDp(int glyphDp) {
-        return 2 * PAD_DP + Math.max(Bricks.TARGET, glyphDp + 8);
-    }
 
     /** The session to show: the one playing (or paused last), while the player is switched on and notifications are readable. */
     static MediaController session(Context c, SharedPreferences p) {
@@ -68,9 +62,9 @@ final class MediaRow extends LinearLayout {
             b.setText(glyphs[i]);
             b.setContentDescription(T.t(getContext(), i == 0 ? "Previous" : i == 2 ? "Next" : playing ? "Pause" : "Play"));
             b.setGravity(Gravity.CENTER);
-            b.setMinimumWidth(px(Bricks.TARGET));
-            b.setMinimumHeight(px(Bricks.TARGET));
-            b.setPaddingRelative(px(12), px(4), px(4), px(4));
+            b.setMinimumWidth(px(Bricks.TARGET)); // its height is the glyph's (Bricks.mediaRowDp): the 48 dp is RowTargets'
+            int pad = px(Bricks.MEDIA_BUTTON_PAD);
+            b.setPaddingRelative(px(12), pad, pad, pad);
             int k = i;
             if (open != null) b.setOnClickListener(v -> {
                 MediaController.TransportControls c = m.getTransportControls();
