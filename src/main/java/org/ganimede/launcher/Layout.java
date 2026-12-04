@@ -49,6 +49,13 @@ final class Layout {
         return entry.startsWith("s:") || app.test(entry);
     }
 
+    /** Adds the entry to the favourites, or takes it away if it is there. */
+    void toggleFavourite(String entry) {
+        List<String> fav = favourites();
+        if (!fav.remove(entry)) fav.add(entry);
+        saveFavourites(fav);
+    }
+
     void saveFavourites(List<String> f) {
         List<String> before = favourites(), pinnedBefore = pinnable();
         Set<String> unsuggested = Suggestions.unsuggested(

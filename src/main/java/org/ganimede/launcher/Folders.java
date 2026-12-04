@@ -174,11 +174,9 @@ final class Folders {
 
     void menu(String id) {
         List<Sheets.Row> rows = new ArrayList<>();
-        List<String> fav = layout.favourites();
-        boolean isFav = fav.contains("f:" + id);
+        boolean isFav = layout.favourites().contains("f:" + id);
         rows.add(item(R.id.menu_favourite, "star", isFav ? ui.tr("Remove from favourites") : ui.tr("Add to favourites"), () -> {
-            if (isFav) fav.remove("f:" + id); else fav.add("f:" + id);
-            layout.saveFavourites(fav);
+            layout.toggleFavourite("f:" + id);
             refresh.run();
         }));
         rows.add(item(R.id.menu_choose_apps, "check", ui.tr("Choose apps"), () -> chooseApps(id)));

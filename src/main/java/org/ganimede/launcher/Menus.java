@@ -105,8 +105,8 @@ final class Menus {
         if (inFolder != null) rows.add(removeFromFolder(it.key, inFolder)); // where it was pressed: first
         // Always the same seven first, in the same order.
         rows.add(item(R.id.menu_favourite, "star", isFav ? ui.tr("Remove from favourites") : ui.tr("Add to favourites"), () -> {
-            if (isFav) fav.remove(it.key); else fav.add(it.key);
-            saveFavourites(fav);
+            layout.toggleFavourite(it.key);
+            refresh.run();
         }));
         rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key, onFavourites)));
         rows.add(item("edit", ui.tr("Rename"), () -> rename(it)));
