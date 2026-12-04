@@ -231,27 +231,19 @@ final class SettingsLook {
         if (in.getBoolean("pack_backup")) backingUp = true; else askPack();
     }
 
-    /** The Ganimede button: what tap, double tap, triple tap and long press do. */
-    void button() {
-        LinearLayout c = kit.card("Ganimede button");
-        kit.toggle(c, kit.ui.tr("Show the Ganimede button"), kit.ui.tr("A round button in the bottom corner"), "fab", false, kit::render)
-                .setId(R.id.settings_button_toggle);
+    /** The existing icon choices and gestures, inside the button editor's More sheet. */
+    void button(LinearLayout c) {
         kit.sub(c, kit.ui.tr("Button icon")).setId(R.id.settings_button_icon_title);
         buttonIconChoices(c);
-        buttonGestures(kit.card("Gestures"));
+        kit.sub(c, kit.ui.tr("Gestures"));
+        buttonGestures(c, false);
     }
 
-    /** Two short rows keep every choice on screen and reachable without a horizontal swipe. */
     private void buttonIconChoices(LinearLayout card) {
         String chosen = ImageLimits.shownIcon(kit.prefs().getString("fab_icon", "default"), ButtonIcon.loaded(), ButtonIcon.cached() != null);
-        int selected = Choices.index(ButtonIcon.VALUES, chosen);
-        for (int start = 0; start < ButtonIcon.VALUES.length; start += 2) {
-            int first = start;
-            String[] names = java.util.Arrays.copyOfRange(ButtonIcon.NAMES, first, first + 2);
-            kit.tiles(card, 2, selected >= first && selected < first + 2 ? selected - first : -1,
-                    kit.tr(names), described("Button icon", names), i -> buttonThumbnail(first + i), i -> setButtonIcon(first + i))
-                    .setId(first == 0 ? R.id.settings_button_icons_1 : R.id.settings_button_icons_2);
-        }
+        kit.tiles(card, ButtonIcon.VALUES.length, Choices.index(ButtonIcon.VALUES, chosen),
+                kit.tr(ButtonIcon.NAMES), described("Button icon", ButtonIcon.NAMES), this::buttonThumbnail, this::setButtonIcon, true)
+                .setId(R.id.settings_button_icons_1);
     }
 
     /** "Button icon: Gray": the group joins the choice so TalkBack can tell the two rows' equal labels apart. */
@@ -265,7 +257,8 @@ final class SettingsLook {
         if (index == 0) return samples.swatch(kit.ui.accent);
         if (BUTTON_ICONS[index] != 0) return samples.picture(kit.activity().getDrawable(BUTTON_ICONS[index]));
         Bitmap own = ButtonIcon.cached(); // only once the home screen or an import has loaded it
-        return own == null ? null : samples.picture(new BitmapDrawable(kit.activity().getResources(), own));
+        return samples.picture(own == null ? new Glyph("image", kit.ui.pal().subText)
+                : new BitmapDrawable(kit.activity().getResources(), own));
     }
 
     private void setButtonIcon(int selected) {
@@ -273,7 +266,9 @@ final class SettingsLook {
         else kit.put("fab_icon", ButtonIcon.VALUES[selected]);
     }
 
-    void buttonGestures(LinearLayout c) {
+    void buttonGestures(LinearLayout c) { buttonGestures(c, true); }
+
+    private void buttonGestures(LinearLayout c, boolean notes) {
         for (int i = 0; i < Actions.GESTURES.length; i++) {
             String g = Actions.GESTURES[i], action = kit.prefs().getString(g, Actions.DEFAULTS[i]);
             String glyph = "button";
@@ -283,7 +278,10 @@ final class SettingsLook {
             LinearLayout row = kit.link(c, glyph, kit.ui.tr(Actions.GESTURE_NAMES[i]), Actions.name(kit.activity(), action), () -> chooseAction(g));
             if (i == 0) row.setId(R.id.settings_button_tap);
             if (i == 1) row.setId(R.id.settings_button_double);
+            if (i == 2) row.setId(R.id.settings_button_triple);
+            if (i == 3) row.setId(R.id.settings_button_long);
         }
+        if (!notes) return;
         kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, kit.ui.pal().subText);
     }

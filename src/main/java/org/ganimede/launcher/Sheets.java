@@ -83,6 +83,7 @@ final class Sheets {
         box.addView(grip, gl);
         if (title != null) {
             TextView t = ui.plain(20, true, ui.pal().text);
+            t.setId(R.id.menu_sheet_title);
             t.setText(title);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);

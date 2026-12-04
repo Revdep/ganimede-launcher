@@ -297,30 +297,31 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         wizNext.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.round(kit.ui.accent, 26), null));
         // The wizard is a full-screen flow of its own: no settings header, a deep scrim so text reads on any wallpaper.
         topBar.setVisibility(wiz ? View.GONE : View.VISIBLE);
-        // Customize stands on the page's solid ground (the sheet's), the other pages on the veil over the wallpaper.
-        int ground = page == Page.HOMESCREEN ? kit.ui.pal().sheet : kit.ui.pal().scrim;
+        // Both editors stand on the sheet's solid ground; the other pages on the veil over the wallpaper.
+        boolean editor = page == Page.HOMESCREEN || page == Page.BUTTON;
+        int ground = editor ? kit.ui.pal().sheet : kit.ui.pal().scrim;
         topBar.setBackgroundColor(ground);
         kit.pinned.setBackgroundColor(ground); // stays in view under the preview while the page scrolls
-        slot.setBackgroundColor(page == Page.HOMESCREEN ? ground : Color.TRANSPARENT);
+        slot.setBackgroundColor(editor ? ground : Color.TRANSPARENT);
         sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Colors.alpha(kit.ui.pal().sheet, 0xF0), kit.ui.pal().sheet}) : new ColorDrawable(ground));
         int side = kit.ui.dp(wiz ? 20 : 16), top = kit.ui.dp(!wiz ? 12 : page.preview ? 16 : 20);
         kit.box.setPadding(side, top, side, kit.ui.dp(24));
         back.setContentDescription(kit.ui.tr("Back"));
-        bricks.track(page == Page.HOMESCREEN || page == Page.THEMES || page == Page.FOLDERS, page == Page.HOMESCREEN); // one Undo for the three, Reset on Customize
+        bricks.track(editor || page == Page.THEMES || page == Page.FOLDERS, page == Page.HOMESCREEN); // shared Undo, Reset only on Customize
         title.setText(kit.ui.tr(page.title));
         slot.removeAllViews();
         kit.pinned.removeAllViews();
         if (page.preview) {
             int screen = getResources().getDisplayMetrics().heightPixels;
             // At most half the screen, less where the controls need the room: the settings get the rest.
-            preview.setHeight(page == Page.HOMESCREEN ? customizeHeight() : wiz ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
+            preview.setHeight(editor ? customizeHeight() : wiz ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
             // The preview is the way in: touch a brick on any settings page to open its controls, move it on its page.
             // The wizard keeps its own flow: a touch there never leaves it.
-            preview.edit.mode = page == Page.HOMESCREEN ? BrickOverlay.EDIT : wiz ? BrickOverlay.OFF : BrickOverlay.PICK;
+            preview.edit.mode = page == Page.BUTTON ? BrickOverlay.BUTTON : page == Page.HOMESCREEN ? BrickOverlay.EDIT : wiz ? BrickOverlay.OFF : BrickOverlay.PICK;
             preview.refresh();
             if (preview.getParent() != null) ((android.view.ViewGroup) preview.getParent()).removeView(preview);
             if (page == Page.HOME) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
-            else if (page == Page.HOMESCREEN) { // on the left, in a row: the controls' column (SettingsBricks) joins it on the right
+            else if (editor) { // on the left, in a row: the controls' column (SettingsBricks) joins it on the right
                 LinearLayout row = new LinearLayout(this);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.setMarginStart(kit.ui.dp(16));
@@ -335,7 +336,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             case HOMESCREEN -> bricks.page();
             case THEMES -> look.themes();
             case FOLDERS -> look.folders();
-            case BUTTON -> look.button();
+            case BUTTON -> bricks.button();
             case WIDGETS -> pages.widgets();
             case WEATHER -> pages.weather();
             case CALENDAR -> pages.calendar();

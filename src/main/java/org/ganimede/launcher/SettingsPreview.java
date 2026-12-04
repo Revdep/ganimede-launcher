@@ -1,6 +1,8 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Badge;
+import org.ganimede.launcher.core.ButtonPlace;
+import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
@@ -19,6 +21,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.session.MediaController;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
@@ -45,7 +48,8 @@ final class SettingsPreview extends FrameLayout {
     private final float dp;
     private final int screenW, screenH;
     private final ClockView clock;
-    private final TextView status, fab;
+    private final TextView status;
+    final TextView fab;
     private final DateWeatherLine line;
     /** Real media content participates in the same layout as on the Home; empty parts have overlay labels. */
     private final MediaRow mediaRow;
@@ -146,14 +150,20 @@ final class SettingsPreview extends FrameLayout {
         fab.setText("✳");
         fab.setTextSize(24);
         fab.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(px(60), px(60), Gravity.BOTTOM | Gravity.END);
-        fp.setMargins(0, 0, px(28), px(36));
+        int buttonSize = px(ButtonSize.read(p.getAll()));
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         stage.addView(fab, fp);
         View fabMark = new View(c);
         fabMark.setId(R.id.preview_button_mark);
         fabMark.setOnClickListener(v -> { if (onButton != null) onButton.run(); });
         marks.put(fab, fabMark);
         edit = new BrickOverlay(c, p, home);
+        edit.button = fab;
+        fabMark.setOnTouchListener((v, e) -> {
+            if (edit.mode != BrickOverlay.BUTTON) return false;
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && !edit.busy()) v.performClick();
+            return edit.buttonTouch(e, edit.buttonGrip(e));
+        });
         edit.onChange = this::refresh;
         FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(-1, -1);
         el.topMargin = in[0];
@@ -321,11 +331,28 @@ final class SettingsPreview extends FrameLayout {
         // Left-hand use mirrors the whole preview, like the home screen.
         stage.setLayoutDirection(Ui.handDirection(p, getContext()));
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
+        QuickButton.size(fab, p);
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);
         setContentDescription(T.t(c, "Preview of your home screen"));
         home.requestLayout();
         invalidate();
+    }
+
+    void buttonChange(Map<String, Object> patch) {
+        SharedPreferences.Editor e = p.edit();
+        patch.forEach((key, value) -> Prefs.put(e, key, value));
+        e.apply();
+        refresh();
+    }
+
+    void buttonSize(int size) {
+        if (ButtonSize.read(p.getAll()) != size) buttonChange(Map.of(ButtonSize.KEY, size));
+    }
+
+    void buttonNudge(int dx, int dy) {
+        int size = ButtonSize.read(p.getAll());
+        buttonChange(ButtonPlace.nudge(p.getAll(), dx, dy, QuickButton.room(fab, stage, size)[1], size));
     }
 
     /** A part's content with its faint box over it, shown while the content has nothing to show. */
@@ -354,9 +381,11 @@ final class SettingsPreview extends FrameLayout {
         int[] in = insets();
         for (View v : new View[]{home, alpha, edit}) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-            if (lp.topMargin == in[0] && lp.bottomMargin == in[1]) continue;
-            lp.topMargin = in[0];
-            lp.bottomMargin = in[1];
+            int top = v == edit && edit.mode == BrickOverlay.BUTTON ? 0 : in[0];
+            int bottom = v == edit && edit.mode == BrickOverlay.BUTTON ? 0 : in[1];
+            if (lp.topMargin == top && lp.bottomMargin == bottom) continue;
+            lp.topMargin = top;
+            lp.bottomMargin = bottom;
             v.setLayoutParams(lp);
         }
         if (status.getLayoutParams().height != in[0]) {
@@ -453,7 +482,7 @@ final class SettingsPreview extends FrameLayout {
         applyInsets();
         if (home.getHeight() == 0) return;
         if (holders()) { home.requestLayout(); return; } // a faint box that came or went is laid out first
-        QuickButton.anchor(fab, p, stage, px(16)); // where the home has it
+        if (!edit.busy()) QuickButton.anchor(fab, p, stage, false); // where the home has it
         placeMarks();
         edit.placed();
         if (afterFit != null) afterFit.run();
@@ -501,6 +530,7 @@ final class SettingsPreview extends FrameLayout {
             if (t == mediaRow && !shown(mediaRow)) t = mediaHolder;
             if (e.getKey() == event) m.setContentDescription(T.t(getContext(), t == event ? "Preview: next events" : "Placeholder: Next event"));
             boolean on = shown(t);
+            m.setEnabled(edit.mode != BrickOverlay.BUTTON || t == fab);
             m.setVisibility(on ? VISIBLE : GONE);
             if (!on) continue;
             android.graphics.RectF r = inStage(t);

@@ -1,6 +1,8 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Choices;
+import org.ganimede.launcher.core.ButtonPlace;
+import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.EventList;
@@ -34,9 +36,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * The Customize page: the preview, the column of size and position on its right, the tabs (the whole screen or one home
+ * The Customize and button editors: the preview, the column of size and position on its right, the tabs (the whole screen or one home
  * part) and "More for <part>", a sheet with the part's other options.
  */
 final class SettingsBricks {
@@ -113,6 +118,7 @@ final class SettingsBricks {
         e.apply();
         hint = kit.ui.tr("Undone.");
         kit.render();
+        if (preview.edit.mode == BrickOverlay.BUTTON) history.cut(); // the next button action starts a new undo step
         if (hintView != null) hintView.post(() -> hintView.announceForAccessibility(hint)); // a new line: TalkBack says it once
     }
 
@@ -173,7 +179,7 @@ final class SettingsBricks {
         chips(pills);
         moreRow(b);
         rail(b);
-        if (more != null && more.isShowing()) options(b); // built again after a choice in the sheet: its rows show it
+        if (more != null && more.isShowing()) options(c -> brickOptions(b, c)); // built again after a choice in the sheet: its rows show it
     }
 
     /** The tabs' names where the part's full name (the sheet's title) is too long for a tab. */
@@ -227,15 +233,20 @@ final class SettingsBricks {
     /** The row under the tabs: "More for <part>" and, at its end, what it holds; it opens the part's options in a sheet from the bottom. */
     private void moreRow(Brick b) {
         String id = b == null ? Brick.SCREEN : b.id, name = kit.ui.tr(b == null ? "Whole screen" : b.title);
-        String title = kit.ui.f("More for %s", name), summary = kit.ui.tr(SUMMARY.get(id));
+        moreRow(kit.pinned, R.id.personalize_more, name, kit.ui.tr(SUMMARY.get(id)), () -> more(name, c -> brickOptions(b, c)));
+    }
+
+    private void moreRow(LinearLayout parent, int id, String name, String summary, Runnable open) {
+        String title = kit.ui.f("More for %s", name);
         LinearLayout row = new LinearLayout(kit.activity());
-        row.setId(R.id.personalize_more);
+        row.setId(id);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(kit.ui.dp(48));
-        row.setPadding(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
+        int side = parent == kit.pinned ? kit.ui.dp(16) : 0;
+        row.setPadding(side, 0, side, 0);
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
         row.setContentDescription(title + ". " + summary);
-        row.setOnClickListener(v -> more(b, name));
+        row.setOnClickListener(v -> open.run());
         row.addView(kit.text(title, 16, kit.ui.pal().text)); // the title in full; what is left of the row goes to the summary
         TextView what = kit.text(summary, 13, kit.ui.pal().veilText);
         what.setPadding(kit.ui.dp(8), 0, kit.ui.dp(4), 0);
@@ -244,7 +255,7 @@ final class SettingsBricks {
         what.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(what, new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(kit.text("›", 16, kit.ui.pal().veilText));
-        kit.pinned.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static final Map<String, String> SUMMARY = Map.of(Brick.SCREEN, "Hand · Status bar · Wallpaper", "clock", "Style · Align · 24-hour clock",
@@ -255,12 +266,12 @@ final class SettingsBricks {
     private Motion more;
     private LinearLayout moreBody;
 
-    private void more(Brick b, String name) {
+    private void more(String name, Consumer<LinearLayout> fill) {
         LinearLayout box = Sheets.box(kit.ui, name); // the part's name only, as in the design
         moreBody = new LinearLayout(kit.activity());
         moreBody.setOrientation(LinearLayout.VERTICAL);
         box.addView(moreBody);
-        options(b);
+        options(fill);
         more = Motion.sheet(kit.ui, box);
         more.setOnDismissListener(d -> more = null);
         ((Ui.Owner) kit.activity()).own(more); // it goes with the screen (rotation)
@@ -273,26 +284,30 @@ final class SettingsBricks {
         kit.open(page);
     }
 
-    private void options(Brick b) {
+    private void options(Consumer<LinearLayout> fill) {
         View held = moreBody.findFocus();
         int[] at = held == null ? null : childPath(moreBody, held);
         moreBody.removeAllViews();
-        if (b == null) screen(moreBody);
-        else switch (b.id) {
-            case "clock": clock(moreBody); break;
-            case "line":
-                kit.toggle(moreBody, kit.ui.tr("Show date"), null, "show_date", true, kit::render);
-                kit.toggle(moreBody, kit.ui.tr("Show weather"), null, "show_weather", true, kit::render);
-                kit.toggle(moreBody, kit.ui.tr("Show battery percentage"), null, "show_battery", false, kit::render);
-                break;
-            case "media": pages.music(moreBody); break;
-            case "event": event(moreBody); break;
-            case "apps": apps(moreBody); break;
-            default: alphabet(moreBody);
-        }
+        fill.accept(moreBody);
         View back = moreBody; // the rows are new: focus goes to the one that held it (the same place), not away
         for (int i = 0; at != null && back instanceof ViewGroup g && i < at.length; i++) back = g.getChildAt(Math.min(at[i], g.getChildCount() - 1));
         if (at != null) back.requestFocus();
+    }
+
+    private void brickOptions(Brick b, LinearLayout c) {
+        if (b == null) screen(c);
+        else switch (b.id) {
+            case "clock": clock(c); break;
+            case "line":
+                kit.toggle(c, kit.ui.tr("Show date"), null, "show_date", true, kit::render);
+                kit.toggle(c, kit.ui.tr("Show weather"), null, "show_weather", true, kit::render);
+                kit.toggle(c, kit.ui.tr("Show battery percentage"), null, "show_battery", false, kit::render);
+                break;
+            case "media": pages.music(c); break;
+            case "event": event(c); break;
+            case "apps": apps(c); break;
+            default: alphabet(c);
+        }
     }
 
     /** The child indexes from {@code root} down to {@code view}. */
@@ -372,7 +387,19 @@ final class SettingsBricks {
      * both are measured in the same pass.
      */
     private void rail(Brick b) {
-        String name = b == null ? "" : kit.ui.tr(b.title) + ": ";
+        rail(R.id.personalize_rail, b == null ? "" : kit.ui.tr(b.title) + ": ", kit.prefs().getBoolean("left_handed", false),
+                () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep),
+                () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep), preview.edit::restore, preview.edit::nudge, () -> {
+                    Magnets.Box box = b == null ? null : preview.home.find(b.id);
+                    return box == null ? null : new RailValue(b.id.equals("apps") ? "Icons" : "Size", preview.home.size(b.spec), b.unit, box.x(), box.y());
+                }, "");
+    }
+
+    private record RailValue(String label, int size, String unit, int x, int y) {}
+
+    /** The 194 column, shared by both editors: callers supply values and actions, keeping the same controls and colours. */
+    private void rail(int id, String name, boolean mirrored, Runnable bigger, Runnable smaller, Runnable reset,
+                      BiConsumer<Integer, Integer> nudge, Supplier<RailValue> read, String unavailable) {
         ScrollView rail = new ScrollView(kit.activity()) {
             @Override
             protected void onMeasure(int w, int h) {
@@ -381,7 +408,7 @@ final class SettingsBricks {
                 else setMeasuredDimension(MeasureSpec.getSize(w), 0);
             }
         };
-        rail.setId(R.id.personalize_rail);
+        rail.setId(id);
         rail.setFillViewport(true);
         rail.setVerticalScrollBarEnabled(false);
         LinearLayout col = new LinearLayout(kit.activity());
@@ -432,40 +459,58 @@ final class SettingsBricks {
         }
         rows[1].setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // left is on the left in every language (mirrored for left-hand use below)
         // {glyph, dx, dy, description, id, row}; left and right are the screen's, mirrored with the preview in left-hand use
-        boolean mirrored = kit.prefs().getBoolean("left_handed", false);
         Object[][] arrows = {{"←", mirrored ? 1 : -1, 0, "Move left", R.id.settings_position_left, 1}, {"→", mirrored ? -1 : 1, 0, "Move right", R.id.settings_position_right, 1},
                 {"↑", 0, -1, "Move up", R.id.settings_position_up, 0}, {"↓", 0, 1, "Move down", R.id.settings_position_down, 2}};
         for (Object[] k : arrows) {
             int dx = (int) k[1], dy = (int) k[2], row = (int) k[5];
             // each key fills its share of the capsule, so the cross ends at the column's foot (centred 48 dp keys left a third's margin under ↓)
             View arrow = key(rows[row], keys, (String) k[0], (int) k[4], name + kit.ui.tr((String) k[3]), row == 1 ? 0 : -1, -1);
-            if (b != null) kit.repeating(arrow, () -> preview.edit.nudge(dx, dy));
+            kit.repeating(arrow, () -> nudge.accept(dx, dy));
         }
-        if (b != null) {
-            restore.setOnClickListener(v -> preview.edit.restore());
-            kit.repeating(plus, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) + b.sstep));
-            kit.repeating(minus, () -> preview.edit.resize(b.spec, preview.home.size(b.spec) - b.sstep));
-        }
+        restore.setOnClickListener(v -> reset.run());
+        kit.repeating(plus, bigger);
+        kit.repeating(minus, smaller);
         // The part's box comes with the preview's layout: a page built before it (Settings recreated) starts off and
         // turns on here. This runs after every layout, so only a change is set (diag 47210425472: a setText each time
         // laid the page out forever).
         Runnable show = () -> {
-            Magnets.Box box = b == null ? null : preview.home.find(b.id);
-            boolean on = box != null;
-            set(label, kit.ui.tr(on && b.id.equals("apps") ? "Icons" : "Size"));
-            set(value, on ? figure(preview.home.size(b.spec), b.unit) : "–");
-            set(xy, on ? "x " + box.x() + "\ny " + box.y() : "");
+            RailValue at = read.get();
+            boolean on = at != null;
+            set(label, kit.ui.tr(on ? at.label : "Size"));
+            set(value, on ? figure(at.size, at.unit) : "–");
+            set(xy, on ? "x " + at.x + "\ny " + at.y : unavailable);
             float alpha = on ? 1 : .35f;
             if (col.getAlpha() != alpha) col.setAlpha(alpha);
             for (View t : keys) if (t.isEnabled() != on) t.setEnabled(on);
         };
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kit.ui.dp(96), -1);
-        lp.setMargins(0, preview.getPaddingTop(), 0, preview.getPaddingBottom()); // level with the phone's frame
+        if (id == R.id.personalize_rail) lp.setMargins(0, preview.getPaddingTop(), 0, preview.getPaddingBottom()); // level with the phone's frame
         lp.setMarginStart(kit.ui.dp(16));
         lp.setMarginEnd(kit.ui.dp(16));
         ((LinearLayout) preview.getParent()).addView(rail, lp);
         show.run();
         preview.afterFit(show);
+    }
+
+    /** The button keeps its own page, with the same column and More sheet as Customize. */
+    void button() {
+        TextView hint = kit.text(kit.ui.tr("Drag the button or use the arrows: it snaps to the left or right edge, as on Home."), 13, kit.ui.pal().veilText);
+        hint.setId(R.id.button_hint);
+        hint.setPadding(kit.ui.dp(16), kit.ui.dp(4), kit.ui.dp(16), kit.ui.dp(8));
+        kit.pinned.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+        kit.toggle(kit.box, kit.ui.tr("Show the Ganimede button"), null, "fab", false, kit::render).setId(R.id.settings_button_toggle);
+        moreRow(kit.box, R.id.button_more, kit.ui.tr("Ganimede button"), kit.ui.tr("Icon · Gestures"),
+                () -> more(kit.ui.tr("Ganimede button"), look::button));
+        rail(R.id.button_rail, kit.ui.tr("Ganimede button") + ": ", false,
+                () -> preview.buttonSize(ButtonSize.step(ButtonSize.read(kit.prefs().getAll()), 1)),
+                () -> preview.buttonSize(ButtonSize.step(ButtonSize.read(kit.prefs().getAll()), -1)),
+                () -> preview.buttonChange(ButtonPlace.reset()), preview::buttonNudge, () -> {
+                    if (preview.fab.getVisibility() != View.VISIBLE || preview.fab.getWidth() == 0) return null;
+                    float d = kit.activity().getResources().getDisplayMetrics().density;
+                    return new RailValue("Size", ButtonSize.read(kit.prefs().getAll()), " dp",
+                            Math.round(preview.fab.getX() / d), Math.round(preview.fab.getY() / d));
+                }, "x –\ny –");
+        if (more != null && more.isShowing()) options(look::button);
     }
 
     /** A number in big figures with its unit small after it. */

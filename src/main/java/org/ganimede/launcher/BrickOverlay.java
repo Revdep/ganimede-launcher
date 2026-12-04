@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Magnets;
 
 import android.content.Context;
@@ -25,8 +26,8 @@ import java.util.function.Consumer;
  * handle sizes it until a neighbour or the edge stops it. Its marks are real views with ids, laid over the parts' boxes.
  */
 final class BrickOverlay extends FrameLayout {
-    /** OFF: a plain miniature. PICK: a tap picks a part (the settings home). EDIT: parts are also moved and sized. */
-    static final int OFF = 0, PICK = 1, EDIT = 2;
+    /** OFF: plain miniature; PICK: tap a part; EDIT: move/size parts; BUTTON: edit only the button. */
+    static final int OFF = 0, PICK = 1, EDIT = 2, BUTTON = 3;
     /** The prototype's colours: the selection and guides, and a part in the way. */
     private static final int GREEN = 0xFFA8DC76, RED = 0xFFFF6B6B;
     /** Units of size per dp the handle travels, the prototype's k (clock, line, events, player, favourites, alphabet). */
@@ -43,6 +44,11 @@ final class BrickOverlay extends FrameLayout {
     Consumer<String> onHint;
     /** A drag or a pull of the handle ended: its changes are one undo step. */
     Runnable onEnd;
+
+    /** The button is edited on its own page, using the same outline and size grip. */
+    View button;
+    private boolean buttonHeld;
+    private float buttonX, buttonY;
 
     private final SharedPreferences p;
     private final MagnetFrame home;
@@ -144,6 +150,19 @@ final class BrickOverlay extends FrameLayout {
 
     /** The preview laid its parts out again: the outline and the handle follow the picked one. */
     void placed() {
+        if (mode == BUTTON) {
+            if (button.getVisibility() != VISIBLE) {
+                outline.setVisibility(GONE);
+                handle.setVisibility(GONE);
+                return;
+            }
+            RectF r = grown(new RectF(button.getX(), button.getY(), button.getX() + button.getWidth(), button.getY() + button.getHeight()), px(6));
+            put(outline, r);
+            float half = px(Bricks.TARGET) / scale / 2;
+            put(handle, new RectF(r.left - half, r.top - half, r.left + half, r.top + half));
+            handle.invalidate();
+            return;
+        }
         Magnets.Box b = mode == EDIT ? home.find(selected) : null;
         if (b == null || held != null && moved && !sizing) {
             outline.setVisibility(GONE);
@@ -181,6 +200,12 @@ final class BrickOverlay extends FrameLayout {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (mode == OFF) return false;
+        if (mode == BUTTON) {
+            boolean grip = buttonGrip(e);
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && !grip &&
+                    !new RectF(button.getX(), button.getY(), button.getX() + button.getWidth(), button.getY() + button.getHeight()).contains(e.getX(), e.getY())) return false;
+            return buttonTouch(e, grip);
+        }
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
@@ -227,6 +252,64 @@ final class BrickOverlay extends FrameLayout {
                 return true;
         }
         return true;
+    }
+
+    /** The grip can overlap the button's 48 dp mark; both touch paths must recognise the same dot. */
+    boolean buttonGrip(MotionEvent e) {
+        if (handle.getVisibility() != VISIBLE) return false;
+        int[] at = new int[2];
+        handle.getLocationOnScreen(at);
+        float x = e.getRawX() - at[0] - handle.getWidth() * scale / 2,
+                y = e.getRawY() - at[1] - handle.getHeight() * scale / 2;
+        button.getLocationOnScreen(at);
+        boolean inside = e.getRawX() >= at[0] && e.getRawX() <= at[0] + button.getWidth() * scale &&
+                e.getRawY() >= at[1] && e.getRawY() <= at[1] + button.getHeight() * scale;
+        return Magnets.grips(x, y, handle.getWidth() * scale / 2, dot() * scale, inside);
+    }
+
+    /** Raw deltas work both on the miniature and on its unscaled, accessible button mark. */
+    boolean buttonTouch(MotionEvent e, boolean grip) {
+        if (button.getVisibility() != VISIBLE) return false;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                sizing = grip;
+                buttonHeld = true;
+                moved = false;
+                downX = e.getRawX();
+                downY = e.getRawY();
+                buttonX = button.getX();
+                buttonY = button.getY();
+                size0 = ButtonSize.read(p.getAll());
+                getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!buttonHeld) return false;
+                float dx = (e.getRawX() - downX) / scale, dy = (e.getRawY() - downY) / scale;
+                if (!moved && Math.hypot(dx, dy) < px(6) / scale) return true;
+                moved = true;
+                if (sizing) {
+                    int size = ButtonSize.clamp(size0 + Math.round(-dy / d / ButtonSize.STEP) * ButtonSize.STEP);
+                    if (ButtonSize.read(p.getAll()) != size) {
+                        p.edit().putInt(ButtonSize.KEY, size).apply();
+                        if (onChange != null) onChange.run();
+                    }
+                } else {
+                    QuickButton.drag(button, buttonX + dx, buttonY + dy);
+                    placed();
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (!buttonHeld) return false;
+                if (moved && !sizing) QuickButton.drop(button, p, false);
+                boolean changed = moved;
+                buttonHeld = moved = false;
+                if (onChange != null) onChange.run();
+                if (changed && onEnd != null) onEnd.run();
+                if (!changed) performClick();
+                return true;
+        }
+        return false;
     }
 
     @Override
@@ -346,7 +429,7 @@ final class BrickOverlay extends FrameLayout {
     }
 
     /** Whether a drag or a pull is going on: its changes become one undo step when it ends. */
-    boolean busy() { return held != null && moved; }
+    boolean busy() { return (held != null || buttonHeld) && moved; }
 
     private void moveTo(Magnets.Box b, Magnets.Box to) {
         String stop = Magnets.refuses(home.boxes, b, to, home.area);

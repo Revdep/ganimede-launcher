@@ -445,18 +445,24 @@ final class SettingsKit {
     /** As above, with a fuller accessible name when adjacent groups reuse the same visible labels. */
     LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
                IntFunction<View> content, IntConsumer pick) {
+        return tiles(card, n, sel, names, descriptions, content, pick, false);
+    }
+
+    /** A fitted row uses equal shares of the available width instead of scrolling. */
+    LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
+                       IntFunction<View> content, IntConsumer pick, boolean fitted) {
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout strip = new LinearLayout(a);
-        strip.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(12));
-        hs.addView(strip);
+        strip.setPadding(ui.dp(fitted ? 0 : 14), ui.dp(4), ui.dp(fitted ? 0 : 14), ui.dp(12));
+        if (!fitted) hs.addView(strip);
         View chosen = null;
         for (int i = 0; i < n; i++) {
             LinearLayout tile = new LinearLayout(a);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER_HORIZONTAL);
-            tile.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(8));
-            tile.setMinimumWidth(ui.dp(84));
+            tile.setPadding(ui.dp(fitted ? 4 : 10), ui.dp(10), ui.dp(fitted ? 4 : 10), ui.dp(8));
+            if (!fitted) tile.setMinimumWidth(ui.dp(84));
             tile.setMinimumHeight(ui.dp(48));
             tile.setId(R.id.settings_tile);
             GradientDrawable g = round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
@@ -464,27 +470,30 @@ final class SettingsKit {
             tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
             View v = content == null ? null : content.apply(i);
             if (v != null) tile.addView(v);
-            TextView name = text((i == sel ? "✓ " : "") + names[i], 13, i == sel ? ui.pal().text : ui.pal().subText);
+            TextView name = text((i == sel ? "✓ " : "") + names[i], fitted ? 12 : 13, i == sel ? ui.pal().text : ui.pal().subText);
             name.setGravity(Gravity.CENTER);
             // WRAP_CONTENT up to a cap, like any label: the tile grows to fit it, two rows at most (issue 088). addView(name) alone would
             // give a vertical LinearLayout's default MATCH_PARENT width, so the label was laid out at the tile's width, not its own.
-            name.setMaxWidth(ui.dp(120));
-            name.setMaxLines(2);
-            name.setEllipsize(TextUtils.TruncateAt.END);
+            if (fitted) name.setMinLines(2);
+            else {
+                name.setMaxWidth(ui.dp(120));
+                name.setMaxLines(2);
+                name.setEllipsize(TextUtils.TruncateAt.END);
+            }
             name.setPadding(0, v == null ? ui.dp(4) : ui.dp(6), 0, v == null ? ui.dp(4) : 0);
-            tile.addView(name, new LinearLayout.LayoutParams(-2, -2));
+            tile.addView(name, new LinearLayout.LayoutParams(fitted ? -1 : -2, -2));
             tile.setContentDescription(descriptions[i]);
             selectable(tile, i == sel);
             int k = i;
             tile.setOnClickListener(x -> pick.accept(k));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(fitted ? 0 : -2, fitted ? -1 : -2, fitted ? 1 : 0);
             lp.setMargins(ui.dp(4), 0, ui.dp(4), 0);
             strip.addView(tile, lp);
             if (i == sel) chosen = tile;
         }
-        card.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(fitted ? strip : hs, new LinearLayout.LayoutParams(-1, -2));
         View ch = chosen;
-        if (ch != null) afterLayout(hs, () -> hs.scrollTo(Math.max(0, ch.getLeft() - ui.dp(40)), 0));
+        if (!fitted && ch != null) afterLayout(hs, () -> hs.scrollTo(Math.max(0, ch.getLeft() - ui.dp(40)), 0));
         return strip;
     }
 

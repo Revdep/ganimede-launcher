@@ -33,6 +33,7 @@ public final class Backup {
             TYPES.put(s.ky(), "i");
         }
         RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
+        RANGES.put(ButtonSize.KEY, new int[]{ButtonSize.MIN, ButtonSize.MAX});
         String[] t = {
             "fav", "s", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
             "clock_style", "s", "clock24", "b", "font", "s", "text_color", "s", "accent", "i", "icon_shape", "s", "themed_shape", "s",
@@ -46,7 +47,7 @@ public final class Backup {
             "line_size", "i", "media_size", "i", "event_size", "i", "clock_dp", "i", "left_handed", "b",
             "m_placed", "b",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
-            "fab_y", "f", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
+            "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
             "music_hearing_aids", "b", "music_apps", "set", "suggest", "b", "smart_sort", "b", "swipe_search", "b",
             "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s",

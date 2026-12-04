@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Gestures;
 
 /** Builds and owns the home screen's view tree and touch wiring. */
@@ -171,9 +172,8 @@ final class HomeScreen {
         dbl.setMargins(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         root.addView(drag.bar, dbl);
 
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ui.dp(60), ui.dp(60), Gravity.BOTTOM | Gravity.END);
-        fp.bottomMargin = ui.dp(36);
-        fp.setMarginEnd(ui.dp(28));
+        int buttonSize = ui.dp(ButtonSize.read(prefs.getAll()));
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         root.addView(fab.view, fp);
 
         gestures = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {

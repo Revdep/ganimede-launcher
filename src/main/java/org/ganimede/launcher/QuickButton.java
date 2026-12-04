@@ -1,6 +1,8 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.ButtonPlace;
+import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 
@@ -78,9 +80,7 @@ final class QuickButton {
                         v.setPressed(false);
                     }
                     if (dragging[0]) {
-                        View parent = (View) v.getParent();
-                        v.setX(Math.max(0, Math.min(parent.getWidth() - v.getWidth(), down[2] + dx)));
-                        v.setY(Math.max(0, Math.min(parent.getHeight() - v.getHeight(), down[3] + dy)));
+                        drag(v, down[2] + dx, down[3] + dy);
                         return true;
                     }
                     return false;
@@ -88,16 +88,14 @@ final class QuickButton {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     if (!dragging[0]) return false;
-                    View parent = (View) v.getParent();
-                    boolean left = Gestures.leftEdge(v.getX(), v.getWidth(), parent.getWidth());
-                    float x = left ? ui.dp(16) : parent.getWidth() - v.getWidth() - ui.dp(16);
-                    float yFrac = v.getY() / Math.max(1, parent.getHeight() - v.getHeight());
-                    Anim.to(v, Morph.SNAP_MS).x(x).start();
-                    ui.prefs.edit().putBoolean("fab_left", left).putFloat("fab_y", yFrac).apply();
+                    drop(v, ui.prefs, true);
                     dragging[0] = false;
                     return true;
             }
             return false;
+        });
+        view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (!dragging[0]) anchor(v, ui.prefs, (View) v.getParent(), false);
         });
     }
 
@@ -114,17 +112,57 @@ final class QuickButton {
 
     /** The accent's colour, and where it was last anchored. */
     void style(boolean homeShown) {
+        size(view, ui.prefs);
         paint(view, ui.prefs, ui.accent);
         view.setElevation(ui.dp(6));
         show(homeShown);
-        view.post(() -> anchor(view, ui.prefs, (View) view.getParent(), ui.dp(16)));
+        view.post(() -> anchor(view, ui.prefs, (View) view.getParent(), false));
     }
 
-    /** Puts the button where it was last dropped: on the side it is anchored to, at its fraction of the room; as is when never moved. */
-    static void anchor(View view, SharedPreferences prefs, View parent, int edge) {
-        if (!prefs.contains("fab_y") || parent == null || parent.getWidth() == 0) return;
-        view.setX(prefs.getBoolean("fab_left", false) ? edge : parent.getWidth() - view.getWidth() - edge);
-        view.setY(prefs.getFloat("fab_y", 1) * (parent.getHeight() - view.getHeight()));
+    /** The same bounded drag and edge snap for the Home and its miniature. */
+    static void drag(View view, float x, float y) {
+        View parent = (View) view.getParent();
+        view.setX(Math.max(0, Math.min(parent.getWidth() - view.getWidth(), x)));
+        view.setY(Math.max(0, Math.min(parent.getHeight() - view.getHeight(), y)));
+    }
+
+    static void drop(View view, SharedPreferences prefs, boolean glide) {
+        View parent = (View) view.getParent();
+        float d = view.getResources().getDisplayMetrics().density;
+        int size = ButtonSize.read(prefs.getAll());
+        float[] room = room(view, parent, size);
+        SharedPreferences.Editor saved = prefs.edit();
+        ButtonPlace.drop(view.getX() / d, view.getY() / d, room[0], room[1], size)
+                .forEach((key, value) -> Prefs.put(saved, key, value));
+        saved.apply();
+        anchor(view, prefs, parent, glide);
+    }
+
+    /** Preserve the measured free room: at densities such as 2.625, a 60 dp button rounds to 158 px. */
+    static float[] room(View view, View parent, int sizeDp) {
+        float d = view.getResources().getDisplayMetrics().density;
+        return new float[]{(parent.getWidth() - view.getWidth()) / d + sizeDp,
+                (parent.getHeight() - view.getHeight()) / d + sizeDp};
+    }
+
+    /** Applies the same saved dp size to the Home and its miniature. */
+    static void size(View view, SharedPreferences prefs) {
+        int px = Math.round(ButtonSize.read(prefs.getAll()) * view.getResources().getDisplayMetrics().density);
+        android.view.ViewGroup.LayoutParams lp = view.getLayoutParams();
+        if (lp.width == px && lp.height == px) return;
+        lp.width = lp.height = px;
+        view.setLayoutParams(lp);
+    }
+
+    /** The single placement point for the Home and preview, including the first bottom-right placement. */
+    static void anchor(View view, SharedPreferences prefs, View parent, boolean glide) {
+        if (parent == null || parent.getWidth() == 0) return;
+        float d = view.getResources().getDisplayMetrics().density;
+        int size = ButtonSize.read(prefs.getAll());
+        float[] room = room(view, parent, size);
+        float[] at = ButtonPlace.anchor(prefs.getAll(), room[0], room[1], size);
+        if (glide) Anim.to(view, Morph.SNAP_MS).x(at[0] * d).y(at[1] * d).start();
+        else { view.setX(at[0] * d); view.setY(at[1] * d); }
     }
 
     /** The one rule for the button's icon (star, gray, colours or the custom image), shared by the home and the preview. */
