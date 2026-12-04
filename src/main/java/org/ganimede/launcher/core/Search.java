@@ -223,7 +223,10 @@ public final class Search {
     }
 
     /** One row of the drawer: a section letter, or a folder, or the apps (indexes into the names) it holds; a row with none of them is the line before the folders. */
-    public record Row(String letter, String folder, List<Integer> apps) {}
+    public record Row(String letter, String folder, List<Integer> apps) {
+        /** The line before the folders. */
+        public boolean isLine() { return letter == null && folder == null && apps.isEmpty(); }
+    }
 
     /**
      * The drawer's rows for the names in order: each section letter, then its apps, one per row; after the last app a
@@ -239,9 +242,8 @@ public final class Search {
         }
         List<Map.Entry<String, String>> folders = new ArrayList<>(folderName.entrySet());
         folders.removeIf(f -> f.getKey().equals("button"));
-        if (folders.isEmpty()) return rows;
         folders.sort((a, b) -> a.getValue().compareToIgnoreCase(b.getValue()));
-        rows.add(new Row(null, null, List.of()));
+        if (!folders.isEmpty() && !labels.isEmpty()) rows.add(new Row(null, null, List.of()));
         for (Map.Entry<String, String> f : folders) rows.add(new Row(null, f.getKey(), List.of()));
         return rows;
     }

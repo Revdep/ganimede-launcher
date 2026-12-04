@@ -172,7 +172,7 @@ public class MainActivity extends Activity implements Actions.Home {
                 this::refreshAll);
         folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
-        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll);
+        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll, () -> listMode);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode,
                 () -> { clearAlphabetEdgeDrag(); screen.alpha.setVisibility(View.GONE); });

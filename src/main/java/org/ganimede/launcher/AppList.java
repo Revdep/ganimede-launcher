@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Search;
 
@@ -199,7 +200,7 @@ final class AppList {
             for (Item it : visible) names.add(apps.label(it));
             for (Search.Row r : Search.drawerRows(names, folderNames)) {
                 if (r.letter() != null) rows.add(r.letter());
-                else if (r.apps().isEmpty() && r.folder() == null) rows.add(DIVIDER);
+                else if (r.isLine()) rows.add(DIVIDER);
                 else if (r.folder() != null) rows.add(new FolderRow(r.folder()));
                 else rows.add(visible.get(r.apps().get(0)));
             }
@@ -304,6 +305,8 @@ final class AppList {
         public Object getItem(int i) { return rows.get(i); }
         public long getItemId(int i) { return i; }
         public int getViewTypeCount() { return 5; }
+        public boolean areAllItemsEnabled() { return false; }
+        public boolean isEnabled(int i) { return rows.get(i) != DIVIDER; }
         public int getItemViewType(int i) {
             Object r = rows.get(i);
             return r instanceof String ? 0 : r instanceof Item ? 1 : r instanceof Extra ? 2 : r == DIVIDER ? 4 : 3;
@@ -321,7 +324,8 @@ final class AppList {
             else if (r == DIVIDER) {
                 v = new View(ui.a);
                 v.setId(R.id.folder_divider);
-                v.setBackgroundColor(ui.pal().line);
+                v.setBackgroundColor(Colors.listLine(ui.fg));
+                v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 v.setLayoutParams(new AbsListView.LayoutParams(-1, Math.max(1, ui.dp(1))));
             } else {
                 TextView h = ui.text(15, true);

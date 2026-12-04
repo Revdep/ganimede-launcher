@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /** The long-press menus (an app, a pinned shortcut, the empty home screen) and the dialogs they open. */
 final class Menus {
@@ -32,9 +33,10 @@ final class Menus {
     private final IconPicker icons;
     private final Notices notices;
     private final Runnable refresh;
+    private final BooleanSupplier inList; // the A-Z list is open: what is pressed now comes from it, not the Home
 
     Menus(Ui ui, Sheets sheets, Layout layout, Apps apps, Launcher launcher, LauncherApps launcherApps, Folders folders,
-          IconPicker icons, Notices notices, Runnable refresh) {
+          IconPicker icons, Notices notices, Runnable refresh, BooleanSupplier inList) {
         this.ui = ui;
         this.sheets = sheets;
         this.layout = layout;
@@ -45,6 +47,7 @@ final class Menus {
         this.icons = icons;
         this.notices = notices;
         this.refresh = refresh;
+        this.inList = inList;
     }
 
     private void saveFavourites(List<String> f) {
@@ -81,7 +84,7 @@ final class Menus {
     /** Long-press on a pinned shortcut or web app: put it in a folder, or take it away from where it is. */
     private void shortcut(String entry, String inFolder) {
         List<Sheets.Row> rows = new ArrayList<>();
-        rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(entry, inFolder == null)));
+        rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(entry, Favourites.newFolderIsFavourite(inList.getAsBoolean()))));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose(entry)));
         if (inFolder != null) rows.add(removeFromFolder(entry, inFolder));
         else rows.add(item(R.id.menu_favourite, "close", ui.tr("Remove from favourites"), () -> {
@@ -108,7 +111,7 @@ final class Menus {
             layout.toggleFavourite(it.key);
             refresh.run();
         }));
-        rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key, onFavourites)));
+        rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key, Favourites.newFolderIsFavourite(inList.getAsBoolean()))));
         rows.add(item("edit", ui.tr("Rename"), () -> rename(it)));
         rows.add(item(R.id.menu_app_icon, "image", ui.tr("App icon…"), () -> icons.choose(it.key)));
         rows.add(item(R.id.menu_hide, "eyeoff", hidden ? ui.tr("Unhide") : ui.tr("Hide"), () -> {
@@ -205,7 +208,7 @@ final class Menus {
     void home() {
         List<Sheets.Row> rows = new ArrayList<>();
         rows.add(item("check", ui.tr("Choose favourites"), this::chooseFavourites));
-        rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null, true)));
+        rows.add(item("folder", ui.tr("Create pop-up folder"), () -> folders.create(null, Favourites.newFolderIsFavourite(false))));
         rows.add(item(R.id.menu_notifications, "bell", ui.tr("Notifications"), () -> notices.show(null)));
         rows.add(item("image", ui.tr("Wallpaper"), () -> ui.open(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), ui.tr("Wallpaper")))));
         rows.add(item(R.id.menu_settings, "gear", ui.tr("Ganimede settings"), ui::settings));

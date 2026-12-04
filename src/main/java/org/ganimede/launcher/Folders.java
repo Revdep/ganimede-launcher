@@ -5,6 +5,7 @@ import static org.ganimede.launcher.Sheets.item;
 
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.FolderOrder;
 
@@ -175,7 +176,7 @@ final class Folders {
     void menu(String id) {
         List<Sheets.Row> rows = new ArrayList<>();
         boolean isFav = layout.favourites().contains("f:" + id);
-        rows.add(item(R.id.menu_favourite, "star", isFav ? ui.tr("Remove from favourites") : ui.tr("Add to favourites"), () -> {
+        if (Favourites.canToggle("f:" + id)) rows.add(item(R.id.menu_favourite, "star", isFav ? ui.tr("Remove from favourites") : ui.tr("Add to favourites"), () -> {
             layout.toggleFavourite("f:" + id);
             refresh.run();
         }));
