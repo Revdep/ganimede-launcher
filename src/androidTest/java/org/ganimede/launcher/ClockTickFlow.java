@@ -18,8 +18,8 @@ import org.junit.runner.RunWith;
 /**
  * Issue 190: a tick (minute or battery, MainActivity.updateClock) redraws the clock in its fixed box without asking for a
  * layout. The box is the week's widest drawing (EXACTLY width), so the current time's narrower drawing must not count as
- * a size change. Id: home_clock (the Home's ClockView). "words" is the style whose drawing at this minute is narrower than
- * the week's widest.
+ * a size change. Id: home_clock (the Home's ClockView). "words" at the smallest size (40 dp), narrower than the screen, so
+ * its drawing at most minutes is narrower than the week's widest (at 72 dp it fills the width: drawn and box were equal, CI 47299014472).
  */
 @RunWith(AndroidJUnit4.class)
 public final class ClockTickFlow {
@@ -31,7 +31,7 @@ public final class ClockTickFlow {
     }
 
     @Test public void tickInTheFixedBoxAsksForNoLayout() {
-        PlaceholderKit.place(ganimede.seed().putString("clock_style", "words"), "clock", 24, 40).commit();
+        PlaceholderKit.place(ganimede.seed().putString("clock_style", "words").putInt("clock_dp", 40), "clock", 24, 40).commit();
         home = WidgetPanelKit.launchHome();
         ClockView clock = (ClockView) WidgetPanelKit.capture(R.id.home_clock);
         ViewConditionIdlingResource.await("the clock is laid out", clock, v -> v.getWidth() > 0 && !v.getRootView().isLayoutRequested());
