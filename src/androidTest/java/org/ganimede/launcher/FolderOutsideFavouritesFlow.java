@@ -148,6 +148,42 @@ public final class FolderOutsideFavouritesFlow {
         }
     }
 
+    /**
+     * Spec 11 (changed 4 Dec): a short dash, no wider than a section letter and starting where the letters' text starts, in a row
+     * as tall as a letter's. The letter rows carry the id section_letter (asked of the dev: AppList sets it on its TextViews).
+     */
+    @Test
+    public void theDashIsAsWideAsALetterAndStartsWhereTheLettersDo() throws Exception {
+        userHome(CALENDAR, "{\"name\":\"Fixture\",\"apps\":[\"" + CLOCK + "\"]}");
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            openFullList();
+            folderRow(FOLDER).check(matches(isDisplayed()));
+            int letterId = WidgetPanelKit.idNamed("section_letter");
+            assertTrue("declare section_letter in main res/values/ids.xml and set it on the letter rows", letterId != 0);
+            onView(withId(R.id.app_list)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                ListView list = (ListView) view;
+                View dash = line(list);
+                List<TextView> letters = WidgetPanelKit.descendantsWithId(list, letterId);
+                assertFalse("a section letter is on screen above the folders", letters.isEmpty());
+                TextView letter = letters.get(letters.size() - 1);
+                float textWidth = letter.getPaint().measureText(letter.getText().toString());
+                int textLeft = WidgetPanelKit.bounds(letter).left + letter.getPaddingStart();
+                String what = "dash " + WidgetPanelKit.bounds(dash) + ", letter " + WidgetPanelKit.bounds(letter) + " text from " + textLeft + " width " + textWidth;
+                assertTrue("the dash has a width: " + what, dash.getWidth() > 0);
+                assertTrue("the dash is no wider than a letter (1 px for rounding): " + what, dash.getWidth() <= Math.ceil(textWidth) + 1);
+                assertEquals("the dash starts where the letters' text starts: " + what, textLeft, WidgetPanelKit.bounds(dash).left, 1);
+                assertEquals("the dash's row is as tall as a letter's", rowOf(list, letter).getHeight(), rowOf(list, dash).getHeight(), 1);
+            });
+        }
+    }
+
+    private static View rowOf(ListView list, View inside) {
+        View row = inside;
+        while (row.getParent() != list) row = (View) row.getParent();
+        return row;
+    }
+
     // ---- the A-Z list
 
     /** As SearchDefectFlow opens the full list: the Home's accessibility action, then no keyboard, then the list laid out. */
