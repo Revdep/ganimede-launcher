@@ -13,6 +13,7 @@ on:
       shards: { description: 'how many emulators (auto: one per 300 s of measured sections, at most 18)', default: 'auto' }
       repeat: { description: 'instrumented tests: runs in a row on the same emulator (determinism proof)', default: '1' }
       tests: { description: 'instrumented tests: one class (org.ganimede.launcher.FabIconFlow), all, or empty: all unless ONLY is set', default: '' }
+      legacy: { description: 'the "before" APK (e2e/legacy/ganimede-main.apk): a commit of this branch, empty: its merge-base with origin/main', default: '' }
 # a dispatch with its own `only` is a different run from the full one on the same ref: only a newer run of the same kind cancels
 concurrency: { group: "e2e-${{ github.ref }}-${{ inputs.only || 'all' }}-${{ inputs.tests || 'all' }}", cancel-in-progress: true }
 permissions: { contents: read }
@@ -88,7 +89,8 @@ jobs:
       - name: APK size (icons.bin < 3 MB, release APK < 4 MB)
         run: e2e/apk-size.sh
       # main's APK, which 20-appicon upgrades from: built here like the fixture, so a shard pays nothing for it
-      - run: bash e2e/build-legacy.sh
+      - run: bash e2e/build-legacy.sh ${LEGACY:+"$LEGACY"} # the photos' "before" can be local main, which GitHub's main is not (it is the last release)
+        env: { LEGACY: "${{ inputs.legacy }}" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apks

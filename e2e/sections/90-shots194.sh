@@ -1,6 +1,7 @@
 # Issue 194, rule 26: photos of Personalizza for the user's configuration (the 184 seed): the new editor with the clock tab and
 # with the apps tab, each with the "More for" sheet open. Not a test: run.sh skips it unless asked (ONLY=shots194); the photos
-# are in $OUT: main's editor first (e2e/legacy/ganimede-main.apk), then this build over it.
+# are in $OUT: main's editor first (e2e/legacy/ganimede-main.apk), then this build over it. "Before" is local main, not GitHub's
+# (the last release): gh workflow run e2e.yml --ref <branch> --field only=shots194 --field legacy=<local main's commit>.
 SEED194=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font sans-serif-condensed string clock_style dayofweek int alpha_size 12
   boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
@@ -32,7 +33,8 @@ tab194() {
 step "Issue 194 photos: Personalizza before (main's build) and after, with the clock tab, the apps tab and the More for sheet of each"
 LEGACY_APK="$HERE/legacy/ganimede-main.apk"
 if [ -f "$LEGACY_APK" ]; then # before: main's editor on the same Home, over which this build is then installed (as 90-shots184)
-  A install -r -d "$LEGACY_APK" >/dev/null || ko "main's build did not install"
+  A install -r -d "$LEGACY_APK" >/dev/null && ok "before: main's build at $(head -c 8 "$HERE/legacy/ganimede-main.commit" 2>/dev/null)" \
+    || ko "main's build did not install"
   start_home; wait_until 15 bpref line_positions_migrated
   seed "${SEED194[@]}"; wait_until 10 settled
   pg_settings; stap "Personalizza"; wait_until 10 settled; wait_until 5 eval 'rcx preview_clock_mark >/dev/null'
