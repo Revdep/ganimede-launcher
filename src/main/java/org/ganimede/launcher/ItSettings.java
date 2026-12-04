@@ -297,7 +297,6 @@ final class ItSettings {
         it("Next events", "Prossimi eventi");
         it("Background", "Sfondo");
         it("Widgets", "Widget");
-        it("Apps column: most of the screen it takes (%)", "Colonna delle app: quanto schermo può occupare (%)");
         it("Move left", "Sposta a sinistra");
         it("Move right", "Sposta a destra");
 
@@ -311,18 +310,13 @@ final class ItSettings {
         it("Decrease", "Diminuisci");
         it("Increase", "Aumenta");
         it("Whole screen", "Tutto lo schermo");
-        it("Inside this brick", "Dentro il mattoncino");
         it("Line it up", "Allinea");
         it("Left", "Sinistra");
         it("Centre", "Centro");
         it("Right", "Destra");
         it("Space between apps", "Spazio tra le app");
-        it("Your home screen is made of parts. Touch one in the preview to pick it, drag it to move it, pull its round handle to size it. Parts never overlap.",
-                "La tua Home è fatta di pezzi. Toccane uno nell'anteprima per sceglierlo, trascinalo per spostarlo, tira il suo pallino verde per ridimensionarlo. I pezzi non si sovrappongono mai.");
         it("Try it: drag a part next to another (it snaps), then onto another; touch the clock and pull the green dot.",
                 "Prova: trascina un pezzo accanto a un altro (si aggancia), poi sopra un altro; tocca l'orologio e tira il pallino verde.");
-        it("Touch a part",
-                "Tocca un pezzo");
         it("Restore position", "Ripristina posizione");
         it("or pull the dot",
                 "oppure tira il pallino");
@@ -337,8 +331,6 @@ final class ItSettings {
         it("Show · Letter colour", "Mostra · Colore lettere");
         it("Size",
                 "Dimensione");
-        it("Move by 4 dp",
-                "Sposta di 4 dp");
         it("Smaller",
                 "Più piccolo");
         it("Bigger",

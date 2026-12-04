@@ -15,7 +15,6 @@
     <item type="id" name="settings_brick_event" />
     <item type="id" name="settings_position_left" />
     <item type="id" name="settings_position_right" />
-    <item type="id" name="settings_event_size" />
     <item type="id" name="settings_event_alpha" />
     <item type="id" name="preview_event" />
     <item type="id" name="preview_event_mark" />
@@ -25,8 +24,6 @@
     <item type="id" name="home_event_row" />
     <item type="id" name="wizard_event_enabled" />
     <item type="id" name="settings_position_value" />
-    <item type="id" name="settings_position_title" />
-    <item type="id" name="settings_position_row" />
     <item type="id" name="settings_position_up" />
     <item type="id" name="settings_position_down" />
     <item type="id" name="settings_position_reset" />
@@ -186,7 +183,6 @@
     <item type="id" name="settings_about" />
     <item type="id" name="settings_themes_title" />
     <item type="id" name="settings_brick_screen" />
-    <item type="id" name="settings_button_link" />
     <item type="id" name="settings_button_double" />
     <item type="id" name="settings_action_popup" />
     <item type="id" name="settings_shortcut_add" />
@@ -210,12 +206,9 @@
     <item type="id" name="preview_media_mark" />
     <item type="id" name="preview_music_mark" />
     <item type="id" name="settings_brick_media" />
-    <item type="id" name="settings_media_size" />
     <item type="id" name="preview_line" />
     <item type="id" name="home_clock" />
     <item type="id" name="preview_clock_mark" />
-    <item type="id" name="settings_clock_size" />
-    <item type="id" name="settings_line_size" />
     <item type="id" name="preview_button_mark" />
     <item type="id" name="folder_scroll" />
     <!-- Issue 184, Magneti: the editing marks over the preview and the sheet under it. -->
