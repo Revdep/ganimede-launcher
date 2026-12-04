@@ -6,19 +6,6 @@ SEED185=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font san
   boolean line_positions_migrated true
   string folder:fix '{"name":"Fixture","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}'
   string fav 'com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;f:fix')
-# The A-Z list, opened from the drawn alphabet (a tap on its letters browses, no keyboard), then pulled up until nothing moves.
-list_bottom() {
-  local n=0 prev=
-  A shell input tap $((W - $(dp 29))) $((H * 6 / 10))
-  wait_until 10 has "Cerca app" && wait_until 10 settled
-  while [ $n -lt 40 ] && [ "$(dump)" != "$prev" ]; do # guard-ok: loop control of a photo, not a check
-    prev=$(screen)
-    A shell input swipe $((W / 2)) $((H * 8 / 10)) $((W / 2)) $((H * 2 / 10)) 250
-    wait_until 10 settled
-    n=$((n + 1))
-  done
-}
-
 step "Issue 185 photos: a folder among the favourites, before and after the update, then taken out of the favourites"
 LEGACY_APK="$HERE/legacy/ganimede-main.apk"
 if [ ! -f "$LEGACY_APK" ]; then ko "no $LEGACY_APK"; else

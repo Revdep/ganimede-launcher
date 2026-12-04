@@ -16,7 +16,7 @@ bash "$HERE/guard.sh" || exit 2 # helpers that exist against a race are not bypa
 picked=()
 for f in "$HERE"/sections/[0-9]*.sh; do
   name=$(basename "$f" .sh); name=${name#*-}
-  { [ "$name" != shots184 ] && [ "$name" != shots185 ] || [ -n "${ONLY:-}" ]; } && { [ -z "${ONLY:-}" ] || echo "$name" | grep -Eq "$ONLY"; } && { [ -z "${STEP:-}" ] || STEP=$STEP awk -f "$HERE/steps.awk" "$f" >/dev/null; } && picked+=("$f")
+  { [ "$name" != shots184 ] && [ "$name" != shots185 ] && [ "$name" != shots191 ] || [ -n "${ONLY:-}" ]; } && { [ -z "${ONLY:-}" ] || echo "$name" | grep -Eq "$ONLY"; } && { [ -z "${STEP:-}" ] || STEP=$STEP awk -f "$HERE/steps.awk" "$f" >/dev/null; } && picked+=("$f")
 done
 [ ${#picked[@]} -gt 0 ] || { echo "no section matches ONLY=${ONLY:-}${STEP:+ with a step matching STEP=$STEP}" >&2; exit 2; }
 TIMES="$HOME/.cache/ganimede/e2e-times" # "name seconds" after every section run; the last line of a name counts

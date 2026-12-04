@@ -243,6 +243,19 @@ rcx() { # centre of the view with this resource id, read fresh: "x y"
   [ -n "$b" ] || return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
 mv_to() { A shell input motionevent MOVE "$1" "$2"; } # a finger already down
+# The A-Z list, opened from the drawn alphabet (a tap on its letters browses, no keyboard), then pulled up until nothing moves.
+list_bottom() {
+  local n=0 prev=
+  A shell input tap $((W - $(dp 29))) $((H * 6 / 10))
+  wait_until 10 has "Cerca app" && wait_until 10 settled
+  while [ $n -lt 40 ] && [ "$(dump)" != "$prev" ]; do # guard-ok: loop control of a photo, not a check
+    prev=$(screen)
+    A shell input swipe $((W / 2)) $((H * 8 / 10)) $((W / 2)) $((H * 2 / 10)) 250
+    wait_until 10 settled
+    n=$((n + 1))
+  done
+}
+
 # bounds of the first node whose text (or content-desc with "desc:") is exactly $1: "x1 y1 x2 y2", empty if none
 bounds() {
   local attr=text v="$1" r; case "$v" in desc:*) attr=content-desc; v="${v#desc:}";; esac
