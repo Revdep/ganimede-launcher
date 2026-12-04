@@ -7,6 +7,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
@@ -68,7 +69,7 @@ public final class SettingsReopenFlow {
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         onView(withId(R.id.settings_brick_screen)).check(SettingsPress.checked(true));
         onView(withId(R.id.settings_brick_clock)).check(SettingsPress.checked(false));
-        onView(SettingsPress.toggle("left_handed")).check((v, missing) -> { if (missing != null) throw missing; });
+        onView(withId(R.id.personalize_more)).check(matches(withContentDescription(startsWith("Altro per Tutto lo schermo"))));
         // no part picked: the sheet has no place to show and its arrows are off (issue 184)
         onView(withId(R.id.settings_position_value)).check(matches(withText("")));
         onView(withId(R.id.settings_position_right)).check(matches(not(isEnabled())));

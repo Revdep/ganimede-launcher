@@ -168,18 +168,11 @@ final class SettingsBricks {
         preview.edit.selected = special ? Brick.SCREEN : picked;
         hintLine();
         chips(pills);
+        moreRow(b);
         rail(b);
         if (themes) { look.themes(); return; }
-        if (folders) { look.folders(); return; }
-        if (b == null) { screen(); return; }
-        switch (b.id) {
-            case "clock": clock(b); break;
-            case "line": line(b); break;
-            case "media": media(b); break;
-            case "event": event(b); break;
-            case "apps": apps(b); break;
-            default: alphabet(b);
-        }
+        if (folders) look.folders();
+        if (more != null && more.isShowing()) options(b); // built again after a choice in the sheet: its rows show it
     }
 
     /** The tabs by name, always in view under the preview: another way to pick a part. */
@@ -224,43 +217,72 @@ final class SettingsBricks {
         kit.pinned.addView(hs, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    // ---- one brick each
+    // ---- one brick each: the options of the sheet "More for <part>"
 
-    private void clock(Brick b) {
-        LinearLayout c = kit.card("Line it up");
+    /** The row under the tabs: "More for <part>" and what it holds; it opens the part's options in a sheet from the bottom. */
+    private void moreRow(Brick b) {
+        String id = b == null ? Brick.SCREEN : b.id, name = kit.ui.tr(b == null ? "Whole screen" : b.title);
+        LinearLayout holder = new LinearLayout(kit.activity());
+        holder.setOrientation(LinearLayout.VERTICAL);
+        kit.link(holder, null, kit.ui.f("More for %s", name), kit.ui.tr(SUMMARY.get(id)), () -> more(b, name)).setId(R.id.personalize_more);
+        kit.pinned.addView(holder, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private static final Map<String, String> SUMMARY = Map.of(Brick.SCREEN, "Hand · Status bar · Wallpaper", "clock", "Style · Align · 24-hour clock",
+            "line", "Date · Weather · Battery", "media", "Player · Music apps", "event", "Calendar · Background",
+            "apps", "Space · Names · Column", "alpha", "Show · Letter colour");
+
+    /** The sheet is open: {@code options} is its body, built again while it shows (the page is built again after a choice). */
+    private Motion more;
+    private LinearLayout moreBody;
+
+    private void more(Brick b, String name) {
+        LinearLayout box = Sheets.box(kit.ui, kit.ui.f("More for %s", name));
+        moreBody = new LinearLayout(kit.activity());
+        moreBody.setOrientation(LinearLayout.VERTICAL);
+        box.addView(moreBody);
+        options(b);
+        more = Motion.sheet(kit.ui, box);
+        more.setOnDismissListener(d -> more = null);
+        ((Ui.Owner) kit.activity()).own(more); // it goes with the screen (rotation)
+        more.show();
+    }
+
+    private void options(Brick b) {
+        moreBody.removeAllViews();
+        if (b == null) { screen(moreBody); return; }
+        switch (b.id) {
+            case "clock": clock(moreBody); break;
+            case "line": outlook(moreBody); break;
+            case "media": pages.music(moreBody); break;
+            case "event": event(moreBody); break;
+            case "apps": apps(moreBody); break;
+            default: alphabet(moreBody);
+        }
+    }
+
+    private void clock(LinearLayout c) {
+        kit.sub(c, kit.ui.tr("Line it up"));
         kit.tiles(c, 3, -1, kit.tr(new String[]{"Left", "Centre", "Right"}), null, preview.edit::align);
-        c = kit.card("Inside this brick");
         look.clockChoices(c);
     }
 
-    private void line(Brick b) {
-        outlook(kit.card("Inside this brick"));
-    }
-
-    /** The media player: where it sits, its text size, and its switches (the player, the music apps). */
-    private void media(Brick b) {
-        pages.music(kit.card("Music"));
-    }
-
-    /** The calendar section: the switch, where it sits, its text size and its background, all on the shared controls. */
-    private void event(Brick b) {
-        pages.eventSwitch(kit.card(), R.id.settings_event_enabled, null);
-        LinearLayout c = kit.card("Background");
+    /** The calendar section: the switch and its background, on the shared controls. */
+    private void event(LinearLayout c) {
+        pages.eventSwitch(c, R.id.settings_event_enabled, null);
+        kit.sub(c, kit.ui.tr("Background"));
         FolderControls.keyed(kit, c, EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA, kit::refresh);
         c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_event_alpha); // the opacity row, last as no columns follow
     }
 
-    private void apps(Brick b) {
-        LinearLayout c = kit.card("Inside this brick");
-        kit.slider(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8);
+    private void apps(LinearLayout c) {
+        kit.stepper(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8, 1);
         labels(c);
-        kit.slider(c, kit.ui.tr("Apps column: most of the screen it takes (%)"), "list_apps_h", 20, 95, 58);
+        kit.stepper(c, kit.ui.tr("Height of the column (%)"), "list_apps_h", 20, 95, 58, 5);
     }
 
-    private void alphabet(Brick b) {
-        LinearLayout c = kit.card();
+    private void alphabet(LinearLayout c) {
         kit.toggle(c, kit.ui.tr("Show the alphabet"), kit.ui.tr("Touch the letters to jump through your apps"), "alpha_home", true, kit::render);
-        c = kit.card("Inside this brick");
         kit.sub(c, kit.ui.tr("Letter colour"));
         int[] accents = SettingsLook.accents(), tints = new int[accents.length + 1];
         String[] accentNames = SettingsLook.accentNames(), names = new String[tints.length];
@@ -271,15 +293,11 @@ final class SettingsBricks {
         kit.para(c, kit.ui.tr("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back."), 14, kit.ui.pal().subText);
     }
 
-    /** No brick picked: what belongs to the whole screen. */
-    private void screen() {
-        LinearLayout c = kit.card();
-        kit.para(c, kit.ui.tr("Your home screen is made of parts. Touch one in the preview to pick it, drag it to move it, pull its round handle to size it. Parts never overlap."), 14, kit.ui.pal().subText);
-        c = kit.card("Whole screen");
+    /** No part picked: what belongs to the whole screen. */
+    private void screen(LinearLayout c) {
         kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
         kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);
-        c = kit.card("Wallpaper");
         int[] dims = {0, 35, 60, 85};
         String[] names = kit.tr(new String[]{"Off", "Light", "Medium", "Strong"});
         kit.sub(c, kit.ui.tr("Darken the wallpaper on the home screen"));
@@ -300,7 +318,7 @@ final class SettingsBricks {
 
     private void labels(LinearLayout c) {
         kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
-        kit.slider(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100);
+        kit.stepper(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100, 5);
     }
 
     /** The hint line between the preview and the tabs: what the last gesture did (null: how to start), read out as it changes. */

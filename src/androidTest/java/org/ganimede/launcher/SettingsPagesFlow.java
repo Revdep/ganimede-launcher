@@ -119,6 +119,7 @@ public final class SettingsPagesFlow {
         settings(ganimede.seed().putBoolean("fab", false));
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
         tap(withId(R.id.settings_brick_screen));
+        SettingsPress.openMore();
         present(SettingsPress.toggle("left_handed"));
         onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
         // The real screen controls' card: a link is a clickable row, sliders/toggles have existing ids.
@@ -126,8 +127,7 @@ public final class SettingsPagesFlow {
             if (missing != null) throw missing;
             ViewGroup card = (ViewGroup) view.getParent();
             ViewGroup page = (ViewGroup) card.getParent();
-            assertEquals("instruction, screen and wallpaper cards, with their two headings", 5, page.getChildCount());
-            assertEquals("screen card contains the three switches (the bottom edge slider is gone, spec 184 point 11)", 3, card.getChildCount());
+            assertEquals("the sheet's body: the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows", 7, card.getChildCount());
             java.util.Set<String> keys = new java.util.HashSet<>();
             for (View row : WidgetPanelKit.<View>descendantsWithId(page, R.id.settings_toggle))
                 keys.add(String.valueOf(row.getTag()));

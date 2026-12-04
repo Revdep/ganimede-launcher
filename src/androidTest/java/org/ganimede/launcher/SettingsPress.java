@@ -53,6 +53,18 @@ final class SettingsPress {
         return settings;
     }
 
+    /** "More for <part>" opens the part's options in a sheet from the bottom: the controls found next are the sheet's. */
+    static void openMore() {
+        onView(withId(R.id.personalize_more)).perform(click());
+        awaitReady(withId(R.id.menu_sheet));
+    }
+
+    /** Back closes that sheet; the page is ready again once its window has the focus back. */
+    static void closeMore() {
+        androidx.test.espresso.Espresso.pressBack();
+        awaitReady(withId(R.id.personalize_more));
+    }
+
     /** Pills expose their selection as a checked accessibility node, as TalkBack reads it. */
     static ViewAssertion checked(boolean expected) {
         return (view, missing) -> {

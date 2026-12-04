@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 
@@ -144,6 +145,40 @@ final class SettingsKit {
     /** The same control in steps of {@code step} from {@code min} (− and + move one step), e.g. 4 dp for a size. */
     void slider(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
         sliderLine(card, title, current, min, max, step, pick);
+    }
+
+    /**
+     * A labelled whole-number setting with − and + beside its value (a hold repeats), in steps of {@code step} within
+     * [min, max] (Bricks.step); the preview follows at once.
+     */
+    void stepper(LinearLayout card, String title, String key, int min, int max, int def, int step) {
+        LinearLayout r = new LinearLayout(a);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(ui.dp(20), ui.dp(6), ui.dp(12), ui.dp(6));
+        TextView heading = text(title, 17, ui.pal().text);
+        heading.setId(R.id.settings_slider_title);
+        r.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = text(String.valueOf(p.getInt(key, def)), 15, ui.accentText());
+        value.setId(R.id.settings_slider_value);
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(ui.dp(48));
+        FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
+        less.setId(R.id.settings_slider_less);
+        more.setId(R.id.settings_slider_more);
+        for (int dir = -1; dir <= 1; dir += 2) {
+            int d = dir;
+            repeating(d < 0 ? less : more, () -> {
+                int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
+                if (next == now) return;
+                p.edit().putInt(key, next).apply();
+                value.setText(String.valueOf(next));
+                refresh.run();
+            });
+        }
+        r.addView(less);
+        r.addView(value);
+        r.addView(more);
+        card.addView(r, new LinearLayout.LayoutParams(-1, -2));
     }
 
     /**

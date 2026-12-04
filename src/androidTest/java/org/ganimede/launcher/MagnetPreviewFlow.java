@@ -341,6 +341,7 @@ public final class MagnetPreviewFlow {
         onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
         settle();
         float dp = dpOnScreen();
+        SettingsPress.openMore();
 
         onView(alignTile(0)).perform(scrollTo(), click()); // Sinistra
         settle();

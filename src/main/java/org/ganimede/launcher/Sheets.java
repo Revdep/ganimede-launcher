@@ -61,10 +61,8 @@ final class Sheets {
         }
     }
 
-    void show(String title, List<Row> rows) {
-        shownTitle = title;
-        shownRows = rows;
-        Dialog[] dlg = new Dialog[1];
+    /** The sheet's body: the rounded panel with its grip and title (null: none), for rows to be added; every menu sheet starts here. */
+    static LinearLayout box(Ui ui, String title) {
         LinearLayout box = new LinearLayout(ui.a);
         box.setId(R.id.menu_sheet);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -91,6 +89,14 @@ final class Sheets {
             t.setPaddingRelative(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
             box.addView(t);
         }
+        return box;
+    }
+
+    void show(String title, List<Row> rows) {
+        shownTitle = title;
+        shownRows = rows;
+        Dialog[] dlg = new Dialog[1];
+        LinearLayout box = box(ui, title);
         for (Row row : rows) {
             if (row.action == null) { // section heading
                 TextView h = ui.plain(12, true, ui.accentText());

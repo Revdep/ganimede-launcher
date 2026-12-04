@@ -211,10 +211,13 @@ public final class MediaBrickFlow {
         ganimede.seed().commit();
         settings = SettingsPress.openCustomize();
         selectPill();
+        SettingsPress.openMore();
         onView(SettingsPress.toggle("media_player")).check((v, missing) -> { if (missing != null) throw missing; });
         onView(SettingsPress.toggle("music_on_headset")).check((v, missing) -> { if (missing != null) throw missing; });
+        SettingsPress.closeMore();
         onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_down));
+        SettingsPress.openMore();
         onView(SettingsPress.toggle("media_player")).check(doesNotExist());
     }
     /** Spec 7: the player's box is fixed (297 dp at 15 sp, the prototype's) whatever it plays; the arrows move all of it. */

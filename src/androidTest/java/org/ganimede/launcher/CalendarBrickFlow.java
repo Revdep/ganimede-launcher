@@ -171,6 +171,7 @@ public final class CalendarBrickFlow {
         customize();
         selectPill();
         int before = ganimede.prefs().getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA);
+        SettingsPress.openMore();
         onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_event_alpha)))).perform(scrollTo(), click());
         assertEquals("one tap on + is one percent more opacity", before + 1, ganimede.prefs().getInt(EventList.ALPHA_KEY, -1));
         onView(allOf(withId(R.id.settings_slider_value), isDescendantOfA(withId(R.id.settings_event_alpha)))).perform(scrollTo())
@@ -184,6 +185,7 @@ public final class CalendarBrickFlow {
                         != PackageManager.PERMISSION_GRANTED);
         customize();
         selectPill();
+        SettingsPress.openMore();
         onView(withId(R.id.settings_event_enabled)).perform(scrollTo(), click());
         assertEquals("first tap: the section is off", false, ganimede.prefs().getAll().get("event_preview"));
         onView(withId(R.id.settings_event_enabled)).perform(scrollTo(), click());

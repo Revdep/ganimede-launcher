@@ -325,6 +325,15 @@ final class ItSettings {
                 "Tocca un pezzo");
         it("or pull the dot",
                 "oppure tira il pallino");
+        it("More for %s", "Altro per %s");
+        it("Height of the column (%)", "Altezza della colonna (%)");
+        it("Hand · Status bar · Wallpaper", "Mano · Barra di stato · Sfondo");
+        it("Style · Align · 24-hour clock", "Stile · Allinea · 24 ore");
+        it("Date · Weather · Battery", "Data · Meteo · Batteria");
+        it("Player · Music apps", "Lettore · App musicali");
+        it("Calendar · Background", "Calendario · Sfondo");
+        it("Space · Names · Column", "Spazio · Nomi · Colonna");
+        it("Show · Letter colour", "Mostra · Colore lettere");
         it("Size",
                 "Dimensione");
         it("Move by 4 dp",
