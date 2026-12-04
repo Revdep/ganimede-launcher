@@ -149,10 +149,13 @@ public final class SettingsPagesFlow {
         settings(ganimede.seed().putBoolean("fab", false));
         open(withId(R.id.settings_button), withId(R.id.settings_button_toggle));
         changes("fab", true, () -> tap(withId(R.id.settings_button_toggle)));
+        ButtonEditorKit.more();
         changes("fab_double", "popup", () -> {
             tap(withId(R.id.settings_button_double));
             WidgetPanelKit.tapInSheet(R.id.settings_action_popup);
         });
+        pressBack();
+        SettingsPress.awaitReady(withId(R.id.button_more));
         back();
     }
 

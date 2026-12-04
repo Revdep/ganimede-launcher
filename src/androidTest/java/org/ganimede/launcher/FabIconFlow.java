@@ -1,26 +1,27 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.ganimede.launcher.IconsCardFlow.tap;
 import static org.ganimede.launcher.IconsCardFlow.tileAt;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertSame;
+import static androidx.test.espresso.Espresso.onIdle;
 
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
 import android.view.View;
 import android.widget.TextView;
 
 import androidx.test.espresso.ViewAssertion;
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
@@ -37,41 +38,14 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.function.IntPredicate;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
 
-/**
- * F39, the Ganimede button's icon (was e2e/sections/20-appicon.sh; its upgrade-from-main step stays there, S1).
- * Each check of the shell section, and the assertion that replaced it:
- * <pre>
- * Icon choosers: only the button icon is offered
- *   the tile is named 'Icona del pulsante: Predefinita|Grigia|Colori|Immagine personale…' (4)  choosersOfferOnlyTheButtonIcon: each tile shown, its name read
- *   the page offers Icona del pulsante                                                        ... its title shown
- *   the page has no Icona dell'app chooser                                                    ... no other tile on the whole page
- * Ganimede button icon: gray image replaces the star; default restores it
- *   the default button starts with ✳                       grayReplacesTheStarAndDefaultRestoresIt: star shown
- *   the button icon chooser offers gray                     ... tile "Grigia" clicked, fab_icon gray
- *   gray button icon no longer shows the ✳ text             ... no ✳ on the home
- *   gray button icon has a gray centre pixel                ... centre(GRAY)
- *   the button icon chooser offers default                  ... tile "Predefinita" clicked, fab_icon default
- *   after a visible gray icon, default brings ✳ back        ... star shown
- * Ganimede button icon: a picked image is saved and displayed
- *   the picked image saves fab_icon = custom                pickedImageIsSavedAndDisplayed: awaitCustom
- *   custom button centre matches the picked image colour    ... centre(PICKED)
- * Ganimede button icon: finishing a slow import updates Home without another action
- *   the import ended and saved fab_icon = custom            slowImportUpdatesHomeWithoutAnotherAction: awaitCustom (the pref's own event)
- *   the live Home button shows the imported image           ... no ✳ on the home
- * Ganimede button icon: the Settings preview draws the same icon as the home
- *   the preview's button is named Pulsante Ganimede         settingsPreviewDrawsTheHomeIcon: the preview's button, its name read
- *   the preview's gray button has a gray centre pixel       ... centre(GRAY)
- *   the preview's gray button no longer shows the ✳ text    ... no ✳ in Settings
- * </pre>
- * The section's cleanup checks (alias, exact prefs, private image) stay with S1, the only step left that changes them;
- * here GanimedeRule starts each test from its own state.
+/** F39 / issue 196: the same four button icons, now in one row in More.
+ * Rule 23: inspect the view's drawable state (the bundled gray bitmap or the saved custom bitmap),
+ * never screenshot pixels; asynchronous import completion is an event-driven IdlingResource.
+ * The launcher-alias upgrade guard remains in 20-appicon.sh.
  */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 29) // MediaStore.Downloads
@@ -97,7 +71,7 @@ public final class FabIconFlow {
         }
         onView(withId(R.id.settings_button_icon_title)).perform(scrollTo()).check(matches(isDisplayed()));
         // the whole page's views, not only the screen: no chooser of the app's icon anywhere on it
-        onView(isRoot()).check((root, missing) -> {
+        onView(withId(R.id.menu_sheet)).check((root, missing) -> {
             if (missing != null) throw missing;
             assertEquals("tiles on the page: only the button icon's", ButtonIcon.VALUES.length,
                     WidgetPanelKit.descendantsWithId(root, R.id.settings_tile).size());
@@ -114,7 +88,7 @@ public final class FabIconFlow {
         assertEquals("the gray tile did not save fab_icon", "gray", ganimede.prefs().getString("fab_icon", null));
         ganimede.pressHome();
         onView(withId(R.id.ganimede_button)).check(button(b -> assertNotEquals("the gray button still shows the star", STAR, b.getText().toString())));
-        onView(withId(R.id.ganimede_button)).check(centre("gray button icon centre, expected gray", FabIconFlow::gray));
+        onView(withId(R.id.ganimede_button)).check(grayImage());
 
         choose("default");
         assertEquals("the default tile did not save fab_icon", "default", ganimede.prefs().getString("fab_icon", null));
@@ -131,14 +105,13 @@ public final class FabIconFlow {
             assertTrue(b.compress(Bitmap.CompressFormat.PNG, 100, out));
         });
         ganimede.launchHome();
-        CountDownLatch custom = customSaved();
 
         choose("custom");
         ganimede.awaitResumed(ganimede.settingsClass(), () -> Picker.pick(PICKED));
-        awaitCustom(custom, 10);
+        awaitCustom();
 
         ganimede.pressHome();
-        onView(withId(R.id.ganimede_button)).check(centre("custom button centre, expected #18C89A", FabIconFlow::picked));
+        onView(withId(R.id.ganimede_button)).check(customImage());
     }
 
     @Test
@@ -146,13 +119,12 @@ public final class FabIconFlow {
         ganimede.seed().putString("fab_icon", "default").commit();
         ganimede.download(LARGE, out -> noisePng(out, 6000, 4000));
         ganimede.launchHome();
-        CountDownLatch custom = customSaved();
 
         choose("custom");
         // Android hands the picked file to Settings only once Settings is back in front: Home pressed before that starts no import
         ganimede.awaitResumed(ganimede.settingsClass(), () -> Picker.pick(LARGE));
         ganimede.pressHome(); // without waiting for the import: Home may come before or after its end, the checks hold either way
-        awaitCustom(custom, 30);
+        awaitCustom();
         onView(withId(R.id.ganimede_button)).check(button(b -> assertNotEquals("the imported image did not replace the star", STAR, b.getText().toString())));
     }
 
@@ -161,14 +133,13 @@ public final class FabIconFlow {
         ganimede.seed().putString("fab_icon", "gray").commit();
         ganimede.launchHome();
         ganimede.openSettings();
-        onView(withId(R.id.settings_preview_button)).check(centre("the preview's button centre, expected the gray image", FabIconFlow::gray));
+        onView(withId(R.id.settings_preview_button)).check(grayImage());
         onView(withId(R.id.settings_preview_button)).check(button(b -> assertNotEquals("the preview's gray button still shows the star", STAR, b.getText().toString())));
     }
 
     private void buttonPage() throws InterruptedException {
-        ganimede.openSettings();
-        onView(withId(R.id.settings_button)).perform(scrollTo(), click());
-        onView(withId(R.id.settings_button_toggle)).check(matches(isDisplayed()));
+        ButtonEditorKit.open(ganimede);
+        ButtonEditorKit.more();
     }
 
     private void choose(String choice) throws InterruptedException {
@@ -176,11 +147,11 @@ public final class FabIconFlow {
         tap(tile(choice));
     }
 
-    /** The tile of that fab_icon value: the choices fill two rows of two. */
+    /** The tile of that fab_icon value: all four choices share one row in More. */
     private static Matcher<View> tile(String choice) {
         int index = List.of(ButtonIcon.VALUES).indexOf(choice);
         assertTrue("no " + choice + " among the button icons", index >= 0);
-        return tileAt(index < 2 ? R.id.settings_button_icons_1 : R.id.settings_button_icons_2, index % 2);
+        return tileAt(R.id.settings_button_icons_1, index);
     }
 
     private static void starShown() {
@@ -197,51 +168,42 @@ public final class FabIconFlow {
         };
     }
 
-    /** Counts down when fab_icon becomes custom: the app's own event, observed in its process. */
-    private CountDownLatch customSaved() {
+    /** A preference listener signals the actual import completion, even if it finished before registration. */
+    private void awaitCustom() {
         SharedPreferences prefs = ganimede.prefs();
-        CountDownLatch saved = new CountDownLatch(1);
-        listener = (p, key) -> {
-            if ("custom".equals(p.getString("fab_icon", null))) saved.countDown();
-        };
-        prefs.registerOnSharedPreferenceChangeListener(listener); // held weakly by the prefs: kept in the field
-        return saved;
-    }
-
-    private SharedPreferences.OnSharedPreferenceChangeListener listener;
-
-    private void awaitCustom(CountDownLatch saved, int seconds) throws InterruptedException {
-        try {
-            assertTrue("fab_icon is '" + ganimede.prefs().getString("fab_icon", null) + "' " + seconds + " s after the pick, expected custom",
-                    saved.await(seconds, TimeUnit.SECONDS));
-        } finally {
-            ganimede.prefs().unregisterOnSharedPreferenceChangeListener(listener);
+        final class Saved implements IdlingResource, SharedPreferences.OnSharedPreferenceChangeListener {
+            private ResourceCallback callback;
+            @Override public String getName() { return "custom button image saved"; }
+            @Override public boolean isIdleNow() { return "custom".equals(prefs.getString("fab_icon", null)); }
+            @Override public void registerIdleTransitionCallback(ResourceCallback c) { callback = c; }
+            @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+                if (isIdleNow() && callback != null) callback.onTransitionToIdle();
+            }
         }
-        assertEquals("custom", ganimede.prefs().getString("fab_icon", null));
+        Saved saved = new Saved();
+        prefs.registerOnSharedPreferenceChangeListener(saved);
+        IdlingRegistry.getInstance().register(saved);
+        try { onIdle(); } finally {
+            IdlingRegistry.getInstance().unregister(saved);
+            prefs.unregisterOnSharedPreferenceChangeListener(saved);
+        }
+        assertEquals("custom", prefs.getString("fab_icon", null));
     }
 
-    /** The view's centre pixel as it draws itself. */
-    private static ViewAssertion centre(String what, IntPredicate expected) {
-        return (view, missing) -> {
-            if (missing != null) throw missing;
-            assertEquals("the button's name", BUTTON, String.valueOf(view.getContentDescription()));
-            Bitmap b = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
-            view.draw(new Canvas(b));
-            int p = b.getPixel(b.getWidth() / 2, b.getHeight() / 2);
-            assertTrue(what + String.format(" (centre #%08X)", p), Color.alpha(p) == 255 && expected.test(p));
-        };
+    private static ViewAssertion grayImage() {
+        return button(b -> {
+            assertTrue("gray choice draws an image", b.getBackground() instanceof BitmapDrawable);
+            BitmapDrawable want = (BitmapDrawable) b.getResources().getDrawable(R.drawable.ganimede_gray, b.getContext().getTheme());
+            assertSame("the actual bundled gray bitmap is attached to the view", want.getBitmap(), ((BitmapDrawable) b.getBackground()).getBitmap());
+        });
     }
 
-    /** The gray logo's core is a dark gray (#383838): no hue, neither black nor white. */
-    private static boolean gray(int p) {
-        int r = Color.red(p), g = Color.green(p), b = Color.blue(p);
-        int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), avg = (r + g + b) / 3;
-        return max - min <= 16 && avg >= 30 && avg <= 230;
-    }
-
-    private static boolean picked(int p) {
-        return Math.abs(Color.red(p) - Color.red(PICKED_COLOUR)) <= 8 && Math.abs(Color.green(p) - Color.green(PICKED_COLOUR)) <= 8
-                && Math.abs(Color.blue(p) - Color.blue(PICKED_COLOUR)) <= 8;
+    private static ViewAssertion customImage() {
+        return button(b -> {
+            assertTrue("custom choice draws the saved image", b.getBackground() instanceof BitmapDrawable);
+            assertTrue("saved image is available", ButtonIcon.cached() != null);
+            assertSame("the saved custom bitmap is attached to the view", ButtonIcon.cached(), ((BitmapDrawable) b.getBackground()).getBitmap());
+        });
     }
 
     /** A big 8-bit gray PNG of fixed noise (~24 MB that do not compress), written row by row: slow to import. */

@@ -403,6 +403,7 @@ public final class WidgetPanel2Flow {
         ganimede.seed().putBoolean(Preferences.WIDGET_PANEL_KEY, enabled).commit();
         openSettings(false);
         onView(withId(R.id.settings_button)).perform(scrollTo(), click());
+        ButtonEditorKit.more();
         onView(withId(R.id.settings_button_tap)).perform(scrollTo(), click());
     }
 

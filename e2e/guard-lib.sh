@@ -47,8 +47,9 @@ CLEANUP=(); FAIL=0
 # edit_prefs: every kind, a value with &, and del as the last word with no value (the case that stopped run 46108965810)
 P="$T/prefs.xml"
 printf "<map>\n    <int name=\"a\" value=\"1\" />\n    <string name=\"gone\">x</string>\n    <set name=\"s\">\n        <string>old</string>\n    </set>\n</map>\n" > "$P"
-edit_prefs "$P" int a 2 boolean b true string c 'x&y' set s item del gone
+edit_prefs "$P" int a 2 float fab_y 0.9 boolean b true string c 'x&y' set s item del gone
 t "edit_prefs: int replaced"     grep -q '<int name="a" value="2" />' "$P"
+t "edit_prefs: float written" grep -q '<float name="fab_y" value="0.9" />' "$P"
 t "edit_prefs: boolean written"  grep -q '<boolean name="b" value="true" />' "$P"
 t "edit_prefs: a & stays a &"    grep -q '<string name="c">x&y</string>' "$P"
 t "edit_prefs: set replaced whole" grep -q '<set name="s"><string>item</string></set>' "$P"
@@ -57,7 +58,7 @@ t "edit_prefs: del removed the key" n grep -q gone "$P"
 t "edit_prefs: del alone, no value" edit_prefs "$P" del a
 t "edit_prefs: del alone removed the key" n grep -q 'name="a"' "$P"
 
-for kind in int boolean string set; do # a kind with no value is a ko (counted in FAIL), never an unbound $3
+for kind in int float boolean string set; do # a kind with no value is a ko (counted in FAIL), never an unbound $3
   FAIL=0; edit_prefs "$P" $kind k >/dev/null; r=$?
   t "edit_prefs $kind without a value: ko and return 1" test "$r" = 1 -a "$FAIL" = 1
 done

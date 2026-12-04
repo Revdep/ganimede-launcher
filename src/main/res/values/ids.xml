@@ -227,4 +227,12 @@
     <item type="id" name="settings_undo" />
     <item type="id" name="personalize_rail" />
     <item type="id" name="personalize_more" />
+    <!-- Issue 196: real button editor controls and sheet heading. -->
+    <item type="id" name="button_rail" />
+    <item type="id" name="button_more" />
+    <item type="id" name="button_hint" />
+    <item type="id" name="settings_button_triple" />
+    <item type="id" name="settings_button_long" />
+    <item type="id" name="menu_sheet_title" />
+    <item type="id" name="menu_sheet_scrim" />
 </resources>

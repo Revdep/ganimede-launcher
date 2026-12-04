@@ -306,6 +306,7 @@ public final class LockResetFlow {
         WidgetPanelKit.openHomeMenu();
         onView(withId(R.id.menu_settings)).perform(click());
         onView(withId(R.id.settings_button)).perform(scrollTo(), click());
+        ButtonEditorKit.more();
         onView(withId(R.id.settings_button_tap)).perform(scrollTo(), click());
         WidgetPanelKit.awaitSheet(R.id.menu_sheet);
         assertSheetBounds(R.id.menu_sheet);

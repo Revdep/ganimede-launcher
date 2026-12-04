@@ -336,7 +336,7 @@ put_prefs() {
   A shell "run-as $PK sh -c 'mkdir -p shared_prefs && cat > shared_prefs/e2e.tmp && rm -f shared_prefs/ganimede.xml.bak && mv shared_prefs/e2e.tmp shared_prefs/ganimede.xml'" < "$1" \
     || { ko "put_prefs: the prefs were not written"; return 1; }
 }
-# edit_prefs file int|boolean|string|set|del key [value] ...: the settings written into the file the way the app stores
+# edit_prefs file int|float|boolean|string|set|del key [value] ...: the settings written into the file the way the app stores
 # them (del takes no value; a set holds the one item value).
 edit_prefs() {
   local f="$1" v; shift
@@ -346,7 +346,7 @@ edit_prefs() {
     # @: keys hold "/" (use:package/class). A set is deleted whole: its items sit on lines of their own up to </set>
     sed -i -e "\\@^ *<set name=\"$2\">\$@,\\@</set>@d" -e "\\@ name=\"$2\"@d" "$f"
     case $1 in
-      int|boolean) sed -i "s@</map>@    <$1 name=\"$2\" value=\"$3\" />\n</map>@" "$f" ;;
+      int|float|boolean) sed -i "s@</map>@    <$1 name=\"$2\" value=\"$3\" />\n</map>@" "$f" ;;
       string) sed -i "s@</map>@    <string name=\"$2\">$v</string>\n</map>@" "$f" ;;
       set) sed -i "s@</map>@    <set name=\"$2\"><string>$v</string></set>\n</map>@" "$f" ;;
     esac
