@@ -232,4 +232,6 @@
     <item type="id" name="magnet_size_value" />
     <item type="id" name="settings_reset" />
     <item type="id" name="settings_undo" />
+    <item type="id" name="personalize_rail" />
+    <item type="id" name="personalize_more" />
 </resources>
