@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Issue 202: Breezy Weather's Gadgetbridge payload read into the stored weather without Android. The shell parses the JSON
@@ -47,9 +48,13 @@ public class WeatherReadTest {
     }
 
     private static Map<String, Object> read(Map<String, Object> in) {
-        Map<String, Object> w = WeatherRead.breezy(in, NOW);
-        yes(w != null, "a payload with a plausible current temperature is weather");
-        return w;
+        return read(in, NOW);
+    }
+
+    private static Map<String, Object> read(Map<String, Object> in, long now) {
+        Optional<Map<String, Object>> w = WeatherRead.breezy(in, now);
+        yes(w.isPresent(), "a payload with a plausible current temperature is weather");
+        return w.get();
     }
 
     private static Number num(Map<?, ?> o, String key) {
@@ -147,6 +152,91 @@ public class WeatherReadTest {
     public static void testImplausibleCurrentTemperatureIsNotWeather() {
         Map<String, Object> in = payload();
         in.put("currentTemp", 900);
-        eq(null, WeatherRead.breezy(in, NOW), "900 K: the whole reading is refused, as today");
+        eq(Optional.empty(), WeatherRead.breezy(in, NOW), "900 K: the whole reading is refused, as today: empty, never null (D10)");
+    }
+
+    // ---- issue 202, second round
+
+    /** Every number in the reading, however deep: org.json cannot write a non-finite one (toString gives null). */
+    private static void allFinite(Object v, String where) {
+        if (v instanceof Double d) yes(Double.isFinite(d), where + " is a finite number: " + d);
+        if (v instanceof Float f) yes(Float.isFinite(f), where + " is a finite number: " + f);
+        if (v instanceof Map<?, ?> o) for (Map.Entry<?, ?> e : o.entrySet()) allFinite(e.getValue(), where + "." + e.getKey());
+        if (v instanceof List<?> l) for (int i = 0; i < l.size(); i++) allFinite(l.get(i), where + "[" + i + "]");
+    }
+
+    public static void testNonFiniteNumbersAreMissing() {
+        // Android's org.json reads 1e999 as Infinity and NaN as NaN; stored, they made the saved JSON null and erased the weather (D1).
+        Map<String, Object> in = payload();
+        in.put("windSpeed", Double.POSITIVE_INFINITY);
+        in.put("currentHumidity", Double.NaN);
+        in.put("uvIndex", Double.POSITIVE_INFINITY);
+        in.put("feelsLikeTemp", Double.NaN);
+        in.put("sunSet", Double.POSITIVE_INFINITY);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> f = (List<Map<String, Object>>) in.get("forecasts");
+        f.get(0).put("precipProbability", Double.NaN);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> h = (List<Map<String, Object>>) in.get("hourly");
+        h.get(2).put("precipProbability", Double.NEGATIVE_INFINITY);
+        Map<String, Object> w = read(in);
+        allFinite(w, "the reading");
+        eq(-1, num(w, "wind").intValue(), "an infinite wind is a missing one");
+        eq(-1, num(w, "hum").intValue(), "a NaN humidity is a missing one, not 0%");
+        yes(!w.containsKey("uv") && !w.containsKey("feels"), "no UV, no feels-like: " + w.get("uv") + " " + w.get("feels"));
+        yes(!w.containsKey("rise") && !w.containsKey("set"), "an infinite sunset drops both times");
+        near(11.85f, num(w, "t").floatValue(), "the rest of the reading is kept");
+    }
+
+    public static void testAbsurdUvAndWindAreDropped() {
+        Map<String, Object> in = payload();
+        in.put("uvIndex", 1000.0);
+        in.put("windSpeed", 1000.0);
+        Map<String, Object> w = read(in);
+        yes(!w.containsKey("uv"), "UV 1000 is not a UV index: " + w.get("uv"));
+        eq(-1, num(w, "wind").intValue(), "1000 km/h is not a wind: missing");
+        in.put("uvIndex", 20.0); // above the WHO scale's top step (11+), yet measured on high mountains
+        in.put("windSpeed", 300.0); // a strong hurricane's sustained wind
+        w = read(in);
+        near(20f, num(w, "uv").floatValue(), "UV 20 is real: kept");
+        near(300f, num(w, "wind").floatValue(), "300 km/h is real: kept");
+    }
+
+    public static void testSunTimesFarFromNowAreDropped() {
+        Map<String, Object> in = payload();
+        in.put("sunRise", 0L);
+        in.put("sunSet", 1L);
+        yes(!read(in).containsKey("rise"), "a sunrise in 1970 is not today's");
+        in.put("sunRise", MIDNIGHT + 27_000);
+        in.put("sunSet", 9_000_000_000_000_000_000L); // seconds whose ms overflow a long
+        Map<String, Object> w = read(in);
+        yes(!w.containsKey("rise") && !w.containsKey("set"), "a sunset no ms can hold drops both: " + w.get("rise") + " " + w.get("set"));
+        in.put("sunRise", MIDNIGHT + 3 * 86_400L + 27_000);
+        in.put("sunSet", MIDNIGHT + 3 * 86_400L + 59_400);
+        yes(!read(in).containsKey("rise"), "times three days away are not today's");
+    }
+
+    public static void testTodaysSunTimesAreKeptLateInTheEvening() {
+        long late = (MIDNIGHT + 23 * 3600 + 50 * 60) * 1000L; // 23:50Z: the sunrise was 16 h 20 min ago
+        Map<String, Object> w = read(payload(), late);
+        eq((MIDNIGHT + 27_000) * 1000L, num(w, "rise").longValue(), "today's sunrise, seen late the same day");
+        eq((MIDNIGHT + 59_400) * 1000L, num(w, "set").longValue(), "today's sunset, seen late the same day");
+    }
+
+    public static void testAnExplicitNullTodayFallsBackToTheCurrentTemperature() {
+        Map<String, Object> in = payload();
+        in.put("todayMaxTemp", null); // JSON null, as the shell hands it over (D11)
+        in.put("todayMinTemp", null);
+        Map<String, Object> w = read(in);
+        near(11.85f, num(at(w, "days", 0), "max").floatValue(), "no max for today: the current 285 K");
+        near(11.85f, num(at(w, "days", 0), "min").floatValue(), "no min for today: the current 285 K");
+    }
+
+    public static void testAnHourOverIsNotStored() {
+        Map<String, Object> in = payload();
+        long nowS = NOW / 1000;
+        in.put("hourly", List.of(m("timestamp", nowS - 3600, "temp", 285, "conditionCode", 803, "precipProbability", 0),
+                m("timestamp", nowS - 3599, "temp", 285, "conditionCode", 803, "precipProbability", 0)));
+        Map<String, Object> w = read(in);
+        eq(1, size(w, "hours"), "the hour that started exactly an hour ago is over (D9: the pop-up's rule); the one a second later is kept");
+        eq((nowS - 3599) * 1000L, num(at(w, "hours", 0), "ts").longValue(), "the hour kept");
     }
 }

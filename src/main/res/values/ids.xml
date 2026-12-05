@@ -184,6 +184,11 @@
     <item type="id" name="forecast_wind" />
     <item type="id" name="forecast_uv" />
     <item type="id" name="forecast_sun" />
+    <item type="id" name="forecast_condition" />
+    <item type="id" name="forecast_hours_strip" />
+    <item type="id" name="forecast_hour_name" />
+    <item type="id" name="forecast_day_bar" />
+    <item type="id" name="forecast_day_max" />
     <item type="id" name="home_weather" />
     <item type="id" name="settings_toggle" />
     <item type="id" name="settings_choice" />

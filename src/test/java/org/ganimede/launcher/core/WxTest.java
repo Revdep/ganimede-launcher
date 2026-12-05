@@ -80,23 +80,20 @@ public class WxTest {
         org.ganimede.launcher.Expect.yes(!Wx.plausibleKelvin(149.9) && !Wx.plausibleKelvin(350.1) && !Wx.plausibleKelvin(Double.NaN), "outside");
     }
 
-    public static void testHoursOlderThanOneHourAreLeftOut() {
+    public static void testAnHourIsKeptUntilItIsOver() {
+        // One rule for the reading and the pop-up (issue 202, D9): an hourly entry counts until its hour is over.
         long now = at(5, 12), hour = 3_600_000L;
-        org.ganimede.launcher.Expect.yes(Wx.hourStillAhead(now - hour, now) && Wx.hourStillAhead(now + hour, now), "an hour ago is kept");
-        org.ganimede.launcher.Expect.yes(!Wx.hourStillAhead(now - hour - 1, now), "just over an hour ago");
+        org.ganimede.launcher.Expect.yes(Wx.hourStillAhead(now - hour + 1, now), "started 59:59.999 ago: still its hour");
+        org.ganimede.launcher.Expect.yes(!Wx.hourStillAhead(now - hour, now), "started exactly an hour ago: over");
+        org.ganimede.launcher.Expect.yes(Wx.hourStillAhead(now + hour, now), "the next hour");
+        long[] ts = {now - hour, now - hour + 1, now + hour};
+        org.ganimede.launcher.Expect.eq(java.util.List.of(1, 2), Wx.nextHours(ts, now), "the strip keeps exactly the hours the reading keeps");
     }
 
     public static void testStaleAfterThreeHours() {
         long now = at(5, 12), hour = 3_600_000L;
         org.ganimede.launcher.Expect.yes(!Wx.stale(now - 3 * hour, now), "exactly three hours is still fresh");
         org.ganimede.launcher.Expect.yes(Wx.stale(now - 3 * hour - 1, now), "just over three hours");
-    }
-
-    public static void testForecastShowsOnlyHoursStillAhead() {
-        long now = at(5, 15), hour = 3_600_000L;
-        org.ganimede.launcher.Expect.eq(java.util.List.of(2, 3, 4),
-                Wx.hoursAhead(new long[]{now - 7 * hour, now - 2 * hour, now - hour, now, now + hour}, now),
-                "data from eight, opened at three: seven and two hours ago are out, one hour ago stays");
     }
 
     public static void testDayIndexSkipsPastAndBeyondTheForecast() {
@@ -171,5 +168,77 @@ public class WxTest {
         String[] level = {"Low", "Low", "Low", "Moderate", "Moderate", "Moderate", "High", "High", "Very high", "Very high", "Extreme", "Extreme", "Extreme"};
         for (int i = 0; i < uv.length; i++)
             org.ganimede.launcher.Expect.eq(level[i], Wx.uvTxt(uv[i]), "UV " + uv[i] + ", shown rounded: 0-2 low, 3-5 moderate, 6-7 high, 8-10 very high, 11+ extreme");
+    }
+
+    // ---- issue 202, second round
+
+    /** Hue in degrees, for "the same tint, only darker". */
+    private static float hue(int c) {
+        return java.awt.Color.RGBtoHSB(c >> 16 & 255, c >> 8 & 255, c & 255, null)[0] * 360;
+    }
+
+    /** The forecast card's ground: the faint fill over the dialog's sheet, over the backdrop worst for the palette's text. */
+    private static int cardGround(UiPalette pal) {
+        int worst = Colors.luminance(pal.text) > 0.5f ? Colors.WHITE : 0xFF000000;
+        return Colors.over(pal.faint, Colors.over(pal.sheet, worst));
+    }
+
+    public static void testWarmAndRainStayAsChosenAtNight() {
+        UiPalette night = UiPalette.of(true);
+        for (boolean text : new boolean[]{true, false}) {
+            org.ganimede.launcher.Expect.eq(0xFFF2B66D, Wx.ink(0xFFF2B66D, night, text), "decision e: the warm orange unchanged at night (text " + text + ")");
+            org.ganimede.launcher.Expect.eq(0xFF7FB4F0, Wx.ink(0xFF7FB4F0, night, text), "decision e: the rain blue unchanged at night (text " + text + ")");
+        }
+    }
+
+    public static void testWarmAndRainTextReadByDay() {
+        UiPalette day = UiPalette.of(false);
+        int card = cardGround(day);
+        for (int fixed : new int[]{0xFFF2B66D, 0xFF7FB4F0}) {
+            int ink = Wx.ink(fixed, day, true);
+            org.ganimede.launcher.Expect.yes(Colors.contrast(ink, card) >= 4.5, String.format(
+                    "decision e: #%06X as text reads 4.5:1 on the day card #%06X, got #%06X at %.2f:1", fixed & 0xFFFFFF, card & 0xFFFFFF, ink & 0xFFFFFF, Colors.contrast(ink, card)));
+            org.ganimede.launcher.Expect.yes(Math.abs(hue(ink) - hue(fixed)) < 8, String.format(
+                    "the same tint, darkened: hue %.0f° for #%06X, got %.0f°", hue(fixed), fixed & 0xFFFFFF, hue(ink)));
+        }
+    }
+
+    public static void testWarmAndRainGraphicsReadByDayOnTheCardAndOnTheirTrack() {
+        UiPalette day = UiPalette.of(false);
+        int card = cardGround(day), track = Colors.over(day.line, card); // the min–max span and the rain fill lie on a track
+        for (int fixed : new int[]{0xFFF2B66D, 0xFF7FB4F0}) {
+            int ink = Wx.ink(fixed, day, false);
+            org.ganimede.launcher.Expect.yes(Colors.contrast(ink, card) >= 3, String.format(
+                    "decision e: #%06X as curve, dot or bar reads 3:1 on the day card, got #%06X at %.2f:1", fixed & 0xFFFFFF, ink & 0xFFFFFF, Colors.contrast(ink, card)));
+            org.ganimede.launcher.Expect.yes(Colors.contrast(ink, track) >= 3, String.format(
+                    "D3: #%06X as span or fill reads 3:1 on its track #%06X, got #%06X at %.2f:1", fixed & 0xFFFFFF, track & 0xFFFFFF, ink & 0xFFFFFF, Colors.contrast(ink, track)));
+            org.ganimede.launcher.Expect.yes(Math.abs(hue(ink) - hue(fixed)) < 8, String.format(
+                    "the same tint, darkened: hue %.0f° for #%06X, got %.0f°", hue(fixed), fixed & 0xFFFFFF, hue(ink)));
+        }
+    }
+
+    // D13: which detail tiles the pop-up shows, from the stored values (hum and wind -1 when missing, uv NaN when absent,
+    // rise and set 0 when absent: what the shell reads with optInt/optDouble/optLong).
+
+    private static final long RISE = 1_796_455_800_000L, SET = 1_796_488_200_000L; // 2026-12-05 07:30Z and 16:30Z
+
+    public static void testEveryTileWithItsData() {
+        org.ganimede.launcher.Expect.eq(java.util.List.of(Wx.Tile.HUMIDITY, Wx.Tile.WIND, Wx.Tile.UV, Wx.Tile.SUN),
+                Wx.tiles(72, 14.4, 2.6, RISE, SET), "humidity, wind, UV, sunrise · sunset, in this order");
+    }
+
+    public static void testATileWithoutDataIsNotThere() {
+        org.ganimede.launcher.Expect.eq(java.util.List.of(Wx.Tile.WIND, Wx.Tile.SUN), Wx.tiles(-1, 14.4, Double.NaN, RISE, SET),
+                "no humidity, no UV: the others close up, in order");
+        org.ganimede.launcher.Expect.eq(java.util.List.of(Wx.Tile.HUMIDITY, Wx.Tile.UV), Wx.tiles(72, -1, 2.6, 0, 0),
+                "no wind, no sun times");
+        org.ganimede.launcher.Expect.eq(java.util.List.of(Wx.Tile.HUMIDITY), Wx.tiles(72, -1, Double.NaN, RISE, 0),
+                "a sunrise without its sunset makes no sunrise · sunset tile");
+        org.ganimede.launcher.Expect.eq(java.util.List.of(), Wx.tiles(-1, -1, Double.NaN, 0, 0), "no data at all: no tiles");
+    }
+
+    public static void testZeroIsATileValue() {
+        org.ganimede.launcher.Expect.eq(java.util.List.of(Wx.Tile.HUMIDITY, Wx.Tile.WIND, Wx.Tile.UV), Wx.tiles(0, 0, 0, 0, 0),
+                "0% humidity, calm wind and UV 0 at night are values: their tiles show");
     }
 }

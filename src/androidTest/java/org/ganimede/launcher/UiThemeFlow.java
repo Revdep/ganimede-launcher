@@ -150,7 +150,7 @@ public final class UiThemeFlow {
     @Test
     public void forecastFollowsSystemTheme() throws Exception {
         String wx = new JSONObject().put("k", 0).put("t", 21).put("time", System.currentTimeMillis()).put("place", "Prova")
-                .put("src", "Prova").put("days", new JSONArray().put(new JSONObject().put("k", 0).put("max", 22).put("min", 12))).toString();
+                .put("src", "Prova").put("days", new JSONArray().put(new JSONObject().put("k", 0).put("max", 22).put("min", 12).put("pp", 40))).toString();
         assertTrue(ganimede.seed().putString(Backup.WEATHER, wx).commit());
         ganimede.night(false);
         ganimede.launchHome();
@@ -164,7 +164,7 @@ public final class UiThemeFlow {
             List<String> texts = new ArrayList<>(); // the row (issue 202): name, symbol, rain, min, the week's bar, max
             for (TextView t : WidgetPanelKit.descendants(day, TextView.class)) if (t.getText().length() > 0) texts.add(t.getText().toString());
             assertEquals("the forecast's day row ends with its min and max: " + texts, List.of("12°", "22°"), texts.subList(Math.max(0, texts.size() - 2), texts.size()));
-        }).check(readable("day: the forecast's day row is under 4.5:1 on the dialog card", 2));
+        }).check(everyTextReadable("day: a text of the forecast's day row (name, rain chance, min, max) is under 4.5:1 on its card", 2));
     }
 
     @Test
@@ -263,12 +263,24 @@ public final class UiThemeFlow {
     private static ViewAssertion readable(String what, int inset) {
         return (view, missing) -> {
             if (missing != null) throw missing;
-            TextView t = text(view, false);
-            int ink = t.getCurrentTextColor() | 0xFF000000;
-            int ground = ground(t, ink, inset);
-            assertTrue(what + String.format(" (text #%06X, ground #%06X, contrast %.1f)", ink & 0xFFFFFF, ground & 0xFFFFFF, Colors.contrast(ink, ground)),
-                    Colors.contrast(ink, ground) >= 4.5);
+            assertReadable(what, text(view, false), inset);
         };
+    }
+
+    /** As readable, for every text the view holds (a row of several labels in different colours). */
+    private static ViewAssertion everyTextReadable(String what, int inset) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            for (TextView t : WidgetPanelKit.descendants(view, TextView.class))
+                if (t.getText().length() > 0) assertReadable(what + ": “" + t.getText() + "”", t, inset);
+        };
+    }
+
+    private static void assertReadable(String what, TextView t, int inset) {
+        int ink = t.getCurrentTextColor() | 0xFF000000;
+        int ground = ground(t, ink, inset);
+        assertTrue(what + String.format(" (text #%06X, ground #%06X, contrast %.1f)", ink & 0xFFFFFF, ground & 0xFFFFFF, Colors.contrast(ink, ground)),
+                Colors.contrast(ink, ground) >= 4.5);
     }
 
     /** The icon (picked from the view) reads at 3:1 (non-text contrast): its strongest pixel against the ground at its top-left corner. */
