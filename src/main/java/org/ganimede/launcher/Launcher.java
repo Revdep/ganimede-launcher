@@ -5,6 +5,7 @@ import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.LaunchMode;
 
 import android.app.ActivityOptions;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
@@ -124,19 +125,23 @@ final class Launcher {
      * set, and that key only when this install may set it (else it throws).
      */
     private void start(View icon, Consumer<Bundle> start) {
-        boolean startTasks = granted("android.permission.START_TASKS_FROM_RECENTS");
-        LaunchMode mode = LaunchMode.of(Build.VERSION.SDK_INT, granted("android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"),
-                startTasks, Anim.on());
+        LaunchMode mode = mode(ui.a, true);
         if (mode == LaunchMode.REMOTE) {
             try {
                 start.accept(IconOpen.options(opts(icon, mode), ui.a, icon));
                 return;
             } catch (Throwable e) { // the hidden classes missing or refused, or the remote transition refused: spec point 6
                 android.util.Log.w("Ganimede", "icon opening refused, system scale-up instead", e);
-                mode = LaunchMode.of(Build.VERSION.SDK_INT, false, startTasks, Anim.on());
+                mode = mode(ui.a, false);
             }
         }
         start.accept(opts(icon, mode));
+    }
+
+    /** How apps open from their icons on this install; remote false: as if Ganimede could not draw the opening itself. */
+    static LaunchMode mode(Context c, boolean remote) {
+        return LaunchMode.of(Build.VERSION.SDK_INT, remote && granted(c, "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"),
+                granted(c, "android.permission.START_TASKS_FROM_RECENTS"), Anim.on());
     }
 
     private static Bundle opts(View icon, LaunchMode mode) {
@@ -145,8 +150,8 @@ final class Launcher {
         return opts;
     }
 
-    private boolean granted(String permission) {
-        return ui.a.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    private static boolean granted(Context c, String permission) {
+        return c.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Asks Android to uninstall an app, in the profile it belongs to (a work app from the work profile). */

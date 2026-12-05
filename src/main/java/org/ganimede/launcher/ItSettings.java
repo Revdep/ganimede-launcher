@@ -251,6 +251,8 @@ final class ItSettings {
         it("Find contacts in search", "Trova i contatti nella ricerca");
         it("Accessibility (Quick Lock and button actions)", "Accessibilità (blocco rapido e azioni del pulsante)");
         it("Turns the screen off with a double-tap", "Spegne lo schermo con un doppio tocco");
+        it("Apps open from their icon", "Le app si aprono dalla loro icona");
+        it("Ganimede is a system app here, so apps grow out of their icon as folders do", "Qui Ganimede è un'app di sistema, quindi le app crescono dalla loro icona come le cartelle");
         it("Ganimede never connects to the internet: it doesn't even have permission to. No accounts, no ads, no analytics. The weather comes from Breezy Weather on your phone, and backups stay where you save them.",
                 "Ganimede non si collega mai a internet: non ha nemmeno il permesso di farlo. Niente account, niente pubblicità, niente statistiche. Il meteo arriva da Breezy Weather sul tuo telefono e i backup restano dove li salvi.");
         it("Voice notes in notifications are played by Ganimede, not by the chat app, so no “listened” receipt is sent. A copy of each note stays on this phone, out of backups, while its notification is shown or held for the summary, then it is deleted.",
