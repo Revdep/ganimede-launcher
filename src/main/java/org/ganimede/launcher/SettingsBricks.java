@@ -383,19 +383,35 @@ final class SettingsBricks {
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim_home", 0)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim_home", dims[i]));
         boolean blur = Build.VERSION.SDK_INT >= Blur.API; // window blurs are Android 12's
-        if (blur) slider(c, R.id.blur_home_control, "Blur the wallpaper", "blur_home", 0);
+        boolean drawn = WindowBlur.enabled(kit.activity().getWindow()); // else greyed, under why (issue 203); the page is built again when it changes
+        Consumer<View> grey = drawn ? row -> {} : SettingsBricks::off;
+        if (blur && !drawn) kit.para(c, kit.ui.tr(WindowBlur.reason(kit.activity())), 14, kit.ui.pal().subText).setId(R.id.blur_reason);
+        if (blur) grey.accept(slider(c, R.id.blur_home_control, "Blur the wallpaper", "blur_home", 0));
         kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim", dims[i]));
         if (!blur) return;
-        kit.toggle(c, kit.ui.tr("Enable blur"), null, "blur_on", false, kit::render);
-        if (kit.prefs().getBoolean("blur_on", false)) slider(c, R.id.blur_control, "Blur strength", "blur", 50);
+        grey.accept(kit.toggle(c, kit.ui.tr("Enable blur"), null, "blur_on", false, kit::render));
+        if (kit.prefs().getBoolean("blur_on", false)) grey.accept(slider(c, R.id.blur_control, "Blur strength", "blur", 50));
     }
 
     /** A 0..100 % blur slider for {@code key}, its row found by {@code id}. */
-    private void slider(LinearLayout c, int id, String title, String key, int def) {
+    private View slider(LinearLayout c, int id, String title, String key, int def) {
         kit.heldSlider(c, kit.ui.tr(title), key, 0, 100, def);
-        c.getChildAt(c.getChildCount() - 1).setId(id);
+        View row = c.getChildAt(c.getChildCount() - 1);
+        row.setId(id);
+        return row;
+    }
+
+    /** Greys {@code row} and takes its touches away, each view in it: setEnabled does not reach the children. */
+    private static void off(View row) {
+        row.setAlpha(.35f);
+        disable(row);
+    }
+
+    private static void disable(View v) {
+        v.setEnabled(false);
+        if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) disable(g.getChildAt(i));
     }
 
     /** The hint line between the preview and the tabs: what the last gesture did (null: how to start), two lines, read out as it changes. */
