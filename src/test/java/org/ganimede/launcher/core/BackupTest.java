@@ -73,7 +73,7 @@ public class BackupTest {
     private static final Object[][] LIMITS = {
         {"icon_size", 20, 80},
         {"alpha_size", 10, 20}, {"label_scale", 25, 300}, {"clock_dp", 40, 160},
-        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95},
+        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"blur_home", 0, 100}, {"blur", 0, 100},
         {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
         {"folder_icon", 20, 80}, {"m_clock_x", 0, 4000}, {"m_clock_y", 0, 4000}, {"m_alpha_y", 0, 4000}};
 
@@ -326,5 +326,18 @@ public class BackupTest {
         eq(Map.of("icon_size", 56), Preferences.oldDefaults(Set.of("clock_offset", "fav")), "an old layout key: an old file");
         eq(Map.of(), Preferences.oldDefaults(Set.of("clock_offset", "icon_size")), "its own size wins");
         eq(Map.of(), Preferences.oldDefaults(Set.of("m_placed", "fav")), "a Magneti file has its own");
+    }
+
+    /**
+     * Issue 200, Specifica 8: the wallpaper blur ("blur_home", %), the blur switch ("blur_on") and its strength ("blur", %)
+     * travel with a backup like "dim"/"dim_home" and come back with the type the app reads (the percentages' 0..100 is in LIMITS).
+     */
+    public static void testTheBlurSettingsTravelAndComeBackWithTheirType() {
+        for (String k : new String[]{"blur_home", "blur_on", "blur"})
+            yes(Backup.travels(k) && Backup.restorable(k), k + " is written to a backup and read back");
+        eq("b", Backup.typeOf("blur_on"), "the blur switch is a switch");
+        yes(Backup.fits("blur_on", true) && Backup.fits("blur_on", false), "on and off both come back");
+        yes(!Backup.fits("blur_on", "true") && !Backup.fits("blur_on", 1), "text or a number is not the blur switch");
+        yes(!Backup.fits("blur", "50") && !Backup.fits("blur_home", 50f), "a percentage as text or a fraction is refused");
     }
 }
