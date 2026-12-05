@@ -30,7 +30,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -52,8 +51,6 @@ final class Entries {
     private final BiConsumer<String, View> showFolder;
     private final Consumer<String> menu;
     private final List<WeakReference<FrameLayout>> notificationViews = new ArrayList<>();
-    /** What the last refresh drew for each entry: the next one redraws only the entries that differ. */
-    private Map<String, NotificationDiff.Row> notificationsShown = Map.of();
 
     /** An entry whose badge follows the notifications: an app (with its preview, if any) or a folder (app null). */
     private static final class NotificationView {
@@ -62,6 +59,8 @@ final class Entries {
         final String name;
         final LinearLayout messages;
         final int iconDp, accent; // the size and accent it was built with: a pop-up card's, not the Home's at a refresh
+        /** What this row's badge and bubble show now: a refresh redraws it only when that differs (main thread). */
+        NotificationDiff.Row drawn;
         NotificationView(String entry, Item app, String name, LinearLayout messages, int iconDp, int accent) {
             this.iconDp = iconDp;
             this.accent = accent;
@@ -191,14 +190,16 @@ final class Entries {
         String name = name(entry);
         LinearLayout v = frame(ui, iconBox, label ? name : null, vertical, big, iconDpNow, labelBase, gapDp);
         LinearLayout messages = null;
+        StatusBarNotification sbn = count > 0 && it != null ? NotifService.latest(it.notifGroup) : null;
         if (preview && it != null && !vertical && v.getChildCount() > 1) { // a folder's count has no message of its own to preview
             LinearLayout col = (LinearLayout) v.getChildAt(1); // under the name
-            StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
             if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
             messages = col;
         }
         if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
-            iconBox.setTag(new NotificationView(entry, it, name, messages, iconDpNow, ui.accent));
+            NotificationView row = new NotificationView(entry, it, name, messages, iconDpNow, ui.accent);
+            row.drawn = shown(count, sbn);
+            iconBox.setTag(row);
             notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
             notificationViews.add(new WeakReference<>(iconBox));
         }
@@ -267,11 +268,9 @@ final class Entries {
         if (!NotifService.connected) {
             Log.i("Ganimede", "badges not shown: listener not connected"); // the e2e suite reads the badge lines (09-notices)
             notificationViews.clear();
-            notificationsShown = Map.of();
             return;
         }
-        // Each entry read once; only the rows whose count or newest message moved since the last pass are redrawn (a row
-        // built since then drew the notifications as they were, which the next pass compares again).
+        // Each entry read once; only the rows whose count or newest message differ from what that row drew are redrawn.
         Map<String, NotificationDiff.Row> now = new HashMap<>();
         Map<String, StatusBarNotification> latestOf = new HashMap<>();
         for (Iterator<WeakReference<FrameLayout>> it = notificationViews.iterator(); it.hasNext(); ) {
@@ -282,18 +281,18 @@ final class Entries {
             int count = count(row.entry, row.app, layout, apps::find);
             StatusBarNotification latest = count > 0 && row.app != null ? NotifService.latest(row.app.notifGroup) : null;
             if (latest != null) latestOf.put(row.entry, latest);
-            now.put(row.entry, new NotificationDiff.Row(count, latest == null ? null : latest.getKey() + '@' + latest.getPostTime()));
+            now.put(row.entry, shown(count, latest));
         }
-        Set<String> changed = NotificationDiff.changed(notificationsShown, now);
-        notificationsShown = now;
         int shown = 0;
         for (WeakReference<FrameLayout> ref : notificationViews) {
             FrameLayout iconBox = ref.get();
             if (iconBox == null) continue;
             NotificationView row = (NotificationView) iconBox.getTag();
-            int count = now.get(row.entry).count();
+            NotificationDiff.Row show = now.get(row.entry);
+            int count = show.count();
             if (count > 0) shown++;
-            if (!changed.contains(row.entry)) continue;
+            if (!NotificationDiff.redraws(row.drawn, show)) continue;
+            row.drawn = show;
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
             addBadge(iconBox, count, row.iconDp, row.accent);
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
@@ -304,6 +303,11 @@ final class Entries {
             if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count, row.accent));
         }
         Log.i("Ganimede", "badges shown " + shown);
+    }
+
+    /** What a row shows for a count and its newest notification (null: none), as compared by NotificationDiff. */
+    private static NotificationDiff.Row shown(int count, StatusBarNotification latest) {
+        return new NotificationDiff.Row(count, latest == null ? null : latest.getKey() + '@' + latest.getPostTime());
     }
 
     /** An entry's unread count: an app's own, a folder's the sum of its apps' (Badge.sum), a shortcut none. */

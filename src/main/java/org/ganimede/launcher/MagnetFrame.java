@@ -61,7 +61,7 @@ final class MagnetFrame extends FrameLayout {
         int width = MeasureSpec.getSize(w), height = MeasureSpec.getSize(h);
         if (width > 0 && height > 0) {
             Magnets.Area a = new Magnets.Area((int) (width / d), (int) (height / d));
-            PlacementKey key = built < 0 ? null : PlacementKey.of(a, built);
+            PlacementKey key = built < 0 ? null : PlacementKey.of(a, built, letters, lettersRead);
             if (key == null || !key.equals(placedFor)) { // a clock tick, a badge or the player row measure again: same places
                 placedFor = key;
                 place(a, width);
@@ -249,7 +249,8 @@ final class MagnetFrame extends FrameLayout {
         return Magnets.start(a, sizes, mins, steps, this::foot);
     }
 
-    /** Whether the alphabet holds the apps' letters: before the apps are read it is the star alone. */
+    /** The alphabet's letters, and whether they are the apps' (read): before the apps are read it is the star alone. */
+    private java.util.Collection<String> letters = List.of();
     private boolean lettersRead;
 
     /**
@@ -258,6 +259,7 @@ final class MagnetFrame extends FrameLayout {
      */
     void letters(java.util.Collection<String> letters, boolean read) {
         alpha.setLetters(letters);
+        this.letters = letters;
         lettersRead = read;
         requestLayout();
     }

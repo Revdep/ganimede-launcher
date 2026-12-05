@@ -3,6 +3,7 @@ package org.ganimede.launcher.core;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /** What a return to Home redoes (issue 220): only what changed since the screen was built or last shown. */
 public final class HomeRefresh {
@@ -30,6 +31,23 @@ public final class HomeRefresh {
                 "android.intent.action.TIMEZONE_CHANGED"));
         if (showBattery) out.add("android.intent.action.BATTERY_CHANGED");
         return out;
+    }
+
+    /** Whether showHome hides the keyboard: the insets show it, or the search has the focus or is on (insets not updated yet). */
+    public static boolean hidesKeyboard(boolean imeShown, boolean searchFocused, boolean searching) {
+        return imeShown || searchFocused || searching;
+    }
+
+    /** What a return to Home redraws: the whole Home (refreshAll), the list part of the column (refreshList) or only what lives (refreshLive). */
+    public enum Resume { REBUILD, LIST, LIVE }
+
+    /**
+     * {@link Resume} for a return: a drawn setting or the look changed ({@code needsLook}) rebuilds; else, with an app opened
+     * since ({@code usesMoved}) and suggestions on, new suggestions redraw the list. {@code suggestionsMoved} is asked only then.
+     */
+    public static Resume resume(boolean needsLook, boolean usesMoved, boolean suggest, BooleanSupplier suggestionsMoved) {
+        if (needsLook) return Resume.REBUILD;
+        return usesMoved && suggest && suggestionsMoved.getAsBoolean() ? Resume.LIST : Resume.LIVE;
     }
 
     private HomeRefresh() {}

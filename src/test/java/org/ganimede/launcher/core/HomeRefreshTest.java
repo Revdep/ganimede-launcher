@@ -84,4 +84,35 @@ public class HomeRefreshTest {
         yes(HomeRefresh.tickActions(true).containsAll(time), "the clock's three actions with the battery shown");
         yes(HomeRefresh.tickActions(true).contains(battery), "battery shown: BATTERY_CHANGED registered");
     }
+
+    /**
+     * Lot-perf1, defect 5: showHome hides the keyboard when the insets say it is up, but also while the search field has
+     * the focus or a search is on (read before showHome clears it): the search tapped and Home pressed at once, before the
+     * insets report the keyboard, left it over the Home.
+     */
+    public static void testKeyboardHiddenWhileTheSearchHasTheFocus() {
+        yes(!HomeRefresh.hidesKeyboard(false, false, false), "no keyboard, no focus, no search: no hideSoftInputFromWindow");
+        yes(HomeRefresh.hidesKeyboard(true, false, false), "the insets show the keyboard");
+        yes(HomeRefresh.hidesKeyboard(false, true, false), "the search field just tapped, the insets not updated yet");
+        yes(HomeRefresh.hidesKeyboard(false, false, true), "a search on (list.searching), the focus already moved");
+    }
+
+    /**
+     * Lot-perf1, defect 9: back from an app, new open counts that change only the suggestions redraw the list part of the
+     * column (refreshList), not the whole Home; with suggestions off the suggestions (and the sorted app list they need,
+     * Apps.visible) are not even worked out.
+     */
+    public static void testNewSuggestionsRefreshOnlyTheList() {
+        int[] asked = {0};
+        java.util.function.BooleanSupplier moved = () -> { asked[0]++; return true; }, still = () -> { asked[0]++; return false; };
+        eq(HomeRefresh.Resume.REBUILD, HomeRefresh.resume(true, true, true, moved), "a drawn setting written: the whole Home (refreshAll)");
+        eq(HomeRefresh.Resume.LIST, HomeRefresh.resume(false, true, true, moved), "only the suggestions moved: refreshList");
+        eq(HomeRefresh.Resume.LIVE, HomeRefresh.resume(false, true, true, still), "an app opened, the suggestions the same: refreshLive");
+        asked[0] = 0;
+        eq(HomeRefresh.Resume.LIVE, HomeRefresh.resume(false, true, false, moved), "smart sort on, suggestions off: refreshLive");
+        eq(0, asked[0], "suggestions off: the suggestions are not worked out");
+        eq(HomeRefresh.Resume.LIVE, HomeRefresh.resume(false, false, true, moved), "no app opened since (usesMoved false): refreshLive");
+        eq(HomeRefresh.Resume.REBUILD, HomeRefresh.resume(true, true, true, moved), "a setting written and an app opened: refreshAll");
+        eq(0, asked[0], "no app opened, or a rebuild anyway: the suggestions are not worked out");
+    }
 }

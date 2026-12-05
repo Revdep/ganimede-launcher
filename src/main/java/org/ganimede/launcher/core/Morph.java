@@ -74,7 +74,16 @@ public final class Morph {
     }
 
     /** Why the Home is showing again (issue 219). The app cannot tell Recents, a notification, a shortcut and the Home key apart: all come back alike. */
-    public enum ReturnSource { HOME_IN_HOME, LIST_TO_HOME, COLD_START, APP_FROM_GANIMEDE, RECENTS, NOTIFICATION, SHORTCUT, HOME_KEY_FROM_APP }
+    public enum ReturnSource { HOME_IN_HOME, LIST_TO_HOME, COLD_START, APP_FROM_GANIMEDE, HOME_KEY_FROM_APP }
+
+    /**
+     * The source a new MainActivity starts with: a cold start only while the app list is not read (a new process); with it
+     * ready the activity was only recreated (language, font or display size, "Don't keep activities") and the source is
+     * told at onResume, as for any return (null).
+     */
+    public static ReturnSource atCreate(boolean appsReady) {
+        return appsReady ? null : ReturnSource.COLD_START;
+    }
 
     /** Whether the favourites' rows rise into place: only on the Home itself and at a cold start; back from any app they are already there. */
     public static boolean rowsEnter(ReturnSource from) {

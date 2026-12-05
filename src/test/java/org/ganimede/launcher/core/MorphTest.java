@@ -153,10 +153,35 @@ public class MorphTest {
     // into place (Anim.enter with Morph.stagger, unchanged) as the Home shows.
     public static void testRowsStayStillOnReturnFromAnyApp() {
         eq(false, Morph.rowsEnter(Morph.ReturnSource.APP_FROM_GANIMEDE), "spec 1: back from an app opened from Ganimede, the rows are already in place");
-        eq(false, Morph.rowsEnter(Morph.ReturnSource.RECENTS), "spec 1: back from an app opened from Recents");
-        eq(false, Morph.rowsEnter(Morph.ReturnSource.NOTIFICATION), "spec 1: back from an app opened from a notification");
-        eq(false, Morph.rowsEnter(Morph.ReturnSource.SHORTCUT), "spec 1: back from an app opened from a shortcut");
-        eq(false, Morph.rowsEnter(Morph.ReturnSource.HOME_KEY_FROM_APP), "spec 1: the Home key pressed in any app");
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.HOME_KEY_FROM_APP),
+                "spec 1: back from any other app (Recents, a notification, a shortcut, the Home key: the app sees them alike)");
+    }
+
+    /**
+     * Lot-perf1, defect 12 (rule 6): only the sources the app can tell apart. Recents, a notification and a shortcut all
+     * come back as an onResume without Launcher.launch: HOME_KEY_FROM_APP covers them, and no value stays that nothing produces.
+     */
+    public static void testOnlyTheReturnSourcesTheAppTellsApart() {
+        eq(java.util.List.of("HOME_IN_HOME", "LIST_TO_HOME", "COLD_START", "APP_FROM_GANIMEDE", "HOME_KEY_FROM_APP"),
+                java.util.Arrays.stream(Morph.ReturnSource.values()).map(Enum::name).toList(), "Morph.ReturnSource's values");
+    }
+
+    /**
+     * Issue 219, spec 9: back on the Home from Ganimede's own screens (Settings, the widget picker, the PIN) the rows stay
+     * still: MainActivity.onResume sees no Launcher.launch there, the same HOME_KEY_FROM_APP as back from an app.
+     */
+    public static void testRowsStayStillBackFromGanimedesOwnScreens() {
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.HOME_KEY_FROM_APP), "spec 9: back from Settings, the widget picker or the PIN");
+    }
+
+    /**
+     * Lot-perf1, defect 4 (spec 1, 8 and 9): a new MainActivity is a cold start only while the app list is not read yet (a
+     * new process). With the list ready the process lived on and the activity was only recreated (language, font or display
+     * size changed in Settings, "Don't keep activities"): the source is told at onResume, as for any return (null).
+     */
+    public static void testColdStartOnlyWhenTheAppListIsNotReady() {
+        eq(Morph.ReturnSource.COLD_START, Morph.atCreate(false), "a new process, nothing read: the rows rise once drawn (spec 8)");
+        eq(null, Morph.atCreate(true), "recreated with the process's list ready: no rise, told at onResume (spec 1 and 9)");
     }
 
     public static void testRowsEnterOnlyWhenHomePressedInHome() {

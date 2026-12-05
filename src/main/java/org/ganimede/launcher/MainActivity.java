@@ -75,7 +75,7 @@ public class MainActivity extends Activity implements Actions.Home {
     private boolean started, notificationsStale, isResumed;
     private long lastEnter;
     /** Why the Home shows, when known before onResume: a cold start (until Apps.load's first read is drawn), or a new intent between a pause and a resume. */
-    private Morph.ReturnSource returning = Morph.ReturnSource.COLD_START;
+    private Morph.ReturnSource returning;
     /** How many of the column's rows are the favourites: the suggestions and the hint come after them (refreshList). */
     private int favRows;
     private MotionEvent alphabetEdgeDown;
@@ -207,6 +207,7 @@ public class MainActivity extends Activity implements Actions.Home {
         ui.read();
         layout = new Layout(this, prefs);
         apps = new Apps(this, prefs, handler);
+        returning = Morph.atCreate(apps.ready()); // recreated with the process's list ready: no rise, told at onResume
         sheets = new Sheets(ui);
         root = new FrameLayout(this) {
             @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -520,9 +521,11 @@ public class MainActivity extends Activity implements Actions.Home {
     /** The Home again; from: why (null: the screen went off, nothing moves). */
     private void showHome(Morph.ReturnSource from) {
         listMode = false;
+        boolean searching = list.searching;
         if (HomeRefresh.changed(list.search.getText().toString(), "")) list.search.setText(""); // else no refilter of the list
         list.searching = false;
-        if (keyboardShown()) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(list.search.getWindowToken(), 0);
+        if (HomeRefresh.hidesKeyboard(keyboardShown(), list.search.hasFocus(), searching))
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(list.search.getWindowToken(), 0);
         list.pane.setVisibility(View.GONE);
         screen.home.setVisibility(View.VISIBLE);
         // A setting, the theme or the clock format moved: the whole look; otherwise only what differs from the list.
@@ -640,9 +643,13 @@ public class MainActivity extends Activity implements Actions.Home {
         if (apps.staleFor(prefs)) loadApps();
         screen.line.updateWeather(prefs); // the clock follows in refreshLive
         // Back from an app: rebuilding everything is for a setting, the system's dark mode or 12/24-hour format or the apps having changed
-        // (Apps.load calls refreshAll itself), or new open counts that change the suggestions; otherwise only what moves with time.
-        if (needsLook() || usesMoved && !suggested.equals(suggestions(apps.visible(), layout.favourites()))) refreshAll();
-        else refreshLive();
+        // (Apps.load calls refreshAll itself); new open counts that change the suggestions redraw the list; otherwise only what moves with time.
+        switch (HomeRefresh.resume(needsLook(), usesMoved, prefs.getBoolean("suggest", false),
+                () -> !suggested.equals(suggestions(apps.visible(), layout.favourites())))) {
+            case REBUILD -> refreshAll();
+            case LIST -> refreshList();
+            case LIVE -> refreshLive();
+        }
         usesMoved = false;
         isResumed = true;
         boolean launched = launcher.takeLaunched();

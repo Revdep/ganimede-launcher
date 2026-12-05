@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.ShortcutInfo;
+import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Process;
@@ -21,8 +22,8 @@ import android.os.UserManager;
 import android.util.Log;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -154,14 +155,14 @@ final class Apps {
     private static List<Item> all = List.of();
     /** What the home was last built from, as {@link AppList#row}s; null until the first whole read, which always reports done. */
     private static List<String> rows;
-    /** The {@link IconPacks#loadKey} the list above was read for. */
+    /** The {@link #listFor} the list above was read for. */
     private static String rowsFor;
     /** Apps.load's first read (the favourites' apps, see {@link #load}) has landed: the column can be drawn before the whole list. */
     private static boolean firstRead;
     private static Map<String, Item> byKey = Map.of(), byPkg = Map.of(), byGroup = Map.of();
     /** Counts loads: a slower, older load that finishes last must not replace a newer list; landed: the latest handed over. */
     private static int loads, landed;
-    /** The {@link IconPacks#loadKey} of the latest load started by this Home (each new one loads in onCreate). */
+    /** The {@link #listFor} of the latest load started by this Home (each new one loads in onCreate). */
     private String loadedFor;
     /** Pinned shortcuts' icons by "pkg|id", read once per load (two calls into the system each). */
     private final Map<String, Drawable> shortcutIcons = new HashMap<>();
@@ -171,12 +172,39 @@ final class Apps {
         this.prefs = prefs;
         this.launcherApps = this.c.getSystemService(LauncherApps.class);
         this.ui = ui;
-        if (!IconPacks.loadKey(prefs).equals(rowsFor)) { // read for another pack or "Category icons", or never: read anew
+        if (!listFor(prefs).equals(rowsFor)) { // read for another pack, "Category icons", language or density, or never: read anew
             all = List.of();
             rows = null;
             firstRead = false;
             index(List.of());
+        } else if (rows != null) {
+            keepOpenProfiles();
         }
+    }
+
+    /** What a list read now is read for: the icon settings, the languages (labels) and the density (icons). */
+    private String listFor(SharedPreferences p) {
+        Configuration cf = c.getResources().getConfiguration();
+        return AppList.listFor(IconPacks.loadKey(p), cf.getLocales().toLanguageTags(), cf.densityDpi);
+    }
+
+    /** The kept list without the apps of a profile closed since (the private space locked, the work profile paused or removed). */
+    private void keepOpenProfiles() {
+        UserManager um = c.getSystemService(UserManager.class);
+        Set<Long> open = new HashSet<>();
+        try {
+            for (UserHandle u : launcherApps.getProfiles()) if (!um.isQuietModeEnabled(u)) open.add(um.getSerialNumberForUser(u));
+        } catch (RuntimeException e) { // a profile going away right now: only the owner's apps until the load
+            Log.w("Ganimede", "profiles not read", e);
+        }
+        List<Item> kept = new ArrayList<>();
+        List<String> keptRows = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++)
+            if (AppList.inOpenProfile(all.get(i).key, open)) { kept.add(all.get(i)); keptRows.add(rows.get(i)); }
+        if (kept.size() == all.size()) return;
+        all = kept;
+        rows = keptRows;
+        index(kept);
     }
 
     /** The first of each key, package and notification group (main thread). */
@@ -201,7 +229,7 @@ final class Apps {
      */
     void load(List<String> first, Consumer<Function<String, Item>> warm, Runnable drawn, Runnable listed) {
         String pack = prefs.getString("icon_pack", "");
-        String readFor = loadedFor = IconPacks.loadKey(prefs);
+        String readFor = loadedFor = listFor(prefs);
         List<String> firstKeys = ready() ? null : first;
         int mine = ++loads;
         new Thread(() -> {
@@ -237,7 +265,11 @@ final class Apps {
                 }
                 Map<String, Item> found = new HashMap<>();
                 for (Item it : early) found.putIfAbsent(it.key, it);
-                warm.accept(found::get);
+                try {
+                    warm.accept(found::get);
+                } catch (RuntimeException e) { // the first draw goes on: the icons are made when the rows are bound
+                    Log.w("Ganimede", "favourites not warmed", e);
+                }
                 ui.post(() -> {
                     if (mine != loads) return; // a newer load is on its way
                     index(early); // only find() knows them: the list, letters and suggestions wait for the whole read
@@ -267,17 +299,15 @@ final class Apps {
         return firstRead || rows != null;
     }
 
-    private static final Comparator<Item> BY_LABEL = Comparator.comparing((Item it) -> it.label, String.CASE_INSENSITIVE_ORDER);
-
     /**
      * A package event (issue 220): only these packages, each in its profile, are read again; every other app keeps its
-     * Item and its icon. Before the first load lands, while another is on its way or for the icon pack in use (every
-     * icon may change), all apps are read instead ({@code loadAll}).
+     * Item and its icon. Before the first load lands, while another is on its way or for an icon pack drawn from (the
+     * one in use or one an icon was picked from: every icon may change), all apps are read instead ({@code loadAll}).
      */
     void reload(Map<UserHandle, Set<String>> changed, Runnable loadAll, Runnable done) {
-        String pack = prefs.getString("icon_pack", "");
+        Map<String, ?> settings = prefs.getAll();
         boolean packChanged = false;
-        for (Set<String> pkgs : changed.values()) packChanged |= pkgs.contains(pack);
+        for (Set<String> pkgs : changed.values()) for (String pkg : pkgs) packChanged |= IconSet.packInUse(settings, pkg);
         if (rows == null || landed != loads || packChanged) { loadAll.run(); return; }
         int mine = ++loads;
         List<Item> before = all;
@@ -301,13 +331,14 @@ final class Apps {
                         ui.post(() -> { if (mine == loads) loadAll.run(); });
                         return;
                     }
-                    out = PackageDiff.apply(out, fresh, it -> it.pkg.equals(pkg) && it.info.getUser().equals(user), BY_LABEL);
+                    out = PackageDiff.apply(out, fresh, it -> it.pkg.equals(pkg) && it.info.getUser().equals(user));
                 }
             }
             List<String> read = new ArrayList<>();
             for (Item it : out) read.add(row(it));
             long t1 = SystemClock.elapsedRealtime();
-            publish(mine, readFor, out, read, done, " in " + (t1 - t0) + " ms (packages " + changed.values() + ")");
+            int packages = changed.values().stream().mapToInt(Set::size).sum(); // the count only: package names stay out of the log
+            publish(mine, readFor, out, read, done, " in " + (t1 - t0) + " ms (packages " + packages + ")");
             try {
                 for (Map.Entry<UserHandle, Set<String>> e : changed.entrySet())
                     for (String pkg : e.getValue()) Sunflower.reindex(c, pkg, e.getKey());
@@ -339,9 +370,9 @@ final class Apps {
         });
     }
 
-    /** The pack and "Category icons" settings differ from those the latest load was started for. */
+    /** The pack, "Category icons", language or density differ from those the latest load was started for. */
     boolean staleFor(SharedPreferences p) {
-        return !IconPacks.loadKey(p).equals(loadedFor);
+        return !listFor(p).equals(loadedFor);
     }
 
     List<Item> all() {

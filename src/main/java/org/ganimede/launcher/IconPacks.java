@@ -177,14 +177,19 @@ final class IconPacks {
         PICKERS.addAndGet(open ? 1 : -1);
     }
 
-    /** An app was installed or updated: if it's an icon pack, it's read again on the next load. */
+    /**
+     * An app was installed or updated: if it's an icon pack, it's read again on the next load. A new revision either way
+     * (the pack in use, or one icons were picked from): the icons drawn from it are resolved again.
+     */
     static void forget(String pkg) {
-        if (pkg != null && pkg.equals(loadedPack)) {
-            packRevision.incrementAndGet();
+        boolean picked;
+        synchronized (PACK_RES) { picked = PACK_RES.remove(pkg) != null; }
+        boolean inUse = pkg != null && pkg.equals(loadedPack);
+        if (inUse || picked) packRevision.incrementAndGet(); // first: a load reading the old pack now drops it
+        if (inUse) {
             loadedPack = null;
             loaded = new Pack(null, null, Map.of(), null);
         }
-        synchronized (PACK_RES) { PACK_RES.remove(pkg); }
     }
 
     /** The pack's icon for a component, or null. */

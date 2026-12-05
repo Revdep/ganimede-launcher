@@ -3,6 +3,7 @@ package org.ganimede.launcher.core;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Whether a fresh read of the apps changes what the home draws. Android reports package events that change nothing
@@ -20,6 +21,20 @@ public final class AppList {
     /** What an icon was resolved for: the settings, which pack was read (a new read of the same pack is a new revision), the built-in set. */
     public static String stamp(String loadKey, String pack, boolean builtinRead, int packRevision) {
         return loadKey + "|" + pack + "|" + builtinRead + "|" + packRevision;
+    }
+
+    /**
+     * What the list kept for the process was read for: the icon settings ({@code IconPacks.loadKey}), the languages (labels)
+     * and the density (icons). A Home recreated after any of them changed reads the apps again.
+     */
+    public static String listFor(String loadKey, String locales, int densityDpi) {
+        return loadKey + "|" + locales + "|" + densityDpi;
+    }
+
+    /** Whether an app's key ("…#serial" for another profile) belongs to the owner or to a profile open now. */
+    public static boolean inOpenProfile(String key, Set<Long> openSerials) {
+        long serial = Target.serial(key);
+        return serial < 0 || openSerials.contains(serial);
     }
 
     /** The same rows in the same order: nothing on the home would change. */

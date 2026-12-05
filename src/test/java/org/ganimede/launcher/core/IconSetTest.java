@@ -357,4 +357,23 @@ public class IconSetTest {
         eq(OptionalInt.of(id(set, "square")), set.categoryGlyph("com.example.unknown", 5), "not in the tables: its declared category");
         eq(OptionalInt.empty(), set.categoryGlyph("com.example.unknown", -1), "undefined: none");
     }
+
+    /**
+     * Lot-perf1, defect 8: an installed icon pack updated changes the icons of every app it draws, the pack in use or one
+     * an icon was picked from (Apps.resolveIcon reads "icon:<entry>" = "<pack>|<drawable>" through IconPacks.named). Such
+     * an update reads every app again (Apps.reload falls back to the whole load) and makes a new pack revision, so the
+     * drawn icons' cache keys (resolvedFor) change; any other package is reloaded alone.
+     */
+    public static void testAnUpdatedPackAnIconWasPickedFromReadsEveryApp() {
+        java.util.Map<String, Object> prefs = java.util.Map.of("icon_pack", "",
+                "icon:com.android.deskclock/com.android.deskclock.DeskClock", "com.pack.icons|ic_clock",
+                "icon:com.android.contacts/com.android.contacts.activities.PeopleActivity#10", "com.work.icons|ic_people",
+                "icon:f:1733300000000", "builtin:arcticons|folder");
+        yes(IconSet.packInUse(prefs, "com.pack.icons"), "a favourite's icon picked from a pack not in use: every app read again");
+        yes(IconSet.packInUse(prefs, "com.work.icons"), "picked for the work profile's copy of an app");
+        yes(!IconSet.packInUse(prefs, "com.android.deskclock"), "the app whose icon was picked: only that package");
+        yes(!IconSet.packInUse(prefs, "com.pack"), "a package whose name begins another's: whole names compared");
+        yes(IconSet.packInUse(java.util.Map.of("icon_pack", "com.pack.icons"), "com.pack.icons"), "the pack in use, as today");
+        yes(!IconSet.packInUse(java.util.Map.of(), "com.pack.icons"), "no pack chosen, nothing picked (a new install): reloaded alone");
+    }
 }

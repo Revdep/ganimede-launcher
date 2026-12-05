@@ -167,10 +167,20 @@ public final class IconSet {
         return out;
     }
 
+    /** Whether a package is an icon pack the Home draws from: the one chosen or one an icon was picked from ("<pack>|<drawable>"). */
+    public static boolean packInUse(Map<String, ?> prefs, String pkg) {
+        return pkg.equals(prefs.get("icon_pack")) || pickedFrom(prefs, pkg);
+    }
+
     /** Whether any entry's picked icon ("icon:<entry>" = "builtin:arcticons|name") comes from this set. */
     public static boolean needed(Map<String, ?> prefs) {
+        return pickedFrom(prefs, PACK);
+    }
+
+    /** Whether any entry's picked icon ("icon:<entry>" = "<pack>|<drawable>") comes from this pack. */
+    private static boolean pickedFrom(Map<String, ?> prefs, String pack) {
         for (Map.Entry<String, ?> e : prefs.entrySet())
-            if (e.getKey().startsWith(pickedKey("")) && e.getValue() instanceof String v && v.startsWith(PACK + "|")) return true;
+            if (e.getKey().startsWith(pickedKey("")) && e.getValue() instanceof String v && v.startsWith(pack + "|")) return true;
         return false;
     }
 
