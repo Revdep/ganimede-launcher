@@ -74,6 +74,10 @@ tasks.configureEach { t ->
     }
 }
 
+// Baseline profile (issue 219): Android compiles the cold start ahead of time at install instead of interpreting it.
+// Apache 2.0, offline, no Google services.
+dependencies { implementation 'androidx.profileinstaller:profileinstaller:1.4.1' }
+
 // Instrumented tests (src/androidTest): black-box flows on a device, AndroidX Test only in the test APK, never in the app.
 dependencies {
     androidTestUtil 'androidx.test:orchestrator:1.5.1'
