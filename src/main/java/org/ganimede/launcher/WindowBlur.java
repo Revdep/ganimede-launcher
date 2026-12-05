@@ -51,9 +51,10 @@ final class WindowBlur {
     }
 
     /**
-     * The AOSP "Window blurs" way: while {@code w} is on screen, each time the system turns window blurs off or on its
-     * attributes go to the window manager again, the saved radius with them (it stays set while blurs are off: the system
-     * just draws none), and {@code changed} runs. The listener goes with the window.
+     * The AOSP "Window blurs" way for {@link #behind}: while {@code w} is on screen, each time the system turns window blurs
+     * off or on its attributes go to the window manager again, the saved radius with them (it stays set while blurs are off:
+     * the system just draws none), and {@code changed}, if any, runs. The listener goes with the window. {@link #background}
+     * needs none: the window's DecorView follows the system's switch by itself (its own cross-window blur listener).
      */
     static void follow(Window w, Runnable changed) {
         if (w == null || Build.VERSION.SDK_INT < Blur.API) return;
@@ -63,7 +64,7 @@ final class WindowBlur {
             if (on == was[0]) return; // the call that comes with adding the listener: nothing changed
             was[0] = on;
             w.setAttributes(w.getAttributes());
-            changed.run();
+            if (changed != null) changed.run();
         };
         w.getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {
