@@ -5,7 +5,7 @@
 # Not a test: run.sh skips it unless asked (ONLY=shots212); the photos are in $OUT, 212-*: main's build first
 # (e2e/legacy/ganimede-main.apk), then this build over it. "Before" is local main:
 # gh workflow run e2e.yml --ref <branch> --field only=shots212 --field legacy=<local main's commit>.
-# The rule is FolderLookTest's (rowsLimit, clampRows, shownRows, sampleApps), not shell taps.
+# The rule is FolderLookTest's (maxRows of the real card, rowsLimit, clampRows, sampleApps, lowersRows), not shell taps.
 CAL212=com.google.android.calendar/com.android.calendar.AllInOneActivity
 APPS212=$(for i in $(seq 1 12); do printf '"s:org.ganimede.e2e|a%d|App %d"\n' "$i" "$i"; done | paste -sd, -)
 tapid212() { # tapid212 resource-id: taps the view, scrolling up to three times to find it
