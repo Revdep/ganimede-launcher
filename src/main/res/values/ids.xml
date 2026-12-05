@@ -227,6 +227,7 @@
     <item type="id" name="settings_permission_home" />
     <item type="id" name="settings_permission_notifications" />
     <item type="id" name="settings_app_info" />
+    <item type="id" name="settings_icon_open" /> <!-- issue 207: read-only row, privileged install only -->
     <item type="id" name="wizard_title" />
     <item type="id" name="media_previous" />
     <item type="id" name="media_play_pause" />
