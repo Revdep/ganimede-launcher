@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.AppList;
 import org.ganimede.launcher.core.IconSet;
+import org.ganimede.launcher.core.PackageDiff;
 import org.ganimede.launcher.core.Search;
 
 import android.app.Activity;
@@ -20,6 +21,7 @@ import android.os.UserManager;
 import android.util.Log;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,8 +159,8 @@ final class Apps {
     /** Apps.load's first read (the favourites' apps, see {@link #load}) has landed: the column can be drawn before the whole list. */
     private static boolean firstRead;
     private static Map<String, Item> byKey = Map.of(), byPkg = Map.of(), byGroup = Map.of();
-    /** Counts loads: a slower, older load that finishes last must not replace a newer list. */
-    private static int loads;
+    /** Counts loads: a slower, older load that finishes last must not replace a newer list; landed: the latest handed over. */
+    private static int loads, landed;
     /** The {@link IconPacks#loadKey} of the latest load started by this Home (each new one loads in onCreate). */
     private String loadedFor;
     /** Pinned shortcuts' icons by "pkg|id", read once per load (two calls into the system each). */
@@ -252,21 +254,8 @@ final class Apps {
                 if (it != null) { out.add(it); read.add(row(it)); }
             }
             long t2 = SystemClock.elapsedRealtime();
-            ui.post(() -> {
-                if (mine != loads) return; // a newer load is on its way
-                if (firstRows == null && AppList.same(rows, read)) { // a package event that changed nothing drawn: the home, and a press on it, stay
-                    Log.i("Ganimede", "apps unchanged " + out.size());
-                    return;
-                }
-                rows = read;
-                rowsFor = readFor;
-                all = out;
-                index(out);
-                shortcutIcons.clear();
-                Log.i("Ganimede", "apps loaded " + out.size() + " in " + (t2 - t0) + " ms (pack " + (t1 - t0) + ", apps " + (t2 - t1) + ")");
-                if (firstRows != null && AppList.sameFor(firstRows, read, firstKeys)) listed.run();
-                else drawn.run();
-            });
+            Runnable done = firstRows != null && AppList.sameFor(firstRows, read, firstKeys) ? listed : drawn;
+            publish(mine, readFor, out, read, done, " in " + (t2 - t0) + " ms (pack " + (t1 - t0) + ", apps " + (t2 - t1) + ")");
             // Only search needs the shortcut index: the home's icons don't wait for it.
             try { Sunflower.reindex(c); } catch (RuntimeException e) { /* fewer results */ }
             Log.i("Ganimede", "shortcuts indexed in " + (SystemClock.elapsedRealtime() - t2) + " ms");
@@ -276,6 +265,78 @@ final class Apps {
     /** Something to draw the column from: the first read (the favourites' apps) or the whole list. */
     boolean ready() {
         return firstRead || rows != null;
+    }
+
+    private static final Comparator<Item> BY_LABEL = Comparator.comparing((Item it) -> it.label, String.CASE_INSENSITIVE_ORDER);
+
+    /**
+     * A package event (issue 220): only these packages, each in its profile, are read again; every other app keeps its
+     * Item and its icon. Before the first load lands, while another is on its way or for the icon pack in use (every
+     * icon may change), all apps are read instead ({@code loadAll}).
+     */
+    void reload(Map<UserHandle, Set<String>> changed, Runnable loadAll, Runnable done) {
+        String pack = prefs.getString("icon_pack", "");
+        boolean packChanged = false;
+        for (Set<String> pkgs : changed.values()) packChanged |= pkgs.contains(pack);
+        if (rows == null || landed != loads || packChanged) { loadAll.run(); return; }
+        int mine = ++loads;
+        List<Item> before = all;
+        String readFor = rowsFor;
+        new Thread(() -> {
+            long t0 = SystemClock.elapsedRealtime();
+            UserManager um = c.getSystemService(UserManager.class);
+            List<Item> out = before;
+            for (Map.Entry<UserHandle, Set<String>> e : changed.entrySet()) {
+                UserHandle user = e.getKey();
+                for (String pkg : e.getValue()) {
+                    List<Item> fresh = new ArrayList<>();
+                    try {
+                        // a paused work profile or a locked private space stays out of the list, as in load
+                        if (user.equals(Process.myUserHandle()) || !um.isQuietModeEnabled(user))
+                            for (LauncherActivityInfo info : launcherApps.getActivityList(pkg, user)) {
+                                Item it = read(c, prefs, um, info, user);
+                                if (it != null) fresh.add(it);
+                            }
+                    } catch (RuntimeException goingAway) { // a profile going away right now: everything is read again
+                        ui.post(() -> { if (mine == loads) loadAll.run(); });
+                        return;
+                    }
+                    out = PackageDiff.apply(out, fresh, it -> it.pkg.equals(pkg) && it.info.getUser().equals(user), BY_LABEL);
+                }
+            }
+            List<String> read = new ArrayList<>();
+            for (Item it : out) read.add(row(it));
+            long t1 = SystemClock.elapsedRealtime();
+            publish(mine, readFor, out, read, done, " in " + (t1 - t0) + " ms (packages " + changed.values() + ")");
+            try {
+                for (Map.Entry<UserHandle, Set<String>> e : changed.entrySet())
+                    for (String pkg : e.getValue()) Sunflower.reindex(c, pkg, e.getKey());
+            } catch (RuntimeException e) { /* fewer results */ }
+            Log.i("Ganimede", "shortcuts indexed in " + (SystemClock.elapsedRealtime() - t1) + " ms");
+        }).start();
+    }
+
+    /**
+     * Hands a list read off the main thread ({@code read}: its {@link #row}s, for {@code readFor}) over on it, if no newer
+     * load started; {@code done} runs only when what the home draws from it changed.
+     */
+    private void publish(int mine, String readFor, List<Item> out, List<String> read, Runnable done, String took) {
+        ui.post(() -> {
+            if (mine != loads) return; // a newer load is on its way
+            landed = mine;
+            if (AppList.same(rows, read)) { // a package event that changed nothing drawn: the home, and a press on it, stay
+                Log.i("Ganimede", "apps unchanged " + out.size());
+                return;
+            }
+            rows = read;
+            rowsFor = readFor;
+            all = out;
+            index(out);
+            shortcutIcons.clear();
+            // the e2e suite waits on "apps loaded" (12-folders-b)
+            Log.i("Ganimede", "apps loaded " + out.size() + took);
+            done.run();
+        });
     }
 
     /** The pack and "Category icons" settings differ from those the latest load was started for. */

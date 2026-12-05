@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.MediaSignature;
 
 import android.content.Context;
 import android.content.Intent;
@@ -41,10 +42,8 @@ final class MediaRow extends LinearLayout {
     /** The row of a playing {@code m}; {@code open} starts the app on a tap on the title. Null: a picture only, nothing answers a touch. */
     void show(MediaController m, SharedPreferences p, int fg, Typeface face, boolean light, Consumer<Intent> open) {
         removeAllViews();
-        MediaMetadata md = m.getMetadata();
-        CharSequence title = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE);
-        CharSequence artist = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
-        boolean playing = m.getPlaybackState() != null && m.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
+        CharSequence title = text(m, MediaMetadata.METADATA_KEY_TITLE), artist = text(m, MediaMetadata.METADATA_KEY_ARTIST);
+        boolean playing = state(m) == PlaybackState.STATE_PLAYING;
         float sp = p.getInt(SPEC.ksize(), SPEC.sdef());
         TextView t = Ui.label(getContext(), sp, true, fg, face, light);
         t.setSingleLine(true);
@@ -72,6 +71,22 @@ final class MediaRow extends LinearLayout {
             });
             addView(b);
         }
+    }
+
+    /** What the row of {@code m} (null: no session) draws and answers to: a different one is built again. */
+    static MediaSignature signature(MediaController m) {
+        return m == null ? MediaSignature.of(null, null, null, 0) : MediaSignature.of(m.getSessionToken(),
+                text(m, MediaMetadata.METADATA_KEY_TITLE), text(m, MediaMetadata.METADATA_KEY_ARTIST), state(m));
+    }
+
+    private static CharSequence text(MediaController m, String key) {
+        MediaMetadata md = m.getMetadata();
+        return md == null ? null : md.getText(key);
+    }
+
+    private static int state(MediaController m) {
+        PlaybackState s = m.getPlaybackState();
+        return s == null ? PlaybackState.STATE_NONE : s.getState();
     }
 
     /** Measure the natural row first, then give any remaining title room to the weighted, ellipsized label. */

@@ -8,6 +8,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.HomeRefresh;
 import org.ganimede.launcher.core.Wx;
 import org.json.JSONObject;
 
@@ -51,9 +52,9 @@ final class DateWeatherLine extends LinearLayout {
         super.onMeasure(w, h);
     }
 
-    void updateDate(SharedPreferences p, boolean clockDrawsDate) {
-        String s = Outlook.dateLine(getContext(), p, clockDrawsDate);
-        date.setText(s);
+    void updateDate(SharedPreferences p, boolean clockDrawsDate, int battery) {
+        String s = Outlook.dateLine(getContext(), p, clockDrawsDate, battery);
+        if (HomeRefresh.changed(date.getText().toString(), s)) date.setText(s); // the same text: no new layout
         date.setVisibility(s.isEmpty() ? GONE : VISIBLE);
     }
 
@@ -64,7 +65,7 @@ final class DateWeatherLine extends LinearLayout {
         String t = Outlook.weatherText(c, w, p.getBoolean("fahrenheit", false));
         if (w != null && Wx.stale(w.optLong("time"), System.currentTimeMillis()))
             t += " · " + Prefs.time(c, w.optLong("time"));
-        weather.setText(t);
+        if (HomeRefresh.changed(weather.getText().toString(), t)) weather.setText(t);
         weather.setContentDescription(w == null ? null : T.t(c, Wx.txt(w.optInt("k", 3))) + ", " + t);
     }
 }

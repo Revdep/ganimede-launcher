@@ -4,6 +4,7 @@ import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.HomeRefresh;
 import org.ganimede.launcher.core.Bricks;
 
 import android.app.Activity;
@@ -55,9 +56,6 @@ final class HomeLook {
         list.search.setHintTextColor(Colors.alpha(fg, 0xAA));
         screen.alpha.accent = ui.accent;
         screen.alpha.haptics = ui.haptics();
-        // Outside search it also catches touches when the Home letters are hidden.
-        screen.alpha.setVisibility(listMode.getAsBoolean() && list.searching ? View.GONE : View.VISIBLE);
-        screen.alpha.showLetters = listMode.getAsBoolean() || prefs.getBoolean("alpha_home", true);
         int tint = prefs.getInt("alpha_tint", 0);
         screen.alpha.setFace(Typeface.create(ui.face, Typeface.BOLD));
         screen.alpha.color = tint == 0 ? fg : tint;
@@ -73,24 +71,45 @@ final class HomeLook {
         list.pane.setPaddingRelative(ui.dp(Gestures.ALPHABET_ZONE_DP), ui.dp(16),
                 ui.dp(Gestures.ALPHABET_ZONE_DP + 6), 0);
         fab.style(!listMode.getAsBoolean());
+        mode();
+        int orientation = prefs.getBoolean("rotate", false)
+                ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        if (HomeRefresh.changed(orientationSet, orientation)) activity.setRequestedOrientation(orientationSet = orientation);
+    }
+
+    /** The orientation requested in this activity; null until requested once. */
+    private Integer orientationSet;
+
+    /** What differs between the Home and the app list: the alphabet's letters, the Ganimede button, the veil, the blur; and the status bar. */
+    void mode() {
+        boolean inList = listMode.getAsBoolean();
+        // Outside search it also catches touches when the Home letters are hidden.
+        screen.alpha.setVisibility(inList && list.searching ? View.GONE : View.VISIBLE);
+        screen.alpha.showLetters = inList || prefs.getBoolean("alpha_home", true);
+        screen.alpha.invalidate();
+        fab.show(!inList);
         veil();
         blur();
-        activity.setRequestedOrientation(prefs.getBoolean("rotate", false)
-                ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        boolean hideBar = prefs.getBoolean("hide_status_bar", false);
-        if (Build.VERSION.SDK_INT >= 30 && activity.getWindow().getInsetsController() != null) {
-            if (hideBar) activity.getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
-            else activity.getWindow().getInsetsController().show(WindowInsets.Type.statusBars());
-        }
+        statusBar();
+    }
+
+    /** The status bar as "hide_status_bar" says, asked for only when it shows otherwise (a swipe from the top reveals it). */
+    private void statusBar() {
+        if (Build.VERSION.SDK_INT < 30 || activity.getWindow().getInsetsController() == null) return;
+        boolean hide = prefs.getBoolean("hide_status_bar", false);
+        WindowInsets now = activity.getWindow().getDecorView().getRootWindowInsets();
+        if (!HomeRefresh.changed(now == null ? null : !now.isVisible(WindowInsets.Type.statusBars()), hide)) return;
+        if (hide) activity.getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
+        else activity.getWindow().getInsetsController().show(WindowInsets.Type.statusBars());
     }
 
     /** The veil over the wallpaper: the Home's ("dim_home") or the A-Z list's ("dim"), a cold start's too. */
-    void veil() {
+    private void veil() {
         screen.root.setBackgroundColor(Colors.homeVeil(listMode.getAsBoolean(), prefs.getInt("dim", 60), prefs.getInt("dim_home", 0), !ui.light()));
     }
 
     /** The wallpaper's blur behind this window: the Home's, or in the app list the blur strength when the blur is on. */
-    void blur() {
+    private void blur() {
         int sdk = Build.VERSION.SDK_INT, wallpaper = prefs.getInt("blur_home", 0);
         WindowBlur.behind(activity.getWindow(), listMode.getAsBoolean()
                 ? Blur.list(sdk, wallpaper, prefs.getBoolean("blur_on", false), prefs.getInt("blur", 50)) : Blur.home(sdk, wallpaper));
