@@ -3,12 +3,14 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -16,6 +18,7 @@ import android.content.Intent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.widget.SeekBar;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.ViewAssertion;
@@ -76,6 +79,30 @@ final class SettingsPress {
     /** A part's place as the column shows it: x and y on two lines. */
     static String position(int x, int y) {
         return "x " + x + "\ny " + y;
+    }
+
+    /** The view {@code id} inside the settings row {@code parent} (a slider's bar, − or +). */
+    static Matcher<View> control(int parent, int id) { return allOf(withId(id), isDescendantOfA(withId(parent))); }
+
+    /** {@code count} taps on the − or + of the slider row {@code parent}, each saving exactly one step. */
+    static void step(int parent, boolean more, int count) {
+        for (int i = 0; i < count; i++) {
+            Matcher<View> arrow = control(parent, more ? R.id.settings_slider_more : R.id.settings_slider_less);
+            onView(arrow).perform(scrollTo());
+            awaitReady(arrow);
+            SeekBar slider = (SeekBar) WidgetPanelKit.capture(control(parent, R.id.settings_slider));
+            int expected = Math.max(0, Math.min(slider.getMax(), slider.getProgress() + (more ? 1 : -1)));
+            onView(arrow).perform(tap());
+            int[] afterUp = new int[1];
+            onView(control(parent, R.id.settings_slider)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                assertSame("a slider step keeps the real control attached", slider, view);
+                assertTrue(view.isAttachedToWindow());
+                afterUp[0] = slider.getProgress();
+            });
+            ViewConditionIdlingResource.await("one slider tap saves exactly one step: expected=" + expected + ", after UP=" + afterUp[0], slider,
+                    v -> slider.getProgress() == expected && !v.isLayoutRequested());
+        }
     }
 
     static Matcher<View> toggle(String key) {

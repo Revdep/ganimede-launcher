@@ -135,7 +135,7 @@ public final class BlurSettingsFlow {
         Window w = window(settings);
         View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
         awaitRadius("blur_home 100 %: Settings' window shows the 150 px cap", w, sheet, 150);
-        FolderLookFlow.step(R.id.blur_home_control, false, 1);
+        SettingsPress.step(R.id.blur_home_control, false, 1);
         int percent = ganimede.prefs().getInt("blur_home", 100);
         assertTrue("one step down saved a lower blur_home, got " + percent, percent < 100);
         awaitRadius("blur_home " + percent + " %: the radius follows the slider", w, sheet, percent * 150 / 100);
@@ -284,7 +284,7 @@ public final class BlurSettingsFlow {
         ganimede.seed().putBoolean("blur_on", true).commit();
         slowAnimators(() -> {
             openScreenSheet();
-            Matcher<View> bar = FolderLookFlow.control(R.id.blur_control, R.id.settings_slider);
+            Matcher<View> bar = SettingsPress.control(R.id.blur_control, R.id.settings_slider);
             onView(bar).perform(scrollTo());
             SettingsPress.awaitReady(bar);
             View row = WidgetPanelKit.capture(allOf(withId(R.id.blur_control), isDescendantOfA(withId(R.id.menu_sheet))));
@@ -379,7 +379,7 @@ public final class BlurSettingsFlow {
     }
 
     private static void holdThenLift(int row, int control, boolean drag, Consumer<UiController> whileHeld) {
-        Matcher<View> target = FolderLookFlow.control(row, control);
+        Matcher<View> target = SettingsPress.control(row, control);
         onView(target).perform(scrollTo());
         SettingsPress.awaitReady(target);
         onView(target).perform(new ViewAction() {
@@ -419,7 +419,7 @@ public final class BlurSettingsFlow {
      * one per finger change, through Espresso's UiController; every finger is lifted, even on a failure.
      */
     private void twoFingers(int rowA, int rowB, int controlB, String key, boolean up) {
-        Matcher<View> bar = FolderLookFlow.control(rowA, R.id.settings_slider), button = FolderLookFlow.control(rowB, controlB);
+        Matcher<View> bar = SettingsPress.control(rowA, R.id.settings_slider), button = SettingsPress.control(rowB, controlB);
         onView(button).perform(scrollTo());
         SettingsPress.awaitReady(button);
         onView(bar).check(matches(isCompletelyDisplayed()));
