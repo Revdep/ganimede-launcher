@@ -216,12 +216,9 @@ final class MagnetFrame extends FrameLayout {
         List<Magnets.Box> others = new ArrayList<>(boxes);
         others.removeIf(b -> b.id().equals("clock"));
         Magnets.Box at = new Magnets.Box("clock", p.getInt(s.kx(), 0), p.getInt(s.ky(), 0), 0, 0);
-        Magnets.Restyled r = Magnets.restyle(others, at, size(s), p.getInt(CHOSEN, 0), s.smin(), s.sstep(), v -> foot("clock", v), area);
-        p.edit().putInt(s.ksize(), r.size()).putInt(CHOSEN, r.chosen()).apply();
+        Magnets.Restyled r = Magnets.restyle(others, at, size(s), p.getInt(Bricks.CLOCK_CHOSEN, 0), s.smin(), s.sstep(), v -> foot("clock", v), area);
+        p.edit().putInt(s.ksize(), r.size()).putInt(Bricks.CLOCK_CHOSEN, r.chosen()).apply();
     }
-
-    /** The clock size the user chose (Customize's handle or arrows), kept while a style draws the clock smaller; gone when the user sizes it again. */
-    static final String CHOSEN = "clock_dp_chosen";
 
     /** The start arrangement in this area, at the start sizes (Reset) or at today's (the first placing). */
     Magnets.Start start(Magnets.Area a, boolean startSizes) {

@@ -35,6 +35,8 @@ public final class Backup {
             TYPES.put(s.kx(), "i");
             TYPES.put(s.ky(), "i");
         }
+        RANGES.put(Bricks.CLOCK_CHOSEN, RANGES.get(Bricks.find("clock").ksize()));
+        TYPES.put(Bricks.CLOCK_CHOSEN, "i");
         RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         RANGES.put(ButtonSize.KEY, new int[]{ButtonSize.MIN, ButtonSize.MAX});
         String[] t = {

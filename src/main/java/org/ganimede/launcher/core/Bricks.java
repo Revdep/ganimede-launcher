@@ -60,6 +60,9 @@ public final class Bricks {
         public String ky() { return "m_" + id + "_y"; }
     }
 
+    /** The clock size the user chose, kept while a style draws the clock smaller (spec 187 point 7, Magnets.restyle). */
+    public static final String CLOCK_CHOSEN = "clock_dp_chosen";
+
     /** The parts, as Magnets.IDS, with the prototype's sizes (issue 184). */
     public static Spec[] of() {
         return new Spec[]{
