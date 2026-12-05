@@ -24,11 +24,6 @@ public final class Blur {
         return home(sdk, on ? strength : wallpaper);
     }
 
-    /** A pop-up at {@code progress} of its opening (0 folded, 1 open), as its veil: the strength when the blur is on, else none. */
-    public static int popup(int sdk, boolean on, int strength, float progress) {
-        return popupAt(popupMax(sdk, on, strength), progress);
-    }
-
     /** A pop-up's full radius, read once when it opens and again when a setting changes (issue 221): the strength when the blur is on, else none. */
     public static int popupMax(int sdk, boolean on, int strength) {
         return on ? home(sdk, strength) : 0;

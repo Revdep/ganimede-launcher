@@ -1,5 +1,7 @@
 package org.ganimede.launcher.core;
 
+import java.util.List;
+
 /**
  * The geometry and timing of a pop-up or sheet that grows out of what was touched and shrinks back onto it.
  * Progress p runs from 0 (folded onto its origin) to 1 (open). Lengths are pixels along one axis.
@@ -73,12 +75,38 @@ public final class Morph {
         return Math.round(DIM * veil);
     }
 
+    /** The most an opening waits for its first frame to be delivered: about six frames at 60 Hz, should the callback be dropped. */
+    public static final long DELIVERY_MS = 100;
+
     /**
-     * Whether an opening starts now (issue 221): only once the new window delivered its first frame, folded on its origin; no
-     * fixed delay after it.
+     * The fixed delay before an opening (lot-perf2, defects 2 and 3): none where a frame-commit callback tells when its first
+     * frame reached the screen (Android 10, API 29, or later, on a hardware-drawn window), else the 48 ms of before issue 221.
      */
-    public static boolean startsOn(boolean frameDelivered) {
-        return frameDelivered;
+    public static long startDelay(int sdk, boolean hardware) {
+        return sdk >= 29 && hardware ? 0 : 48;
+    }
+
+    /**
+     * Whether an opening waiting for its first frame starts now (issue 221): once that frame was delivered, folded on its origin,
+     * or DELIVERY_MS after it was drawn, should the delivery never be told; never before.
+     */
+    public static boolean startsOn(boolean frameDelivered, long waitedMs) {
+        return frameDelivered || waitedMs >= DELIVERY_MS;
+    }
+
+    /**
+     * Which open pop-up hosts the dim of the i-th (screens: the screen of each, in the order they opened): the lowest one of the
+     * same screen, so every dim sits under every card of that screen, as on the home's window before issue 221.
+     */
+    public static int veilHost(List<?> screens, int i) {
+        return screens.indexOf(screens.get(i));
+    }
+
+    /** Whether closing the i-th open pop-up moves the dims of others out of its window: it then goes only once they are shown elsewhere. */
+    public static boolean handsOff(List<?> screens, int i) {
+        if (veilHost(screens, i) != i) return false;
+        for (int j = 0; j < screens.size(); j++) if (j != i && veilHost(screens, j) == i) return true;
+        return false;
     }
 
     /** How long icon i waits to come in: one after the other, the later ones together. */

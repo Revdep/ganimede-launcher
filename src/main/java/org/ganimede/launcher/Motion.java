@@ -13,6 +13,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -57,6 +58,8 @@ final class Motion extends Dialog {
     private ValueAnimator run;
     /** delivered: its window handed its first frame to the screen, so an opening may start (Morph.startsOn). */
     private boolean delivered, closing, placed, pullingDown;
+    /** When its first frame was drawn, and the fixed delay before its opening (Morph.startDelay). */
+    private long drawnAt, wait;
     /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
     private boolean themed;
     /** The key of the Settings slider a finger holds over this pop-up (null: none) and how far its fade went: Blur.veil's. */
@@ -138,16 +141,21 @@ final class Motion extends Dialog {
         pointY = ui.touchY;
         if (from == null && pointX >= 0) from = hit(decor, (int) pointX, (int) pointY);
         readBlur();
-        hangVeils(ui.a);
+        hangVeils();
         // Folded onto its origin in the pre-draw of its first frame, once its size is known: nothing shows before. The opening
-        // starts once that frame is handed to the screen: a new window shows a few frames after its first drawing.
+        // starts once that frame is handed to the screen (a new window shows a few frames after its first drawing), or after
+        // 48 ms where nothing tells.
         card.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
                 ViewTreeObserver tree = card.getViewTreeObserver();
                 tree.removeOnPreDrawListener(this);
-                if (Build.VERSION.SDK_INT >= 29) tree.registerFrameCommitCallback(Motion.this::delivered); // once this frame is handed to the screen
-                else delivered = true; // shortcut: no frame-commit callback before Android 10; the animator's first step is the next frame
+                drawnAt = SystemClock.uptimeMillis();
+                wait = Morph.startDelay(Build.VERSION.SDK_INT, card.isHardwareAccelerated());
+                if (wait == 0) {
+                    tree.registerFrameCommitCallback(Motion.this::delivered); // once this frame is handed to the screen
+                    card.postDelayed(Motion.this::open, Morph.DELIVERY_MS); // a dropped callback never leaves it folded and invisible
+                } else delivered = true;
                 if (!closing) go(1, side ? Morph.SNAP_MS : Morph.OPEN_MS);
                 return true;
             }
@@ -200,13 +208,23 @@ final class Motion extends Dialog {
         });
         card.setLayerType(View.LAYER_TYPE_HARDWARE, null); // drawn once, then only moved and faded
         at(p);
-        if (to == 0 || side || Morph.startsOn(delivered)) run.start(); // else the first frame's delivery starts it
+        if (to == 0 || side) run.start();
+        else {
+            run.setStartDelay(wait);
+            wait = 0; // the first opening only: a sheet springing back after a pull starts at once
+            open();
+        }
     }
 
     /** Its window's first frame reached the screen: an opening waiting for it starts. */
     private void delivered() {
         delivered = true;
-        if (!closing && run != null && !run.isStarted()) run.start(); // closing: a close already runs, or the window is gone
+        open();
+    }
+
+    /** An opening waiting for its first frame starts once Morph.startsOn says so; closing: a close already runs, or the window is gone. */
+    private void open() {
+        if (!closing && run != null && !run.isStarted() && Morph.startsOn(delivered, SystemClock.uptimeMillis() - drawnAt)) run.start();
     }
 
     private void at(float progress) {
@@ -243,18 +261,31 @@ final class Motion extends Dialog {
     }
 
     /**
-     * Every open pop-up of {@code a} hangs its dim in the window of the lowest one, under that one's card: stacked, each dim
-     * sits under every card, as each did on the home's window, and the home draws nothing while they fade.
+     * Every open pop-up hangs its dim in the window of its screen's lowest one (Morph.veilHost), under that one's card: stacked,
+     * each dim sits under every card, as each did on the home's window, and the home draws nothing while they fade. Returns the
+     * content that took a dim out of another window, or null.
      */
-    private static void hangVeils(Activity a) {
-        ViewGroup host = null;
-        for (Motion m : OPEN) {
-            if (m.ui.a != a) continue;
-            if (host == null) host = m.findViewById(android.R.id.content);
-            if (m.dim.getParent() == host) continue;
-            if (m.dim.getParent() != null) ((ViewGroup) m.dim.getParent()).removeView(m.dim);
-            host.addView(m.dim, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    private static View hangVeils() {
+        List<Activity> screens = screens();
+        View moved = null;
+        for (int i = 0; i < OPEN.size(); i++) {
+            View dim = OPEN.get(i).dim;
+            ViewGroup host = OPEN.get(Morph.veilHost(screens, i)).findViewById(android.R.id.content);
+            if (dim.getParent() == host) continue;
+            if (dim.getParent() != null) {
+                ((ViewGroup) dim.getParent()).removeView(dim);
+                moved = host;
+            }
+            host.addView(dim, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
+        return moved;
+    }
+
+    /** The screen of each open pop-up, in the order they opened. */
+    private static List<Activity> screens() {
+        List<Activity> screens = new ArrayList<>();
+        for (Motion m : OPEN) screens.add(m.ui.a);
+        return screens;
     }
 
     /** Back first asks this: when it answers true it handled the Back and the pop-up stays. */
@@ -320,11 +351,44 @@ final class Motion extends Dialog {
     }
 
     private void end() {
+        int i = OPEN.indexOf(this);
+        boolean handsOff = i >= 0 && Morph.handsOff(screens(), i); // asked while still open: not at all once already ended
         OPEN.remove(this);
         if (run != null) run.cancel();
         if (dim.getParent() != null) ((ViewGroup) dim.getParent()).removeView(dim);
-        hangVeils(ui.a); // the lowest pop-up went: the others' dims move to the next one's window
-        if (!ui.a.isDestroyed()) super.dismiss(); // else its window went with the screen it belonged to
+        View receiver = hangVeils(); // the lowest pop-up went: the others' dims move to the next one's window
+        if (handsOff) goAfter(receiver);
+        else gone();
+    }
+
+    /**
+     * Its window handed the others' dims to {@code receiver}'s: it goes once that window delivered a frame with them (the next
+     * frame where no frame-commit callback tells), or with that window, so for no frame the dim is doubled or missing.
+     */
+    private void goAfter(View receiver) {
+        View.OnAttachStateChangeListener withIt = new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {}
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                v.removeOnAttachStateChangeListener(this);
+                gone();
+            }
+        };
+        receiver.addOnAttachStateChangeListener(withIt);
+        Runnable after = () -> {
+            receiver.removeOnAttachStateChangeListener(withIt);
+            gone();
+        };
+        // where a frame-commit callback tells (the openings' case without a fixed delay), else the next frame
+        if (Morph.startDelay(Build.VERSION.SDK_INT, receiver.isHardwareAccelerated()) == 0)
+            receiver.getViewTreeObserver().registerFrameCommitCallback(after);
+        else receiver.postOnAnimation(after);
+    }
+
+    private void gone() {
+        if (!ui.a.isDestroyed()) super.dismiss(); // else its window went with the screen it belonged to; a second call does nothing
     }
 
     /** Where the card is, untouched by its own movement, and where its origin is now (or was, once it's gone). */
