@@ -322,7 +322,6 @@ public final class BlurSettingsFlow {
         assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().commit();
         slowAnimators(() -> {
-            openScreenSheet();
             View box = WidgetPanelKit.capture(R.id.menu_sheet);
             Rect shown = new Rect();
             Frames tops = new Frames(box, () -> {
@@ -362,7 +361,6 @@ public final class BlurSettingsFlow {
         assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putBoolean("blur_on", true).commit();
         slowAnimators(() -> {
-            openScreenSheet();
             Matcher<View> bar = SettingsPress.control(R.id.blur_control, R.id.settings_slider);
             onView(bar).perform(scrollTo());
             SettingsPress.awaitReady(bar);
@@ -406,10 +404,14 @@ public final class BlurSettingsFlow {
         return at[1];
     }
 
-    /** Runs {@code check} with the animators on and ten times slower, then puts animator_duration_scale back. */
-    private static void slowAnimators(Runnable check) {
+    /** Opens the sheet and runs {@code check} with the animators ten times slower, then puts animator_duration_scale back. */
+    private void slowAnimators(Runnable check) {
         String scale = Shell.putSetting("global", "animator_duration_scale", "10");
         try {
+            // drawn() cached CI's scale 0; a window session must exist to receive Android's scale updates.
+            openScreenSheet();
+            ViewConditionIdlingResource.await("this check needs the animators running", WidgetPanelKit.capture(R.id.menu_sheet),
+                    v -> ValueAnimator.areAnimatorsEnabled());
             boolean[] on = new boolean[1];
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> on[0] = ValueAnimator.areAnimatorsEnabled());
             assertTrue("this check needs the animators running", on[0]);
