@@ -61,7 +61,12 @@ final class SettingsBricks {
     private final SharedPreferences.OnSharedPreferenceChangeListener watch = (sp, k) -> changed(k);
 
     private void changed(String k) {
-        if (history == null || !KEYS.contains(k) || preview.edit.busy()) return; // a drag or a pull is one step, when it ends
+        if (Preferences.undoStep(k, preview.edit.busy() || kit.sliding())) step(); // a drag, a pull or a slide is one step, when it ends
+    }
+
+    /** The settings as they are now, one undo step (or part of the one just before). */
+    private void step() {
+        if (history == null) return;
         history.changed(now(), SystemClock.uptimeMillis());
         showUndo();
     }
@@ -82,11 +87,8 @@ final class SettingsBricks {
         this.reset = reset;
         kit.prefs().registerOnSharedPreferenceChangeListener(watch);
         preview.edit.onHint = this::hint;
-        preview.edit.onEnd = () -> {
-            if (history == null) return;
-            history.changed(now(), SystemClock.uptimeMillis());
-            showUndo();
-        };
+        preview.edit.onEnd = this::step;
+        kit.onSlid(this::step);
     }
 
     void stop() {

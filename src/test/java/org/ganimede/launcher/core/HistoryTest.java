@@ -57,4 +57,28 @@ public class HistoryTest {
         org.ganimede.launcher.Expect.eq("b", h.undo(1200), "only the change after the cut goes back");
         org.ganimede.launcher.Expect.eq("a", h.undo(1300), "then the one before");
     }
+
+    /**
+     * Lot-perf4, defect 4 (SettingsBricks.changed): while a finger holds a control (a slider's bar, a dragged or pulled
+     * part) a change of a Customize setting is no undo step yet; the step is taken when the finger lifts.
+     */
+    public static void testAHeldControlsChangeWaitsForTheLift() {
+        yes(!Preferences.undoStep("label_scale", true), "the size of names changing under a held slider: no step yet");
+        yes(Preferences.undoStep("label_scale", false), "the size of names changed by a tap on + : a step now");
+        yes(!Preferences.undoStep("wx", false), "the weather is not a Customize setting: never an undo step");
+    }
+
+    /**
+     * Lot-perf4, defect 4: a slow slide (the finger resting longer than the 700 ms pause between moves) is still one undo
+     * step: its moves are not reported while it is held, and the lift reports where it ended.
+     */
+    public static void testASlowSlideIsOneUndoStep() {
+        History<Integer> h = new History<>(100, 30, 700);
+        int[] slide = {105, 110, 115, 120};
+        for (int i = 0; i < slide.length; i++) // a move each second, the bar held throughout
+            if (Preferences.undoStep("label_scale", true)) h.changed(slide[i], 1000 + 1000L * i);
+        if (Preferences.undoStep("label_scale", false)) h.changed(120, 4200); // the lift
+        eq(100, h.undo(5000), "one undo takes the whole slide back to 100 %");
+        yes(!h.canUndo(), "and nothing is left: the slide was one step, not four");
+    }
 }

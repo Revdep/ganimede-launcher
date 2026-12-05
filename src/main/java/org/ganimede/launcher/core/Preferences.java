@@ -38,6 +38,14 @@ public final class Preferences {
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
             FolderLook.LABEL_KEY, FolderLook.ROWS_KEY);
 
+    /**
+     * Whether a change of {@code key} is an undo step now: a Customize setting changed with no finger holding a control (a
+     * slider's bar, a dragged or pulled part); a held one is one step, taken when the finger lifts (issue 222).
+     */
+    public static boolean undoStep(String key, boolean held) {
+        return !held && UNDO_KEYS.contains(key);
+    }
+
     /** The settings of the removed Classic home: an old install or backup may still hold them, and they are dropped unread. */
     public static final Set<String> CLASSIC_KEYS = Set.of("mode", "grid", "dock", "blocks", "grid_cols", "grid_rows", "grid_pages", "grid_icon",
             "dock_count", "dock_alpha", "dock_bg", "classic_grid_x", "classic_grid_y", "classic_dock_x", "classic_dock_y",
