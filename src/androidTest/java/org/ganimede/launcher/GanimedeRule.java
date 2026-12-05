@@ -253,7 +253,6 @@ public final class GanimedeRule extends ExternalResource {
     /** The home, launched once the prefs are written (seed(...).commit()); a home this rule launched before is closed first. */
     void launchHome() throws InterruptedException {
         if (home != null) WidgetPanelKit.destroyForRelaunch(home);
-        Shell.run("logcat -c");
         home = WidgetPanelKit.launchHome();
     }
 
