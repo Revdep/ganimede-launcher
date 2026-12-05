@@ -34,6 +34,8 @@ final class Launcher {
             START_TASKS = "android.permission.START_TASKS_FROM_RECENTS";
     /** Set when an app was opened from here: coming back from it, the home doesn't play its own entrance. */
     private boolean launched;
+    /** Set when Android refused Ganimede's own opening once (issue 207): the cause holds for the whole process. */
+    private boolean remoteRefused;
 
     Launcher(Ui ui, Apps apps, LauncherApps launcherApps, Handler handler, Runnable showHome, Landing landing) {
         this.ui = ui;
@@ -127,23 +129,20 @@ final class Launcher {
      * set, and that key only when this install may set it (else it throws).
      */
     private void start(View icon, Consumer<Bundle> start) {
-        LaunchMode mode = mode(ui.a, true);
+        boolean startTasks = granted(ui.a, START_TASKS);
+        LaunchMode mode = LaunchMode.of(Build.VERSION.SDK_INT, !remoteRefused && granted(ui.a, CONTROL_REMOTE), startTasks, Anim.on());
         if (mode == LaunchMode.REMOTE) {
             try {
                 start.accept(IconOpen.options(opts(icon, mode), ui.a, icon));
                 return;
             } catch (Throwable e) { // the hidden classes missing or refused, or the remote transition refused: spec point 6
-                android.util.Log.w("Ganimede", "icon opening refused, system scale-up instead", e);
-                mode = mode(ui.a, false);
+                android.util.Log.w("Ganimede", "icon opening refused, system scale-up instead: " + e.getClass().getSimpleName());
+                start.accept(opts(icon, LaunchMode.of(Build.VERSION.SDK_INT, false, startTasks, Anim.on())));
+                remoteRefused = true; // the fallback opened it, so the refusal was the remote one: it holds for every later launch
+                return;
             }
         }
         start.accept(opts(icon, mode));
-    }
-
-    /** How apps open from their icons on this install; remote false: as if Ganimede could not draw the opening itself. */
-    static LaunchMode mode(Context c, boolean remote) {
-        return LaunchMode.of(Build.VERSION.SDK_INT, remote && granted(c, "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"),
-                granted(c, "android.permission.START_TASKS_FROM_RECENTS"), Anim.on());
     }
 
     /** Installed as a privileged system app (the Magisk/KernelSU module): the green dot in Settings → Permissions. */
