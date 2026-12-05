@@ -136,7 +136,16 @@ final class SettingsKit {
 
     /** The same, in steps of {@code step} (an icon size: Bricks.STEP). */
     void slider(LinearLayout card, String title, String key, int min, int max, int def, int step) {
-        slider(card, title, p.getInt(key, def), min, max, step, v -> {
+        keyedSlider(card, title, key, min, max, def, step, null);
+    }
+
+    /** The same in steps of 1; while a finger holds it, its sheet shows only it over the preview (Sheets.onlyRow, Motion.hold). */
+    void seeThroughSlider(LinearLayout card, String title, String key, int min, int max, int def) {
+        keyedSlider(card, title, key, min, max, def, 1, key);
+    }
+
+    private void keyedSlider(LinearLayout card, String title, String key, int min, int max, int def, int step, String held) {
+        sliderLine(card, title, p.getInt(key, def), min, max, step, held, v -> {
             if (p.getInt(key, def) == v) return;
             p.edit().putInt(key, v).apply();
             refresh.run();
@@ -150,7 +159,7 @@ final class SettingsKit {
 
     /** The same control in steps of {@code step} from {@code min} (− and + move one step), e.g. 4 dp for a size. */
     void slider(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
-        sliderLine(card, title, current, min, max, step, pick);
+        sliderLine(card, title, current, min, max, step, null, pick);
     }
 
     /**
@@ -210,7 +219,7 @@ final class SettingsKit {
     void inheritingSlider(LinearLayout card, String title, Integer own, int inherited, int min, int max, int step,
             IntConsumer pick, Runnable reset) {
         FrameLayout[] button = new FrameLayout[1]; // made after the slider, shown by its first move
-        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, v -> {
+        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, null, v -> {
             pick.accept(v);
             button[0].setVisibility(View.VISIBLE);
         });
@@ -229,8 +238,11 @@ final class SettingsKit {
         dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);
     }
 
-    /** The slider's row; returns its line (−, bar, +) for a button beside it. */
-    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
+    /**
+     * The slider's row; while a finger holds the bar of a {@code held} key (null: none) only this row shows on its sheet.
+     * Returns its line (−, bar, +) for a button beside it.
+     */
+    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, String held, IntConsumer pick) {
         int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
         IntUnaryOperator valueAt = v -> min + v * step;
         IntFunction<String> shown = v -> String.valueOf(valueAt.applyAsInt(v));
@@ -260,8 +272,18 @@ final class SettingsKit {
                 show.accept(v);
                 pick.accept(valueAt.applyAsInt(v));
             }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
+            Runnable back; // puts the sheet back once the finger lifts, or the gesture is cancelled (both end the tracking)
+            @Override public void onStartTrackingTouch(SeekBar s) {
+                if (held == null) return;
+                back = Sheets.onlyRow(r);
+                Motion.hold(held);
+            }
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                if (back == null) return;
+                back.run();
+                back = null;
+                Motion.hold(null);
+            }
         });
         LinearLayout line = new LinearLayout(a);
         line.setGravity(Gravity.CENTER_VERTICAL);

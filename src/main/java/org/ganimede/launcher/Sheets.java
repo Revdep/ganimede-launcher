@@ -4,15 +4,18 @@ import org.ganimede.launcher.core.Colors;
 
 import android.app.Dialog;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -91,6 +94,31 @@ final class Sheets {
             box.addView(t);
         }
         return box;
+    }
+
+    /**
+     * Leaves only {@code row} showing on the menu sheet it sits on: the panel see-through and every other view on the way
+     * up to it (rows, grip, title) at alpha 0, the sheet's own alpha untouched so the row stays. Returns what puts it back.
+     */
+    static Runnable onlyRow(View row) {
+        List<Runnable> back = new ArrayList<>();
+        View at = row;
+        while (at.getId() != R.id.menu_sheet) {
+            ViewGroup up = (ViewGroup) at.getParent();
+            for (int i = 0; i < up.getChildCount(); i++) {
+                View v = up.getChildAt(i);
+                if (v == at) continue;
+                float a = v.getAlpha();
+                back.add(() -> v.setAlpha(a));
+                v.setAlpha(0);
+            }
+            at = up;
+        }
+        Drawable panel = at.getBackground();
+        int a = panel.getAlpha();
+        back.add(() -> panel.setAlpha(a));
+        panel.setAlpha(0);
+        return () -> back.forEach(Runnable::run);
     }
 
     void show(String title, List<Row> rows) {

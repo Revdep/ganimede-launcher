@@ -392,9 +392,9 @@ final class SettingsBricks {
         if (kit.prefs().getBoolean("blur_on", false)) slider(c, R.id.blur_control, "Blur strength", "blur", 50);
     }
 
-    /** A 0..100 % slider for {@code key}, its row found by {@code id}. */
+    /** A 0..100 % blur slider for {@code key}, its row found by {@code id}. */
     private void slider(LinearLayout c, int id, String title, String key, int def) {
-        kit.slider(c, kit.ui.tr(title), key, 0, 100, def);
+        kit.seeThroughSlider(c, kit.ui.tr(title), key, 0, 100, def);
         c.getChildAt(c.getChildCount() - 1).setId(id);
     }
 

@@ -28,4 +28,12 @@ public final class Blur {
     public static int popup(int sdk, boolean on, int strength, float progress) {
         return on ? Math.round(home(sdk, strength) * Math.max(0f, Math.min(1f, progress))) : 0;
     }
+
+    /**
+     * How much of its veil and blur a pop-up at {@code progress} adds while the finger holds the slider of {@code held}
+     * (null: none): none for the wallpaper's blur, so the preview shows the Home's own, else as any pop-up.
+     */
+    public static float veil(String held, float progress) {
+        return "blur_home".equals(held) ? 0 : progress;
+    }
 }
