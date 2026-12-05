@@ -384,7 +384,7 @@ final class SettingsBricks {
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim_home", dims[i]));
         boolean blur = Build.VERSION.SDK_INT >= Blur.API; // window blurs are Android 12's
         boolean drawn = WindowBlur.enabled(kit.activity().getWindow()); // else greyed, and why (issue 203); the page is built again when it changes
-        Consumer<View> grey = drawn ? row -> {} : SettingsBricks::off;
+        Consumer<View> grey = row -> SettingsKit.usable(row, drawn);
         if (blur) grey.accept(slider(c, R.id.blur_home_control, "Blur the wallpaper", "blur_home", 0));
         kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
@@ -401,17 +401,6 @@ final class SettingsBricks {
         View row = c.getChildAt(c.getChildCount() - 1);
         row.setId(id);
         return row;
-    }
-
-    /** Greys {@code row} and takes its touches away, each view in it: setEnabled does not reach the children. */
-    private static void off(View row) {
-        row.setAlpha(.35f);
-        disable(row);
-    }
-
-    private static void disable(View v) {
-        v.setEnabled(false);
-        if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) disable(g.getChildAt(i));
     }
 
     /** The hint line between the preview and the tabs: what the last gesture did (null: how to start), two lines, read out as it changes. */
@@ -462,8 +451,7 @@ final class SettingsBricks {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         rail.addView(col);
-        List<View> keys = new ArrayList<>();
-        View[] head = head(kit, col, keys, name + kit.ui.tr("Bigger"), name + kit.ui.tr("Smaller"));
+        View[] head = head(kit, col, name + kit.ui.tr("Bigger"), name + kit.ui.tr("Smaller"));
         TextView label = (TextView) head[0], value = (TextView) head[1];
         View plus = head[2], minus = head[3];
         SpannableString pull = new SpannableString(kit.ui.tr("or pull the dot") + " ●"); // the dot is the one on the part
@@ -480,7 +468,7 @@ final class SettingsBricks {
         where.setOrientation(crowded ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         where.setGravity(crowded ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
         where.addView(xy, crowded ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
-        View restore = key(kit, where, keys, "reset", R.id.settings_position_reset, name + kit.ui.tr("Restore position"), kit.ui.dp(48), kit.ui.dp(48));
+        View restore = key(kit, where, "reset", R.id.settings_position_reset, name + kit.ui.tr("Restore position"), kit.ui.dp(48), kit.ui.dp(48));
         col.addView(where, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout cross = capsule(kit, col, 0, 1);
         cross.setMinimumHeight(kit.ui.dp(144));
@@ -497,7 +485,7 @@ final class SettingsBricks {
         for (Object[] k : arrows) {
             int dx = (int) k[1], dy = (int) k[2], row = (int) k[5];
             // each key fills its share of the capsule, so the cross ends at the column's foot (centred 48 dp keys left a third's margin under ↓)
-            View arrow = key(kit, rows[row], keys, (String) k[0], (int) k[4], name + kit.ui.tr((String) k[3]), row == 1 ? 0 : -1, -1);
+            View arrow = key(kit, rows[row], (String) k[0], (int) k[4], name + kit.ui.tr((String) k[3]), row == 1 ? 0 : -1, -1);
             kit.repeating(arrow, () -> nudge.accept(dx, dy));
         }
         restore.setOnClickListener(v -> reset.run());
@@ -512,9 +500,7 @@ final class SettingsBricks {
             set(label, kit.ui.tr(on ? at.label : "Size"));
             set(value, on ? figure(at.size, at.unit) : "–");
             set(xy, on ? "x " + at.x + "\ny " + at.y : unavailable);
-            float alpha = on ? 1 : .35f;
-            if (col.getAlpha() != alpha) col.setAlpha(alpha);
-            for (View t : keys) if (t.isEnabled() != on) t.setEnabled(on);
+            SettingsKit.usable(col, on); // the same values each time: no change, no new layout
         };
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kit.ui.dp(96), -1);
         if (id == R.id.personalize_rail) lp.setMargins(0, preview.getPaddingTop(), 0, preview.getPaddingBottom()); // level with the phone's frame
@@ -555,9 +541,9 @@ final class SettingsBricks {
 
     /**
      * The head of the 194 column, the folder sheet's too (issue 201): what is sized, its value in big figures and the capsule
-     * of + over − (64 dp keys); returns {name, value, +, −}, the keys also in {@code keys}.
+     * of + over − (64 dp keys); returns {name, value, +, −}.
      */
-    static View[] head(SettingsKit kit, LinearLayout col, List<View> keys, String bigger, String smaller) {
+    static View[] head(SettingsKit kit, LinearLayout col, String bigger, String smaller) {
         TextView label = kit.text("", 13, kit.ui.pal().veilText);
         label.setId(R.id.magnet_title);
         col.addView(label);
@@ -570,11 +556,11 @@ final class SettingsBricks {
         col.addView(value, new LinearLayout.LayoutParams(-1, -2));
         int step = kit.ui.dp(64);
         LinearLayout pill = capsule(kit, col, -2, 0);
-        View plus = key(kit, pill, keys, "+", R.id.magnet_size_plus, bigger, -1, step);
+        View plus = key(kit, pill, "+", R.id.magnet_size_plus, bigger, -1, step);
         View divider = new View(kit.activity());
         divider.setBackgroundColor(kit.ui.pal().line);
         pill.addView(divider, new LinearLayout.LayoutParams(-1, Math.max(1, kit.ui.dp(1))));
-        View minus = key(kit, pill, keys, "−", R.id.magnet_size_minus, smaller, -1, step);
+        View minus = key(kit, pill, "−", R.id.magnet_size_minus, smaller, -1, step);
         return new View[]{label, value, plus, minus};
     }
 
@@ -588,11 +574,10 @@ final class SettingsBricks {
     }
 
     /** A key of the column, {@code w} × {@code h} px (w 0: a share of the row; -1: all of it): the column turns it off while no part is picked. */
-    static View key(SettingsKit kit, LinearLayout row, List<View> keys, String glyph, int id, String description, int w, int h) {
+    static View key(SettingsKit kit, LinearLayout row, String glyph, int id, String description, int w, int h) {
         FrameLayout k = kit.glyphButton(glyph, 0, description);
         k.setId(id);
         row.addView(k, new LinearLayout.LayoutParams(w, h, w == 0 ? 1 : 0));
-        keys.add(k);
         return k;
     }
 

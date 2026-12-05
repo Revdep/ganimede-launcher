@@ -21,6 +21,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
@@ -539,6 +540,17 @@ final class SettingsKit {
         selectable(tile, on);
         tile.setOnClickListener(x -> pick.run());
         return tile;
+    }
+
+    /** Greys {@code v} (faded, no touches, each view in it: setEnabled does not reach the children), or gives it back. */
+    static void usable(View v, boolean on) {
+        v.setAlpha(on ? 1 : .35f);
+        enable(v, on);
+    }
+
+    private static void enable(View v, boolean on) {
+        v.setEnabled(on);
+        if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) enable(g.getChildAt(i), on);
     }
 
     static void selectable(View v, boolean on) {
