@@ -30,8 +30,6 @@
     <item type="id" name="folder_alpha_control" />
     <item type="id" name="folder_columns_control" />
     <item type="id" name="folder_icon_control" />
-    <item type="id" name="folder_rows_control" />
-    <item type="id" name="folder_label_control" />
     <item type="id" name="settings_slider_less" />
     <item type="id" name="settings_slider_more" />
     <item type="id" name="settings_slider_reset" />
@@ -42,6 +40,15 @@
     <item type="id" name="folder_background_theme_light" />
     <item type="id" name="menu_customize_folder" />
     <item type="id" name="folder_look_content" />
+    <item type="id" name="folder_look_preview" />
+    <item type="id" name="folder_rail" />
+    <item type="id" name="folder_fader_opacity" />
+    <item type="id" name="folder_fader_columns" />
+    <item type="id" name="folder_fader_rows" />
+    <item type="id" name="folder_fader_label" />
+    <item type="id" name="folder_fader_icon" />
+    <item type="id" name="folder_look_defaults" />
+    <item type="id" name="folder_look_close" />
     <item type="id" name="app_entry" />
     <item type="id" name="app_list" />
     <item type="id" name="app_list_screen" />
@@ -149,7 +156,6 @@
     <item type="id" name="voice_player_seek" />
     <item type="id" name="voice_player_time" />
     <item type="id" name="settings_themes" />
-    <item type="id" name="settings_folders_title" />
     <item type="id" name="settings_icon_glyph" />
     <item type="id" name="settings_icon_container" />
     <item type="id" name="settings_icon_fill" />

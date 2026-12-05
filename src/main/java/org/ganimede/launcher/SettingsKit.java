@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.KeyRepeat;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -72,28 +74,33 @@ final class SettingsKit {
     void open(Page page) { open.accept(page); }
 
     /**
-     * Makes a button act once on a tap and keep acting while held (arrows that move a brick, the − and + of a slider).
-     * Nothing happens at the first touch: a finger that lands on it and moves on is scrolling the page.
+     * Makes a button act once on a tap and keep acting while held (arrows that move a brick, the − and + of a slider), one
+     * step at a time at Android's key-repeat pace (KeyRepeat). Nothing happens at the first touch: a finger that lands on
+     * it and moves on is scrolling the page.
      */
     void repeating(View button, Runnable step) {
         Runnable[] repeat = new Runnable[1];
-        boolean[] held = new boolean[1];
+        int[] held = new int[1]; // the repeats so far
+        long[] down = new long[1];
+        Runnable next = () -> button.postDelayed(repeat[0], Math.max(0, down[0] - SystemClock.uptimeMillis()
+                + KeyRepeat.at(held[0] + 1, ViewConfiguration.getKeyRepeatTimeout(), ViewConfiguration.getKeyRepeatDelay())));
         repeat[0] = () -> {
-            held[0] = true;
+            held[0]++;
             button.getParent().requestDisallowInterceptTouchEvent(true); // from here on it's a hold, not a scroll
             step.run();
-            button.postDelayed(repeat[0], 60);
+            next.run();
         };
         button.setOnClickListener(v -> step.run()); // one tap, from the finger (below) or an accessibility service
         button.setOnTouchListener((v, ev) -> {
             switch (ev.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
-                    held[0] = false;
+                    held[0] = 0;
+                    down[0] = ev.getDownTime();
                     v.setPressed(true);
-                    v.postDelayed(repeat[0], ViewConfiguration.getLongPressTimeout());
+                    next.run();
                     break;
                 case android.view.MotionEvent.ACTION_UP:
-                    if (!held[0]) v.performClick(); // the click listener steps once, as for accessibility services
+                    if (held[0] == 0) v.performClick(); // the click listener steps once, as for accessibility services
                     // fall through
                 case android.view.MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
@@ -215,13 +222,16 @@ final class SettingsKit {
         button[0] = glyphButton("reset", 0, title + ": " + ui.tr("Default size"));
         button[0].setId(R.id.settings_slider_reset);
         button[0].setVisibility(own != null ? View.VISIBLE : View.INVISIBLE); // invisible, not gone: the slider keeps its width
-        button[0].setOnClickListener(v -> {
-            android.app.AlertDialog dialog = Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
-                    .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show();
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setId(R.id.ask_positive);
-            dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);
-        });
+        button[0].setOnClickListener(v -> askDefaultSize(reset));
         line.addView(button[0]);
+    }
+
+    /** "Set the default size?": {@code reset} on Yes. */
+    void askDefaultSize(Runnable reset) {
+        android.app.AlertDialog dialog = Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
+                .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show();
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setId(R.id.ask_positive);
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);
     }
 
     /** The slider's row, with a step 0 named {@code none} before min unless null; returns its line (−, bar, +) for a button beside it. */
@@ -462,34 +472,10 @@ final class SettingsKit {
         if (!fitted) hs.addView(strip);
         View chosen = null;
         for (int i = 0; i < n; i++) {
-            LinearLayout tile = new LinearLayout(a);
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.CENTER_HORIZONTAL);
-            tile.setPadding(ui.dp(fitted ? 4 : 10), ui.dp(10), ui.dp(fitted ? 4 : 10), ui.dp(8));
-            if (!fitted) tile.setMinimumWidth(ui.dp(84));
-            tile.setMinimumHeight(ui.dp(48));
-            tile.setId(R.id.settings_tile);
-            GradientDrawable g = ui.round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
-            if (i == sel) g.setStroke(ui.dp(2), ui.accent);
-            tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
-            View v = content == null ? null : content.apply(i);
-            if (v != null) tile.addView(v);
-            TextView name = text((i == sel ? "✓ " : "") + names[i], fitted ? 12 : 13, i == sel ? ui.pal().text : ui.pal().subText);
-            name.setGravity(Gravity.CENTER);
-            // WRAP_CONTENT up to a cap, like any label: the tile grows to fit it, two rows at most (issue 088). addView(name) alone would
-            // give a vertical LinearLayout's default MATCH_PARENT width, so the label was laid out at the tile's width, not its own.
-            if (fitted) name.setMinLines(2);
-            else {
-                name.setMaxWidth(ui.dp(120));
-                name.setMaxLines(2);
-                name.setEllipsize(TextUtils.TruncateAt.END);
-            }
-            name.setPadding(0, v == null ? ui.dp(4) : ui.dp(6), 0, v == null ? ui.dp(4) : 0);
-            tile.addView(name, new LinearLayout.LayoutParams(fitted ? -1 : -2, -2));
-            tile.setContentDescription(descriptions[i]);
-            selectable(tile, i == sel);
             int k = i;
-            tile.setOnClickListener(x -> pick.accept(k));
+            LinearLayout tile = tile(content == null ? null : content.apply(i), names[i], descriptions[i], i == sel, fitted, () -> pick.accept(k));
+            // a fitted row's names take two lines each, so its tiles line up whichever name wraps
+            if (fitted) ((TextView) tile.getChildAt(tile.getChildCount() - 1)).setMinLines(2);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(fitted ? 0 : -2, fitted ? -1 : -2, fitted ? 1 : 0);
             lp.setMargins(ui.dp(4), 0, ui.dp(4), 0);
             strip.addView(tile, lp);
@@ -499,6 +485,39 @@ final class SettingsKit {
         View ch = chosen;
         if (!fitted && ch != null) afterLayout(hs, () -> hs.scrollTo(Math.max(0, ch.getLeft() - ui.dp(40)), 0));
         return strip;
+    }
+
+    /**
+     * One choice tile: {@code content} (a small picture of the choice, or null) over its name, "✓ " in front and an accent
+     * ground while {@code on}; a fitted tile is narrow and its name may wrap, a strip's caps its name at two lines.
+     */
+    LinearLayout tile(View content, String name, String description, boolean on, boolean fitted, Runnable pick) {
+        LinearLayout tile = new LinearLayout(a);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setPadding(ui.dp(fitted ? 4 : 10), ui.dp(10), ui.dp(fitted ? 4 : 10), ui.dp(8));
+        if (!fitted) tile.setMinimumWidth(ui.dp(84));
+        tile.setMinimumHeight(ui.dp(48));
+        tile.setId(R.id.settings_tile);
+        GradientDrawable g = ui.round(on ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
+        if (on) g.setStroke(ui.dp(2), ui.accent);
+        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
+        if (content != null) tile.addView(content);
+        TextView label = text((on ? "✓ " : "") + name, fitted ? 12 : 13, on ? ui.pal().text : ui.pal().subText);
+        label.setGravity(Gravity.CENTER);
+        // WRAP_CONTENT up to a cap, like any label: the tile grows to fit it, two rows at most (issue 088). addView(label) alone would
+        // give a vertical LinearLayout's default MATCH_PARENT width, so the label was laid out at the tile's width, not its own.
+        if (!fitted) {
+            label.setMaxWidth(ui.dp(120));
+            label.setMaxLines(2);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+        }
+        label.setPadding(0, content == null ? ui.dp(4) : ui.dp(6), 0, content == null ? ui.dp(4) : 0);
+        tile.addView(label, new LinearLayout.LayoutParams(fitted ? -1 : -2, -2));
+        tile.setContentDescription(description);
+        selectable(tile, on);
+        tile.setOnClickListener(x -> pick.run());
+        return tile;
     }
 
     static void selectable(View v, boolean on) {

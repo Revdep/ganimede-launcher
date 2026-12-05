@@ -10,7 +10,7 @@ import android.widget.LinearLayout;
 
 import java.util.function.IntConsumer;
 
-/** The folder-look controls shared by Settings, the home-side folder dialog and (without columns) the widget panel. */
+/** The folder-look controls shared by the folder sheet (FolderSheet), the Ganimede button's dialog and (without columns) the widget panel. */
 final class FolderControls {
     /** The global folder look {background, opacity, columns}; a folder's own values override it. */
     static int[] defaults(SharedPreferences prefs, boolean lightText) {
@@ -21,6 +21,17 @@ final class FolderControls {
 
     static void add(SettingsKit kit, LinearLayout card, int background, int alpha, int columns,
             IntConsumer setBackground, IntConsumer setAlpha, IntConsumer setColumns) {
+        colours(kit, card, background, setBackground);
+        kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
+        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_alpha_control);
+        if (setColumns != null) {
+            kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
+            card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_columns_control);
+        }
+    }
+
+    /** "Background colour": Automatic, white, AMOLED black, dark blue and the accents as tiles, {@code background} picked. */
+    static void colours(SettingsKit kit, LinearLayout card, int background, IntConsumer setBackground) {
         int[] palette = FolderLook.palette(SettingsLook.accents()), colors = new int[palette.length + 1];
         System.arraycopy(palette, 0, colors, 1, palette.length);
         String[] names = new String[colors.length];
@@ -44,25 +55,6 @@ final class FolderControls {
             if (colors[i] == 0xFF8AB4F8) strip.getChildAt(i).setId(R.id.folder_background_sky);
             if (colors[i] == 0xFFF0F0F0) strip.getChildAt(i).setId(R.id.folder_background_theme_light);
         }
-        kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
-        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_alpha_control);
-        if (setColumns != null) {
-            kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
-            card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_columns_control);
-        }
-    }
-
-    /**
-     * Rows of apps before the scroll (0: Automatic, today's half height; up to what fits this screen with the level's
-     * {@code icon} dp and {@code columns}) and the names' size in % (0: none) of a level.
-     */
-    static void rowsAndLabel(SettingsKit kit, LinearLayout card, int rows, int label, int icon, int columns,
-            IntConsumer setRows, IntConsumer setLabel) {
-        kit.slider(card, kit.ui.tr("Rows"), rows, 1, Folders.maxRows(kit.ui, icon, label, columns), 1, kit.ui.tr("Automatic"), setRows);
-        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_rows_control);
-        kit.slider(card, kit.ui.tr("Label size (%)"), label, FolderLook.LABEL_MIN, FolderLook.LABEL_MAX, FolderLook.LABEL_STEP,
-                kit.ui.tr("None"), setLabel);
-        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_label_control);
     }
 
     /** The panel gear and Settings share the same background and opacity controls. */

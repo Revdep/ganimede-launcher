@@ -136,7 +136,6 @@ final class T {
         it("Customize folder", "Personalizza cartella");
         it("Use the defaults", "Usa i valori predefiniti");
         it("Rows", "Righe");
-        it("Label size (%)", "Dimensione etichette (%)");
         it("None", "Nessuno");
         it("Delete folder", "Elimina cartella");
         it("Apps in this pop-up", "App in questo pop-up");

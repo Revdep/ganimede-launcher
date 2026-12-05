@@ -4,7 +4,6 @@ import org.ganimede.launcher.core.Backup;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
-import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.IconSet;
@@ -60,27 +59,6 @@ final class SettingsLook {
     /** Copies of the choices, which no other page may change. */
     static int[] accents() { return ACCENTS.clone(); }
     static String[] accentNames() { return ACCENT_NAMES.clone(); }
-
-    /** Folder controls: the Customize page's Folders pill. */
-    void folders() {
-        kit.label("Folders").setId(R.id.settings_folders_title);
-        LinearLayout c = kit.card();
-        int[] d = FolderControls.defaults(kit.prefs(), kit.ui.light());
-        FolderControls.add(kit, c, d[0], d[1], d[2],
-                v -> kit.put(FolderLook.BACKGROUND_KEY, v), v -> kit.save(FolderLook.ALPHA_KEY, v),
-                v -> kit.save(FolderLook.COLUMNS_KEY, v));
-        int general = new Layout(kit.activity(), kit.prefs()).iconSize();
-        FolderControls.rowsAndLabel(kit, c, FolderLook.rows(null, kit.prefs().getInt(FolderLook.ROWS_KEY, 0)),
-                FolderLook.labelScale(null, kit.prefs().getInt(FolderLook.LABEL_KEY, FolderLook.DEFAULT_LABEL)),
-                FolderLook.icon(null, FolderControls.iconDefault(kit.prefs()), general), d[2],
-                v -> kit.save(FolderLook.ROWS_KEY, v), v -> kit.save(FolderLook.LABEL_KEY, v));
-        FolderControls.iconSize(kit, c, FolderControls.iconDefault(kit.prefs()), general,
-                v -> kit.save(FolderLook.ICON_KEY, v), () -> {
-                    kit.prefs().edit().remove(FolderLook.ICON_KEY).apply();
-                    kit.render();
-                });
-        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, kit.ui.pal().subText).setId(R.id.folder_hint);
-    }
 
     /** Theme controls reused by the Customize page's Themes pill. */
     void themes() {

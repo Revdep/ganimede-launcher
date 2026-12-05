@@ -366,11 +366,13 @@ final class Entries {
     }
 
     /**
-     * A pop-up's entry as card() draws it, a cell or a one-column row, with a blank {@code iconDp} icon, no badge and a
-     * one-line {@code labelBase} sp name (0: none): what the "Rows" slider measures where no entry is drawn (Settings).
+     * A pop-up's entry as card() draws it, a cell or a one-column row, with a plain {@code iconDp} tile for its icon, no badge
+     * and a one-line {@code labelBase} sp name (0: none): what the Rows step measures and the folders' sheet shows (Settings).
      */
     static View sample(Ui ui, boolean cell, int iconDp, float labelBase, int gapDp) {
-        return frame(ui, iconBox(new View(ui.a), ui.dp(iconDp), cell), labelBase > 0 ? "Ag" : null, cell, false, iconDp, labelBase, gapDp);
+        View icon = new View(ui.a);
+        icon.setBackground(Icons.softTile(ui.dp(iconDp)));
+        return frame(ui, iconBox(icon, ui.dp(iconDp), cell), labelBase > 0 ? "App" : null, cell, false, iconDp, labelBase, gapDp);
     }
 
     /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (as row's), {@code gapDp} between. */
