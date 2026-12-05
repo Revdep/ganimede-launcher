@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import java.util.function.DoubleUnaryOperator;
+import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 
 /** The resolved background, layout and readable text colour of an open folder. */
@@ -204,6 +205,29 @@ public record FolderLook(int color, int columns, int text) {
         float size = Math.max(minPx, (float) (sizePx * roomPx / wide));
         while (size > minPx && widthAt.applyAsDouble(size) > roomPx) size = Math.max(minPx, size * .99f);
         return size;
+    }
+
+    /**
+     * The one size in px of every name of a folder whose cells give a name {@code roomPx} (issue 205): {@code sizePx} while
+     * each name's widest word fits, else the size the hardest one needs (fitText), never under 60 % of it; {@code
+     * widthAt(text, px)} is the text's width in px. A name still too wide there is one line with an ellipsis (wordsFit).
+     */
+    public static float nameSize(String[] names, ToDoubleBiFunction<String, Double> widthAt, float sizePx, float roomPx) {
+        float size = sizePx;
+        for (String n : names)
+            size = Math.min(size, fitText(sizePx, 0.6f * sizePx, s -> widestWord(n, w -> widthAt.applyAsDouble(w, s)), roomPx));
+        return size;
+    }
+
+    /** Whether every word of {@code name} fits {@code roomPx} at {@code sizePx}; a room not laid out (0) decides nothing yet. */
+    public static boolean wordsFit(String name, ToDoubleBiFunction<String, Double> widthAt, float sizePx, float roomPx) {
+        return roomPx <= 0 || widestWord(name, w -> widthAt.applyAsDouble(w, (double) sizePx)) <= roomPx;
+    }
+
+    private static double widestWord(String text, ToDoubleFunction<String> width) {
+        double widest = 0;
+        for (String word : text.split("\\s+")) widest = Math.max(widest, width.applyAsDouble(word));
+        return widest;
     }
 
     /**
