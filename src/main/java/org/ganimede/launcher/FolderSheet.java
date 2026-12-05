@@ -315,7 +315,7 @@ final class FolderSheet {
             setId(R.id.folder_look_preview);
             specs = Folders.cardSpecs(kit.ui);
             inset = kit.ui.dp(16);
-            GradientDrawable frame = kit.round(kit.ui.pal().faint, 28);
+            GradientDrawable frame = kit.ui.round(kit.ui.pal().faint, 28);
             frame.setStroke(Math.max(1, kit.ui.dp(1)), kit.ui.pal().line);
             setBackground(frame);
             setClipToOutline(true);
