@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -67,9 +68,10 @@ final class Layout {
     /** Every shortcut entry we keep: favourites, folders and the gesture/button actions. */
     private List<String> pinnable() {
         List<String> all = new ArrayList<>(favourites());
-        for (String id : folderIds()) all.addAll(folderApps(id));
+        Map<String, ?> stored = prefs.getAll(); // once: the folders and the actions
+        for (String id : folderIds(stored)) all.addAll(folderApps(id));
         List<String> actions = new ArrayList<>();
-        for (Object v : prefs.getAll().values()) if (v instanceof String) actions.add((String) v);
+        for (Object v : stored.values()) if (v instanceof String) actions.add((String) v);
         all.addAll(Pins.fromActions(actions));
         return all;
     }
@@ -154,8 +156,12 @@ final class Layout {
     }
 
     List<String> folderIds() {
+        return folderIds(prefs.getAll());
+    }
+
+    private static List<String> folderIds(Map<String, ?> stored) {
         List<String> ids = new ArrayList<>();
-        for (String k : prefs.getAll().keySet()) if (k.startsWith("folder:")) ids.add(k.substring(7));
+        for (String k : stored.keySet()) if (k.startsWith("folder:")) ids.add(k.substring(7));
         return ids;
     }
 

@@ -158,7 +158,7 @@ final class SettingsPreview extends FrameLayout {
         fab.setText("✳");
         fab.setTextSize(24);
         fab.setGravity(Gravity.CENTER);
-        int buttonSize = px(ButtonSize.read(p.getAll()));
+        int buttonSize = px(QuickButton.sizeDp(p));
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         stage.addView(fab, fp);
         fabMark = new View(c);
@@ -378,12 +378,13 @@ final class SettingsPreview extends FrameLayout {
     }
 
     void buttonSize(int size) {
-        if (ButtonSize.read(p.getAll()) != size) buttonChange(Map.of(ButtonSize.KEY, size));
+        if (QuickButton.sizeDp(p) != size) buttonChange(Map.of(ButtonSize.KEY, size));
     }
 
     void buttonNudge(int dx, int dy) {
-        int size = ButtonSize.read(p.getAll());
-        buttonChange(ButtonPlace.nudge(p.getAll(), dx, dy, QuickButton.room(fab, stage, size)[1], size));
+        Map<String, ?> all = p.getAll(); // once: the size and the place
+        int size = ButtonSize.read(all);
+        buttonChange(ButtonPlace.nudge(all, dx, dy, QuickButton.room(fab, stage, size)[1], size));
     }
 
     /** A part's content with its faint box over it, shown while the content has nothing to show. */

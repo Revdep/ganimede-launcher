@@ -24,6 +24,7 @@ import android.view.ViewOutlineProvider;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
+import java.util.Map;
 
 /**
  * The quick button in a bottom corner: tap, double tap, triple tap and long press each run the action chosen in
@@ -130,10 +131,15 @@ final class QuickButton {
         view.setY(Math.max(0, Math.min(parent.getHeight() - view.getHeight(), y)));
     }
 
+    /** The saved button size in dp, read alone (issue 222: getAll() copied every setting for it). */
+    static int sizeDp(SharedPreferences prefs) {
+        return ButtonSize.of(prefs.getInt(ButtonSize.KEY, ButtonSize.DEFAULT));
+    }
+
     static void drop(View view, SharedPreferences prefs, boolean glide) {
         View parent = (View) view.getParent();
         float d = view.getResources().getDisplayMetrics().density;
-        int size = ButtonSize.read(prefs.getAll());
+        int size = sizeDp(prefs);
         float[] room = room(view, parent, size);
         SharedPreferences.Editor saved = prefs.edit();
         ButtonPlace.drop(view.getX() / d, view.getY() / d, room[0], room[1], size)
@@ -151,7 +157,7 @@ final class QuickButton {
 
     /** Applies the same saved dp size to the Home and its miniature. */
     static void size(View view, SharedPreferences prefs) {
-        int px = Math.round(ButtonSize.read(prefs.getAll()) * view.getResources().getDisplayMetrics().density);
+        int px = Math.round(sizeDp(prefs) * view.getResources().getDisplayMetrics().density);
         android.view.ViewGroup.LayoutParams lp = view.getLayoutParams();
         if (lp.width == px && lp.height == px) return;
         lp.width = lp.height = px;
@@ -162,9 +168,10 @@ final class QuickButton {
     static void anchor(View view, SharedPreferences prefs, View parent, boolean glide) {
         if (parent == null || parent.getWidth() == 0) return;
         float d = view.getResources().getDisplayMetrics().density;
-        int size = ButtonSize.read(prefs.getAll());
+        Map<String, ?> all = prefs.getAll(); // once: the size and the place
+        int size = ButtonSize.read(all);
         float[] room = room(view, parent, size);
-        float[] at = ButtonPlace.anchor(prefs.getAll(), room[0], room[1], size);
+        float[] at = ButtonPlace.anchor(all, room[0], room[1], size);
         if (glide) Anim.to(view, Morph.SNAP_MS).x(at[0] * d).y(at[1] * d).withEndAction(() -> target(view)).start();
         else { view.setX(at[0] * d); view.setY(at[1] * d); target(view); }
     }
