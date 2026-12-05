@@ -45,21 +45,24 @@ restore() {
 trap restore EXIT
 trap 'exit 1' INT TERM # a stopped run puts the animations back too
 for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
+# a class filter leaves the shards without its tests at OK (0 tests); the whole suite must give every shard some
+ok='^OK \([1-9][0-9]* tests?\)'; case " $* " in *" -e class "*) ok='^OK \([0-9]+ tests?\)' ;; esac
 for i in $(seq "${REPEAT:-1}"); do
   A logcat -c
   services_path=$(A shell pm path androidx.test.services | tr -d '\r' | sed -n 's/^package://p')
   [ -n "$services_path" ] || { echo "androidx.test.services is not installed" >&2; exit 1; }
   echo "run $i/${REPEAT:-1}:"
   # tee: the progress shows while it runs, so a run stopped by the job's timeout still says which test hung
+  # timeout_msec: a hung test fails by name and the shard goes on; 3 min, the longest in CI being 63 s (one test), 150 s (a class)
   log=$(mktemp)
   A shell CLASSPATH="$services_path" app_process / androidx.test.services.shellexecutor.ShellMain \
-    am instrument -w --no-window-animation "$@" \
+    am instrument -w --no-window-animation -e timeout_msec 180000 "$@" \
     -e targetInstrumentation org.ganimede.launcher.test/androidx.test.runner.AndroidJUnitRunner \
     -e clearPackageData true -e useTestStorageService true androidx.test.orchestrator/.AndroidTestOrchestrator | tr -d '\r' | tee "$log"
   out=$(<"$log"); rm -f "$log"
-  grep -qE '^OK \([1-9][0-9]* tests?\)' <<<"$out" || break
+  grep -qE "$ok" <<<"$out" || break
 done
-grep -qE '^OK \([1-9][0-9]* tests?\)' <<<"$out" && exit 0
+grep -qE "$ok" <<<"$out" && exit 0
 # what a crash or a failed wait leaves: the stack traces, and the runner's own lines
 A logcat -d -b crash
 A logcat -d -s TestRunner:* AndroidRuntime:* | tail -200
