@@ -12,7 +12,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * The device's shell (uid shell, what adb runs as) for what the app's process may not do: grant the notification listener,
- * post as another app, read the system's notification list. Returns once the command has ended.
+ * post as another app, read the system's notification list, change a system setting for a test and put it back. Returns once
+ * the command has ended.
  */
 final class Shell {
     private Shell() {}
@@ -30,5 +31,17 @@ final class Shell {
             } catch (IOException ignored) { // the output was read whole, or the exception above says why not
             }
         }
+    }
+
+    /** Puts {@code value} in the system settings' {@code table} under {@code key}; returns what was there ("null": none), for restoreSetting. */
+    static String putSetting(String table, String key, String value) {
+        String before = run("settings get " + table + " " + key).trim();
+        run("settings put " + table + " " + key + " " + value);
+        return before;
+    }
+
+    /** Puts back what putSetting (or "settings get") returned: that value, or no value at all if there was none. */
+    static void restoreSetting(String table, String key, String before) {
+        run("settings " + ("null".equals(before) ? "delete " + table + " " + key : "put " + table + " " + key + " " + before));
     }
 }
