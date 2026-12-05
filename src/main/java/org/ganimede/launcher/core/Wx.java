@@ -46,38 +46,26 @@ public final class Wx {
         return k >= 150 && k <= 350;
     }
 
-    /** An hourly entry (ms) is kept unless it is more than an hour old. */
+    /** Whether the hourly entry starting at ts (ms) is not over yet: the one rule for the stored reading and the pop-up. */
     public static boolean hourStillAhead(long ts, long now) {
-        return ts >= now - HOUR;
-    }
-
-    /** The positions of the hourly entries (ms) worth showing now. */
-    public static java.util.List<Integer> hoursAhead(long[] ts, long now) {
-        java.util.List<Integer> ahead = new java.util.ArrayList<>();
-        for (int i = 0; i < ts.length; i++) if (hourStillAhead(ts[i], now)) ahead.add(i);
-        return ahead;
-    }
-
-    /** Whether the hourly entry starting at ts (ms) is not over yet. */
-    private static boolean notOver(long ts, long now) {
         return now < ts + HOUR;
     }
 
     /** Whether the hourly entry starting at ts (ms) is the hour we are in: the strip's «Now». */
     public static boolean isNow(long ts, long now) {
-        return ts <= now && notOver(ts, now);
+        return ts <= now && hourStillAhead(ts, now);
     }
 
     /** The positions of the hourly entries (ms) for the forecast's strip: the hour we are in and the next, twelve at most. */
     public static java.util.List<Integer> nextHours(long[] ts, long now) {
         java.util.List<Integer> next = new java.util.ArrayList<>();
-        for (int i = 0; i < ts.length && next.size() < 12; i++) if (notOver(ts[i], now)) next.add(i);
+        for (int i = 0; i < ts.length && next.size() < 12; i++) if (hourStillAhead(ts[i], now)) next.add(i);
         return next;
     }
 
     /** The position of the first hour not over whose rain chance (%) is 50 or more, or -1 when there is none. */
     public static int rainHour(long[] ts, int[] pp, long now) {
-        for (int i = 0; i < ts.length; i++) if (notOver(ts[i], now) && pp[i] >= RAIN_PCT) return i;
+        for (int i = 0; i < ts.length; i++) if (hourStillAhead(ts[i], now) && pp[i] >= RAIN_PCT) return i;
         return -1;
     }
 
@@ -85,6 +73,30 @@ public final class Wx {
     public static String uvTxt(double uv) {
         long r = Math.round(uv);
         return r <= 2 ? "Low" : r <= 5 ? "Moderate" : r <= 7 ? "High" : r <= 10 ? "Very high" : "Extreme";
+    }
+
+    /**
+     * A fixed forecast colour (decision c) as drawn on the pop-up's card (decision e): as chosen at night; by day the same
+     * tint darkened until it reads, text at 4.5:1 on the card, a curve, bar or fill at 3:1 on its track (darker than the card).
+     */
+    public static int ink(int fixed, UiPalette pal, boolean text) {
+        if (Colors.luminance(pal.text) > 0.5f) return fixed;
+        // under the dialog's sheet, the backdrop worst for dark text: black
+        int card = Colors.over(pal.faint, Colors.over(pal.sheet, 0xFF000000));
+        return text ? Colors.readableOn(fixed, card) : Colors.readableOn(fixed, Colors.over(pal.line, card), 3);
+    }
+
+    /** The pop-up's detail tiles, in order. */
+    public enum Tile { HUMIDITY, WIND, UV, SUN }
+
+    /** The tiles with their data, as the shell reads it stored: hum and wind -1, uv NaN, rise and set 0 when missing; 0 is a value. */
+    public static java.util.List<Tile> tiles(int hum, double wind, double uv, long rise, long set) {
+        java.util.List<Tile> t = new java.util.ArrayList<>();
+        if (hum >= 0) t.add(Tile.HUMIDITY);
+        if (wind >= 0) t.add(Tile.WIND);
+        if (uv >= 0) t.add(Tile.UV);
+        if (rise > 0 && set > 0) t.add(Tile.SUN);
+        return t;
     }
 
     /** Where v sits on a bar from lo to hi that is `width` long, kept on the bar; a bar with no span puts it in the middle. */

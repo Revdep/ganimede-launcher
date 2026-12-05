@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Breezy Weather's shared weather (the open Gadgetbridge WeatherSpec: Kelvin, OpenWeatherMap codes, Unix seconds), read by
@@ -12,13 +13,17 @@ import java.util.Map;
  */
 public final class WeatherRead {
     public static final String BREEZY = "Breezy Weather";
+    /** Above the highest UV index ever measured (43, Licancabur 2003) and the strongest gust (408 km/h, Barrow Island 1996): not weather. */
+    private static final double UV_MAX = 50, WIND_MAX = 500;
+    /** Sunrise and sunset are today's: within a day of now (s). */
+    private static final double DAY_S = 86_400;
 
-    /** The reading to store; null when the current or today's temperatures are missing or not weather (150–350 K). */
-    public static Map<String, Object> breezy(Map<String, ?> in, long now) {
+    /** The reading to store; empty when the current or today's temperatures are missing or not weather (150–350 K). */
+    public static Optional<Map<String, Object>> breezy(Map<String, ?> in, long now) {
         double t = celsius(in.get("currentTemp"));
-        double max = in.containsKey("todayMaxTemp") ? celsius(in.get("todayMaxTemp")) : t;
-        double min = in.containsKey("todayMinTemp") ? celsius(in.get("todayMinTemp")) : t;
-        if (Double.isNaN(t) || Double.isNaN(max) || Double.isNaN(min)) return null;
+        double max = in.get("todayMaxTemp") != null ? celsius(in.get("todayMaxTemp")) : t;
+        double min = in.get("todayMinTemp") != null ? celsius(in.get("todayMinTemp")) : t;
+        if (Double.isNaN(t) || Double.isNaN(max) || Double.isNaN(min)) return Optional.empty();
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("src", BREEZY);
         // Shown on screen: short, printable text only.
@@ -26,16 +31,18 @@ public final class WeatherRead {
         o.put("t", t);
         int k = kind(in.get("currentConditionCode"));
         o.put("k", k);
-        o.put("hum", (int) num(in.get("currentHumidity"), -1));
-        o.put("wind", num(in.get("windSpeed"), -1));
+        o.put("hum", percent(in.get("currentHumidity")));
+        double wind = num(in.get("windSpeed"), -1);
+        o.put("wind", wind <= WIND_MAX ? wind : -1);
         double feels = celsius(in.get("feelsLikeTemp"));
         if (!Double.isNaN(feels)) o.put("feels", feels);
         double uv = num(in.get("uvIndex"), -1);
-        if (uv >= 0) o.put("uv", uv);
-        long rise = (long) num(in.get("sunRise"), -1), set = (long) num(in.get("sunSet"), -1);
-        if (rise >= 0 && rise < set) { // both or neither: one alone makes no sunrise-sunset tile
-            o.put("rise", rise * 1000L);
-            o.put("set", set * 1000L);
+        if (uv >= 0 && uv <= UV_MAX) o.put("uv", uv);
+        double rise = num(in.get("sunRise"), -1), set = num(in.get("sunSet"), -1);
+        // both or neither: one alone makes no sunrise-sunset tile; checked in seconds, before the ms could overflow
+        if (rise < set && Math.abs(rise - now / 1000.0) <= DAY_S && Math.abs(set - now / 1000.0) <= DAY_S) {
+            o.put("rise", (long) rise * 1000L);
+            o.put("set", (long) set * 1000L);
         }
         List<Object> days = new ArrayList<>();
         days.add(day(max, min, k, in.get("precipProbability")));
@@ -59,7 +66,7 @@ public final class WeatherRead {
         }
         o.put("hours", hours);
         o.put("time", now);
-        return o;
+        return Optional.of(o);
     }
 
     /** A forecast day, or null (a hole, as the days keep their places) when its temperatures are not weather. */
@@ -95,8 +102,9 @@ public final class WeatherRead {
         return p >= 0 && p <= 100 ? (int) p : -1;
     }
 
+    /** A finite number, else missing: org.json cannot write NaN or Infinity (1e999 reads as Infinity). */
     private static double num(Object v, double missing) {
-        return v instanceof Number n ? n.doubleValue() : missing;
+        return v instanceof Number n && Double.isFinite(n.doubleValue()) ? n.doubleValue() : missing;
     }
 
     private static List<?> list(Object v) {

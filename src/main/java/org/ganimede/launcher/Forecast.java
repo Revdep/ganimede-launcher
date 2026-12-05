@@ -34,9 +34,13 @@ import java.util.List;
 final class Forecast {
     /** Fixed, not the accent (issue 202, decision c): warm for the temperatures, blue for the rain. */
     private static final int WARM = 0xFFF2B66D, RAIN = 0xFF7FB4F0;
+    /** A day's bar is never narrower (dp): half the mock's 90. */
+    private static final int MIN_BAR = 48;
 
     private final Ui ui;
     private final UiPalette pal;
+    /** The fixed colours as they read on this theme's card (decision e): curves, bars and fills; the rain chance as text. */
+    private final int warm, rain, rainText;
     private final JSONObject w;
     private final boolean fahrenheit;
     private final SimpleDateFormat hourName;
@@ -50,6 +54,9 @@ final class Forecast {
         this.w = w;
         this.fahrenheit = fahrenheit;
         pal = ui.pal();
+        warm = Wx.ink(WARM, pal, false);
+        rain = Wx.ink(RAIN, pal, false);
+        rainText = Wx.ink(RAIN, pal, true);
         hourName = new SimpleDateFormat(Prefs.clock24(ui.a, ui.prefs) ? "HH" : "ha", T.locale(ui.a));
         hours = w.optJSONArray("hours") != null ? w.optJSONArray("hours") : new JSONArray();
         stamps = new long[hours.length()];
@@ -89,34 +96,41 @@ final class Forecast {
     /** The big symbol and temperature, the condition and feels-like beside, today's max and min and the rain hour under. */
     private void main(JSONObject today, int rainAt) {
         int k = w.optInt("k", 3);
-        LinearLayout row = new LinearLayout(ui.a);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPaddingRelative(ui.dp(4), ui.dp(8), 0, 0);
+        LinearLayout big = new LinearLayout(ui.a);
+        big.setGravity(Gravity.CENTER_VERTICAL);
         // dp, not sp: these two are pictures of the reading, and at 200% text they would leave no room for the words
         TextView sym = ui.plain(0, false, pal.text);
         sym.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 46);
         sym.setText(Wx.sym(k));
-        row.addView(sym);
+        big.addView(sym);
         TextView t = ui.plain(0, false, pal.text);
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 60);
         if (Build.VERSION.SDK_INT >= 28) t.setTypeface(Typeface.create(ui.face, 300, false));
         t.setText(temp(w.optDouble("t")));
         t.setPaddingRelative(ui.dp(8), 0, 0, 0);
-        row.addView(t);
+        big.addView(t);
         LinearLayout side = new LinearLayout(ui.a);
         side.setOrientation(LinearLayout.VERTICAL);
         side.setPaddingRelative(ui.dp(12), 0, 0, 0);
         TextView cond = ui.plain(14, false, pal.text);
+        cond.setId(R.id.forecast_condition);
         cond.setText(ui.tr(Wx.txt(k)));
         side.addView(cond);
+        int word = widestWord(cond);
         if (w.has("feels")) {
             TextView feels = ui.plain(13, false, pal.subText);
             feels.setId(R.id.forecast_feels);
             feels.setText(ui.f("Feels like %s", temp(w.optDouble("feels"))));
             feels.setPaddingRelative(0, ui.dp(4), 0, 0);
             side.addView(feels);
+            word = Math.max(word, widestWord(feels));
         }
-        row.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
+        // beside the temperature while its longest word fits there, else under it: a word is never broken in two (D5)
+        Stack row = new Stack(ui.a, side, word + side.getPaddingStart());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(ui.dp(4), ui.dp(8), 0, 0);
+        row.addView(big);
+        row.addView(side, new LinearLayout.LayoutParams(-1, -2)); // the room the big reading leaves
         box.addView(row);
 
         String rain = rainAt < 0 ? "" : ui.f("rain at %s", hourName.format(new Date(stamps[rainAt])));
@@ -143,16 +157,21 @@ final class Forecast {
         float[] level = new float[next.size()];
         for (int j = 0; j < level.length; j++) level[j] = Wx.barX(hours.optJSONObject(next.get(j)).optDouble("t"), lo, hi, 1);
         LinearLayout strip = new LinearLayout(ui.a);
+        strip.setPaddingRelative(ui.dp(14), 0, ui.dp(14), 0); // as the Days rows
         List<View> cells = new ArrayList<>();
         for (int j = 0; j < level.length; j++) {
             View cell = hour(hours.optJSONObject(next.get(j)), j > 0 ? level[j - 1] : Float.NaN, level[j],
                     j + 1 < level.length ? level[j + 1] : Float.NaN);
-            strip.addView(cell, new LinearLayout.LayoutParams(-2, -2));
+            strip.addView(cell, new LinearLayout.LayoutParams(-2, -2, 1)); // weight: few hours widen to the card's edge
             cells.add(cell);
         }
         sameWidth(cells); // the curve's halves meet at the cells' shared edges
         HorizontalScrollView scroll = new HorizontalScrollView(ui.a);
+        scroll.setId(R.id.forecast_hours_strip);
+        scroll.setFillViewport(true); // fewer hours than the card holds still span it; more scroll
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setHorizontalFadingEdgeEnabled(true); // the standard hint that there is more sideways
+        scroll.setFadingEdgeLength(ui.dp(24));
         scroll.addView(strip);
         card(R.id.forecast_hours, ui.tr("Next hours")).addView(scroll);
     }
@@ -167,25 +186,25 @@ final class Forecast {
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView label = ui.plain(12, false, isNow ? pal.text : pal.subText);
-        label.setText(name);
-        cell.addView(label);
-        cell.addView(new Curve(ui.a, t, before, at, after, pal.text, ui.face), new LinearLayout.LayoutParams(-1, -2));
-        TextView sym = ui.plain(18, false, pal.text);
-        sym.setText(Wx.sym(k));
-        cell.addView(sym);
+        label.setId(R.id.forecast_hour_name);
+        cell(cell, label, name, 0);
+        Curve curve = new Curve(ui.a, t, before, at, after, warm, pal.text, ui.face);
+        cell.addView(curve, new LinearLayout.LayoutParams(-1, -2)); // the whole cell wide, so the halves meet...
+        cell.setMinimumWidth(curve.getMinimumWidth()); // ...but a match-parent child does not widen its column: its value does here
+        cell(cell, ui.plain(18, false, pal.text), Wx.sym(k), 0);
         FrameLayout bar = new FrameLayout(ui.a); // the rain chance: a little column filled from the bottom
         bar.setBackground(ui.round(pal.line, 4));
         if (pp > 0) {
             View fill = new View(ui.a);
-            fill.setBackground(ui.round(RAIN, 4));
+            fill.setBackground(ui.round(rain, 4));
             bar.addView(fill, new FrameLayout.LayoutParams(-1, ui.dp(22 * pp / 100f), Gravity.BOTTOM));
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(18), ui.dp(22));
         lp.topMargin = ui.dp(6);
+        lp.setMarginStart(ui.dp(8)); // room between the bars of two hours
+        lp.setMarginEnd(ui.dp(8));
         cell.addView(bar, lp);
-        TextView pct = ui.plain(10, false, RAIN);
-        pct.setText(pp > 0 ? pp + "%" : "");
-        cell.addView(pct);
+        cell(cell, ui.plain(10, false, rainText), pp > 0 ? pp + "%" : "", 0);
         describe(cell, name + ", " + t + ", " + ui.tr(Wx.txt(k)) + (pp > 0 ? ", " + ui.f("rain %d%%", pp) : ""));
         return cell;
     }
@@ -210,23 +229,32 @@ final class Forecast {
             boolean first = i == today;
             int k = d.optInt("k", 3), pp = d.optInt("pp", -1);
             String name = first ? ui.tr("Today") : dayName.format(c.getTime()), min = temp(d.optDouble("min")), max = temp(d.optDouble("max"));
-            LinearLayout row = new LinearLayout(ui.a);
-            row.setId(R.id.forecast_day);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPaddingRelative(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
-            names.add(cell(row, ui.plain(14, first, pal.text), name, 0));
-            syms.add(cell(row, ui.plain(18, false, pal.text), Wx.sym(k), 8));
-            rains.add(cell(row, ui.plain(11, false, RAIN), pp > 0 ? pp + "%" : "", 4));
+            LinearLayout head = new LinearLayout(ui.a), range = new LinearLayout(ui.a);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            range.setGravity(Gravity.CENTER_VERTICAL);
+            names.add(cell(head, ui.plain(14, first, pal.text), name, 0));
+            syms.add(cell(head, ui.plain(18, false, pal.text), Wx.sym(k), 8));
+            rains.add(cell(head, ui.plain(11, false, rainText), pp > 0 ? pp + "%" : "", 4));
             TextView low = ui.plain(14, false, pal.subText);
             low.setGravity(Gravity.END);
-            mins.add(cell(row, low, min, 4));
-            WeekBar bar = new WeekBar(ui.a, pal.line, pal.text, Wx.barX(d.optDouble("min"), lo, hi, 1), Wx.barX(d.optDouble("max"), lo, hi, 1),
+            mins.add(cell(range, low, min, 4));
+            WeekBar bar = new WeekBar(ui.a, pal.line, warm, pal.text, Wx.barX(d.optDouble("min"), lo, hi, 1), Wx.barX(d.optDouble("max"), lo, hi, 1),
                     first ? Wx.barX(w.optDouble("t"), lo, hi, 1) : Float.NaN);
+            bar.setId(R.id.forecast_day_bar);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(12), 1);
             lp.setMarginStart(ui.dp(8));
             lp.setMarginEnd(ui.dp(8));
-            row.addView(bar, lp);
-            maxs.add(cell(row, ui.plain(14, true, pal.text), max, 0));
+            range.addView(bar, lp);
+            TextView high = ui.plain(14, true, pal.text);
+            high.setId(R.id.forecast_day_max);
+            maxs.add(cell(range, high, max, 0));
+            // one line while the bar keeps half the mock's 90 dp; else min, bar and max go on a line of their own (D4)
+            Stack row = new Stack(ui.a, bar, ui.dp(MIN_BAR));
+            row.setId(R.id.forecast_day);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPaddingRelative(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
+            row.addView(head);
+            row.addView(range, new LinearLayout.LayoutParams(-1, -2)); // the room the head leaves
             describe(row, name + ", " + ui.tr(Wx.txt(k)) + (pp > 0 ? ", " + ui.f("rain %d%%", pp) : "") + ", " + ui.f("from %s to %s", min, max)
                     + (first ? ", " + ui.f("now %s", temp(w.optDouble("t"))) : ""));
             card.addView(row);
@@ -234,6 +262,7 @@ final class Forecast {
         for (List<View> column : List.of(names, syms, rains, mins, maxs)) sameWidth(column); // the bars start and end together
     }
 
+    /** A text as wide as it needs (a vertical row's default would be match-parent, which never widens the row). */
     private TextView cell(LinearLayout row, TextView t, String text, int startDp) {
         t.setText(text);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -245,14 +274,16 @@ final class Forecast {
     /** Humidity, wind, UV and sunrise · sunset, two to a row; one without its data is not there. */
     private void tiles() {
         List<View> tiles = new ArrayList<>();
-        if (w.optInt("hum", -1) >= 0) tiles.add(tile(R.id.forecast_humidity, ui.tr("Humidity"), w.optInt("hum") + "%"));
-        if (w.optDouble("wind", -1) >= 0) tiles.add(tile(R.id.forecast_wind, ui.tr("Wind"), Math.round(w.optDouble("wind")) + " km/h"));
-        if (w.has("uv")) {
-            double uv = w.optDouble("uv");
-            tiles.add(tile(R.id.forecast_uv, ui.tr("UV"), Math.round(uv) + " · " + ui.tr(Wx.uvTxt(uv)).toLowerCase(T.locale(ui.a))));
-        }
-        if (w.has("rise") && w.has("set"))
-            tiles.add(tile(R.id.forecast_sun, ui.tr("Sunrise · Sunset"), Prefs.time(ui.a, w.optLong("rise")) + " · " + Prefs.time(ui.a, w.optLong("set"))));
+        int hum = w.optInt("hum", -1);
+        double wind = w.optDouble("wind", -1), uv = w.optDouble("uv");
+        long rise = w.optLong("rise"), set = w.optLong("set");
+        for (Wx.Tile tile : Wx.tiles(hum, wind, uv, rise, set))
+            tiles.add(switch (tile) {
+                case HUMIDITY -> tile(R.id.forecast_humidity, ui.tr("Humidity"), hum + "%");
+                case WIND -> tile(R.id.forecast_wind, ui.tr("Wind"), Math.round(wind) + " km/h");
+                case UV -> tile(R.id.forecast_uv, ui.tr("UV"), Math.round(uv) + " · " + ui.tr(Wx.uvTxt(uv)).toLowerCase(T.locale(ui.a)));
+                case SUN -> tile(R.id.forecast_sun, ui.tr("Sunrise · Sunset"), Prefs.time(ui.a, rise) + " · " + Prefs.time(ui.a, set));
+            });
         for (int i = 0; i < tiles.size(); i += 2) {
             LinearLayout row = new LinearLayout(ui.a);
             for (int j = i; j < i + 2; j++) {
@@ -283,18 +314,15 @@ final class Forecast {
         return t;
     }
 
-    /** A rounded card with its small title, added to the pop-up. */
+    /** A rounded card added to the pop-up; its title is not shown (decision f), only told to TalkBack. */
     private LinearLayout card(int id, String title) {
         LinearLayout c = new LinearLayout(ui.a);
         c.setId(id);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setBackground(ui.round(pal.faint, 18));
         c.setPaddingRelative(0, ui.dp(10), 0, ui.dp(6));
-        TextView t = ui.plain(12, false, pal.subText);
-        t.setText(title);
-        t.setPaddingRelative(ui.dp(14), 0, ui.dp(14), ui.dp(4));
-        if (Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
-        c.addView(t);
+        c.setContentDescription(title);
+        if (Build.VERSION.SDK_INT >= 28) c.setAccessibilityHeading(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = ui.dp(12);
         box.addView(c, lp);
@@ -311,7 +339,14 @@ final class Forecast {
     /** One thing for a screen reader: the group says it all, its pieces are not read one by one. */
     private static void describe(ViewGroup group, String what) {
         group.setContentDescription(what);
-        for (int i = 0; i < group.getChildCount(); i++) group.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        for (int i = 0; i < group.getChildCount(); i++) group.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    }
+
+    /** The width of the text's longest word: the narrowest it can be without breaking one. */
+    private static int widestWord(TextView t) {
+        float widest = 0;
+        for (String word : t.getText().toString().split("\\s+")) widest = Math.max(widest, t.getPaint().measureText(word));
+        return (int) Math.ceil(widest);
     }
 
     /** The views, already in their parents, all as wide as the widest needs (whatever the text size). */
@@ -324,6 +359,30 @@ final class Forecast {
         for (View v : views) v.getLayoutParams().width = widest;
     }
 
+    /**
+     * A row that turns into a column when its probe would get narrower than it needs, as the platform's ButtonBarLayout
+     * stacks its buttons: large text never squeezes a bar to nothing or breaks a word.
+     */
+    private static final class Stack extends LinearLayout {
+        private final View probe;
+        private final int need;
+
+        Stack(Context c, View probe, int need) {
+            super(c);
+            this.probe = probe;
+            this.need = need;
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            setOrientation(HORIZONTAL);
+            super.onMeasure(w, h);
+            if (probe.getMeasuredWidth() >= need) return;
+            setOrientation(VERTICAL);
+            super.onMeasure(w, h);
+        }
+    }
+
     /** One hour's piece of the temperature curve: its point with the value above it, and half the line to each neighbour. */
     private static final class Curve extends View {
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -333,7 +392,7 @@ final class Forecast {
         private final float dp, rise, dot;
         private float y, yLeft, yRight, baseline;
 
-        Curve(Context c, String value, float before, float at, float after, int textColor, Typeface face) {
+        Curve(Context c, String value, float before, float at, float after, int lineColor, int textColor, Typeface face) {
             super(c);
             this.value = value;
             this.before = before;
@@ -342,13 +401,14 @@ final class Forecast {
             dp = getResources().getDisplayMetrics().density;
             rise = 26 * dp;
             dot = 3.5f * dp;
-            stroke.setColor(WARM);
+            stroke.setColor(lineColor);
             stroke.setStrokeWidth(2 * dp);
             stroke.setStrokeCap(Paint.Cap.ROUND);
             label.setColor(textColor);
             label.setTextAlign(Paint.Align.CENTER);
             label.setTypeface(Typeface.create(face, Typeface.BOLD));
             label.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13, getResources().getDisplayMetrics()));
+            setMinimumWidth((int) Math.ceil(label.measureText(value) + 10 * dp));
         }
 
         /** The y of a place on the scale: the value's text fits above the highest point. */
@@ -358,7 +418,7 @@ final class Forecast {
 
         @Override
         protected void onMeasure(int w, int h) {
-            setMeasuredDimension(resolveSize((int) Math.ceil(label.measureText(value) + 10 * dp), w),
+            setMeasuredDimension(resolveSize(getSuggestedMinimumWidth(), w),
                     resolveSize((int) Math.ceil(yOf(0) + dot + 4 * dp), h));
         }
 
@@ -389,7 +449,7 @@ final class Forecast {
         private final float half, dot;
         private float x0, x1, xNow, cy;
 
-        WeekBar(Context c, int trackColor, int nowColor, float from, float to, float at) {
+        WeekBar(Context c, int trackColor, int spanColor, int nowColor, float from, float to, float at) {
             super(c);
             this.from = from;
             this.to = to;
@@ -398,7 +458,7 @@ final class Forecast {
             half = 2.5f * dp;
             dot = 4 * dp;
             track.setColor(trackColor);
-            span.setColor(WARM);
+            span.setColor(spanColor);
             dotPaint.setColor(nowColor);
         }
 

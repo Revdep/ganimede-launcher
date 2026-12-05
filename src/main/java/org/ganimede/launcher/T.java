@@ -18,6 +18,11 @@ final class T {
     static final String[] LANG_NAMES = {"Phone language / Lingua del telefono", "English", "Italiano"};
 
     private static final Map<String, String> IT = new HashMap<>();
+    /**
+     * English shown for a key that is not its own English: two screens say "Now", which Italian tells apart (the calendar's
+     * «Adesso», the forecast's hour «Ora»), so the hour keeps a key of its own.
+     */
+    private static final Map<String, String> EN = Map.of("This hour", "Now");
 
     /** The "lang" setting, read once and kept current by WATCH: every text on screen asks for it. */
     private static volatile String lang;
@@ -45,7 +50,7 @@ final class T {
 
     /** The text in the chosen language (falls back to the English text). */
     static String t(Context c, String en) {
-        if (!italian(c)) return en;
+        if (!italian(c)) return EN.getOrDefault(en, en);
         String s = IT.get(en);
         if (s == null) s = ItSettings.IT.get(en);
         return s == null ? en : s;

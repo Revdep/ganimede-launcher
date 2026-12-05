@@ -7,13 +7,14 @@ import org.ganimede.launcher.core.Wx;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.util.JsonReader;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,31 +45,57 @@ final class WeatherStore {
         return null;
     }
 
-    /** Gadgetbridge WeatherSpec JSON: core reads it (as plain maps and lists) into the stored reading. */
-    static void saveBreezy(Context c, String json) throws JSONException {
-        Map<String, Object> w = WeatherRead.breezy(map(new JSONObject(json)), System.currentTimeMillis());
-        if (w == null) throw new JSONException("not weather: no plausible temperature");
-        Prefs.of(c).edit().putString(KEY, new JSONObject(w).toString()).apply();
+    /**
+     * Gadgetbridge WeatherSpec JSON, read as plain maps and lists for core to make the stored reading. Numbers are read as
+     * written: one too big for a double (1e999) becomes Infinity, which core drops as missing, where org.json would refuse
+     * the whole payload.
+     */
+    static void saveBreezy(Context c, String json) throws IOException {
+        Object in;
+        try (JsonReader r = new JsonReader(new StringReader(json))) {
+            in = plain(r);
+        }
+        if (!(in instanceof Map<?, ?> m)) throw new IOException("not an object");
+        @SuppressWarnings("unchecked") Map<String, ?> fields = (Map<String, ?>) m; // JSON names are strings
+        Map<String, Object> w = WeatherRead.breezy(fields, System.currentTimeMillis())
+                .orElseThrow(() -> new IOException("not weather: no plausible temperature"));
+        String out = new JSONObject(w).toString(); // null when it holds what JSON can't write: never stored, it would erase the weather
+        if (out == null) throw new IOException("not writable as JSON");
+        Prefs.of(c).edit().putString(KEY, out).apply();
     }
 
-    private static Map<String, Object> map(JSONObject o) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        for (Iterator<String> k = o.keys(); k.hasNext(); ) {
-            String key = k.next();
-            m.put(key, plain(o.opt(key)));
+    /** The next JSON value as core reads it: objects as maps, arrays as lists, numbers as doubles, null as null. */
+    private static Object plain(JsonReader r) throws IOException {
+        switch (r.peek()) {
+            case BEGIN_OBJECT -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                r.beginObject();
+                while (r.hasNext()) m.put(r.nextName(), plain(r));
+                r.endObject();
+                return m;
+            }
+            case BEGIN_ARRAY -> {
+                List<Object> l = new ArrayList<>();
+                r.beginArray();
+                while (r.hasNext()) l.add(plain(r));
+                r.endArray();
+                return l;
+            }
+            case NUMBER -> {
+                return Double.parseDouble(r.nextString());
+            }
+            case STRING -> {
+                return r.nextString();
+            }
+            case BOOLEAN -> {
+                return r.nextBoolean();
+            }
+            case NULL -> {
+                r.nextNull();
+                return null;
+            }
+            default -> throw new IOException("unexpected " + r.peek());
         }
-        return m;
-    }
-
-    /** org.json's values as core reads them: objects as maps, arrays as lists, JSON null as null. */
-    private static Object plain(Object v) {
-        if (v instanceof JSONObject o) return map(o);
-        if (v instanceof JSONArray a) {
-            List<Object> l = new ArrayList<>(a.length());
-            for (int i = 0; i < a.length(); i++) l.add(plain(a.opt(i)));
-            return l;
-        }
-        return v == JSONObject.NULL ? null : v;
     }
 
     private WeatherStore() {}
