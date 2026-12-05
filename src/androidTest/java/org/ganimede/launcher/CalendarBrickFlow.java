@@ -35,6 +35,8 @@ import org.junit.runner.RunWith;
 public final class CalendarBrickFlow {
     /** Where the section is placed: near the top, with room on every side. */
     private static final int X = 52, Y = 40;
+    /** A place clear of the start's top group, where the clock now starts 16 dp from the top (spec 187; CI 47546924467). */
+    private static final int FREE_Y = 300;
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> settings, home;
@@ -90,7 +92,7 @@ public final class CalendarBrickFlow {
      */
     @Test public void emptyEventsAreAFaintBoxWhateverPillIsPicked() {
         Notifications.listenerOff();
-        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false), "event", X, Y).commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false), "event", X, FREE_Y).commit();
         settings = SettingsPress.openCustomize();
         android.graphics.Rect[] before = PlaceholderKit.parts();
         View mark = PlaceholderKit.shown(R.id.preview_event_mark);
