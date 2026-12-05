@@ -177,4 +177,27 @@ public class BricksTest {
         eq(java.util.List.of(), cramped, "boxes shorter than their rows");
         eq(java.util.List.of(), loose, "boxes with more than one dp spare");
     }
+
+    /**
+     * CI 47551479081, the wizard's favourites step never idle. Pixel 9 numbers of its screenshot: screen 2424 px, the list
+     * needs 969 (2/5), 738 px between the preview and the list, a 1975 px page. When the list's top follows the height the
+     * preview was given, the step settles at once (268 px, and 268 again). When the preview also counts a mark placed one
+     * layout late (the button's 48 dp target hanging 63 px past a small miniature), the list's top lags and the height
+     * keeps changing frame after frame; hence SettingsPreview takes the miniature's height alone.
+     */
+    public static void testTheFavouritesStepSettlesWhenTheListFollowsThePreviewsHeight() {
+        int screen = 2424, want = screen * 2 / 5, above = 738, page = 1975;
+        int p = Bricks.favouritesPreview(want, want, page - (above + want), screen);
+        eq(268, p, "one step: the list gets its 969 px");
+        eq(268, Bricks.favouritesPreview(want, p, page - (above + p), screen), "and the next frame changes nothing");
+        int now = want, before = want;
+        java.util.Set<Integer> late = new java.util.TreeSet<>();
+        for (int frame = 0; frame < 200; frame++) {
+            int top = above + Math.max(now, before + 63 - Math.round(0.067f * before)); // the mark of the layout before
+            before = now;
+            now = Bricks.favouritesPreview(want, now, page - top, screen);
+            if (frame >= 150) late.add(now);
+        }
+        yes(late.size() > 1, "with the late mark it still changes after 150 frames: " + late);
+    }
 }

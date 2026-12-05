@@ -210,6 +210,18 @@ final class SettingsPreview extends FrameLayout {
 
     void afterFit(Runnable r) { afterFit = r; }
 
+    /**
+     * As tall as the miniature and its padding: the marks are overlays on it, and one hanging past its bottom (the button's
+     * 48 dp target on a small miniature) takes no room. They are placed a layout late (fit), so counting them made the
+     * page under the preview move one layout after each new scale, and the wizard's favourites step resized the preview
+     * on every frame without end (CI 47551479081).
+     */
+    @Override
+    protected void onMeasure(int w, int h) {
+        super.onMeasure(w, h);
+        setMeasuredDimension(getMeasuredWidth(), resolveSize(zoom.getMeasuredHeight() + getPaddingTop() + getPaddingBottom(), h));
+    }
+
     /** How tall the miniature is on screen: it keeps the phone's shape. */
     void setHeight(int px) {
         want = px;

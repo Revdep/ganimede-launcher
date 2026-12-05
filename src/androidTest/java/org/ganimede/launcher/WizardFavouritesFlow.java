@@ -133,10 +133,13 @@ public final class WizardFavouritesFlow {
     /** lot-1205c point 3: once the step has settled, a frame asks for no layout (the list's least height is set only when it changes). */
     @Test public void aSettledStepLaysNothingOutAgainAtTheNextFrame() {
         favouritesStep();
-        onView(withId(R.id.wizard_fav_list)).check((v, missing) -> {
+        onView(withId(R.id.settings_preview)).check((v, missing) -> {
             if (missing != null) throw missing;
-            v.getViewTreeObserver().dispatchOnPreDraw();
-            assertFalse("a frame of the settled step asked for a layout", v.isLayoutRequested());
+            View miniature = ((ViewGroup) v).getChildAt(0); // SettingsZoom, as PreviewFrame.frame reads it
+            // CI 47551479081: the button's mark hung past a small miniature and, placed a layout late, kept the preview resizing
+            assertEquals("the preview is as tall as its miniature and padding (px)", miniature.getHeight() + v.getPaddingTop() + v.getPaddingBottom(), v.getHeight());
+            assertFalse("a frame of the settled step is drawn, not cancelled", v.getViewTreeObserver().dispatchOnPreDraw());
+            assertFalse("and asks for no layout", v.getRootView().isLayoutRequested());
         });
     }
 
