@@ -44,6 +44,8 @@ final class Motion extends Dialog {
     private View header;
     private final ColorDrawable dim = new ColorDrawable(Color.BLACK);
     private final Rect origin = new Rect();
+    /** The home's size when origin was last measured: a rotation since moves an origin no view backs. */
+    private int screenW, screenH;
     private View from;
     /** Where the touch was when it opened: the origin when no view is there (or once it's gone). */
     private float pointX = -1, pointY = -1;
@@ -280,14 +282,20 @@ final class Motion extends Dialog {
         root.getLocationOnScreen(xy);
         float left = xy[0] + card.getLeft(), top = xy[1] + card.getTop(), w = card.getWidth(), h = card.getHeight();
         View decor = ui.a.getWindow().getDecorView();
-        dim.setBounds(0, 0, decor.getWidth(), decor.getHeight());
+        int sw = decor.getWidth(), sh = decor.getHeight();
+        dim.setBounds(0, 0, sw, sh);
         if (from != null && from.isAttachedToWindow() && from.isShown()) {
             from.getLocationOnScreen(xy);
             origin.set(xy[0], xy[1], xy[0] + from.getWidth(), xy[1] + from.getHeight());
         } else if (!placed) { // nothing to grow from: the touch point itself, or else the card's middle
             int x = pointX >= 0 ? (int) pointX : (int) (left + w / 2), y = pointY >= 0 ? (int) pointY : (int) (top + h / 2);
             origin.set(x, y, x, y);
+        } else if (sw != screenW || sh != screenH) { // the screen turned: the origin keeps its share of it
+            float x = origin.exactCenterX(), y = origin.exactCenterY();
+            origin.offset(Math.round(Morph.resized(x, screenW, sw) - x), Math.round(Morph.resized(y, screenH, sh) - y));
         }
+        screenW = sw;
+        screenH = sh;
         placed = true;
         if (sheet || side) {
             start = Morph.SHEET_SCALE;

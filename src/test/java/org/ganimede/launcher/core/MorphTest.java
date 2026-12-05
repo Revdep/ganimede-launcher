@@ -140,4 +140,12 @@ public class MorphTest {
         eq(1103, Morph.dialogWidth(2400, 2.625f), "landscape 2400 px: held at 420 dp");
         yes(Morph.dialogWidth(2400, 2.625f) != Morph.dialogWidth(1080, 2.625f), "the same card in a rotated room changes width");
     }
+
+    /** Issue 108: an origin no view backs any more, kept at its share of the screen when the screen turns. */
+    public static void testARememberedOriginFollowsTheScreenAcrossARotation() {
+        near(1800, Morph.resized(810, 1080, 2400), "three quarters across a 1080 px portrait: three quarters of a 2400 px landscape");
+        near(810, Morph.resized(1800, 2400, 1080), "and back");
+        near(500, Morph.resized(500, 1080, 1080), "an unchanged screen keeps it");
+        near(500, Morph.resized(500, 0, 2400), "a screen not measured yet keeps it");
+    }
 }
