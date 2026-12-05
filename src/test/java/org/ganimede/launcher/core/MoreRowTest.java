@@ -1,23 +1,14 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.roboto;
 import static org.ganimede.launcher.Expect.yes;
 
-import java.awt.Font;
-import java.awt.font.FontRenderContext;
-import java.nio.file.Path;
-
 public class MoreRowTest {
-    /** The complete text's width at {@code px}, measured with the carried Roboto, without Android or a system font fallback. */
-    private static float width(String text, float px) throws Exception {
-        Font font = Font.createFont(Font.TRUETYPE_FONT, Path.of("src/main/assets/fonts/Roboto.ttf").toFile());
-        return (float) font.deriveFont(px).getStringBounds(text, new FontRenderContext(null, true, true)).getWidth();
-    }
-
     public static void testItalianButtonMoreKeepsTitleAndSummaryWholeAtLargestFont() throws Exception {
         float scale = 2f;
-        float title = width("Altro per Pulsante Ganimede", 16 * scale);
-        float summary = width("Icona · Gesti", 13 * scale);
+        float title = roboto("Altro per Pulsante Ganimede", 16 * scale);
+        float summary = roboto("Icona · Gesti", 13 * scale);
         int phoneWidth = 360;
         yes(MoreRow.stacked(title, summary, 12, phoneWidth),
                 "at 200% even the whole 360 dp window cannot hold both texts: give the summary its own line");
@@ -42,7 +33,7 @@ public class MoreRowTest {
      */
     private static float pill(String text, float scale) throws Exception {
         float px = 13 * scale;
-        return width(text, px) + 0.04f * px * text.length() + 2 * 18;
+        return roboto(text, px) + 0.04f * px * text.length() + 2 * 18;
     }
 
     public static void testFolderSheetPillsStandOneAboveTheOtherAtTheLargestFont() throws Exception {

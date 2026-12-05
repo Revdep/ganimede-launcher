@@ -1,6 +1,8 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.near;
+import static org.ganimede.launcher.Expect.roboto;
 import static org.ganimede.launcher.Expect.yes;
 
 public class FolderLookTest {
@@ -427,16 +429,17 @@ public class FolderLookTest {
         eq(new int[0], FolderLook.tileRows(0, 384, 72, 6), "no tiles: no rows");
     }
 
-    // Defect list items 3, 5 and 8 (issue 201, Specifica 4): the tiles stay 64 dp, their texts on one line, whichever is picked.
-    // FolderLook.tileNeed(names, values, nameWidth, valueWidth, padPx) is the needPx tileRows gets: the widest of every name as
-    // the picked tile shows it, "✓ " + name (nameWidth: the 12 sp name), and of every value a tile can show (valueWidth: at
-    // the smallest size the value may shrink to), rounded up, plus the tile's padding. Widths by hand: 10 px a character for
-    // a name, 14 for a value.
+    // Defect list items 3, 5, 8 and 20 (issue 201, Specifica 4 and 12): the tiles stay 64 dp, their texts on one line, whichever
+    // is picked, and wrap 3 + 2 at the largest font. FolderLook.tileNeed(names, values, nameWidth, valueWidth, padPx) is the
+    // needPx tileRows gets: the widest of every bare name (nameWidth: the 12 sp name) and of every value a tile can show
+    // (valueWidth: at the smallest size the value may shrink to), rounded up, plus the tile's padding. The picked tile's "✓ "
+    // is not counted: it shrinks that tile's name on its line (fitText) instead of widening every tile. Widths by hand: 10 px a
+    // character for a name, 14 for a value.
     private static final java.util.function.ToDoubleFunction<String> NAME = t -> 10 * t.length(), VALUE = t -> 14 * t.length();
 
-    public static void testATileHasRoomForThePickedTick() {
-        eq(118, FolderLook.tileNeed(new String[]{"Righe", "Etichette"}, new String[]{"3"}, NAME, VALUE, 8),
-                "\"✓ Etichette\", 11 characters = 110 px, + 8 px of padding: the bare name's 98 px would wrap it once picked");
+    public static void testATileHasRoomForItsBareNameNotTheTick() {
+        eq(98, FolderLook.tileNeed(new String[]{"Righe", "Etichette"}, new String[]{"3"}, NAME, VALUE, 8),
+                "\"Etichette\", 9 characters = 90 px, + 8 px of padding: \"✓ \" on the picked tile shrinks its name, it does not widen every tile");
     }
 
     public static void testATileHasRoomForItsWidestValue() {
@@ -451,5 +454,79 @@ public class FolderLookTest {
 
     public static void testTileNeedOfNoTextsIsThePadding() {
         eq(8, FolderLook.tileNeed(new String[0], new String[0], NAME, VALUE, 8), "nothing to show: only the padding");
+    }
+
+    // Defect list item 20 (rule 27: was the rows check of FolderCustomizeFaderFlow.atTheLargestFontTheTilesWrapThreeAndTwo, CI
+    // 47498302624: "Righe on the first row", tiles 2 + 2 + 1 in photo 201-font200). Specifica 12: at Android's 200 % font the
+    // five tiles wrap 3 + 2 on the 412 dp reference sheet, whose content is 412 - 32 = 380 dp. Android's 200 % table is linear up
+    // to 12 sp, so the names (12 sp) and the values at their smallest (12 sp) are 24 dp, measured with the carried Roboto. The
+    // "✓" is drawn by a fallback font Roboto lacks, about 0.8 em on the emulator and different on other phones: charged a whole
+    // em here, it must not change how many tiles a row holds.
+    private static double at24(String text) {
+        return text.startsWith("✓") ? 24 + roboto(text.substring(1), 24) : roboto(text, 24);
+    }
+
+    public static void testAtTheLargestFontTheFiveTilesWrapThreeAndTwo() {
+        String[] names = {"Opacità", "Colonne", "Righe", "Etichette", "Icone"}, values = {"100", "Auto", "Nessuno"};
+        int need = FolderLook.tileNeed(names, values, FolderLookTest::at24, FolderLookTest::at24, 8);
+        eq(new int[]{3, 2}, FolderLook.tileRows(5, 380, need, 6),
+                "at 200 % on a 412 dp phone the tiles go 3 + 2 (3 fit when a tile needs at most (380 - 2 x 6) / 3 = 122.7 dp; it needs " + need + " dp)");
+    }
+
+    // Defect list item 19 (rule 27: was a00_theUsersFolderOpensAsTheFaderSheet's "value at 17 sp", CI 47498302624: "expected 17.0
+    // but was 17.142857"). Android's autosize rounds its sizes to whole pixels: 17 sp on a 2.625 px/dp phone is 44.625 px, drawn
+    // at 45. FolderLook.fitText(sizePx, minPx, widthPx, roomPx) is the size at which a text widthPx wide at sizePx fits roomPx:
+    // sizePx exactly while it fits (or the room is not laid out, 0), else in proportion, never under minPx. In px, not in sp:
+    // above 12 sp Android's large font scales are not linear (at 200 % 19 sp is 32 dp, not 38), so shrinking the sp would not
+    // shrink the text in proportion.
+    public static void testATextThatFitsKeepsItsSizeExactly() {
+        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, 40, 100), "17 sp at 2.625 px a dp is 44.625 px: a value 40 px wide in 100 px keeps it, not autosize's whole 45 px");
+        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, 100, 100), "a text exactly as wide as its room fits");
+    }
+
+    public static void testATooWideTextShrinksInProportion() {
+        near(15f, FolderLook.fitText(17, 12, 136, 120), "136 px at 17 in 120 px: 17 x 120 / 136 = 15");
+    }
+
+    public static void testATextNeverShrinksUnderItsSmallestSize() {
+        eq(12f, FolderLook.fitText(17, 12, 340, 120), "17 x 120 / 340 = 6 is under 12: 12");
+    }
+
+    public static void testATextOfARoomNotLaidOutKeepsItsSize() {
+        eq(17f, FolderLook.fitText(17, 12, 40, 0), "room 0, not laid out yet: the designed size");
+        eq(17f, FolderLook.fitText(17, 12, 0, 120), "an empty text fits: the designed size");
+    }
+
+    // Rule 25's folder at the normal font on the 412 dp sheet: five tiles in one row, each (380 - 4 x 6) / 5 - 8 = 63.2 dp inside
+    // its 4 dp sides; at scale 1 17 sp is 17 dp. Roboto measures the values.
+    private static final float TILE_ROOM = (380 - 4 * 6) / 5f - 8;
+
+    public static void testTheUsersTileValuesAreExactly17sp() {
+        for (String v : new String[]{"79", "3", "Auto", "100", "44"})
+            eq(17f, FolderLook.fitText(17, 12, roboto(v, 17), TILE_ROOM),
+                    "\"" + v + "\" (" + roboto(v, 17) + " dp at 17 sp) fits its " + TILE_ROOM + " dp tile: drawn at 17 sp exactly");
+    }
+
+    public static void testNessunoShrinksIntoItsTile() {
+        float wide = roboto("Nessuno", 17), size = FolderLook.fitText(17, 12, wide, TILE_ROOM);
+        yes(size < 17 && size >= 12, "\"Nessuno\" is " + wide + " dp at 17 sp, wider than the " + TILE_ROOM + " dp tile: between 12 and 17 sp, got " + size);
+        yes(roboto("Nessuno", size) <= TILE_ROOM + .5f, "and at " + size + " sp it fits the tile on one line: " + roboto("Nessuno", size) + " dp");
+    }
+
+    // Defect list item 21 (rule 27: was FolderCustomizeFaderFlow.turningTheHomeLaysTheOpenSheetOutForTheNewWidthOrClosesIt, CI
+    // 47498302624: its landscape fixture failed). The Home turns with the sheet open: FolderLook.redraw(drawnPx, widthPx) says
+    // whether the sheet is drawn again for its content's new width (tiles, preview and column were sized for drawnPx).
+    public static void testTheSheetIsDrawnAgainWhenItsWidthChanges() {
+        yes(FolderLook.redraw(883, 380), "drawn for 883 dp in landscape, now 380 dp in portrait: drawn again");
+        yes(FolderLook.redraw(380, 883), "and turned back");
+    }
+
+    public static void testALayoutAtTheSameWidthDoesNotDrawAgain() {
+        yes(!FolderLook.redraw(380, 380), "every draw lays the sheet out again at its width: drawing again then would never end");
+    }
+
+    public static void testAWidthNotLaidOutDoesNotDrawAgain() {
+        yes(!FolderLook.redraw(380, 0), "width 0: the content is not laid out, or went with the closed sheet");
+        yes(!FolderLook.redraw(380, -8), "under 0: a 0 wide content less its 8 dp of sides");
     }
 }

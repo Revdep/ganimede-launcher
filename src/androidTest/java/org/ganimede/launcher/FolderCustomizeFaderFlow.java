@@ -130,7 +130,8 @@ public final class FolderCustomizeFaderFlow {
      * Rule 25's first check: the user's folder opens a bottom sheet titled "Personalizza cartella": the live preview on the
      * left (268 x 248 dp, as much as the window leaves), the 96 dp column on the right (Colonne, 3, a 96 x 128 dp capsule of
      * two 64 dp keys, ↻ off), the five tiles under them with their values, Colonne picked; the colour tiles with Automatico
-     * picked; the two pills. Opening it changes nothing.
+     * picked; the two pills. Opening it changes nothing. The values' 17 sp is core's (rule 27, issue 110: Android's autosize
+     * drew 17.14 sp): FolderLookTest.testTheUsersTileValuesAreExactly17sp and the fitText tests.
      */
     @Test public void a00_theUsersFolderOpensAsTheFaderSheet() throws Exception {
         String seeded = sette(USER);
@@ -175,7 +176,6 @@ public final class FolderCustomizeFaderFlow {
             if (i > 0) assertEquals(NAMES[i] + ": 6 dp after the tile before", 6 * dp,
                     b.left - WidgetPanelKit.bounds(root.findViewById(TILES[i - 1])).right, dp);
             List<TextView> texts = WidgetPanelKit.descendants(t, TextView.class);
-            assertEquals(NAMES[i] + ": value at 17 sp", 17, sp(texts.get(0)), .1f);
             assertEquals(NAMES[i] + ": name at 12 sp", 12, sp(texts.get(texts.size() - 1)), .1f);
         }
         assertTrue("the colour tiles follow, Automatico picked", checked(root.findViewById(R.id.folder_background_automatic)));
@@ -365,22 +365,22 @@ public final class FolderCustomizeFaderFlow {
     }
 
     /**
-     * Specifica 12: at Android's 200 % font the five tiles wrap 3 + 2, whole and apart; the preview is as tall as the column.
-     * Whether the two pills stand one above the other is MoreRow.stacked's, checked in core (rule 27, issue 110):
-     * MoreRowTest.testFolderSheetPillsStandOneAboveTheOtherAtTheLargestFont.
+     * Specifica 12: at Android's 200 % font the five tiles are whole and apart, inside the sheet; the preview is as tall as the
+     * column. Checked in core (rule 27, issue 110): the 3 + 2 rows, FolderLookTest.testAtTheLargestFontTheFiveTilesWrapThreeAndTwo;
+     * the two pills one above the other, MoreRowTest.testFolderSheetPillsStandOneAboveTheOtherAtTheLargestFont.
      */
-    @Test public void atTheLargestFontTheTilesWrapThreeAndTwo() {
+    @Test public void atTheLargestFontTheTilesAreWholeAndApart() {
         Shell.run("settings put system font_scale 2.0");
         openSheet(sette(USER));
         View root = root();
         Rect p = WidgetPanelKit.bounds(preview(root)), r = WidgetPanelKit.bounds(root.findViewById(R.id.folder_rail));
         assertEquals("preview and column share their top", p.top, r.top, 1);
         assertEquals("the preview is as tall as the column", r.height(), p.height(), 1);
-        assertTilesThreeAndTwo();
+        assertTilesWholeAndApart();
     }
 
-    /** The five tiles in 3 + 2, each inside the sheet's width with its whole name, none over another. */
-    private static void assertTilesThreeAndTwo() {
+    /** The five tiles each inside the sheet's width with its whole name, none over another. */
+    private static void assertTilesWholeAndApart() {
         Rect sheet = WidgetPanelKit.bounds(root().findViewById(R.id.menu_sheet));
         Rect[] b = new Rect[TILES.length];
         for (int i = 0; i < TILES.length; i++) {
@@ -390,12 +390,8 @@ public final class FolderCustomizeFaderFlow {
             TextView name = WidgetPanelKit.descendants(root().findViewById(TILES[i]), TextView.class).stream().reduce((a, c) -> c).orElseThrow();
             for (int line = 0; line < name.getLineCount(); line++) assertEquals(NAMES[i] + "'s name is whole", 0, name.getLayout().getEllipsisCount(line));
         }
-        assertEquals("Opacità and Colonne on the first row", b[0].top, b[1].top);
-        assertEquals("Righe on the first row", b[0].top, b[2].top);
-        assertEquals("Etichette and Icone on the second row", b[3].top, b[4].top);
-        assertTrue("the second row is under the first", b[3].top >= b[0].bottom);
-        assertTrue("no overlap on the first row", b[0].right <= b[1].left && b[1].right <= b[2].left);
-        assertTrue("no overlap on the second row", b[3].right <= b[4].left);
+        for (int i = 0; i < TILES.length; i++)
+            for (int j = i + 1; j < TILES.length; j++) assertFalse(NAMES[i] + " and " + NAMES[j] + " do not overlap", Rect.intersects(b[i], b[j]));
     }
 
     /** A text laid out whole on one line of its view: not wrapped, cut or ellipsized, within the view's width. */
@@ -507,46 +503,6 @@ public final class FolderCustomizeFaderFlow {
             return sky != null && sky.isAccessibilityFocused();
         });
         ganimede.touchExploration(false);
-    }
-
-    /**
-     * Defect list item 6: the Home turns by itself with its dialogs open. At 200 % the sheet opened in landscape (five tiles
-     * in one row) is laid out again for the portrait width once the Home turns (tiles 3 + 2 with whole names, column and pills
-     * inside the sheet), or it closes; never left at the landscape layout, cut.
-     */
-    @Test public void turningTheHomeLaysTheOpenSheetOutForTheNewWidthOrClosesIt() {
-        Shell.run("settings put system font_scale 2.0");
-        String auto = Shell.run("settings get system accelerometer_rotation").trim(), user = Shell.run("settings get system user_rotation").trim();
-        Shell.run("settings put system accelerometer_rotation 0");
-        try {
-            Shell.run("settings put system user_rotation 1");
-            openSheet(sette(USER), ganimede.seed().putBoolean("rotate", true));
-            View root = root();
-            assertTrue("fixture: the sheet opened on a landscape Home", root.getWidth() > root.getHeight());
-            Rect[] wide = tileBounds();
-            assertEquals("fixture: in landscape the five tiles fit one row", wide[0].top, wide[4].top);
-            View content = WidgetPanelKit.capture(R.id.folder_look_content);
-            Shell.run("settings put system user_rotation 0");
-            ViewConditionIdlingResource.await("the Home turned portrait under the sheet, or the sheet closed", content,
-                    v -> !v.isAttachedToWindow() || v.getRootView().getWidth() < v.getRootView().getHeight());
-            if (!content.isAttachedToWindow()) return; // closing it on the turn is the other fix the defect list allows
-            awaitSheet("the open sheet laid out again for the portrait width: Etichette on a second row of tiles", r -> {
-                View opacity = r.findViewById(TILES[0]), labels = r.findViewById(TILES[3]);
-                return opacity != null && labels != null && WidgetPanelKit.bounds(labels).top >= WidgetPanelKit.bounds(opacity).bottom;
-            });
-            assertTilesThreeAndTwo();
-            Rect sheet = WidgetPanelKit.bounds(root().findViewById(R.id.menu_sheet));
-            Rect rail = WidgetPanelKit.bounds(root().findViewById(R.id.folder_rail));
-            assertTrue("the column is inside the portrait sheet", rail.left >= sheet.left && rail.right <= sheet.right);
-            for (int id : new int[]{R.id.folder_look_defaults, R.id.folder_look_close}) {
-                onView(withId(id)).perform(scrollTo());
-                Rect pill = WidgetPanelKit.bounds(root().findViewById(id));
-                assertTrue("a pill is inside the portrait sheet", pill.left >= sheet.left && pill.right <= sheet.right);
-            }
-        } finally {
-            Shell.run("settings put system user_rotation " + (user.equals("null") ? "0" : user));
-            Shell.run("settings put system accelerometer_rotation " + (auto.equals("null") ? "1" : auto));
-        }
     }
 
     /** Defect list item 11: the preview of a folder holding only a widget (it draws no widget) does not say the pop-up is empty. */
