@@ -12,6 +12,38 @@ public final class Morph {
     public static final float MIN_SCALE = 0.1f, MAX_SCALE = 0.85f;
     /** A bottom sheet rises this much narrower, leaning towards what opened it. */
     public static final float SHEET_SCALE = 0.92f;
+    /** How dark the home goes under a pop-up, a sheet or an app opening from its icon, once it is all there. */
+    private static final int DIM = 0x99;
+
+    /**
+     * A card growing out of an origin: a folder pop-up (a view, scaled about its pivot) and an app opening from its icon
+     * (a surface, scaled from its corner and moved by x and y). Pivots are measured from the card's start.
+     */
+    public record Pop(float start, float pivotX, float pivotY) {
+        /** A card at left,top of w x h growing out of an origin w x h centred on x,y. */
+        public static Pop of(float originX, float originY, float originW, float originH, float left, float top, float w, float h) {
+            float s = startScale(originW, originH, w, h);
+            return new Pop(s, pivot(left, w, originX, s), pivot(top, h, originY, s));
+        }
+
+        public float scale(float p) {
+            return Morph.scale(start, p);
+        }
+
+        public float alpha(float p) {
+            return Morph.alpha(p);
+        }
+
+        /** How far a card scaled from its corner moves across to sit where one scaled about the pivot does. */
+        public float x(float p) {
+            return pivotX * (1 - scale(p));
+        }
+
+        /** The same, down. */
+        public float y(float p) {
+            return pivotY * (1 - scale(p));
+        }
+    }
 
     /** The scale a card starts from: about the size of its origin. */
     public static float startScale(float originW, float originH, float cardW, float cardH) {
@@ -34,6 +66,11 @@ public final class Morph {
     /** Fully there by 30% of the way: it shows as it grows, and fades only as a close lands on its origin. */
     public static float alpha(float p) {
         return clamp(p / 0.3f, 0, 1);
+    }
+
+    /** The home's dim, veil of the way there (0 to 1), as an alpha. */
+    public static int dim(float veil) {
+        return Math.round(DIM * veil);
     }
 
     /** How long icon i waits to come in: one after the other, the later ones together. */
