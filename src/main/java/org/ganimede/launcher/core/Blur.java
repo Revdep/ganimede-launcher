@@ -26,7 +26,22 @@ public final class Blur {
 
     /** A pop-up at {@code progress} of its opening (0 folded, 1 open), as its veil: the strength when the blur is on, else none. */
     public static int popup(int sdk, boolean on, int strength, float progress) {
-        return on ? Math.round(home(sdk, strength) * Math.max(0f, Math.min(1f, progress))) : 0;
+        return popupAt(popupMax(sdk, on, strength), progress);
+    }
+
+    /** A pop-up's full radius, read once when it opens and again when a setting changes (issue 221): the strength when the blur is on, else none. */
+    public static int popupMax(int sdk, boolean on, int strength) {
+        return on ? home(sdk, strength) : 0;
+    }
+
+    /** The radius of a pop-up whose full radius is {@code max} at {@code progress} of its veil: the only per-frame work. */
+    public static int popupAt(int max, float progress) {
+        return Math.round(max * Math.max(0f, Math.min(1f, progress)));
+    }
+
+    /** Whether a radius {@code px} differs from the one last applied ({@code last}, -1 when none yet): a window gets each radius once. */
+    public static boolean changed(int last, int px) {
+        return last != px;
     }
 
     /**

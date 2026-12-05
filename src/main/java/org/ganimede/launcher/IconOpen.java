@@ -6,15 +6,14 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
-import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.view.SurfaceControl;
 import android.view.View;
+import android.view.ViewGroup;
 import android.window.IRemoteTransition;
 import android.window.IRemoteTransitionFinishedCallback;
 import android.window.RemoteTransition;
@@ -33,7 +32,7 @@ final class IconOpen extends IRemoteTransition.Stub {
 
     private final Activity a;
     private final Rect origin = new Rect();
-    private final ColorDrawable dim = new ColorDrawable(Color.BLACK);
+    private final View dim;
     private SurfaceControl.Transaction frame;
     private TransitionInfo info;
     private IRemoteTransitionFinishedCallback done;
@@ -51,6 +50,7 @@ final class IconOpen extends IRemoteTransition.Stub {
 
     private IconOpen(Activity a, View icon) {
         this.a = a;
+        dim = Motion.veil(a);
         int[] xy = new int[2];
         icon.getLocationOnScreen(xy);
         origin.set(xy[0], xy[1], xy[0] + icon.getWidth(), xy[1] + icon.getHeight());
@@ -99,8 +99,8 @@ final class IconOpen extends IRemoteTransition.Stub {
                         end.left, end.top, end.width(), end.height());
                 x = offset.x;
                 y = offset.y;
-                View decor = a.getWindow().getDecorView();
-                dim.setBounds(0, 0, decor.getWidth(), decor.getHeight());
+                ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
+                dim.layout(0, 0, decor.getWidth(), decor.getHeight()); // an overlay's views are laid out by hand
                 decor.getOverlay().add(dim); // on the home's own window, under the app: the home dims as under a folder
                 at(t, 0); // folded onto the icon in the very frame it appears
             }
@@ -127,7 +127,7 @@ final class IconOpen extends IRemoteTransition.Stub {
     /** The app's task p of the way out of the icon, the scaled card of Motion.at on a surface: scaled from its corner, so moved by the pivot. */
     private SurfaceControl.Transaction at(SurfaceControl.Transaction t, float p) {
         float s = pop.scale(p);
-        dim.setAlpha(Morph.dim(p));
+        dim.setAlpha(Morph.dim(p) / 255f); // a RenderNode property: the home draws none of its views again for it
         return t.setScale(leash, s, s).setPosition(leash, x + pop.x(p), y + pop.y(p)).setAlpha(leash, pop.alpha(p));
     }
 
@@ -141,7 +141,7 @@ final class IconOpen extends IRemoteTransition.Stub {
         } catch (Throwable ignored) {
             // the surface went with its task: nothing left to put back
         } finally {
-            a.getWindow().getDecorView().getOverlay().remove(dim);
+            ((ViewGroup) a.getWindow().getDecorView()).getOverlay().remove(dim);
             frame.close();
             tell(info, done);
         }

@@ -272,4 +272,5 @@
     <item type="id" name="menu_sheet_title" />
     <item type="id" name="menu_sheet_grip" />
     <item type="id" name="menu_sheet_scrim" />
+    <item type="id" name="popup_dim" />
 </resources>

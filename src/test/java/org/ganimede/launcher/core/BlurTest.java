@@ -112,4 +112,42 @@ public class BlurTest {
         eq("Blur turned off by the system: battery saver is on", Blur.reason(true, true),
                 "battery saver on and blurs off in Developer options: battery saver, the one the person can undo from the quick settings");
     }
+
+    // Issue 221, Specifica 1 and 2, Atteso 1: the pop-up's blur strength is read once (show(), and again on refreshAll() when a
+    // setting changes), so a frame only multiplies that radius by the progress. Expected radii by hand: blur % x 150 / 100,
+    // times the progress clamped to 0..1, rounded with Math.round. Test configuration of rule 25: "Sfocatura" on at 50.
+
+    public static void testPopupRadiusFromTheStrengthReadOnce() {
+        eq(75, Blur.popupMax(ANDROID_12, true, 50), "blur_on, blur 50 %, Android 12: the radius read once is 50 x 150 / 100 = 75 px");
+        eq(0, Blur.popupAt(75, 0f), "75 px read once, pop-up folded (p = 0): no blur");
+        eq(19, Blur.popupAt(75, 0.25f), "75 px read once, a quarter open: 18.75 px rounded to 19");
+        eq(38, Blur.popupAt(75, 0.5f), "75 px read once, halfway: 37.5 px rounded up to 38, as Math.round");
+        eq(75, Blur.popupAt(75, 1f), "75 px read once, open (p = 1): all 75 px");
+        eq(75, Blur.popupAt(75, 1.2f), "an animation past its end never blurs past the radius read once");
+        eq(0, Blur.popupAt(75, -1f), "an animation before its start never gives a negative radius");
+        eq(0, Blur.popupMax(ANDROID_12, false, 50), "blur_on off: the radius read once is 0 px");
+        for (int i = 0; i <= 10; i++)
+            eq(0, Blur.popupAt(Blur.popupMax(ANDROID_12, false, 50), i / 10f), "blur_on off: no blur at p = " + i / 10f);
+        eq(0, Blur.popupMax(ANDROID_11, true, 50), "Android 11 (before 12): a pop-up is never blurred, 0 px");
+        eq(150, Blur.popupMax(ANDROID_12, true, 100), "blur 100 %: the 150 px cap");
+        eq(75, Blur.popupAt(150, 0.5f), "150 px read once, halfway: 75 px");
+    }
+
+    public static void testSplitRadiusEqualsTodaysPerFrameRadius() {
+        float[] progress = {0f, 0.1f, 0.25f, 0.5f, 0.75f, 1f};
+        for (int sdk : new int[] {ANDROID_11, ANDROID_12, 35})
+            for (boolean on : new boolean[] {false, true})
+                for (int strength : new int[] {0, 1, 50, 99, 100})
+                    for (float p : progress)
+                        eq(Blur.popup(sdk, on, strength, p), Blur.popupAt(Blur.popupMax(sdk, on, strength), p),
+                                "sdk " + sdk + ", blur_on " + on + ", blur " + strength + " %, p = " + p
+                                        + ": the radius read once times the progress is the same radius as reading the strength every frame");
+    }
+
+    public static void testSameRadiusIsNotSetTwice() {
+        eq(false, Blur.changed(75, 75), "75 px applied, the next frame gives 75 px again: no call to the system");
+        eq(true, Blur.changed(74, 75), "74 px applied, the next frame gives 75 px: the window gets the new radius");
+        eq(true, Blur.changed(-1, 0), "first frame (-1: no radius applied yet), 0 px: applied once");
+        eq(false, Blur.changed(0, 0), "blur off, 0 px applied and 0 px again: no call to the system every frame");
+    }
 }

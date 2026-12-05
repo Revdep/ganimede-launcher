@@ -73,6 +73,14 @@ public final class Morph {
         return Math.round(DIM * veil);
     }
 
+    /**
+     * Whether an opening starts now (issue 221): only once the new window delivered its first frame, folded on its origin; no
+     * fixed delay after it.
+     */
+    public static boolean startsOn(boolean frameDelivered) {
+        return frameDelivered;
+    }
+
     /** How long icon i waits to come in: one after the other, the later ones together. */
     public static long stagger(int i) {
         return Math.min(i, 10) * 18L;

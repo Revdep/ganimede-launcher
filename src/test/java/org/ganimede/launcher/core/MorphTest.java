@@ -148,4 +148,13 @@ public class MorphTest {
         near(500, Morph.resized(500, 1080, 1080), "an unchanged screen keeps it");
         near(500, Morph.resized(500, 0, 2400), "a screen not measured yet keeps it");
     }
+
+    /**
+     * Issue 221, Atteso 3 and the user's answer of 2026-12-05: an opening starts on the first frame the new window really
+     * delivered to the screen, not after a fixed 48 ms; duration, curve and path unchanged.
+     */
+    public static void testOpeningStartsOnTheFirstDeliveredFrame() {
+        eq(false, Morph.startsOn(false), "no frame of the new window delivered yet: the opening waits, folded on its origin");
+        eq(true, Morph.startsOn(true), "the first frame delivered: the opening starts now, no fixed delay after it");
+    }
 }
