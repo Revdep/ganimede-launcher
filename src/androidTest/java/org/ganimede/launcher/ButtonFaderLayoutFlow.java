@@ -17,16 +17,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Rect;
-import android.graphics.Insets;
 import android.view.TouchDelegate;
 import android.view.View;
-import android.view.WindowInsets;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.espresso.action.GeneralClickAction;
-import androidx.test.espresso.action.Press;
-import androidx.test.espresso.action.Tap;
 
 import org.junit.FixMethodOrder;
 import org.junit.Rule;
@@ -265,16 +260,7 @@ public final class ButtonFaderLayoutFlow {
         ButtonEditorKit.more();
         // The real backdrop, between the system bars and the panel, receives the tap.
         View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
-        onView(withId(R.id.menu_sheet_scrim)).perform(new GeneralClickAction(Tap.SINGLE, view -> {
-            Rect bounds = WidgetPanelKit.bounds(view), panel = WidgetPanelKit.bounds(sheet);
-            Insets insets = view.getRootWindowInsets().getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            Rect window = WidgetPanelKit.bounds(view.getRootView());
-            int top = Math.max(bounds.top + view.getPaddingTop(), window.top + insets.top);
-            int bottom = Math.min(panel.top, window.bottom - insets.bottom);
-            assertTrue("there is tappable backdrop above the panel within the insets", bottom > top);
-            return new float[]{(Math.max(bounds.left, window.left + insets.left)
-                    + Math.min(bounds.right, window.right - insets.right)) / 2f, (top + bottom) / 2f};
-        }, Press.FINGER));
+        onView(withId(R.id.menu_sheet_scrim)).perform(WidgetPanelKit.tapAboveSheet(sheet));
         SettingsPress.awaitReady(withId(R.id.button_more));
         onView(withId(R.id.menu_sheet)).check(doesNotExist());
     }

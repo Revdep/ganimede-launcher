@@ -416,6 +416,20 @@ final class WidgetPanelKit implements AutoCloseable {
         };
     }
 
+    /** A tap on a sheet's real backdrop (menu_sheet_scrim), between the system bars and the top of the {@code sheet} panel. */
+    static ViewAction tapAboveSheet(View sheet) {
+        return new GeneralClickAction(Tap.SINGLE, view -> {
+            Rect area = bounds(view), panel = bounds(sheet);
+            android.graphics.Insets insets = view.getRootWindowInsets().getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Rect window = bounds(view.getRootView());
+            int top = Math.max(area.top + view.getPaddingTop(), window.top + insets.top);
+            int bottom = Math.min(panel.top, window.bottom - insets.bottom);
+            assertTrue("there is tappable backdrop above the panel within the insets", bottom > top);
+            return new float[]{(Math.max(area.left, window.left + insets.left)
+                    + Math.min(area.right, window.right - insets.right)) / 2f, (top + bottom) / 2f};
+        }, Press.FINGER);
+    }
+
     static Rect bounds(View view) {
         int[] xy = new int[2];
         view.getLocationOnScreen(xy);

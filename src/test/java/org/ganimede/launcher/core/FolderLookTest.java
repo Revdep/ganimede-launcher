@@ -336,4 +336,94 @@ public class FolderLookTest {
         eq(1, FolderLook.maxRows(200, 0, 2400, 2200, 66), "rows not measured (0 px): 1, no division by zero");
         eq(1, FolderLook.maxRows(200, 120, 2400, 0, 66), "a window not laid out: 1");
     }
+
+    // Issue 201, Specifica approvata 3, 4, 7, 11, 12: the "Personalizza cartella" sheet in the Fader style. Five tiles, in this
+    // order, choose what the column's − / + edits: FolderLook.Knob {OPACITY, COLUMNS, ROWS, LABEL, ICON}, each with its English
+    // short name (the screen translates it), the text its tile and the column show, and its step within today's ranges and
+    // steps (opacity 0-100 by 1, columns 1-5 by 1, rows 0 = Automatico then 1 up to what fits the screen, labels 0 = nessuno
+    // then 60-150 by 5, icons 20-80 by 4). Expected values by hand from the rule; rule 25's folder: opacity 79, 3 columns,
+    // rows Automatico, labels 100, icons 44.
+    public static void testFaderTilesInTheSpecsOrderWithTheirShortNames() {
+        String[] titles = new String[FolderLook.Knob.values().length];
+        for (int i = 0; i < titles.length; i++) titles[i] = FolderLook.Knob.values()[i].title;
+        eq(new String[]{"Opacity", "Columns", "Rows", "Labels", "Icons"}, titles,
+                "five tiles: Opacità, Colonne, Righe, Etichette, Icone, in this order");
+    }
+
+    public static void testFaderValueTilesShowTheirValues() {
+        eq("79", FolderLook.Knob.OPACITY.shown(79), "opacity 79 shows 79");
+        eq("0", FolderLook.Knob.OPACITY.shown(0), "opacity 0 is a number, not a named step");
+        eq("3", FolderLook.Knob.COLUMNS.shown(3), "3 columns show 3");
+        eq("Auto", FolderLook.Knob.ROWS.shown(0), "rows 0, Automatico, shows the short Auto");
+        eq("2", FolderLook.Knob.ROWS.shown(2), "2 rows show 2");
+        eq("None", FolderLook.Knob.LABEL.shown(0), "labels 0 keep the named step nessuno");
+        eq("100", FolderLook.Knob.LABEL.shown(100), "labels at 100 % show 100");
+        eq("44", FolderLook.Knob.ICON.shown(44), "icons 44 dp show 44");
+    }
+
+    public static void testResetIsOnlyForIconsOfTheirOwnSize() {
+        yes(FolderLook.Knob.ICON.resettable(44), "Icone with the folder's own 44 dp: the reset key is on");
+        yes(!FolderLook.Knob.ICON.resettable(null), "Icone inherited from the folders' size: the reset key is off");
+        for (FolderLook.Knob k : new FolderLook.Knob[]{FolderLook.Knob.OPACITY, FolderLook.Knob.COLUMNS, FolderLook.Knob.ROWS, FolderLook.Knob.LABEL})
+            yes(!k.resettable(44), k + " has no reset, even when the folder has its own icon size");
+    }
+
+    public static void testOpacityStepsByOneFromZeroToAHundred() {
+        eq(80, FolderLook.Knob.OPACITY.step(79, 1, 6), "79 + 1 = 80");
+        eq(78, FolderLook.Knob.OPACITY.step(79, -1, 6), "79 - 1 = 78");
+        eq(100, FolderLook.Knob.OPACITY.step(100, 1, 6), "100 stays 100 on +");
+        eq(0, FolderLook.Knob.OPACITY.step(0, -1, 6), "0 stays 0 on -");
+    }
+
+    public static void testColumnsStepByOneFromOneToFive() {
+        eq(4, FolderLook.Knob.COLUMNS.step(3, 1, 6), "3 + 1 = 4");
+        eq(5, FolderLook.Knob.COLUMNS.step(5, 1, 6), "5 is the last: a held + stops there");
+        eq(1, FolderLook.Knob.COLUMNS.step(1, -1, 6), "1 is the first: a held - stops there");
+    }
+
+    public static void testRowsStepFromAutoUpToWhatFitsTheScreen() {
+        eq(1, FolderLook.Knob.ROWS.step(0, 1, 6), "Automatico + 1 = 1 row");
+        eq(0, FolderLook.Knob.ROWS.step(1, -1, 6), "1 row - 1 = Automatico");
+        eq(0, FolderLook.Knob.ROWS.step(0, -1, 6), "Automatico stays on -");
+        eq(6, FolderLook.Knob.ROWS.step(6, 1, 6), "6 rows fit this screen: + stays at 6");
+        eq(1, FolderLook.Knob.ROWS.step(1, 1, 1), "a screen with room for 1 row: + stays at 1");
+    }
+
+    public static void testLabelsStepByFiveWithNessunoBeforeSixty() {
+        eq(105, FolderLook.Knob.LABEL.step(100, 1, 6), "100 + 5 = 105");
+        eq(95, FolderLook.Knob.LABEL.step(100, -1, 6), "100 - 5 = 95");
+        eq(0, FolderLook.Knob.LABEL.step(60, -1, 6), "60 - 1 step is nessuno, 0");
+        eq(60, FolderLook.Knob.LABEL.step(0, 1, 6), "nessuno + 1 step is 60, not 5");
+        eq(0, FolderLook.Knob.LABEL.step(0, -1, 6), "nessuno stays on -");
+        eq(150, FolderLook.Knob.LABEL.step(150, 1, 6), "150 stays on +");
+    }
+
+    public static void testIconsStepByFourDpFromTwentyToEighty() {
+        eq(48, FolderLook.Knob.ICON.step(44, 1, 6), "44 + 4 = 48");
+        eq(40, FolderLook.Knob.ICON.step(44, -1, 6), "44 - 4 = 40");
+        eq(80, FolderLook.Knob.ICON.step(80, 1, 6), "80 stays on +");
+        eq(20, FolderLook.Knob.ICON.step(20, -1, 6), "20 stays on -");
+    }
+
+    // Specifica 4 and 12: tileRows(tiles, widthPx, needPx, gapPx) splits equal tiles into rows: all in one row when each gets at
+    // least needPx (its widest label) with gapPx between them, else as many per row as fit, the rows balanced, the longer
+    // first (5 at the largest font: 3 + 2). A strip not laid out yet (width 0) keeps one row.
+    public static void testFiveTilesStayInOneRowWhenTheyFit() {
+        eq(new int[]{5}, FolderLook.tileRows(5, 384, 72, 6), "5 x 72 + 4 x 6 = 384: exactly fits, one row");
+    }
+
+    public static void testFiveTilesWrapThreeAndTwoWhenTheyDoNotFit() {
+        eq(new int[]{3, 2}, FolderLook.tileRows(5, 383, 72, 6), "1 px short: 4 fit in a row, balanced 3 + 2, not 4 + 1");
+        eq(new int[]{3, 2}, FolderLook.tileRows(5, 380, 118, 6), "200 % font: 3 x 118 + 2 x 6 = 366 fits, 4 (490) does not: 3 + 2");
+    }
+
+    public static void testNarrowerStripsKeepEveryTileWhole() {
+        eq(new int[]{2, 2, 1}, FolderLook.tileRows(5, 250, 118, 6), "2 x 118 + 6 = 242 fits, 3 do not: 2 + 2 + 1");
+        eq(new int[]{1, 1, 1, 1, 1}, FolderLook.tileRows(5, 100, 118, 6), "a tile wider than the strip: one per row, never none");
+    }
+
+    public static void testTileRowsEdges() {
+        eq(new int[]{5}, FolderLook.tileRows(5, 0, 72, 6), "a strip not laid out yet (width 0): one row");
+        eq(new int[0], FolderLook.tileRows(0, 384, 72, 6), "no tiles: no rows");
+    }
 }
