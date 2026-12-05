@@ -150,6 +150,9 @@ final class ItSettings {
         it("Allow home screen rotation", "Consenti la rotazione della schermata Home");
         it("Dim the wallpaper behind the app list", "Scurisci lo sfondo dietro l'elenco app");
         it("Darken the wallpaper on the home screen", "Scurisci lo sfondo della Home");
+        it("Blur the wallpaper", "Applica blur allo sfondo");
+        it("Enable blur", "Attiva blur");
+        it("Blur strength", "Intensità blur");
         it("Strong", "Forte");
         // Weather
         it("No weather received yet", "Ancora nessun meteo ricevuto");

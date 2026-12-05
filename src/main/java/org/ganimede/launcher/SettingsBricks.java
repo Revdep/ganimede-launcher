@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
@@ -12,6 +13,7 @@ import org.ganimede.launcher.core.MoreRow;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.os.Build;
 import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.TextUtils;
@@ -380,9 +382,20 @@ final class SettingsBricks {
         kit.sub(c, kit.ui.tr("Darken the wallpaper on the home screen"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim_home", 0)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim_home", dims[i]));
+        boolean blur = Build.VERSION.SDK_INT >= Blur.API; // Window.setBackgroundBlurRadius is Android 12's
+        if (blur) slider(c, R.id.blur_home_control, "Blur the wallpaper", "blur_home", 0);
         kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim", dims[i]));
+        if (!blur) return;
+        kit.toggle(c, kit.ui.tr("Enable blur"), null, "blur_on", false, kit::render);
+        if (kit.prefs().getBoolean("blur_on", false)) slider(c, R.id.blur_control, "Blur strength", "blur", 50);
+    }
+
+    /** A 0..100 % slider for {@code key}, its row found by {@code id}. */
+    private void slider(LinearLayout c, int id, String title, String key, int def) {
+        kit.slider(c, kit.ui.tr(title), key, 0, 100, def);
+        c.getChildAt(c.getChildCount() - 1).setId(id);
     }
 
     /** The hint line between the preview and the tabs: what the last gesture did (null: how to start), two lines, read out as it changes. */

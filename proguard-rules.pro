@@ -5,3 +5,7 @@
 -keepclassmembers class org.ganimede.launcher.R$id {
     public static int settings_button_icons_2;
 }
+# Instrumentation reads the blur radius last set on a window (Window has no getter of it).
+-keepclassmembers class org.ganimede.launcher.WindowBlur {
+    static int radius(android.view.Window);
+}

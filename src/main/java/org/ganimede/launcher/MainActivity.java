@@ -429,6 +429,7 @@ public class MainActivity extends Activity implements Actions.Home {
     public void showList(boolean typing) {
         listMode = true;
         root.setBackgroundColor(Colors.veil(prefs.getInt("dim", 60), !ui.light()));
+        look.blur();
         screen.home.setVisibility(View.GONE);
         fab.view.setVisibility(View.GONE);
         if (typing) list.startSearch(); else list.rebuild();

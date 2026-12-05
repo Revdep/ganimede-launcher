@@ -1,0 +1,30 @@
+package org.ganimede.launcher.core;
+
+/**
+ * The radius given to Window.setBackgroundBlurRadius (issue 200): a percentage, linear up to 150 px at 100 % (the cap the
+ * AOSP "Window blurs" guide advises), and which percentage each state uses. Android 12 (API 31) or later only: 0 below.
+ */
+public final class Blur {
+    public static final int API = 31, MAX_PX = 150;
+
+    private Blur() {}
+
+    public static int px(int percent) {
+        return Math.max(0, Math.min(100, percent)) * MAX_PX / 100;
+    }
+
+    /** The Home: the wallpaper's blur ("blur_home"). */
+    public static int home(int sdk, int wallpaper) {
+        return sdk < API ? 0 : px(wallpaper);
+    }
+
+    /** The app list: the strength ("blur") when the blur is on, else the Home's. */
+    public static int list(int sdk, int wallpaper, boolean on, int strength) {
+        return home(sdk, on ? strength : wallpaper);
+    }
+
+    /** A pop-up at {@code progress} of its opening (0 folded, 1 open), as its veil: the strength when the blur is on, else none. */
+    public static int popup(int sdk, boolean on, int strength, float progress) {
+        return on ? Math.round(home(sdk, strength) * Math.max(0f, Math.min(1f, progress))) : 0;
+    }
+}

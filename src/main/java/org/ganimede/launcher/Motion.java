@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 
@@ -200,6 +201,7 @@ final class Motion extends Dialog {
         else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
         dim.setAlpha(Math.round(DIM * p));
+        WindowBlur.set(getWindow(), Blur.popup(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50), p));
     }
 
     /** Back first asks this: when it answers true it handled the Back and the pop-up stays. */
