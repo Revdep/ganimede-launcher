@@ -89,7 +89,7 @@ final class Entries {
 
     String name(String entry) {
         Entry.Kind kind = Entry.kind(entry);
-        if (kind == Entry.Kind.FOLDER) return layout.folder(Entry.folderId(entry)).optString("name", ui.tr("Folder"));
+        if (kind == Entry.Kind.FOLDER) return layout.folderName(Entry.folderId(entry), ui.tr("Folder"));
         if (kind == Entry.Kind.SHORTCUT) return shortcutName(entry);
         Item it = apps.find(entry);
         return it == null ? "" : apps.label(it);

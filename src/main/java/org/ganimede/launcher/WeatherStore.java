@@ -29,11 +29,11 @@ import java.util.Map;
 final class WeatherStore {
     static final String KEY = Backup.WEATHER;
 
-    /** The stored reading, parsed once per stored text (read only: callers share it); forgotten when a new one is saved. */
+    /** The stored reading, parsed once per stored text (read only: callers share it). */
     private static final Memo<String, JSONObject> PARSED = new Memo<>();
 
     static JSONObject current(SharedPreferences p) {
-        return PARSED.get(p.getString(KEY, ""), WeatherStore::parse);
+        return PARSED.get(KEY, p.getString(KEY, null), WeatherStore::parse);
     }
 
     private static JSONObject parse(String raw) {
@@ -69,7 +69,6 @@ final class WeatherStore {
                 .orElseThrow(() -> new IOException("not weather: no plausible temperature"));
         String out = new JSONObject(w).toString(); // null when it holds what JSON can't write: never stored, it would erase the weather
         if (out == null) throw new IOException("not writable as JSON");
-        PARSED.clear(); // the reading before is not kept
         Prefs.of(c).edit().putString(KEY, out).apply();
     }
 

@@ -485,7 +485,7 @@ final class SettingsPreview extends FrameLayout {
     }
 
     private String entryName(String entry) {
-        return entry.startsWith("s:") ? Entries.shortcutName(entry) : layout.folder(entry.substring(2)).optString("name", T.t(getContext(), "Folder"));
+        return entry.startsWith("s:") ? Entries.shortcutName(entry) : layout.folderName(entry.substring(2), T.t(getContext(), "Folder"));
     }
 
     private Apps.Item resolved(String key) {

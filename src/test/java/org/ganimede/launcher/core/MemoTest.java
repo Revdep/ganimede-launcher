@@ -39,4 +39,36 @@ public class MemoTest {
         one.get("vertical|12|serif|en|1.0|720", k -> { computed++; return new int[]{1, 2}; });
         eq(1, computed, "the same key twice: measured once");
     }
+
+    /**
+     * Issue 222: Layout.folder reads each folder through the cache, valid while the stored text is the same: saving,
+     * deleting, a restore or clear() cannot leave an old folder behind, and there is no invalidate to forget.
+     */
+    public static void testParsedOnceWhileTheStoredTextIsTheSame() {
+        Memo<String, StringBuilder> folders = new Memo<>();
+        computed = 0;
+        StringBuilder first = folders.get("folder:1", "{\"name\":\"work\"}", MemoTest::parse);
+        yes(first == folders.get("folder:1", "{\"name\":\"work\"}", MemoTest::parse), "the same folder text: the same object");
+        eq(1, computed, "parsed once in two reads");
+        StringBuilder saved = folders.get("folder:1", "{\"name\":\"job\"}", MemoTest::parse);
+        eq(2, computed, "the folder was saved with a new name: parsed again");
+        yes("{\"name\":\"job\"}".contentEquals(saved), "and the new text is what is read");
+    }
+
+    public static void testFoldersDoNotEvictEachOther() {
+        Memo<String, StringBuilder> folders = new Memo<>();
+        computed = 0;
+        for (String id : new String[]{"folder:1", "folder:2", "folder:1", "folder:2"})
+            folders.get(id, "{\"name\":\"" + id + "\"}", MemoTest::parse);
+        eq(2, computed, "two folders read in turn (a refreshAll row each): each parsed once");
+    }
+
+    public static void testADeletedFolderReadsAsNullAndIsForgotten() {
+        Memo<String, StringBuilder> folders = new Memo<>();
+        computed = 0;
+        folders.get("folder:1", "{\"name\":\"work\"}", MemoTest::parse);
+        eq(null, folders.get("folder:1", null, MemoTest::parse), "no stored text (folder deleted): null, no exception");
+        folders.get("folder:1", "{\"name\":\"work\"}", MemoTest::parse);
+        eq(2, computed, "the deleted folder's entry was dropped: a folder saved again with the same text is parsed anew");
+    }
 }
