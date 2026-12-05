@@ -116,7 +116,8 @@ public final class FavouriteRowFlow {
         }
     }
 
-    private static void awaitOpened(String where) {
+    /** Waits for deskclock in front: also IconOpenFlow (issue 207). */
+    static void awaitOpened(String where) {
         Condition<UiDevice, Boolean> condition = device -> {
             String pkg = device.getCurrentPackageName();
             return pkg != null && pkg.contains("deskclock");

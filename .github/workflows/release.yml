@@ -40,10 +40,15 @@ jobs:
           want=$(keytool -exportcert -keystore release.jks -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)
           [ -n "$got" ] && [ "$got" = "$want" ] || { echo "APK not signed by the release key"; exit 1; }
           sha256sum "$apk" > "$apk.sha256"
+      - name: Magisk/KernelSU module with the signed APK (issue 207)
+        run: |
+          .github/make-module.sh Ganimede-Launcher-release.apk Ganimede-Launcher-magisk.zip
+          sha256sum Ganimede-Launcher-magisk.zip > Ganimede-Launcher-magisk.zip.sha256
       - name: Publish the APK
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release create "$GITHUB_REF_NAME" Ganimede-Launcher-release.apk Ganimede-Launcher-release.apk.sha256 \
+            Ganimede-Launcher-magisk.zip Ganimede-Launcher-magisk.zip.sha256 \
             --title "Ganimede $GITHUB_REF_NAME" --generate-notes
       - if: always()
         run: rm -f release.jks keystore.properties
