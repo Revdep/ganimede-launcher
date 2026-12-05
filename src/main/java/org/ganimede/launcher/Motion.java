@@ -136,6 +136,10 @@ final class Motion extends Dialog {
                 return true;
             }
         });
+        // Laid out again while showing (the keyboard it hid goes and its window grows): measured again to still fold onto its origin.
+        card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (placed && !closing && (l != ol || t != ot || r != or || b != ob)) measure();
+        });
     }
 
     /** Its close animation has started: on its way out, though still showing until the animation ends. */

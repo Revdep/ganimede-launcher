@@ -42,11 +42,7 @@ public final class FabFlow {
         ganimede.seed().putString("folder:button", "{\"name\":\"Pulsante rapido\",\"apps\":[]}").commit();
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
             View button = WidgetPanelKit.capture(R.id.ganimede_button);
-            ViewConditionIdlingResource.await("button laid out", button, v -> v.isLaidOut() && v.getWidth() > 0);
-            onView(withId(R.id.ganimede_button)).perform(click());
-            View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
-            ViewConditionIdlingResource.await("button pop-up open", popup,
-                    v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getAlpha() == 1);
+            View popup = openPopUp(button);
             onView(withId(R.id.folder_title)).check(matches(isDisplayed())).check((view, missing) -> {
                 if (missing != null) throw missing;
                 assertEquals("Pulsante Ganimede", ((TextView) view).getText().toString());
@@ -60,5 +56,28 @@ public final class FabFlow {
             ViewConditionIdlingResource.await("button pop-up closed", popup, v -> !v.isAttachedToWindow());
             onView(withId(R.id.folder_popup)).check(doesNotExist());
         }
+    }
+
+    /** Issue 199 guard: the folders now grow out of their icon; the button's pop-up still grows out of the button itself. */
+    @Test
+    public void popUpGrowsOutOfTheButton() {
+        ganimede.seed().commit();
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            View button = WidgetPanelKit.capture(R.id.ganimede_button);
+            View popup = openPopUp(button);
+            FolderLookFlow.assertGrowsOutOf(WidgetPanelKit.bounds(button), "the Ganimede button");
+            pressBack();
+            ViewConditionIdlingResource.await("button pop-up closed", popup, v -> !v.isAttachedToWindow());
+        }
+    }
+
+    /** Taps the button once it is laid out; the pop-up, once open at full size. */
+    private static View openPopUp(View button) {
+        ViewConditionIdlingResource.await("button laid out", button, v -> v.isLaidOut() && v.getWidth() > 0);
+        onView(withId(R.id.ganimede_button)).perform(click());
+        View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
+        ViewConditionIdlingResource.await("button pop-up open", popup,
+                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getAlpha() == 1);
+        return popup;
     }
 }

@@ -29,18 +29,17 @@ import java.util.List;
  */
 @RunWith(AndroidJUnit4.class)
 public final class EmptySearchFoldersFlow {
-    private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity",
-            CLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock",
-            CONTACTS = "com.google.android.contacts/com.android.contacts.activities.PeopleActivity";
+    private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
-    private void userHome() {
+    /** The user's Home (rule 25) with the three fixture folders; each folder holds FolderLookFlow.APPS, so its pop-up lays out three entries. */
+    static void userHome(GanimedeRule ganimede) {
         assertTrue(ganimede.seed().putInt("icon_size", 32).putInt("fav_gap", 0).putBoolean("hide_labels", true)
                 .putString("font", "sans-serif-condensed").putString("clock_style", "dayofweek").putInt("alpha_size", 12)
                 .putString("fav", CALENDAR + "\nf:zeta")
-                .putString("folder:zeta", "{\"name\":\"Zeta\",\"where\":\"fav\",\"apps\":[\"" + CLOCK + "\"]}")
-                .putString("folder:alfa", "{\"name\":\"Alfa\",\"apps\":[\"" + CONTACTS + "\"]}")
+                .putString("folder:zeta", "{\"name\":\"Zeta\",\"where\":\"fav\",\"apps\":[" + FolderLookFlow.APPS + "]}")
+                .putString("folder:alfa", "{\"name\":\"Alfa\",\"apps\":[" + FolderLookFlow.APPS + "]}")
                 .putString("folder:button", "{\"name\":\"Ganimede\",\"apps\":[]}").commit());
     }
 
@@ -60,7 +59,7 @@ public final class EmptySearchFoldersFlow {
 
     @Test
     public void theFoldersStayAtTheBottomOfTheList() {
-        userHome();
+        userHome(ganimede);
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
             FolderOutsideFavouritesFlow.openFullList();
             List<String> rows = rows();

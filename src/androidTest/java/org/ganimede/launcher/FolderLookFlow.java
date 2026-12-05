@@ -30,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.ganimede.launcher.core.Morph;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
@@ -198,6 +199,154 @@ public final class FolderLookFlow {
         closePopup();
     }
 
+    /**
+     * Issue 199, rule 25: on the user's Home (List mode, names hidden, icons 32) a favourite folder's pop-up grows out of the
+     * folder's icon, as the Ganimede button's grows out of the button. With names hidden the row is little more than its icon,
+     * so this guards the user's own Home; the wide row of the bug is the next test's.
+     */
+    @Test public void favouriteFolderPopUpGrowsOutOfItsIcon() {
+        EmptySearchFoldersFlow.userHome(ganimede);
+        favouriteGrowsOutOfItsIcon();
+    }
+
+    /** Issue 199: the user's Home with names shown, the favourite folder's row as wide as the panel: still out of its icon, not the row. */
+    @Test public void namedFavouriteFolderPopUpGrowsOutOfItsIcon() {
+        EmptySearchFoldersFlow.userHome(ganimede);
+        ganimede.prefs().edit().putBoolean("hide_labels", false).commit();
+        favouriteGrowsOutOfItsIcon();
+    }
+
+    /** The Home's first favourite folder opened grew out of its icon, whose bounds are read before the pop-up takes the focus. */
+    private void favouriteGrowsOutOfItsIcon() {
+        launchHome();
+        Rect icon = WidgetPanelKit.bounds(WidgetPanelKit.capture(iconOf(at(R.id.folder_row, R.id.home_screen, 0))));
+        open(0);
+        assertGrowsOutOf(icon, "the folder's icon");
+        closePopup();
+    }
+
+    /** Issue 199 with 191: a folder listed by the empty search, a row as wide as the list, grows out of its icon too. */
+    @Test public void emptySearchFolderPopUpGrowsOutOfItsIcon() {
+        View search = emptySearch();
+        onView(withId(R.id.app_search)).perform(closeSoftKeyboard()); // nothing moves under the pop-up while it measures its origin
+        SearchDefectFlow.ime(search, false);
+        Matcher<View> row = alfaLaidOut();
+        Rect icon = WidgetPanelKit.bounds(WidgetPanelKit.capture(iconOf(row)));
+        onView(row).perform(click());
+        awaitOpen();
+        assertGrowsOutOf(icon, "the folder's icon");
+        closePopup();
+    }
+
+    /**
+     * Issue 199: tapped with the keyboard up, the pop-up hides it (Motion.show) and, its window resizing, the card moves down
+     * once the keyboard is gone: its opening grew out of the icon only if the pivot it left, before any close, is Morph's for
+     * the icon and the card where it came to rest, not where it was laid out with the keyboard still up.
+     */
+    @Test public void emptySearchFolderTappedWithTheKeyboardUpGrowsOutOfItsIcon() {
+        Rect[] rest = alfaTappedWithTheKeyboardUp();
+        View card = WidgetPanelKit.capture(R.id.folder_popup);
+        assertPivotLeft(card, rest, "the folder's icon, the card at rest once the keyboard is gone,");
+        closePopup();
+    }
+
+    /**
+     * Issue 199: tapped with the keyboard up, the pop-up hides it (Motion.show); once it is gone, the pop-up shrinks back into
+     * the icon where it is now: the pivot its close leaves on the card is Morph's for the icon's bounds read then.
+     */
+    @Test public void emptySearchFolderTappedWithTheKeyboardUpShrinksBackIntoItsIcon() {
+        Rect[] rest = alfaTappedWithTheKeyboardUp();
+        View card = WidgetPanelKit.capture(R.id.folder_popup);
+        pressBack();
+        ViewConditionIdlingResource.await("folder closed", card, v -> !v.isAttachedToWindow());
+        assertPivotLeft(card, rest, "the folder's icon, once the keyboard is gone,");
+    }
+
+    /**
+     * Alfa of the empty search tapped with the keyboard up, its pop-up open and the keyboard gone, the card laid out again
+     * without it: {the card's bounds, the folder icon's bounds} then, both on the screen.
+     */
+    private Rect[] alfaTappedWithTheKeyboardUp() {
+        View search = emptySearch();
+        Matcher<View> row = alfaLaidOut();
+        View icon = WidgetPanelKit.capture(iconOf(row)); // read off the Home's views: the pop-up holds the focus from now on
+        onView(row).perform(click());
+        awaitOpen();
+        SearchDefectFlow.ime(search, false);
+        View card = WidgetPanelKit.capture(R.id.folder_popup);
+        ViewConditionIdlingResource.await("the pop-up laid out again without the keyboard", card, v -> {
+            WindowInsets insets = v.getRootWindowInsets();
+            return insets != null && !insets.isVisible(WindowInsets.Type.ime()) && !v.isLayoutRequested();
+        });
+        Rect open = new Rect(), now = new Rect();
+        boolean[] there = new boolean[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            open.set(WidgetPanelKit.bounds(card));
+            there[0] = icon.isAttachedToWindow() && icon.isShown();
+            now.set(WidgetPanelKit.bounds(icon));
+        });
+        assertTrue("the folder's icon is still on the list once the keyboard is gone", there[0]);
+        return new Rect[]{open, now};
+    }
+
+    /** The pivot card holds now is Morph's for a card at rest at rest[0] folding onto rest[1] (assertPivot). */
+    private static void assertPivotLeft(View card, Rect[] rest, String what) {
+        float[] pivot = new float[2];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> { pivot[0] = card.getPivotX(); pivot[1] = card.getPivotY(); });
+        assertPivot(pivot[0], pivot[1], rest[0], rest[1], what);
+    }
+
+    /** The user's Home, then the search opened by a swipe up, its field empty and the keyboard up: the search field. */
+    private View emptySearch() {
+        EmptySearchFoldersFlow.userHome(ganimede);
+        launchHome();
+        onView(withId(R.id.home_screen)).perform(swipeUp());
+        View search = WidgetPanelKit.capture(R.id.app_search);
+        SearchDefectFlow.ime(search, true);
+        return search;
+    }
+
+    /** The empty search's row of the folder Alfa, once listed and laid out. */
+    private static Matcher<View> alfaLaidOut() {
+        ViewConditionIdlingResource.await("the empty search lists Alfa, laid out", WidgetPanelKit.capture(R.id.app_list), v -> {
+            View r = WidgetPanelKit.entryIn(v, R.id.folder_row, "f:alfa");
+            return r != null && r.isShown() && r.getHeight() > 0 && !v.isLayoutRequested();
+        });
+        return WidgetPanelKit.entry(R.id.folder_row, "f:alfa");
+    }
+
+    /** The folder's icon inside its row: what its pop-up grows out of, not the whole row a touch lands on. */
+    private static Matcher<View> iconOf(Matcher<View> row) {
+        return allOf(withId(R.id.entry_icon), isDescendantOfA(row));
+    }
+
+    /**
+     * The open pop-up (R.id.folder_popup) grew out of origin, given by its bounds on the screen: Motion left on the card the
+     * pivot of Morph's start scale and pivot for that origin; the pivot fixes the start scale too, the origin's middle being known.
+     */
+    static void assertGrowsOutOf(Rect origin, String what) {
+        onView(withId(R.id.folder_popup)).check((card, missing) -> {
+            if (missing != null) throw missing;
+            assertPivot(card.getPivotX(), card.getPivotY(), WidgetPanelKit.bounds(card), origin, what);
+        });
+    }
+
+    /** The pivot (pivotX, pivotY) of a card at rest at cardBounds is Morph's for a card folding onto origin (2 dp off at most). */
+    private static void assertPivot(float pivotX, float pivotY, Rect cardBounds, Rect origin, String what) {
+        float[] expected = pivotFrom(origin, cardBounds);
+        float tolerance = 2 * InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getDisplayMetrics().density;
+        String folded = "folds the pop-up onto " + what + " " + origin.toShortString() + " from start scale " + expected[2];
+        assertEquals("its pivot X " + folded, expected[0], pivotX, tolerance);
+        assertEquals("its pivot Y " + folded, expected[1], pivotY, tolerance);
+    }
+
+    /** {pivot X, pivot Y, start scale} of a card growing out of origin, both as bounds on the screen (Motion.measure). */
+    private static float[] pivotFrom(Rect origin, Rect card) {
+        float s = Morph.startScale(origin.width(), origin.height(), card.width(), card.height());
+        return new float[]{Morph.pivot(card.left, card.width(), origin.exactCenterX(), s),
+                Morph.pivot(card.top, card.height(), origin.exactCenterY(), s), s};
+    }
+
     @Test public void generalSizeMovesDrawerSearchAndFolders() {
         ganimede.seed().putString("fav", "f:one").putInt("icon_size", 52)
                 .putString("folder:one", folder("Uno", APPS)).commit();
@@ -298,6 +447,9 @@ public final class FolderLookFlow {
     private void open(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(click());
+        awaitOpen();
+    }
+    private static void awaitOpen() {
         View popup = WidgetPanelKit.capture(R.id.folder_popup);
         ViewConditionIdlingResource.await("folder opened with its current entries laid out", popup,
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1 && entriesLaidOut(v));
