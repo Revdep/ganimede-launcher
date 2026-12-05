@@ -199,7 +199,6 @@ public final class IconPickerFlow {
             shell("settings put system user_rotation 0");
             shell("settings put system accelerometer_rotation 1");
         }
-        onView(withId(R.id.ask_negative)).inRoot(isDialog()).perform(click());
     }
 
     /**
