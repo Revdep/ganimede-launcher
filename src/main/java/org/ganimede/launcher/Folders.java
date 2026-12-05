@@ -263,7 +263,8 @@ final class Folders {
             }
         };
         if (!id.equals("button")) {
-            FolderSheet.show(kit, ui.tr("Customize folder"), own, () -> preview(id));
+            int count = (int) Layout.strings(layout.folder(id).optJSONArray("apps")).stream().filter(this::drawn).count();
+            FolderSheet.show(kit, ui.tr("Customize folder"), own, count, () -> preview(id));
             return;
         }
         kit.box.setOrientation(LinearLayout.VERTICAL);
@@ -549,11 +550,11 @@ final class Folders {
                 (columns, icon, labelSp) -> appViews(f, columns, icon, labelSp, (k, v) -> {}));
     }
 
-    /** The folders' sheet preview: a sample folder of seven blank apps, drawn as a folder without values of its own. */
+    /** The folders' sheet preview: a sample folder of blank apps filling its rows (sampleApps), drawn as a folder without values of its own. */
     static View sample(Ui ui, int generalIcon) {
         return preview(ui, ui.tr("Folder"), key -> null, generalIcon, (columns, icon, labelSp) -> {
             List<View> appViews = new ArrayList<>();
-            for (int i = 0; i < 7; i++) {
+            for (int i = 0, n = FolderLook.sampleApps(value(ui, Knob.ROWS, key -> null, generalIcon), columns); i < n; i++) {
                 View v = Entries.sample(ui, columns > 1, icon, labelSp, GAP_DP);
                 v.setId(R.id.folder_entry);
                 appViews.add(v);
@@ -653,11 +654,14 @@ final class Folders {
         }
     }
 
+    /** Whether a folder's {@code key} has a cell in its pop-up: a shortcut, or an app still installed. */
+    private boolean drawn(String key) { return key.startsWith("s:") || apps.find(key) != null; }
+
     /** The folder's apps and shortcuts as card() lays them out, a cell or a row in one column, each given to {@code each}. */
     private List<View> appViews(JSONObject f, int columns, int icon, float labelSp, BiConsumer<String, View> each) {
         List<View> out = new ArrayList<>();
         for (String key : Layout.strings(f.optJSONArray("apps"))) {
-            if (!key.startsWith("s:") && apps.find(key) == null) continue;
+            if (!drawn(key)) continue;
             View v = columns > 1 ? entries.cell(key, icon, labelSp, GAP_DP) : entries.row(key, icon, labelSp);
             v.setId(R.id.folder_entry);
             each.accept(key, v);

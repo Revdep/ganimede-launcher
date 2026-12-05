@@ -123,6 +123,27 @@ public record FolderLook(int color, int columns, int text) {
     }
 
     /**
+     * A folder's "Rows" last step (issue 212): the rows its {@code apps} fill in {@code columns}, at most the {@code screenMax}
+     * that fit the screen (maxRows), at least 1.
+     */
+    public static int rowsLimit(int apps, int columns, int screenMax) {
+        int cols = Math.max(1, columns);
+        return Math.max(1, Math.min(screenMax, (apps + cols - 1) / cols));
+    }
+
+    /** Saved rows {@code own} after a step that moved {@code limit}: lowered to it, never raised; null (inherits) and 0 (Auto) stay. */
+    public static Integer clampRows(Integer own, int limit) {
+        if (own == null || own == 0) return own;
+        return Math.min(own, limit);
+    }
+
+    /** What the "Rows" tile shows: rows(folder, folders) as the pop-up draws it, no more than {@code limit}; 0 is Auto. */
+    public static int shownRows(Integer folder, Integer folders, int limit) { return clampRows(rows(folder, folders), limit); }
+
+    /** The blank apps of the folders' sheet sample: enough to fill {@code rows} x {@code columns}, at least 7. */
+    public static int sampleApps(int rows, int columns) { return Math.max(7, rows * columns); }
+
+    /**
      * Size in dp of the icons in a folder: its own ({@code folder}), else the folders' default ({@code folders}), else the
      * general icon size; null is "not set". A set value lands on the slider's steps; all stay in the slider's range.
      */

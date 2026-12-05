@@ -20,6 +20,7 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -62,6 +63,7 @@ final class FolderSheet {
     private final Every every;
     private final Supplier<View> card;
     private final int general; // the general icon size, the icons' size when no folder sets it
+    private final int apps; // the folder's apps and shortcuts its pop-up draws; unused on the folders' sheet
     private final LinearLayout content;
     private final Motion sheet;
     private int drawnWidth; // the content's width the sheet was last drawn for
@@ -73,20 +75,21 @@ final class FolderSheet {
     private final int[] rooms = new int[TILES.length]; // px inside each tile's sides, its texts' room
     private final View[] tiles = new View[TILES.length];
 
-    /** One folder's sheet: {@code folder} is its JSON, {@code card} its pop-up's card as the Home draws it. */
-    static void show(SettingsKit kit, String title, Level folder, Supplier<View> card) {
-        new FolderSheet(kit, title, folder, new Layout(kit.activity(), kit.prefs()).iconSize(), card);
+    /** One folder's sheet: {@code folder} is its JSON, {@code apps} the entries its pop-up draws, {@code card} that pop-up's card. */
+    static void show(SettingsKit kit, String title, Level folder, int apps, Supplier<View> card) {
+        new FolderSheet(kit, title, folder, apps, new Layout(kit.activity(), kit.prefs()).iconSize(), card);
     }
 
     /** Settings › Customize › More › Folders: the sheet on every folder's values, a sample folder in the preview. */
     static void global(SettingsKit kit) {
         int general = new Layout(kit.activity(), kit.prefs()).iconSize();
-        new FolderSheet(kit, kit.ui.tr("Folders"), null, general, () -> Folders.sample(kit.ui, general));
+        new FolderSheet(kit, kit.ui.tr("Folders"), null, 0, general, () -> Folders.sample(kit.ui, general));
     }
 
-    private FolderSheet(SettingsKit kit, String title, Level folder, int general, Supplier<View> card) {
+    private FolderSheet(SettingsKit kit, String title, Level folder, int apps, int general, Supplier<View> card) {
         this.kit = kit;
         this.folder = folder;
+        this.apps = apps;
         this.general = general;
         this.card = card;
         every = new Every(kit.prefs());
@@ -111,8 +114,20 @@ final class FolderSheet {
     /** The folder's own value under {@code key}; none on the folders' sheet, whose values are every folder's. */
     private Integer own(String key) { return folder == null ? null : folder.own(key); }
 
-    /** What the tile of {@code k} shows: the folder's own value, else every folder's, else Ganimede's (Folders.value). */
-    private int value(Knob k) { return Folders.value(kit.ui, k, this::own, general); }
+    /**
+     * What the tile of {@code k} shows: the folder's own value, else every folder's, else Ganimede's (Folders.value); rows as
+     * the pop-up draws them, no more than limit() (issue 212).
+     */
+    private int value(Knob k) {
+        if (k == Knob.ROWS) return FolderLook.shownRows(own(k.key), FolderControls.every(kit.prefs(), k.key), limit());
+        return Folders.value(kit.ui, k, this::own, general);
+    }
+
+    /** The Rows' last step: the rows that fit the screen and, in a folder's sheet, no more than its apps fill. */
+    private int limit() {
+        int columns = value(Knob.COLUMNS), screen = Folders.maxRows(kit.ui, value(Knob.ICON), value(Knob.LABEL), columns);
+        return folder == null ? screen : FolderLook.rowsLimit(apps, columns, screen);
+    }
 
     /** The room inside the content's sides as laid out: 0 or less before that. */
     private int inner() { return content.getWidth() - content.getPaddingLeft() - content.getPaddingRight(); }
@@ -286,12 +301,18 @@ final class FolderSheet {
         content.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** One step of the picked value: saved, then shown; at its end nothing changes and nothing is saved. */
+    /**
+     * One step of the picked value: saved, then shown; at its end nothing changes and nothing is saved. A step of Columns,
+     * Icons or Labels lowers this level's own rows to the new limit (clampRows), never an inherited value (issue 212).
+     */
     private void step(int dir) {
-        int now = value(knob), maxRows = knob == Knob.ROWS ? Folders.maxRows(kit.ui, value(Knob.ICON), value(Knob.LABEL), value(Knob.COLUMNS)) : 0;
-        int next = knob.step(now, dir, maxRows);
+        int now = value(knob), next = knob.step(now, dir, knob == Knob.ROWS ? limit() : 0);
         if (next == now) return;
         level().put(next, knob.key);
+        if (knob == Knob.COLUMNS || knob == Knob.ICON || knob == Knob.LABEL) {
+            Integer rows = level().own(Knob.ROWS.key), lowered = FolderLook.clampRows(rows, limit());
+            if (!Objects.equals(rows, lowered)) level().put(lowered, Knob.ROWS.key);
+        }
         show();
     }
 
