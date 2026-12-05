@@ -29,8 +29,9 @@ import org.junit.runner.RunWith;
 /**
  * Issue 170, in the terms of issue 184 (Magneti): the arrows move the clock, not one edge of its box; the box is fixed and
  * keeps its width; Size −/+ on the sheet sizes it (clock_dp, 4 dp steps); the date and weather line has its own size
- * (line_size). The clock is placed at a known spot (m_placed, m_clock_x/y) with room around it: the other parts take their
- * start places, far below. Ids: home_clock (the Home's ClockView), preview_clock_mark (the mark over the preview's clock),
+ * (line_size). The clock is placed at a known spot (m_placed, m_clock_x/y) with room around it: the date and weather line
+ * and the events, which start at the top beside and under the clock (spec 187), are off; the player and the favourites
+ * take their start places, far below. Ids: home_clock (the Home's ClockView), preview_clock_mark (the mark over the preview's clock),
  * magnet_size_plus and magnet_size_value (the sheet), home_weather.
  */
 @RunWith(AndroidJUnit4.class)
@@ -47,7 +48,8 @@ public final class ClockArrowsFlow {
     }
 
     private SharedPreferences.Editor seed(String style, int x) {
-        return PlaceholderKit.place(ganimede.seed().putString("clock_style", style), "clock", x, Y);
+        return PlaceholderKit.place(ganimede.seed().putString("clock_style", style).putBoolean("event_preview", false)
+                .putBoolean("show_date", false).putBoolean("show_weather", false), "clock", x, Y);
     }
 
     private View openClock() {
