@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 /**
  * The font choices the settings offer. The saved value is a system font family name (kept for old prefs and backups);
@@ -37,15 +38,15 @@ public final class Fonts {
 
     /**
      * The face of a clock style that draws the time alone in a font Ganimede carries (spec 187 point 8), whatever the
-     * Home's font; null for the styles drawn in the Home's font.
+     * Home's font; empty for the styles drawn in the Home's font.
      */
-    public static Face clock(String style) {
-        return switch (style) {
-            case "electroharmonix" -> new Face(ELECTRO, DEFAULT, 400, 100);
-            case "bebas-neue" -> new Face(BEBAS, DEFAULT, 400, 100);
-            case "blackout" -> new Face(BLACKOUT, DEFAULT, 400, 100);
+    public static Optional<Face> clock(String style) {
+        return Optional.ofNullable(switch (style) {
+            case "electroharmonix" -> ELECTRO;
+            case "bebas-neue" -> BEBAS;
+            case "blackout" -> BLACKOUT;
             default -> null;
-        };
+        }).map(asset -> new Face(asset, DEFAULT, 400, 100));
     }
 
     /** The face a saved choice draws with. */

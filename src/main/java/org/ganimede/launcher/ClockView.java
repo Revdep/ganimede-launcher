@@ -65,8 +65,8 @@ public class ClockView extends View {
         this.h24 = h24;
         this.color = color;
         this.accent = accent;
-        Fonts.Face own = Fonts.clock(style); // a clock font's style draws in it, whatever the Home's font (spec 187 point 8)
-        this.face = own == null ? face : Ui.font(getContext(), own);
+        // a clock font's style draws in it, whatever the Home's font (spec 187 point 8)
+        this.face = Fonts.clock(style).map(f -> Ui.font(getContext(), f)).orElse(face);
     }
 
     /** Styles that already show the date, so the line under the clock leaves it out. */

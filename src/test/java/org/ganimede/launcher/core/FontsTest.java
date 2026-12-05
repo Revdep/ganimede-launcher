@@ -55,11 +55,11 @@ public class FontsTest {
      * the Default.
      */
     public static void testTheClockFontsAreClockStylesNotHomeFonts() {
-        eq(new Fonts.Face("fonts/Electroharmonix.otf", "sans-serif", 400, 100), Fonts.clock("electroharmonix"), "Electroharmonix");
-        eq(new Fonts.Face("fonts/BebasNeue-Regular.ttf", "sans-serif", 400, 100), Fonts.clock("bebas-neue"), "Bebas Neue");
-        eq(new Fonts.Face("fonts/BlackoutMidnight.ttf", "sans-serif", 400, 100), Fonts.clock("blackout"), "Blackout (Midnight, the solid one)");
+        eq(java.util.Optional.of(new Fonts.Face("fonts/Electroharmonix.otf", "sans-serif", 400, 100)), Fonts.clock("electroharmonix"), "Electroharmonix");
+        eq(java.util.Optional.of(new Fonts.Face("fonts/BebasNeue-Regular.ttf", "sans-serif", 400, 100)), Fonts.clock("bebas-neue"), "Bebas Neue");
+        eq(java.util.Optional.of(new Fonts.Face("fonts/BlackoutMidnight.ttf", "sans-serif", 400, 100)), Fonts.clock("blackout"), "Blackout (Midnight, the solid one)");
         for (String style : new String[]{"overlap", "basic", "dayofweek", "none", "sans-serif-light"})
-            eq(null, Fonts.clock(style), style + " draws in the Home's font");
+            eq(java.util.Optional.empty(), Fonts.clock(style), style + " draws in the Home's font");
         for (String f : new String[]{"electroharmonix", "bebas-neue", "blackout"})
             eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face(f), f + " is no Home font: the Default");
     }
@@ -95,6 +95,6 @@ public class FontsTest {
             yes(asset == null || Files.isRegularFile(Path.of("src/main/assets", asset)), f + ": " + asset + " is in src/main/assets");
         }
         for (String style : new String[]{"electroharmonix", "bebas-neue", "blackout"})
-            yes(Files.isRegularFile(Path.of("src/main/assets", Fonts.clock(style).asset())), style + " is in src/main/assets");
+            yes(Files.isRegularFile(Path.of("src/main/assets", Fonts.clock(style).orElseThrow().asset())), style + " is in src/main/assets");
     }
 }
