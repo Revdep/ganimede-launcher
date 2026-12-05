@@ -98,6 +98,11 @@ public final class Morph {
         return clamp(o - start, 0, size);
     }
 
+    /** A dialog card's width in a room roomPx wide: 24 dp clear of each side, at most 420 dp. */
+    public static int dialogWidth(int roomPx, float density) {
+        return Math.min(roomPx - Math.round(48 * density), Math.round(420 * density));
+    }
+
     private static float clamp(float v, float lo, float hi) {
         return Math.max(lo, Math.min(hi, v));
     }
