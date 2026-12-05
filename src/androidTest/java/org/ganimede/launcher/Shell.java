@@ -44,4 +44,23 @@ final class Shell {
     static void restoreSetting(String table, String key, String before) {
         run("settings " + ("null".equals(before) ? "delete " + table + " " + key : "put " + table + " " + key + " " + before));
     }
+
+    /**
+     * Runs {@code turns} with the sensor's rotation off, so the screen follows user_rotation, which {@code turns} sets as it
+     * needs; both settings are put back afterwards, whatever happens.
+     */
+    static void rotationLocked(Steps turns) throws Exception {
+        String user = run("settings get system user_rotation").trim(), auto = putSetting("system", "accelerometer_rotation", "0");
+        try {
+            turns.run();
+        } finally {
+            restoreSetting("system", "user_rotation", user);
+            restoreSetting("system", "accelerometer_rotation", auto);
+        }
+    }
+
+    /** Test steps that may throw. */
+    interface Steps {
+        void run() throws Exception;
+    }
 }

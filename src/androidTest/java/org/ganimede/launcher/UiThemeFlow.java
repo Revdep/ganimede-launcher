@@ -186,21 +186,17 @@ public final class UiThemeFlow {
 
     @Test
     public void renameDialogKeepsItsTextWhenTheScreenRotates() throws Exception {
-        try {
-            View home = openFolderRow(R.id.menu_rename, true);
-            View field = WidgetPanelKit.captureInDialog(R.id.ask_input);
-            onView(withId(R.id.ask_input)).perform(click()); // a tap on the field, as a person does: the dialog doesn't focus it by itself
-            ViewConditionIdlingResource.await("the Rename field never got the focus", field, View::isFocused);
-            onView(withId(R.id.ask_input)).perform(typeText("Zq"));
-            onView(withId(R.id.ask_input)).check(typed("the typed text never reached the Rename field"));
-            Shell.run("settings put system accelerometer_rotation 0");
+        View home = openFolderRow(R.id.menu_rename, true);
+        View field = WidgetPanelKit.captureInDialog(R.id.ask_input);
+        onView(withId(R.id.ask_input)).perform(click()); // a tap on the field, as a person does: the dialog doesn't focus it by itself
+        ViewConditionIdlingResource.await("the Rename field never got the focus", field, View::isFocused);
+        onView(withId(R.id.ask_input)).perform(typeText("Zq"));
+        onView(withId(R.id.ask_input)).check(typed("the typed text never reached the Rename field"));
+        Shell.rotationLocked(() -> {
             Shell.run("settings put system user_rotation 1");
             ViewConditionIdlingResource.await("the screen did not turn landscape", home, v -> v.getWidth() > v.getHeight());
             onView(withId(R.id.ask_input)).check(typed("the Rename dialog closed or lost the typed text on rotation"));
-        } finally {
-            Shell.run("settings put system user_rotation 0");
-            Shell.run("settings put system accelerometer_rotation 1");
-        }
+        });
     }
 
     /** The home, its folder "Tre" opened, "Modifica pop-up", then that row of its menu: the dialog it opens is shown. Returns the home. */

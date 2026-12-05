@@ -158,6 +158,8 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             return in;
         });
         setContentView(root);
+        android.util.Log.i("Ganimede", "window blurs drawn: " + WindowBlur.enabled(getWindow()) + ", sdk " + Build.VERSION.SDK_INT); // issue 213: read on a phone that shows none
+        WindowBlur.follow(getWindow(), this::render); // the blur controls and the preview's blur follow the system's switch (issue 203)
 
         preview = new SettingsPreview(this);
         preview.edit.onPicked = this::pick;

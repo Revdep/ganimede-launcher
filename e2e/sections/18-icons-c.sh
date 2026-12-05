@@ -1,4 +1,5 @@
-# The icon model (issue 078), third part: the fixture apps' fallback glyphs, the work profile badge, the picker, category glyphs.
+# The icon model (issue 078), third part: the fixture apps' fallback glyphs, the work profile badge, category glyphs (the picker
+# in landscape: IconPickerFlow).
 # The fixture app (old-style icon, monochrome layer, category, icon pack): installed in the preamble, so a STEP filter has it too.
 icons_fixture
 # Issue 079: an app with no Arcticons entry takes its glyph from its own icon (here the fixture's alpha silhouette): same
@@ -133,23 +134,6 @@ if emu_only "icons: a work profile is created on the emulator"; then
       && ok "badge: the folder thumbnail of the work copy differs from the own app's (its badge)" || ko "badge: folder thumbnails of the own and the work app look alike"
   fi
 fi
-
-step "Icon picker (the fixture is an icon pack): in landscape the search and Cancel stay on the screen (issue 064)"
-# rotate: the picker is a dialog of the home, which stays upright unless its rotation is allowed (HomeLook); an app's menu
-# says "Icona dell'app…" ("Icona…" is a folder's or a shortcut's): run 46109393420 found neither the item nor a turned screen
-seed string fav "$FIXTURE/$FIXTURE.Open" boolean hide_labels false boolean rotate true
-read -r fx fy <<<"$(cx Fixture)" || ko "no Fixture on the home"
-A shell input draganddrop "$fx" "$fy" "$fx" "$fy" 1500 # long-press: the app's menu
-expect "Icona dell'app…" && tap "Icona dell'app…"; expect "Tutti i pacchetti di icone" && tap "Tutti i pacchetti di icone"
-expect "Annulla"
-A shell settings put system accelerometer_rotation 0; A shell settings put system user_rotation 1
-defer 'A shell settings put system user_rotation 0; A shell settings put system accelerometer_rotation 1'
-wait_until 8 turned || ko "the screen did not turn"
-find_box() { screen | grep -o 'class="android.widget.EditText"[^>]*' | grep -q 'bounds='; }
-wait_until 5 find_box && wait_until 5 has "Annulla" && ok "landscape: the search field and Annulla are both on the screen" \
-  || ko "landscape: the picker's search or Annulla is off the screen"
-A shell settings put system user_rotation 0; A shell settings put system accelerometer_rotation 1
-tap "Annulla"
 
 # Issue 087: an app with no Arcticons entry and no monochrome layer shows the glyph of its category (the fixture declares
 # android:appCategory="news"): the same as Calendar picked to show the newspaper icon by hand; off, the silhouette.
