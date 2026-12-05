@@ -388,6 +388,29 @@ public final class MagnetPreviewFlow {
                 box(R.id.settings_preview_favourite_rows).top > box(R.id.preview_clock_mark).bottom);
     }
 
+    /** Issue 219: the real style choices enlarge the four narrow clocks while keeping the user's size. */
+    @Test public void choosingANarrowStyleKeepsTheNormalWidthAndTheUsersSize() {
+        PlaceholderKit.place(ganimede.seed().putString("clock_style", "basic").putInt("clock_dp", 40)
+                .putBoolean("show_date", false).putBoolean("show_weather", false).putBoolean("event_preview", false)
+                .putBoolean("media_player", false).putBoolean("music_on_headset", false).putBoolean("alpha_home", false),
+                "clock", 16, 16).commit();
+        open();
+        onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
+        settle();
+        int normalWidth = box(R.id.preview_clock_mark).width();
+        for (String style : new String[]{"big3", "ios4", "ios5", "ios6", "basic"}) {
+            SettingsPress.openMore();
+            int index = java.util.Arrays.asList(ClockView.STYLES).indexOf(style);
+            onView(clockTile(3 + index)).perform(scrollTo(), click());
+            SettingsPress.closeMore();
+            settle();
+            assertEquals("the chosen style is saved", style, ganimede.prefs().getString("clock_style", null));
+            assertEquals(style + " has Basic's width in the miniature", normalWidth, box(R.id.preview_clock_mark).width(), 2f);
+            assertEquals(style + " keeps the user's size", 40, ganimede.prefs().getInt("clock_dp", -1));
+            assertEquals(style + " remembers the same chosen size", 40, ganimede.prefs().getInt("clock_dp_chosen", -1));
+        }
+    }
+
     /** A part at the end limit, picked: its handle's 48 dp touch area stays inside the preview's frame. */
     @Test public void theHandleOfAPartAtTheEndEdgeStaysInsideThePreview() {
         PlaceholderKit.place(ganimede.seed(), "clock", 1000, 4).commit(); // past the end: drawn at the end limit

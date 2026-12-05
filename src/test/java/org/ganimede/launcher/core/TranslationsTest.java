@@ -153,4 +153,14 @@ public class TranslationsTest {
     public static void testTheScansFoundTheTextsTheyAreMeantToCheck() throws IOException {
         yes(scan(USED).size() > 200, "the literal scan found the texts used by the screens");
     }
+
+    /** Rule 27: the short tabs and full sheet titles retain the approved Italian names. */
+    public static void testCustomizeShortTabsAndFullTitlesInItalian() throws IOException {
+        String translations = read(MAIN.resolve("T.java")) + read(MAIN.resolve("ItSettings.java"));
+        for (String[] pair : new String[][]{{Bricks.tabTitle("Whole screen"), "Schermo"},
+                {Bricks.tabTitle(Bricks.find("line").title()), "Meteo"},
+                {Bricks.find("line").title(), "Data e meteo"}, {Bricks.find("apps").title(), "App"}})
+            yes(translations.contains("it(\"" + pair[0] + "\", \"" + pair[1] + "\")"),
+                    pair[0] + " translates as " + pair[1]);
+    }
 }

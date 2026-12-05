@@ -5,6 +5,17 @@ import static org.ganimede.launcher.Expect.yes;
 
 /** Customize's Undo. */
 public class BricksTest {
+    /** Rule 27, CI 47576681716: the tabs use short names; the sheet keeps the full part title. */
+    public static void testTabsHaveShortNamesAndTheSheetTheFullName() {
+        eq("Screen", Bricks.tabTitle("Whole screen"), "short screen tab");
+        eq("Weather", Bricks.tabTitle(Bricks.find("line").title()), "issue 217 approved weather tab");
+        eq("Date and weather", Bricks.find("line").title(), "full weather sheet title");
+        eq("Apps", Bricks.tabTitle(Bricks.find("apps").title()), "apps tab");
+        eq("Apps", Bricks.find("apps").title(), "full apps sheet title");
+        for (Bricks.Spec s : Bricks.of())
+            if (!s.id().equals("line")) eq(s.title(), Bricks.tabTitle(s.title()), s.id() + " keeps its name");
+    }
+
     public static void testCancelRestoresEveryThemeKey() {
         for (String k : Preferences.THEME_KEYS) yes(Preferences.UNDO_KEYS.contains(k), "undo covers theme key " + k);
     }

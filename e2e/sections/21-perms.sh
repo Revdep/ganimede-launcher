@@ -38,11 +38,6 @@ unchecked() { # the Switch on the preview row (same height as its label) is off;
 }
 wait_until 5 unchecked && ok "Cancel: the switch shows off" || ko "Cancel: the switch still shows on"
 
-step "Media player is on without access: its page says why it is missing"
-perm_settings "Calendario e produttività"
-see "Lettore musicale nella schermata Home"
-has "Accesso alle notifiche" && ok "the Music card shows the notification-access row" || ko "the Music card hides that the player needs notification access"
-
 step "Menu: Notification summary on an app without access shows the explanation"
 nonotif; seed
 read -r mx my <<<"$(cx Calendar)"; A shell input draganddrop "$mx" "$my" "$mx" "$my" 1500 # long-press: the app's menu

@@ -517,4 +517,22 @@ public class MagnetsTest {
         eq(box("apps", 60, 876, 284, 0), on.get(2), "no visible room: viewport zero, never above the player");
     }
 
+    /** CI 47576681716: the events saved at 1000,1000 must still reach the alphabet's band after the player settles. */
+    public static void testTheEventsBelowThePlayerAreClampedToBothHorizontalEdges() {
+        Magnets.Area phone = new Magnets.Area(411, 852);
+        for (int x : new int[]{-1000, 1000}) {
+            List<Magnets.Box> saved = List.of(box("event", x, 1000, 189, 81),
+                    box("clock", 16, 16, 179, 108), box("line", 204, 16, 110, 28),
+                    box("media", 16, 476, 336, 112), box("apps", 60, 596, 291, 164));
+            List<Magnets.Box> drawn = Magnets.settle(saved, phone);
+            Magnets.Box event = drawn.get(0);
+            eq(x < 0 ? 4 : 218, event.x(), "the saved x is clamped before checking neighbours below the player");
+            eq(81, event.h(), "all event rows fit under the favourites without losing height");
+            eq(0, Magnets.outside(event, phone), "the events are inside the Home");
+            eq(List.of(), Magnets.blockers(drawn, event), "the events touch no solid part");
+            eq(drawn, Magnets.settle(drawn, phone), "the next measure keeps the same visible box");
+            if (x > 0) yes(event.right() - 16 >= phone.w() - Magnets.BAND, "a tap 16 dp from the event's end reaches the alphabet band");
+        }
+    }
+
 }

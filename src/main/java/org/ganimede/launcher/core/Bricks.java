@@ -39,6 +39,11 @@ public final class Bricks {
         return Math.max(0, Math.min(want, now + free - lack));
     }
 
+    /** A preview mark follows its Home part after the miniature's scale; all four dimensions round to pixels. */
+    public static int[] previewMark(float left, float top, float width, float height, float scale) {
+        return new int[]{Math.round(left * scale), Math.round(top * scale), Math.round(width * scale), Math.round(height * scale)};
+    }
+
     /** A preview tap opens the button settings only outside the wizard (step < 0), unless already on that page. */
     public static boolean openButtonFromPreview(int step, boolean buttonPage) { return !buttonPage && step < 0; }
 
@@ -87,6 +92,15 @@ public final class Bricks {
     public static Spec find(String id) {
         for (Spec s : of()) if (s.id().equals(id)) return s;
         throw new IllegalArgumentException("Unknown brick: " + id);
+    }
+
+    /** Short tabs use their own labels; the options sheet keeps the full part title. */
+    public static String tabTitle(String title) {
+        return switch (title) {
+            case "Whole screen" -> "Screen";
+            case "Date and weather" -> "Weather";
+            default -> title;
+        };
     }
 
     /**

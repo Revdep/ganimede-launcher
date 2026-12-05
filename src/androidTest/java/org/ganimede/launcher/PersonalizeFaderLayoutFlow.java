@@ -120,20 +120,6 @@ public final class PersonalizeFaderLayoutFlow {
         onView(SettingsPress.toggle("hide_labels")).check(matches(isDisplayed()));
     }
 
-    /** Round 1 of 194 (points 8-21 of the issue's list). The tabs are short names (spec 2); the sheet's title is the part's full name. */
-    @Test public void tabsHaveShortNamesAndTheSheetTheFullName() {
-        open();
-        onView(withId(R.id.settings_brick_screen)).check(matches(withText("Schermo")));
-        onView(withId(R.id.settings_brick_line)).check(matches(withText("Data")));
-        onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
-        SettingsPress.openMore();
-        assertEquals("the sheet is titled with the part's name only", "Data e meteo", sheetTitle());
-        SettingsPress.closeMore();
-        onView(withId(R.id.settings_brick_apps)).perform(scrollTo(), click());
-        SettingsPress.openMore();
-        assertEquals("the sheet is titled with the part's name only", "App", sheetTitle());
-    }
-
     @Test public void tabsHaveOneStateSelectedNotCheckable() {
         open();
         for (int id : new int[]{R.id.settings_brick_screen, R.id.settings_brick_clock}) {
@@ -200,10 +186,6 @@ public final class PersonalizeFaderLayoutFlow {
         // a page of Settings in front, not the sheet's window: with the sheet left over neither of these is in the focused window
         SettingsPress.awaitReady(anyOf(withId(R.id.settings_customize), withId(R.id.personalize_more)));
         onView(withId(R.id.menu_sheet)).check(doesNotExist());
-    }
-
-    private static String sheetTitle() {
-        return ((TextView) ((android.view.ViewGroup) WidgetPanelKit.capture(R.id.menu_sheet)).getChildAt(1)).getText().toString();
     }
 
     /** The n-th view with this id in the window it is in (the sheet's steppers share one id). */

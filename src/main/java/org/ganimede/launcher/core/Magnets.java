@@ -362,6 +362,7 @@ public final class Magnets {
         }
         below.sort(java.util.Comparator.comparingInt(Box::y));
         for (Box b : below) {
+            b = b.at(clamp(b.x(), begin(b.id(), a), Math.max(begin(b.id(), a), end(b.id(), a) - b.w())), b.y());
             int top = EDGE;
             for (Box o : placed)
                 if (solid(o.id(), b.id()) && o.x() < b.right() + CONTACT && b.x() < o.right() + CONTACT)

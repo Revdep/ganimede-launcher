@@ -7,8 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -31,7 +30,7 @@ import org.junit.runner.RunWith;
  * the assertion that replaced it:
  * <pre>
  * No favourite is drawn outside the panel                                    noFavouriteIsDrawnOutsideThePanel
- *   at the top, a row and a half down, at the end                            the window drawn with and without the panel differs nowhere outside it
+ *   at the top, a row and a half down, at the end                            a clipping parent matches the viewport; every row's visible bounds equal its intersection with it
  * A tap just outside the panel opens nothing on a row half out of it        aTapJustOutsideThePanelOpensNothingOnARowHalfOutOfIt
  *   no app started                                                           the log's barrier read, no START in ActivityTaskManager before it
  *   the Home is still the app on screen, focused                             the current package is Ganimede's; the Home window has the focus
@@ -78,10 +77,7 @@ public final class FavouritePanelFlow {
     public void noFavouriteIsDrawnOutsideThePanel() {
         home(56, 20);
         for (int scroll : new int[]{0, 1, 2}) {
-            String where = scroll == 0 ? "at the top" : scroll == 1 ? "scrolled a row and a half" : "scrolled to the end";
-            int[] changed = new int[1];
-            onView(withId(R.id.home_favourites_panel)).perform(inspectOutside(scroll, changed));
-            assertEquals("pixels drawn outside the panel by the favourites, " + where, 0, changed[0]);
+            onView(withId(R.id.home_favourites_panel)).perform(inspectOutside(scroll));
         }
     }
 
@@ -119,7 +115,7 @@ public final class FavouritePanelFlow {
         });
     }
 
-    private static ViewAction inspectOutside(int scroll, int[] changed) {
+    private static ViewAction inspectOutside(int scroll) {
         return action("inspect favourites clipping", (ui, view) -> {
             ViewGroup column = view.findViewById(R.id.home_favourites);
             int y = scroll == 0 ? 0 : scroll == 1
@@ -127,7 +123,21 @@ public final class FavouritePanelFlow {
                     : column.getHeight() - view.getHeight();
             view.scrollTo(0, y);
             ui.loopMainThreadUntilIdle();
-            changed[0] = drawnOutside(view);
+            assertEquals("the requested scroll position is reached", y, view.getScrollY());
+            ViewGroup boundary = (ViewGroup) view.getParent();
+            assertTrue("the panel's parent clips its drawing, including every descendant", boundary.getClipChildren());
+            Rect viewport = WidgetPanelKit.bounds(view);
+            assertEquals("the clipping boundary is exactly the panel", viewport, WidgetPanelKit.bounds(boundary));
+            assertTrue("the fixture scrolls", column.getHeight() > view.getHeight());
+            for (int i = 0; i < column.getChildCount(); i++) {
+                View row = column.getChildAt(i);
+                Rect expected = WidgetPanelKit.bounds(row), visible = new Rect();
+                boolean intersects = expected.intersect(viewport);
+                assertEquals("row " + i + " is visible only inside the panel at scroll " + y,
+                        intersects, row.getGlobalVisibleRect(visible));
+                if (intersects) assertEquals("the whole part of row " + i + " within the panel remains visible", expected, visible);
+                assertDescendantsWithin(row, viewport);
+            }
         });
     }
 
@@ -156,32 +166,11 @@ public final class FavouritePanelFlow {
         };
     }
 
-    /** Colours are read from view rendering, never from a screenshot of the display. */
-    private static int drawnOutside(View panel) {
-        View root = panel.getRootView();
-        Bitmap with = draw(root);
-        panel.setVisibility(View.INVISIBLE);
-        Bitmap without;
-        try {
-            without = draw(root);
-        } finally {
-            panel.setVisibility(View.VISIBLE);
-        }
-        int[] at = new int[2];
-        panel.getLocationInWindow(at);
-        int changed = 0;
-        for (int y = 0; y < with.getHeight(); y++)
-            for (int x = 0; x < with.getWidth(); x++) {
-                boolean inside = x >= at[0] && x < at[0] + panel.getWidth()
-                        && y >= at[1] && y < at[1] + panel.getHeight();
-                if (!inside && with.getPixel(x, y) != without.getPixel(x, y)) changed++;
-            }
-        return changed;
-    }
-
-    private static Bitmap draw(View root) {
-        Bitmap bitmap = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
-        root.draw(new Canvas(bitmap));
-        return bitmap;
+    private static void assertDescendantsWithin(View view, Rect viewport) {
+        Rect visible = new Rect();
+        if (view.getGlobalVisibleRect(visible))
+            assertTrue("a favourite's descendant is clipped to the panel: " + visible + " in " + viewport, viewport.contains(visible));
+        if (view instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) assertDescendantsWithin(group.getChildAt(i), viewport);
     }
 }

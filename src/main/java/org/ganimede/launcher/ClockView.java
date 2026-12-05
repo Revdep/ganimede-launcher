@@ -52,6 +52,8 @@ public class ClockView extends View {
     private Locale formatsLocale;
     /** Size setting: the whole clock drawn larger or smaller (1 = the built-in size). */
     float scale = 1;
+    private float styleScale = 1;
+    private String styleScaleKey;
 
     public ClockView(Context c) {
         super(c);
@@ -65,7 +67,20 @@ public class ClockView extends View {
         this.accent = accent;
         // a clock font's style draws in it, whatever the Home's font (spec 187 point 8)
         this.face = Fonts.clock(style).map(f -> Ui.font(getContext(), f)).orElse(face);
+        String key = style + h24 + face;
+        if (!key.equals(styleScaleKey)) {
+            styleScaleKey = key;
+            styleScale = 1;
+            if (ClockFit.wideStart(style)) {
+                ClockView normal = new ClockView(getContext());
+                normal.look("basic", h24, color, accent, face);
+                int room = Math.round(10000 * d);
+                styleScale = ClockFit.styleScale(style, normal.box(1, room)[0], box(1, room)[0]);
+            }
+        }
     }
+
+    private float drawingScale() { return scale * styleScale; }
 
     /** Styles that already show the date, so the line under the clock leaves it out. */
     boolean drawsDate() {
@@ -104,7 +119,7 @@ public class ClockView extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        int height = resolveSize(Math.round(baseHeight() * scale), h), room = MeasureSpec.getSize(w);
+        int height = resolveSize(Math.round(baseHeight() * drawingScale()), h), room = MeasureSpec.getSize(w);
         measureRoom = room;
         fixedWidth = MeasureSpec.getMode(w) == MeasureSpec.EXACTLY;
         setMeasuredDimension(fixedWidth ? room : drawnWidth(room, height), height);
@@ -145,6 +160,7 @@ public class ClockView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        float scale = drawingScale();
         Calendar now = Calendar.getInstance();
         int hour = now.get(Calendar.HOUR_OF_DAY), min = now.get(Calendar.MINUTE);
         int hh = h24 ? hour : (hour % 12 == 0 ? 12 : hour % 12);
@@ -170,6 +186,7 @@ public class ClockView extends View {
 
     /** How wide the clock looks, at most {@code room} px: the view is as wide as its drawing, so it moves as a whole. */
     private int drawnWidth(int room, int height) {
+        float scale = drawingScale();
         Calendar now = Calendar.getInstance();
         int hour = now.get(Calendar.HOUR_OF_DAY), min = now.get(Calendar.MINUTE);
         int hh = h24 ? hour : (hour % 12 == 0 ? 12 : hour % 12);
@@ -188,18 +205,19 @@ public class ClockView extends View {
      * widest drawing over a week (every hour, minutes 08 and 58), at most {@code room} px. The drawing of any minute fits it.
      */
     int[] box(float at, int room) {
-        String key = style + h24 + face + locale + at + room;
+        String key = style + h24 + face + locale + at + room + styleScale;
         if (key.equals(boxKey)) return boxCache;
         float was = scale;
         scale = at;
-        int height = Math.round(baseHeight() * scale), widest = 0;
+        float s = drawingScale();
+        int height = Math.round(baseHeight() * s), widest = 0;
         Calendar t = Calendar.getInstance();
         for (int day = 0; day < 7; day++) for (int hour = 0; hour < 24; hour++) for (int min : new int[]{8, 58}) {
             t.set(2026, Calendar.NOVEMBER, 30 + day, hour, min); // Monday 30 November 2026, then the rest of that week
             int hh = h24 ? hour : (hour % 12 == 0 ? 12 : hour % 12);
             String hs = h24 ? String.format(Locale.ROOT, "%02d", hh) : String.valueOf(hh);
-            RectF b = drawingBounds(hs, String.format(Locale.ROOT, "%02d", min), t, hh, hour, min, room / scale, baseHeight());
-            if (!b.isEmpty()) widest = Math.max(widest, (int) Math.ceil((b.width() * fitScale(b, room, height) + 2 * EDGE_DP * d) * scale));
+            RectF b = drawingBounds(hs, String.format(Locale.ROOT, "%02d", min), t, hh, hour, min, room / s, baseHeight());
+            if (!b.isEmpty()) widest = Math.max(widest, (int) Math.ceil((b.width() * fitScale(b, room, height) + 2 * EDGE_DP * d) * s));
         }
         scale = was;
         boxKey = key;
@@ -211,6 +229,7 @@ public class ClockView extends View {
 
     private float fitScale(RectF bounds, int width, int height) {
         if (bounds.isEmpty()) return 1;
+        float scale = drawingScale();
         float edge = 2 * EDGE_DP * d;
         return ClockFit.scale(bounds.width(), Math.max(0, width / scale - edge),
                 bounds.height(), Math.max(0, height / scale - edge));

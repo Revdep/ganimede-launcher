@@ -56,6 +56,12 @@ final class MagnetFrame extends FrameLayout {
 
     /** Adds a part's view at the top start corner; its box comes at the next measure. */
     void part(String id, View v) {
+        if (id.equals("apps")) {
+            // Media may overhang its box to share columns; the favourites still end at their viewport.
+            FrameLayout viewport = new FrameLayout(getContext());
+            viewport.addView(v, new LayoutParams(-1, -1));
+            v = viewport;
+        }
         parts.put(id, v);
         addView(v, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT)); // left margins, mirrored by apply()
     }

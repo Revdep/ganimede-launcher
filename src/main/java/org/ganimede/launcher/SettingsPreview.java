@@ -590,9 +590,9 @@ final class SettingsPreview extends FrameLayout {
             if (!on) continue;
             android.graphics.RectF r = inStage(t);
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) m.getLayoutParams();
-            int l = zoom.getLeft() - getPaddingLeft() + Math.round(r.left * s),
-                    tp = zoom.getTop() - getPaddingTop() + Math.round(r.top * s),
-                    w = Math.round(r.width() * s), h = Math.round((t == favs ? contentHeight(favs) : r.height()) * s);
+            int[] mark = Bricks.previewMark(r.left, r.top, r.width(), t == favs ? contentHeight(favs) : r.height(), s);
+            int l = zoom.getLeft() - getPaddingLeft() + mark[0],
+                    tp = zoom.getTop() - getPaddingTop() + mark[1], w = mark[2], h = mark[3];
             if (t == fab) {
                 int target = px(Bricks.TARGET);
                 l -= (Math.max(target, w) - w) / 2;

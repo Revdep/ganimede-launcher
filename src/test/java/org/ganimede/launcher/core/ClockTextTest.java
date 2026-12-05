@@ -7,6 +7,26 @@ import java.util.List;
 
 /** The words a screen reader gets for the drawn clock, where the date tap goes. */
 public class ClockTextTest {
+    /** Rule 27: the mark is outside SettingsZoom, so its width is already in miniature pixels (368 * .65 = 239). */
+    public static void testEachClockFontDrawsOnlyTheTimeAndItsPreviewMarkKeepsTheHomeProportions() {
+        String[] styles = {"electroharmonix", "bebas-neue", "blackout", "big3", "ios4", "ios5", "ios6"};
+        String[] files = {"Electroharmonix.otf", "BebasNeue-Regular.ttf", "BlackoutMidnight.ttf", "outward-block.ttf",
+                "TulpenOne-Regular.ttf", "outward-block.ttf", "SairaExtraCondensed-ExtraBold.ttf"};
+        for (int i = 0; i < styles.length; i++) {
+            String style = styles[i];
+            eq("fonts/" + files[i], Fonts.clock(style).orElseThrow().asset(), style + " uses its own bundled face");
+            eq(false, ClockFit.drawsDate(style), style + " leaves the date in the weather line");
+            eq(style.equals("big3") ? new String[]{"18", "08"} : new String[]{"18:08"},
+                    ClockText.timeLines(style, "18", "08"), style + " draws the complete time");
+            int height = 72 * ClockText.timeRows(style);
+            eq(new int[]{16, 40, 368, height}, Bricks.previewMark(16, 40, 368, height, 1), style + " at Home scale");
+            eq(new int[]{10, 26, 239, style.equals("big3") ? 94 : 47},
+                    Bricks.previewMark(16, 40, 368, height, .65f), style + " in a 65% miniature");
+            eq(new int[]{5, 12, 110, style.equals("big3") ? 43 : 22},
+                    Bricks.previewMark(16, 40, 368, height, .3f), style + " in a 30% miniature");
+        }
+    }
+
     public static void testTwentyFourHourClockPadsTheHour() {
         eq("00:05 · Friday, November 28", ClockText.a11y(0, 5, true, "Friday", "November 28"), "midnight in 24 h");
         eq("09:30 · Friday, November 28", ClockText.a11y(9, 30, true, "Friday", "November 28"), "a single-digit hour keeps its zero");
