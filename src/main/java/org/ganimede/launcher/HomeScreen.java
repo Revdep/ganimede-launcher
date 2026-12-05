@@ -41,6 +41,9 @@ final class HomeScreen {
     AlphabetView alpha;
     GestureDetector gestures;
     Outlook outlook;
+    /** Quick Lock's double tap on the Home's empty space, fed in screen coordinates: one double tap may span two views. */
+    private final GestureDetector emptyTaps;
+    private final float[] down = new float[2];
 
     HomeScreen(MainActivity activity, SharedPreferences prefs, Handler handler, Ui ui,
                Menus menus, MediaRows media, AppList list,
@@ -55,6 +58,9 @@ final class HomeScreen {
         this.fab = fab;
         this.drag = drag;
         this.root = root;
+        emptyTaps = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDoubleTap(MotionEvent e) { activity.quickLock(); return true; }
+        });
     }
 
     View build() {
@@ -94,22 +100,7 @@ final class HomeScreen {
                 return true;
             }
         });
-        ui.onLongPress(home, v -> { menus.home(); return true; });
-        GestureDetector homeTaps = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onDoubleTap(MotionEvent e) { activity.quickLock(); return true; }
-        });
-        // A finger that moves is a swipe, never a long-press: cancel the long-press as soon as it travels.
-        float slop = ui.slop();
-        float[] down = new float[2];
-        //noinspection ClickableViewAccessibility: it watches double-taps and travel and consumes nothing; the long-click still runs
-        home.setOnTouchListener((v, e) -> {
-            homeTaps.onTouchEvent(e);
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { down[0] = e.getX(); down[1] = e.getY(); }
-            else if (e.getActionMasked() == MotionEvent.ACTION_MOVE
-                    && Math.hypot(e.getX() - down[0], e.getY() - down[1]) > slop) v.cancelLongPress();
-            return false;
-        });
+        emptySpace(home);
 
         clock = new ClockView(activity);
         clock.setId(R.id.home_clock);
@@ -145,7 +136,7 @@ final class HomeScreen {
         // The panel's empty part is the home too: the list fills the panel so a long-press there reaches it
         // (a scroll view itself never reports long-presses).
         favScroll.setFillViewport(true);
-        ui.onLongPress(favBox, v -> { menus.home(); return true; });
+        emptySpace(favBox); // it keeps the touches on its empty part, so the double tap is watched there too (issue 182)
         favScroll.setVerticalScrollBarEnabled(false);
         favScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         favScroll.setFadingEdgeLength(ui.dp(24));
@@ -222,5 +213,27 @@ final class HomeScreen {
             }
         });
         return root;
+    }
+
+    /**
+     * Makes {@code v} the Home's empty space: its long-press opens the Home's menu, a double tap is Quick Lock. It sees only the
+     * touches no child took; one a row's widened target (its TouchDelegate) takes is that row's, never the Home's.
+     */
+    private void emptySpace(View v) {
+        ui.onLongPress(v, x -> { menus.home(); return true; });
+        float slop = ui.slop();
+        //noinspection ClickableViewAccessibility: it watches double-taps and travel; the click and long-click still run
+        v.setOnTouchListener((view, e) -> {
+            if (view.getTouchDelegate() != null && view.getTouchDelegate().onTouchEvent(e)) return true; // as View.onTouchEvent
+            MotionEvent onScreen = MotionEvent.obtain(e);
+            onScreen.setLocation(e.getRawX(), e.getRawY());
+            emptyTaps.onTouchEvent(onScreen);
+            onScreen.recycle();
+            // A finger that moves is a swipe, never a long-press: cancel the long-press as soon as it travels.
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { down[0] = e.getRawX(); down[1] = e.getRawY(); }
+            else if (e.getActionMasked() == MotionEvent.ACTION_MOVE
+                    && Math.hypot(e.getRawX() - down[0], e.getRawY() - down[1]) > slop) view.cancelLongPress();
+            return false;
+        });
     }
 }
