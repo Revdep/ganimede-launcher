@@ -48,7 +48,7 @@ import java.util.function.Consumer;
  * with forecast_hours_strip and its forecast_hour cells (forecast_hour_name), forecast_days and its forecast_day rows
  * (forecast_day_bar, forecast_day_max), forecast_humidity, forecast_wind, forecast_uv, forecast_sun (tiles), ask_positive
  * («Chiudi»); home_weather opens it. Issue 206: each hour's rain drop forecast_hour_rain and its chance forecast_hour_rain_pct.
- * Every view is read on the main thread, inside an Espresso check.
+ * Issue 216: the pop-up's vertical scroll container forecast_scroll. Every view is read on the main thread, inside an Espresso check.
  */
 @RunWith(AndroidJUnit4.class)
 public final class WeatherPopupFlow {
@@ -412,6 +412,16 @@ public final class WeatherPopupFlow {
         assertTrue("the payload carries the two numbers to break", broken.contains("\"windSpeed\":1e999") && broken.contains("\"uvIndex\":1e999"));
         broadcast(broken);
         ganimede.awaitPref(Backup.WEATHER, "the weather from Zz Rotto, without wind and UV", v -> v != null && v.toString().contains("Zz Rotto"));
+    }
+
+    /** Issue 216, spec 1: the pop-up's vertical scroll has no scroll bar at all, so none flashes when it opens. */
+    @Test
+    public void popupScrollHasNoVerticalScrollBar() throws Exception {
+        open();
+        popup(R.id.forecast_scroll).check(matches(isDisplayed())).check((v, missing) -> {
+            if (missing != null) throw missing;
+            assertFalse("issue 216: the weather pop-up's scroll shows no vertical scroll bar", v.isVerticalScrollBarEnabled());
+        });
     }
 
     @Test
