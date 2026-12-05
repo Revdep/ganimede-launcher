@@ -220,8 +220,12 @@ final class SettingsPreview extends FrameLayout {
     private int want, now;
 
     /** Gives the controls pinned under the preview the room they lack, takes back what the page leaves free; true when it changed. */
-    boolean makeRoom(int free, int lack) {
-        int px = Bricks.previewHeight(want, now, free, lack);
+    boolean makeRoom(int free, int lack) { return resize(Bricks.previewHeight(want, now, free, lack)); }
+
+    /** The wizard's favourites step: gives the list, which has {@code room} px under it, what it lacks; true when it changed. */
+    boolean makeRoomForList(int room) { return resize(Bricks.favouritesPreview(want, now, room, screenH)); }
+
+    private boolean resize(int px) {
         if (px == now) return false;
         scaleTo(px);
         return true;

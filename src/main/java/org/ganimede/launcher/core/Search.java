@@ -51,6 +51,11 @@ public final class Search {
         return beginsWith(plain(label), typed(query));
     }
 
+    /** The wizard's favourites list: ticked, or the typed text anywhere in the name, ignoring case and accents (issue 188). */
+    public static boolean listed(String label, String query, boolean ticked) {
+        return ticked || plain(label).toLowerCase(java.util.Locale.ROOT).contains(typed(query).toLowerCase(java.util.Locale.ROOT));
+    }
+
     private static boolean beginsWith(String plainLabel, String typedQuery) {
         return !typedQuery.isEmpty() && plainLabel.regionMatches(true, 0, typedQuery, 0, typedQuery.length());
     }

@@ -129,6 +129,18 @@ public class BricksTest {
         eq(0, Bricks.previewHeight(969, 100, 0, 500), "never below nothing");
     }
 
+    /**
+     * Issue 188, spec 1: on the wizard's favourites step the list has at least 2/5 of the screen. A 2400 px screen: the
+     * preview asks for 960 px (2/5, as the other steps) and gives up what the list lacks of its 960 px.
+     */
+    public static void testPreviewHeightFavouritesStep() {
+        eq(960, Bricks.favouritesPreview(960, 960, 1000, 2400), "the list has 1000 px, more than 960: the preview keeps 960");
+        eq(400, Bricks.favouritesPreview(960, 960, 400, 2400), "the list has 400 px: the preview gives it 560 and keeps 400");
+        eq(400, Bricks.favouritesPreview(960, 400, 960, 2400), "once the list has its 960 px the preview stays at 400");
+        eq(100, Bricks.favouritesPreview(960, 960, 100, 2400), "the list has 100 px: the preview gives it 860 and keeps 100");
+        eq(0, Bricks.favouritesPreview(960, 900, 0, 2400), "the list starts at the bottom edge: the whole preview is not enough, never below nothing");
+    }
+
 
     /**
      * Spec 14: the player's box is as tall as the Home's real row, whose buttons have no 48 dp touch area: 6 + 6 dp of the
