@@ -28,8 +28,6 @@ import android.window.WindowAnimationState;
  */
 @TargetApi(35) @SuppressLint("UseRequiresApi") // LaunchMode.REMOTE starts at Android 15; RequiresApi is AndroidX, kept out
 final class IconOpen extends IRemoteTransition.Stub {
-    // shortcut: duplicates Motion.DIM until Morph.Pop (after i200 merge), issue 210
-    private static final int DIM = 0x99;
     /** WindowManager's hidden TransitionMode values of a window coming in. */
     private static final int TRANSIT_OPEN = 1, TRANSIT_TO_FRONT = 3;
 
@@ -40,7 +38,8 @@ final class IconOpen extends IRemoteTransition.Stub {
     private TransitionInfo info;
     private IRemoteTransitionFinishedCallback done;
     private SurfaceControl leash;
-    private float start, pivotX, pivotY, x, y;
+    private Morph.Pop pop;
+    private float x, y;
     private ValueAnimator run;
     private boolean finished;
 
@@ -96,9 +95,8 @@ final class IconOpen extends IRemoteTransition.Stub {
                 leash = app.getLeash();
                 Rect end = app.getEndAbsBounds();
                 Point offset = app.getEndRelOffset();
-                start = Morph.startScale(origin.width(), origin.height(), end.width(), end.height());
-                pivotX = Morph.pivot(end.left, end.width(), origin.exactCenterX(), start);
-                pivotY = Morph.pivot(end.top, end.height(), origin.exactCenterY(), start);
+                pop = Morph.Pop.of(origin.exactCenterX(), origin.exactCenterY(), origin.width(), origin.height(),
+                        end.left, end.top, end.width(), end.height());
                 x = offset.x;
                 y = offset.y;
                 View decor = a.getWindow().getDecorView();
@@ -128,9 +126,9 @@ final class IconOpen extends IRemoteTransition.Stub {
 
     /** The app's task p of the way out of the icon, the scaled card of Motion.at on a surface: scaled from its corner, so moved by the pivot. */
     private SurfaceControl.Transaction at(SurfaceControl.Transaction t, float p) {
-        float s = Morph.scale(start, p);
-        dim.setAlpha(Math.round(DIM * p));
-        return t.setScale(leash, s, s).setPosition(leash, x + pivotX * (1 - s), y + pivotY * (1 - s)).setAlpha(leash, Morph.alpha(p));
+        float s = pop.scale(p);
+        dim.setAlpha(Morph.dim(p));
+        return t.setScale(leash, s, s).setPosition(leash, x + pop.x(p), y + pop.y(p)).setAlpha(leash, pop.alpha(p));
     }
 
     /** Exactly once, however it ends: Android holds every later transition until it hears this. */

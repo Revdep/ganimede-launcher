@@ -35,7 +35,6 @@ import java.util.List;
  * opening turns back from where it is.
  */
 final class Motion extends Dialog {
-    private static final int DIM = 0x99;
     /** Every pop-up and sheet on screen now, so Home can close them all (Launcher3's closeAllOpenViews). */
     private static final List<Motion> OPEN = new ArrayList<>();
 
@@ -204,7 +203,7 @@ final class Motion extends Dialog {
         else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
         float veil = Blur.veil(held, p, hold);
-        dim.setAlpha(Math.round(DIM * veil));
+        dim.setAlpha(Morph.dim(veil));
         WindowBlur.background(getWindow(), Blur.popup(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50), veil));
     }
 
@@ -302,9 +301,10 @@ final class Motion extends Dialog {
                 drop = root.getHeight() - card.getTop(); // all the way below the screen's edge
             }
         } else {
-            start = Morph.startScale(origin.width(), origin.height(), w, h);
-            card.setPivotX(Morph.pivot(left, w, origin.exactCenterX(), start));
-            card.setPivotY(Morph.pivot(top, h, origin.exactCenterY(), start));
+            Morph.Pop pop = Morph.Pop.of(origin.exactCenterX(), origin.exactCenterY(), origin.width(), origin.height(), left, top, w, h);
+            start = pop.start();
+            card.setPivotX(pop.pivotX());
+            card.setPivotY(pop.pivotY());
         }
     }
 
