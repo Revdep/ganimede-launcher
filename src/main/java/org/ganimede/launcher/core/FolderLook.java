@@ -224,7 +224,8 @@ public record FolderLook(int color, int columns, int text) {
         return roomPx <= 0 || widestWord(name, w -> widthAt.applyAsDouble(w, (double) sizePx)) <= roomPx;
     }
 
-    private static double widestWord(String text, ToDoubleFunction<String> width) {
+    /** The width of {@code text}'s widest word ({@code width} of a word): the narrowest it can be without breaking one. */
+    public static double widestWord(String text, ToDoubleFunction<String> width) {
         double widest = 0;
         for (String word : text.split("\\s+")) widest = Math.max(widest, width.applyAsDouble(word));
         return widest;
