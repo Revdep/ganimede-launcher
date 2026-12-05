@@ -1,7 +1,9 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Morph;
 
+import android.animation.ValueAnimator;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
@@ -97,28 +99,88 @@ final class Sheets {
     }
 
     /**
-     * Leaves only {@code row} showing on the menu sheet it sits on: the panel see-through and every other view on the way
-     * up to it (rows, grip, title) at alpha 0, the sheet's own alpha untouched so the row stays. Returns what puts it back.
+     * While a finger holds a control of {@code row} (its bar, its − or +), only the row shows on the menu sheet it sits on,
+     * on a rounded card in the sheet's colour: the panel and every other view on the way up to it (rows, grip, title) fade
+     * out, then go INVISIBLE (no touch, same layout); lifted, they come back as they were. One fade drives the sheet and
+     * the veil and blur of the pop-ups under it (Motion.hold of the slider's pref), and turns back from where it is.
      */
-    static Runnable onlyRow(View row) {
-        List<Runnable> back = new ArrayList<>();
-        View at = row;
-        while (at.getId() != R.id.menu_sheet) {
-            ViewGroup up = (ViewGroup) at.getParent();
-            for (int i = 0; i < up.getChildCount(); i++) {
-                View v = up.getChildAt(i);
-                if (v == at) continue;
-                float a = v.getAlpha();
-                back.add(() -> v.setAlpha(a));
-                v.setAlpha(0);
-            }
-            at = up;
+    static final class OnlyRow {
+        private final Ui ui;
+        private final View row;
+        private final String pref;
+        /** What the sheet was before the hold, kept until the fade back ends (null: at rest). */
+        private List<View> others;
+        private float[] alpha;
+        private int[] visibility;
+        private Drawable panel, own;
+        private int panelAlpha;
+        private ValueAnimator run;
+        private float fade; // 0 the sheet as it was, 1 only the row
+        private boolean holding;
+
+        OnlyRow(Ui ui, View row, String pref) {
+            this.ui = ui;
+            this.row = row;
+            this.pref = pref;
         }
-        Drawable panel = at.getBackground();
-        int a = panel.getAlpha();
-        back.add(() -> panel.setAlpha(a));
-        panel.setAlpha(0);
-        return () -> back.forEach(Runnable::run);
+
+        void hold() {
+            if (holding) return;
+            holding = true;
+            if (others == null) remember();
+            go(1, () -> { for (View v : others) if (v.getVisibility() == View.VISIBLE) v.setVisibility(View.INVISIBLE); });
+        }
+
+        void lift() {
+            if (!holding) return;
+            holding = false;
+            for (int i = 0; i < others.size(); i++) others.get(i).setVisibility(visibility[i]);
+            go(0, () -> {
+                row.setBackground(own);
+                others = null;
+                Motion.hold(null, 0);
+            });
+        }
+
+        private void remember() {
+            others = new ArrayList<>();
+            View at = row;
+            while (at.getId() != R.id.menu_sheet) {
+                ViewGroup up = (ViewGroup) at.getParent();
+                for (int i = 0; i < up.getChildCount(); i++) if (up.getChildAt(i) != at) others.add(up.getChildAt(i));
+                at = up;
+            }
+            alpha = new float[others.size()];
+            visibility = new int[others.size()];
+            for (int i = 0; i < others.size(); i++) {
+                alpha[i] = others.get(i).getAlpha();
+                visibility[i] = others.get(i).getVisibility();
+            }
+            panel = at.getBackground();
+            panelAlpha = panel.getAlpha();
+            own = row.getBackground();
+            GradientDrawable card = new GradientDrawable(); // no padding: the row keeps its place
+            card.setColor(ui.pal().sheet);
+            card.setCornerRadius(ui.dp(16));
+            row.setBackground(card);
+        }
+
+        private void go(float to, Runnable end) {
+            if (run != null) run.cancel();
+            run = Anim.run(fade, to, Morph.ms(Morph.FADE_MS, fade, to), Anim.EASE, this::at, () -> {
+                run = null;
+                at(to);
+                end.run();
+            });
+            run.start();
+        }
+
+        private void at(float f) {
+            fade = f;
+            for (int i = 0; i < others.size(); i++) others.get(i).setAlpha(alpha[i] * (1 - f));
+            panel.setAlpha(Math.round(panelAlpha * (1 - f)));
+            Motion.hold(pref, f);
+        }
     }
 
     void show(String title, List<Row> rows) {

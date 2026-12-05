@@ -79,6 +79,11 @@ final class SettingsKit {
      * it and moves on is scrolling the page.
      */
     void repeating(View button, Runnable step) {
+        repeating(button, step, null);
+    }
+
+    /** The same; while it repeats, {@code only} (unless null) leaves only its row on the sheet, as dragging its bar does. */
+    private void repeating(View button, Runnable step, Sheets.OnlyRow only) {
         Runnable[] repeat = new Runnable[1];
         int[] held = new int[1]; // the repeats so far
         long[] down = new long[1];
@@ -86,6 +91,7 @@ final class SettingsKit {
                 + KeyRepeat.at(held[0] + 1, ViewConfiguration.getKeyRepeatTimeout(), ViewConfiguration.getKeyRepeatDelay())));
         repeat[0] = () -> {
             held[0]++;
+            if (only != null) only.hold(); // each repeat asks; only the first holds
             button.getParent().requestDisallowInterceptTouchEvent(true); // from here on it's a hold, not a scroll
             step.run();
             next.run();
@@ -105,6 +111,7 @@ final class SettingsKit {
                 case android.view.MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
                     v.removeCallbacks(repeat[0]);
+                    if (only != null) only.lift();
                     break;
             }
             return true;
@@ -139,7 +146,7 @@ final class SettingsKit {
         keyedSlider(card, title, key, min, max, def, step, null);
     }
 
-    /** The same in steps of 1; while a finger holds it, its sheet shows only it over the preview (Sheets.onlyRow, Motion.hold). */
+    /** The same in steps of 1; while a finger holds it, its sheet shows only it over the preview (Sheets.OnlyRow). */
     void seeThroughSlider(LinearLayout card, String title, String key, int min, int max, int def) {
         keyedSlider(card, title, key, min, max, def, 1, key);
     }
@@ -181,7 +188,7 @@ final class SettingsKit {
             p.edit().putInt(key, next).apply();
             value.setText(String.valueOf(next));
             refresh.run();
-        });
+        }, null);
         r.addView(pair[0]);
         r.addView(value);
         r.addView(pair[1]);
@@ -202,13 +209,13 @@ final class SettingsKit {
         return value;
     }
 
-    /** The − and + of a setting's row (a hold repeats): {@code step} gets -1 or +1. */
-    private FrameLayout[] minusPlus(String title, IntConsumer step) {
+    /** The − and + of a setting's row (a hold repeats, and holds {@code only} unless null): {@code step} gets -1 or +1. */
+    private FrameLayout[] minusPlus(String title, IntConsumer step, Sheets.OnlyRow only) {
         FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
         less.setId(R.id.settings_slider_less);
         more.setId(R.id.settings_slider_more);
-        repeating(less, () -> step.accept(-1));
-        repeating(more, () -> step.accept(1));
+        repeating(less, () -> step.accept(-1), only);
+        repeating(more, () -> step.accept(1), only);
         return new FrameLayout[]{less, more};
     }
 
@@ -239,8 +246,8 @@ final class SettingsKit {
     }
 
     /**
-     * The slider's row; while a finger holds the bar of a {@code held} key (null: none) only this row shows on its sheet.
-     * Returns its line (−, bar, +) for a button beside it.
+     * The slider's row; while a finger holds the bar, − or + of a {@code held} key (null: none) only this row shows on its
+     * sheet. Returns its line (−, bar, +) for a button beside it.
      */
     private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, String held, IntConsumer pick) {
         int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
@@ -249,6 +256,7 @@ final class SettingsKit {
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
+        Sheets.OnlyRow only = held == null ? null : new Sheets.OnlyRow(ui, r, held);
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
         head.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
@@ -272,22 +280,16 @@ final class SettingsKit {
                 show.accept(v);
                 pick.accept(valueAt.applyAsInt(v));
             }
-            Runnable back; // puts the sheet back once the finger lifts, or the gesture is cancelled (both end the tracking)
             @Override public void onStartTrackingTouch(SeekBar s) {
-                if (held == null) return;
-                back = Sheets.onlyRow(r);
-                Motion.hold(held);
+                if (only != null) only.hold();
             }
-            @Override public void onStopTrackingTouch(SeekBar s) {
-                if (back == null) return;
-                back.run();
-                back = null;
-                Motion.hold(null);
+            @Override public void onStopTrackingTouch(SeekBar s) { // the finger lifted, or the gesture was cancelled
+                if (only != null) only.lift();
             }
         });
         LinearLayout line = new LinearLayout(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout[] pair = minusPlus(title, d -> bar.setProgress(bar.getProgress() + d));
+        FrameLayout[] pair = minusPlus(title, d -> bar.setProgress(bar.getProgress() + d), only);
         line.addView(pair[0]);
         line.addView(bar, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
         line.addView(pair[1]);

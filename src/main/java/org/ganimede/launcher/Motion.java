@@ -53,8 +53,9 @@ final class Motion extends Dialog {
     private boolean opened, closing, placed, pullingDown;
     /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
     private boolean themed;
-    /** The key of the Settings slider a finger holds over this pop-up (null: none): its veil and blur follow Blur.veil. */
+    /** The key of the Settings slider a finger holds over this pop-up (null: none) and how far its sheet faded: Blur.veil's. */
     private String held;
+    private float hold;
     private java.util.function.BooleanSupplier handled;
 
     /** A card that grows out of `from` (null: what was last touched), centred unless it brings its own layout. */
@@ -202,7 +203,7 @@ final class Motion extends Dialog {
         if (sheet || pullingDown) card.setTranslationY(Morph.drop(p, drop));
         else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
-        float veil = Blur.veil(held, p);
+        float veil = Blur.veil(held, p, hold);
         dim.setAlpha(Math.round(DIM * veil));
         WindowBlur.background(getWindow(), Blur.popup(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50), veil));
     }
@@ -245,9 +246,15 @@ final class Motion extends Dialog {
         for (Motion m : OPEN) m.at(m.p);
     }
 
-    /** A finger holds the Settings slider of {@code key} over the pop-ups on screen (null: lifted); a pop-up opened later holds none. */
-    static void hold(String key) {
-        for (Motion m : OPEN) m.held = key;
+    /**
+     * A finger holds the Settings slider of {@code key} over the pop-ups on screen (null: lifted), its sheet {@code fade} of the
+     * way to see-through; a pop-up opened later holds none.
+     */
+    static void hold(String key, float fade) {
+        for (Motion m : OPEN) {
+            m.held = key;
+            m.hold = fade;
+        }
         refreshAll();
     }
 

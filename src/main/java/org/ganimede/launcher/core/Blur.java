@@ -31,9 +31,11 @@ public final class Blur {
 
     /**
      * How much of its veil and blur a pop-up at {@code progress} adds while the finger holds the slider of {@code held}
-     * (null: none): none for the wallpaper's blur, so the preview shows the Home's own, else as any pop-up.
+     * (null: none), {@code hold} of the way through the sheet's fade to see-through (0 none, 1 all; the key stays held
+     * until the fade back ends): the wallpaper's blur fades the veil out, so the preview shows the Home's own; any other
+     * keeps a pop-up's.
      */
-    public static float veil(String held, float progress) {
-        return "blur_home".equals(held) ? 0 : progress;
+    public static float veil(String held, float progress, float hold) {
+        return "blur_home".equals(held) ? progress * (1 - Math.max(0f, Math.min(1f, hold))) : progress;
     }
 }
