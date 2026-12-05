@@ -2,7 +2,6 @@
 # update, Choose apps. Starts from its own seeds.
 order() { pref "folder:ord" | grep -o '\(calendar\|deskclock\|contacts\)[\\/]' | tr -d '\\/' | paste -sd, -; } # the stored order, short names
 card_text() { screen | awk -v RS='class="android.widget.ScrollView"' 'END { printf "%s", $0 }'; } # what follows the card's ScrollView
-in_card() { card_text | grep -q "text=\"$1\""; }
 shown() { # the pop-up's icons in view-tree order (the dump's, TalkBack's), same short names
   card_text | grep -o 'text="\(Calendar\|Clock\|Contacts\)"' \
     | cut -d'"' -f2 | sed 's/Clock/deskclock/' | tr 'A-Z' 'a-z' | paste -sd, -
@@ -30,51 +29,8 @@ wait_until 5 settled
 [ "$(shown)" = "$(order)" ] && ok "the pop-up shows the order back" || ko "views in the order $(shown), saved $(order)"
 a11y_off; A shell input keyevent KEYCODE_BACK
 
-step "Folders: an icon's menu in the pop-up takes it out with Rimuovi dalla cartella, an app or a pinned shortcut (082)"
-seed string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta","com.google.android.calendar/com.android.calendar.AllInOneActivity"]}' string fav 'f:sc'
-tap Scorciatoie; expect "Zz Posta"; wait_until 5 settled
-read -r ax ay <<<"$(cx "Zz Posta")"; hold "$ax" "$ay"
-wait_until 5 has "Rimuovi dalla cartella" && ok "the shortcut's menu has Rimuovi dalla cartella" || ko "no Rimuovi dalla cartella in the shortcut's menu"
-tap "Rimuovi dalla cartella"
-gone() { pref_lacks folder:sc "$1"; }
-wait_until 5 gone zz1 && ok "the shortcut is no longer stored" || ko "folder:sc = $(pref folder:sc)"
-wait_until 5 has "Calendar"; wait_until 5 settled # the pop-up opens again with the result
-hasnt "Zz Posta" && has "Clock" && ok "the pop-up shows it gone, Clock still there" || ko "pop-up after removing the shortcut"
-read -r ax ay <<<"$(cx Clock)"; hold "$ax" "$ay"
-wait_until 5 has "Rimuovi dalla cartella" && ok "Clock's menu has Rimuovi dalla cartella" || ko "no Rimuovi dalla cartella in Clock's menu"
-tap "Rimuovi dalla cartella"
-wait_until 5 gone deskclock && ok "Clock is no longer stored" || ko "folder:sc = $(pref folder:sc)"
-# a new icon from the same menu: the open pop-up draws it once the app list has reloaded (apps carry their icon)
-wait_until 5 in_card Calendar; wait_until 5 settled
-read -r c1 c2 c3 c4 <<<"$(card)"; crop="$((c3 - c1))x$((c4 - c2))+$c1+$c2"
-A exec-out screencap -p | magick png:- -crop "$crop" +repage "$OUT/folder-icon-before.png"
-read -r ax ay <<<"$(cx Calendar)"; hold "$ax" "$ay"
-tap "Icona dell'app…"; tap "Arcticons (integrato)"
-# the search starts with the app's name: its first result, whichever icon the built-in set ranks first
-first_icon() { screen | awk -v RS='class="android.widget.GridView"' 'END { printf "%s", $0 }' \
-  | grep -o 'content-desc="[^"][^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 \
-  | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   '; }
-picker_ready() { [ -n "$(first_icon)" ]; }
-wait_until 10 picker_ready
-read -r ix1 iy1 ix2 iy2 <<<"$(first_icon)"; [ -n "$iy2" ] && A shell input tap $(((ix1 + ix2) / 2)) $(((iy1 + iy2) / 2))
-picked() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q 'name="icon:com.google.android.calendar/'; }
-wait_until 5 picked && ok "the icon picked from the in-folder menu is saved" || ko "no icon saved for Calendar"
-redrawn() { # once the pick is saved, the picker gone and nothing moves (the pop-up rebuilt): the card differs from before
-  picked && hasnt "Arcticons (integrato)" && settled || return 1
-  A exec-out screencap -p | magick png:- -crop "$crop" +repage "$OUT/folder-icon-after.png"
-  [ "$(fdiff "$OUT/folder-icon-before.png" "$OUT/folder-icon-after.png")" -gt 0 ] 2>/dev/null
-}
-wait_until 15 redrawn && ok "the open pop-up draws the new icon" || ko "the open pop-up still draws Calendar's old icon"
-# renamed from the same menu: the pop-up still open underneath shows the new name once the dialog closes
-wait_until 5 in_card Calendar; wait_until 5 settled
-read -r ax ay <<<"$(cx Calendar)"; hold "$ax" "$ay"
-tap "Rinomina"; wait_until 5 has "Salva"
-field=$(screen | grep -o 'class="android.widget.EditText"[^>]*bounds="[^"]*"' | tail -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ')
-read -r fx1 fy1 fx2 fy2 <<<"$field"; A shell input tap $(((fx1 + fx2) / 2)) $(((fy1 + fy2) / 2)) # focus the name field
-clear_text; typ AgendaZz; tap "Salva"
-renamed() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -q 'name="rn:com.google.android.calendar/[^"]*">AgendaZz<'; }
-wait_until 5 renamed && wait_until 5 in_card AgendaZz && ok "renamed from the in-folder menu: the open pop-up shows AgendaZz" || ko "not renamed, or the open pop-up still shows the old name"
-A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "AgendaZz"
+# An icon's menu in the pop-up (Rimuovi dalla cartella for a shortcut and an app, a new icon, a new name, all shown by the
+# open pop-up) is src/androidTest FolderPopupFlow.
 
 step "Folders: another app's update doesn't rebuild the open pop-up; one of its apps removed mid-drag waits for the finger (082)"
 FIXAPK="$HERE/fixture/build/outputs/apk/debug/fixture-debug.apk" # e2e/fixture: an app with a launcher activity, ours to reinstall
