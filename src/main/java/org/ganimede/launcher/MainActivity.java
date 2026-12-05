@@ -5,6 +5,7 @@ import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.HomeRefresh;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.Preferences;
@@ -30,12 +31,16 @@ import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.window.OnBackInvokedDispatcher;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -76,9 +81,13 @@ public class MainActivity extends Activity implements Actions.Home {
     private final BroadcastReceiver tick = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            updateClock();
+            if (!Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { updateClock(); return; }
+            battery = Outlook.battery(i);
+            updateDate(); // the time didn't move: only the line under the clock, set only if its text changed
         }
     };
+    /** The battery charge shown, from BATTERY_CHANGED's extras (0: hidden or not reported). */
+    private int battery;
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { resetHome(false); }
     };
@@ -86,15 +95,19 @@ public class MainActivity extends Activity implements Actions.Home {
     private Sheets sheets;
     private int prefChanges, builtAtChanges = -1, builtAtUiMode = -1;
     private boolean builtAt24;
+    /** An app was opened with smart sort or suggestions on: the list reorders itself when shown, the suggestions are checked at the next return. */
+    private boolean usesMoved;
     private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (p, key) -> {
-        if (Preferences.rebuildsHome(key, p.getBoolean("smart_sort", false), p.getBoolean("suggest", false))) prefChanges++;
+        boolean smartSort = p.getBoolean("smart_sort", false), suggest = p.getBoolean("suggest", false);
+        if (Preferences.rebuildsHome(key, smartSort, suggest)) prefChanges++;
+        else if (Preferences.reordersList(key, smartSort, suggest)) usesMoved = true;
         if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
         else if (key != null && key.startsWith("fab")) handler.post(() -> fab.style(!listMode)); // live size, position, import or restore
     };
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
-        @Override public void onPackageRemoved(String p, UserHandle u) { IconPacks.forget(p); forgetApp(p, u); loadAppsSoon(); }
-        @Override public void onPackageAdded(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(); }
-        @Override public void onPackageChanged(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(); }
+        @Override public void onPackageRemoved(String p, UserHandle u) { IconPacks.forget(p); forgetApp(p, u); loadAppsSoon(p, u); }
+        @Override public void onPackageAdded(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(p, u); }
+        @Override public void onPackageChanged(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(p, u); }
         @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { loadAppsSoon(); }
         @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { loadAppsSoon(); }
         @Override public void onPackagesSuspended(String[] p, UserHandle u) { loadAppsSoon(); }
@@ -119,7 +132,15 @@ public class MainActivity extends Activity implements Actions.Home {
     private final BroadcastReceiver profiles = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { loadAppsSoon(); }
     };
-    private final Runnable loadSoon = this::loadApps;
+    /** The packages (by profile) events named since the last reload, or every app (several at once, a profile). */
+    private final Map<UserHandle, Set<String>> changedSoon = new HashMap<>();
+    private boolean loadAllSoon;
+    private final Runnable loadSoon = () -> {
+        if (loadAllSoon || changedSoon.isEmpty()) { loadApps(); return; }
+        Map<UserHandle, Set<String>> changed = new HashMap<>(changedSoon);
+        changedSoon.clear();
+        apps.reload(changed, this::refreshAll);
+    };
     /** Notifications changed (NotifService already throttles): off screen the home only notes it must refresh. */
     private final Runnable notified = () -> {
         if (started) refreshNotifications(); else notificationsStale = true;
@@ -127,11 +148,22 @@ public class MainActivity extends Activity implements Actions.Home {
 
     /** An update touches several packages at once: one reload after the last event, not a thread per event. */
     private void loadAppsSoon() {
+        loadAllSoon = true;
+        handler.removeCallbacks(loadSoon);
+        handler.postDelayed(loadSoon, 250);
+    }
+
+    /** The same for one package in one profile: only its apps are read again (Apps.reload). */
+    private void loadAppsSoon(String pkg, UserHandle user) {
+        changedSoon.computeIfAbsent(user, u -> new HashSet<>()).add(pkg);
         handler.removeCallbacks(loadSoon);
         handler.postDelayed(loadSoon, 250);
     }
 
     private void loadApps() {
+        handler.removeCallbacks(loadSoon); // every app is read: what was waiting is in it
+        changedSoon.clear();
+        loadAllSoon = false;
         apps.load(this::refreshAll);
     }
 
@@ -350,6 +382,8 @@ public class MainActivity extends Activity implements Actions.Home {
         builtAtUiMode = getResources().getConfiguration().uiMode;
         builtAt24 = Prefs.clock24(this, prefs);
         applyLook();
+        screen.home.rebuilt();
+        media.restyle(); // their size, colours and font, and the music apps, are not in their signatures
         list.clearCache(); // labels, icons or notifications may have changed
         folders.reshowIfChanged();
         landing.clear();
@@ -367,14 +401,11 @@ public class MainActivity extends Activity implements Actions.Home {
             screen.favBox.addView(r);
         }
         List<Item> visible = apps.visible();
-        if (prefs.getBoolean("suggest", false)) {
-            List<String> visibleKeys = visible.stream().map(it -> it.key).collect(java.util.stream.Collectors.toList());
-            for (String key : Favourites.suggested(visibleKeys, favs, prefs.getStringSet("unsuggested", Set.of()),
-                    k -> apps.uses(apps.find(k)))) {
-                View r = entries.appRow(apps.find(key), true);
-                r.setAlpha(0.6f);
-                screen.favBox.addView(r);
-            }
+        suggested = suggestions(visible, favs);
+        for (String key : suggested) {
+            View r = entries.appRow(apps.find(key), true);
+            r.setAlpha(0.6f);
+            screen.favBox.addView(r);
         }
         if (Favourites.showHint(screen.favBox.getChildCount(), !apps.isEmpty())) {
             android.util.Log.i("Ganimede", "fav hint shown"); // the e2e checks it never comes before "apps loaded"
@@ -388,6 +419,15 @@ public class MainActivity extends Activity implements Actions.Home {
         widgetPanel.refreshIfOpen();
         refreshLive();
         list.rebuild();
+    }
+
+    /** The suggestions shown under the favourites: none unless switched on. */
+    private List<String> suggested = List.of();
+
+    private List<String> suggestions(List<Item> visible, List<String> favs) {
+        if (!prefs.getBoolean("suggest", false)) return List.of();
+        List<String> visibleKeys = visible.stream().map(it -> it.key).collect(java.util.stream.Collectors.toList());
+        return Favourites.suggested(visibleKeys, favs, prefs.getStringSet("unsuggested", Set.of()), k -> apps.uses(apps.find(k)));
     }
 
     /** What changes with time alone: the player, the next event, the clock and date. */
@@ -404,7 +444,11 @@ public class MainActivity extends Activity implements Actions.Home {
 
     private void updateClock() {
         screen.clock.tick();
-        screen.line.updateDate(prefs, screen.clock.drawsDate());
+        updateDate();
+    }
+
+    private void updateDate() {
+        screen.line.updateDate(prefs, screen.clock.drawsDate(), battery);
     }
 
     private void updateWeather() {
@@ -429,13 +473,9 @@ public class MainActivity extends Activity implements Actions.Home {
     public void showList(boolean typing) {
         listMode = true;
         root.setBackgroundColor(Colors.veil(prefs.getInt("dim", 60), !ui.light()));
-        look.blur();
         screen.home.setVisibility(View.GONE);
-        fab.view.setVisibility(View.GONE);
         if (typing) list.startSearch(); else list.rebuild();
-        screen.alpha.setVisibility(list.searching ? View.GONE : View.VISIBLE);
-        screen.alpha.showLetters = true;
-        screen.alpha.invalidate();
+        look.mode();
         list.pane.setVisibility(View.VISIBLE);
         if (typing) {
             list.search.requestFocus();
@@ -453,13 +493,28 @@ public class MainActivity extends Activity implements Actions.Home {
     private void showHome(boolean animate) {
         listMode = false;
         root.setBackgroundColor(Colors.veil(prefs.getInt("dim_home", 0), !ui.light()));
-        list.search.setText("");
+        if (HomeRefresh.changed(list.search.getText().toString(), "")) list.search.setText(""); // else no refilter of the list
         list.searching = false;
-        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(list.search.getWindowToken(), 0);
+        if (keyboardShown()) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(list.search.getWindowToken(), 0);
         list.pane.setVisibility(View.GONE);
         screen.home.setVisibility(View.VISIBLE);
-        applyLook();
+        // A setting, the theme or the clock format moved: the whole look; otherwise only what differs from the list.
+        if (needsLook()) applyLook();
+        else look.mode();
         if (isResumed && animate) enterAnim(); // not while an app just opened from here is still coming up
+    }
+
+    /** Whether the keyboard is up (before Android 11 it can't be told cheaply: assumed up). */
+    private boolean keyboardShown() {
+        if (Build.VERSION.SDK_INT < 30) return true;
+        WindowInsets insets = root.getRootWindowInsets();
+        return insets == null || insets.isVisible(WindowInsets.Type.ime());
+    }
+
+    /** Whether something the look is built from changed since the screen was last built. */
+    private boolean needsLook() {
+        return HomeRefresh.needsLook(builtAtChanges, prefChanges, builtAtUiMode, getResources().getConfiguration().uiMode,
+                builtAt24, Prefs.clock24(this, prefs));
     }
 
     private void resetHome(boolean animate) {
@@ -547,29 +602,28 @@ public class MainActivity extends Activity implements Actions.Home {
             handler.postDelayed(ui::settings, 700);
         }
         BreakReceiver.cancel(this); // back home: no break reminder needed
-        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
-        f.addAction(Intent.ACTION_TIME_CHANGED);
-        f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
-        f.addAction(Intent.ACTION_BATTERY_CHANGED);
-        register(tick, f);
+        IntentFilter f = new IntentFilter();
+        for (String action : HomeRefresh.tickActions(prefs.getBoolean("show_battery", false))) f.addAction(action);
+        battery = Outlook.battery(register(tick, f)); // the sticky BATTERY_CHANGED, when listened to: the charge without asking the system
         media.resume();
         // The pack or "Category icons" changed (in the settings) since the last load: either one changes what Apps.load makes.
         // A stored key missed a seeded or restored prefs file and loaded twice at every such start.
         if (apps.staleFor(prefs)) loadApps();
-        updateWeather();
+        screen.line.updateWeather(prefs); // the clock follows in refreshLive
         // Back from an app: rebuilding everything is for a setting, the system's dark mode or 12/24-hour format or the apps having changed
-        // (Apps.load calls refreshAll itself); otherwise only what moves with time.
-        if (builtAtChanges == prefChanges && builtAtUiMode == getResources().getConfiguration().uiMode
-                && builtAt24 == Prefs.clock24(this, prefs)) refreshLive();
-        else refreshAll();
+        // (Apps.load calls refreshAll itself), or new open counts that change the suggestions; otherwise only what moves with time.
+        if (needsLook() || usesMoved && !suggested.equals(suggestions(apps.visible(), layout.favourites()))) refreshAll();
+        else refreshLive();
+        usesMoved = false;
         isResumed = true;
         if (!skipEnter) enterAnim();
         skipEnter = false;
     }
 
-    private void register(BroadcastReceiver r, IntentFilter filter) {
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(r, filter);
+    /** Registers a receiver; returns the sticky intent its filter matches, if any. */
+    private Intent register(BroadcastReceiver r, IntentFilter filter) {
+        if (Build.VERSION.SDK_INT >= 33) return registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED);
+        return registerReceiver(r, filter);
     }
 
     /** Unregisters a receiver whose registration may have failed (then there's nothing to undo). */

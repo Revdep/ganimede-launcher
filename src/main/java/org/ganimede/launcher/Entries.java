@@ -8,6 +8,7 @@ import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.IconLook;
+import org.ganimede.launcher.core.NotificationDiff;
 
 import android.content.Context;
 import android.graphics.Typeface;
@@ -25,8 +26,11 @@ import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -48,6 +52,8 @@ final class Entries {
     private final BiConsumer<String, View> showFolder;
     private final Consumer<String> menu;
     private final List<WeakReference<FrameLayout>> notificationViews = new ArrayList<>();
+    /** What the last refresh drew for each entry: the next one redraws only the entries that differ. */
+    private Map<String, NotificationDiff.Row> notificationsShown = Map.of();
 
     /** An entry whose badge follows the notifications: an app (with its preview, if any) or a folder (app null). */
     private static final class NotificationView {
@@ -252,22 +258,40 @@ final class Entries {
         if (!NotifService.connected) {
             Log.i("Ganimede", "badges not shown: listener not connected"); // the e2e suite reads the badge lines (09-notices)
             notificationViews.clear();
+            notificationsShown = Map.of();
             return;
         }
-        int shown = 0;
+        // Each entry read once; only the rows whose count or newest message moved since the last pass are redrawn (a row
+        // built since then drew the notifications as they were, which the next pass compares again).
+        Map<String, NotificationDiff.Row> now = new HashMap<>();
+        Map<String, StatusBarNotification> latestOf = new HashMap<>();
         for (Iterator<WeakReference<FrameLayout>> it = notificationViews.iterator(); it.hasNext(); ) {
             FrameLayout iconBox = it.next().get();
             if (iconBox == null) { it.remove(); continue; }
             NotificationView row = (NotificationView) iconBox.getTag();
+            if (now.containsKey(row.entry)) continue;
             int count = count(row.entry, row.app, layout, apps::find);
+            StatusBarNotification latest = count > 0 && row.app != null ? NotifService.latest(row.app.notifGroup) : null;
+            if (latest != null) latestOf.put(row.entry, latest);
+            now.put(row.entry, new NotificationDiff.Row(count, latest == null ? null : latest.getKey() + '@' + latest.getPostTime()));
+        }
+        Set<String> changed = NotificationDiff.changed(notificationsShown, now);
+        notificationsShown = now;
+        int shown = 0;
+        for (WeakReference<FrameLayout> ref : notificationViews) {
+            FrameLayout iconBox = ref.get();
+            if (iconBox == null) continue;
+            NotificationView row = (NotificationView) iconBox.getTag();
+            int count = now.get(row.entry).count();
+            if (count > 0) shown++;
+            if (!changed.contains(row.entry)) continue;
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
             addBadge(iconBox, count, row.iconDp, row.accent);
-            if (count > 0) shown++;
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
             int name = row.messages.findViewById(R.id.entry_label) != null ? 1 : 0; // a pop-up row may have none (197)
             row.messages.removeViews(name, row.messages.getChildCount() - name);
-            StatusBarNotification latest = count > 0 ? NotifService.latest(row.app.notifGroup) : null;
+            StatusBarNotification latest = latestOf.get(row.entry);
             if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count, row.accent));
         }
         Log.i("Ganimede", "badges shown " + shown);

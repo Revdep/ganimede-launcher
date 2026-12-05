@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.ClockFit;
+import org.ganimede.launcher.core.Memo;
 import org.ganimede.launcher.core.Words;
 
 import android.content.Context;
@@ -177,16 +178,18 @@ public class ClockView extends View {
         return Math.min(room, (int) Math.ceil((bounds.width() * fitScale(bounds, room, height) + 2 * EDGE_DP * d) * scale));
     }
 
-    private String boxKey;
-    private int[] boxCache;
+    /** The boxes measured so far, by everything they depend on: Customize's preview and the Home ask for several sizes in turn. */
+    private final Memo<String, int[]> boxes = new Memo<>();
 
     /**
      * The clock's fixed box at a scale, {w, h} in dp (issue 184): as tall as its style at that scale, as wide as its
      * widest drawing over a week (every hour, minutes 08 and 58), at most {@code room} px. The drawing of any minute fits it.
      */
     int[] box(float at, int room) {
-        String key = style + h24 + face + locale + at + room;
-        if (key.equals(boxKey)) return boxCache;
+        return boxes.get(style + h24 + face + locale + at + "|" + room, k -> measureBox(at, room));
+    }
+
+    private int[] measureBox(float at, int room) {
         float was = scale;
         scale = at;
         int height = Math.round(baseHeight() * scale), widest = 0;
@@ -195,13 +198,11 @@ public class ClockView extends View {
             t.set(2026, Calendar.NOVEMBER, 30 + day, hour, min); // Monday 30 November 2026, then the rest of that week
             int hh = h24 ? hour : (hour % 12 == 0 ? 12 : hour % 12);
             String hs = h24 ? String.format(Locale.ROOT, "%02d", hh) : String.valueOf(hh);
-            RectF b = drawingBounds(hs, String.format(Locale.ROOT, "%02d", min), t, hh, hour, min, room / scale, baseHeight());
+            RectF b = measureBounds(hs, String.format(Locale.ROOT, "%02d", min), t, hh, hour, min, room / scale, baseHeight());
             if (!b.isEmpty()) widest = Math.max(widest, (int) Math.ceil((b.width() * fitScale(b, room, height) + 2 * EDGE_DP * d) * scale));
         }
         scale = was;
-        boxKey = key;
-        boxCache = new int[]{(int) Math.ceil(Math.min(widest, room) / d), (int) Math.ceil(height / d)};
-        return boxCache;
+        return new int[]{(int) Math.ceil(Math.min(widest, room) / d), (int) Math.ceil(height / d)};
     }
 
     private float fitScale(RectF bounds) { return fitScale(bounds, getWidth(), getHeight()); }
@@ -213,8 +214,19 @@ public class ClockView extends View {
                 bounds.height(), Math.max(0, height / scale - edge));
     }
 
+    /** This minute's bounds, by what they depend on: measures and draws within a minute work them out once (read only). */
+    private final Memo<String, RectF> minuteBounds = new Memo<>();
+    private String boundsMinute;
+
     /** Bounds of every primitive before Canvas clips it; fitting this rectangle keeps all information visible. */
     private RectF drawingBounds(String hs, String ms, Calendar now, int hh, int hour, int min, float w, float h) {
+        String minute = hs + ":" + ms + "|" + now.get(Calendar.DAY_OF_YEAR);
+        if (!minute.equals(boundsMinute)) { minuteBounds.clear(); boundsMinute = minute; }
+        return minuteBounds.get(style + h24 + face + locale + w + "|" + h,
+                k -> measureBounds(hs, ms, now, hh, hour, min, w, h));
+    }
+
+    private RectF measureBounds(String hs, String ms, Calendar now, int hh, int hour, int min, float w, float h) {
         RectF out = new RectF();
         drawStyle(null, out, null, now, hour, min, hh, hs, ms, w, h);
         return out;

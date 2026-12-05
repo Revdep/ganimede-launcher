@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.AppList;
 import org.ganimede.launcher.core.IconSet;
+import org.ganimede.launcher.core.PackageDiff;
 import org.ganimede.launcher.core.Search;
 
 import android.app.Activity;
@@ -20,6 +21,7 @@ import android.os.UserManager;
 import android.util.Log;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -147,8 +149,8 @@ final class Apps {
     /** The {@link IconPacks#loadKey} of the latest load started: kept in memory, as every new process loads in onCreate anyway. */
     private String loadedFor;
     private Map<String, Item> byKey = Map.of(), byPkg = Map.of(), byGroup = Map.of();
-    /** Counts loads: a slower, older load that finishes last must not replace a newer list. */
-    private int loads;
+    /** Counts loads: a slower, older load that finishes last must not replace a newer list; landed: the latest handed over. */
+    private int loads, landed;
     /** Pinned shortcuts' icons by "pkg|id", read once per load (two calls into the system each). */
     private final Map<String, Drawable> shortcutIcons = new HashMap<>();
 
@@ -188,32 +190,87 @@ final class Apps {
                     }
             }
             long t2 = SystemClock.elapsedRealtime();
-            Map<String, Item> keys = new HashMap<>(), pkgs = new HashMap<>(), groups = new HashMap<>();
-            List<String> read = new ArrayList<>();
-            for (Item it : out) {
-                keys.putIfAbsent(it.key, it); pkgs.putIfAbsent(it.pkg, it); groups.putIfAbsent(it.notifGroup, it);
-                read.add(AppList.row(it.key, it.label, it.installed, it.resolvedFor));
-            }
-            ui.post(() -> {
-                if (mine != loads) return; // a newer load is on its way
-                if (AppList.same(rows, read)) { // a package event that changed nothing drawn: the home, and a press on it, stay
-                    Log.i("Ganimede", "apps unchanged " + out.size());
-                    return;
-                }
-                rows = read;
-                all = out;
-                byKey = keys;
-                byPkg = pkgs;
-                byGroup = groups;
-                shortcutIcons.clear();
-                // the e2e suite waits on "apps loaded" (12-folders-b)
-                Log.i("Ganimede", "apps loaded " + out.size() + " in " + (t2 - t0) + " ms (pack " + (t1 - t0) + ", apps " + (t2 - t1) + ")");
-                done.run();
-            });
+            publish(mine, out, done, " in " + (t2 - t0) + " ms (pack " + (t1 - t0) + ", apps " + (t2 - t1) + ")");
             // Only search needs the shortcut index: the home's icons don't wait for it.
             try { Sunflower.reindex(c); } catch (RuntimeException e) { /* fewer results */ }
             Log.i("Ganimede", "shortcuts indexed in " + (SystemClock.elapsedRealtime() - t2) + " ms");
         }).start();
+    }
+
+    private static final Comparator<Item> BY_LABEL = Comparator.comparing((Item it) -> it.label, String.CASE_INSENSITIVE_ORDER);
+
+    /**
+     * A package event (issue 220): only these packages, each in its profile, are read again; every other app keeps its
+     * Item and its icon. Before the first load lands, while another is on its way or for the icon pack in use (every
+     * icon may change), all apps are read instead.
+     */
+    void reload(Map<UserHandle, Set<String>> changed, Runnable done) {
+        String pack = prefs.getString("icon_pack", "");
+        boolean packChanged = false;
+        for (Set<String> pkgs : changed.values()) packChanged |= pkgs.contains(pack);
+        if (rows == null || landed != loads || packChanged) { load(done); return; }
+        int mine = ++loads;
+        List<Item> before = all;
+        new Thread(() -> {
+            long t0 = SystemClock.elapsedRealtime();
+            UserManager um = c.getSystemService(UserManager.class);
+            List<Item> out = before;
+            for (Map.Entry<UserHandle, Set<String>> e : changed.entrySet()) {
+                UserHandle user = e.getKey();
+                for (String pkg : e.getValue()) {
+                    List<Item> fresh = new ArrayList<>();
+                    try {
+                        // a paused work profile or a locked private space stays out of the list, as in load
+                        if (user.equals(Process.myUserHandle()) || !um.isQuietModeEnabled(user))
+                            for (LauncherActivityInfo info : launcherApps.getActivityList(pkg, user)) {
+                                Item it = read(c, prefs, um, info, user);
+                                if (it != null) fresh.add(it);
+                            }
+                    } catch (RuntimeException goingAway) { // a profile going away right now: everything is read again
+                        ui.post(() -> { if (mine == loads) load(done); });
+                        return;
+                    }
+                    out = PackageDiff.apply(out, fresh, it -> it.pkg.equals(pkg) && it.info.getUser().equals(user), BY_LABEL);
+                }
+            }
+            long t1 = SystemClock.elapsedRealtime();
+            publish(mine, out, done, " in " + (t1 - t0) + " ms (packages " + changed.values() + ")");
+            try {
+                for (Map.Entry<UserHandle, Set<String>> e : changed.entrySet())
+                    for (String pkg : e.getValue()) Sunflower.reindex(c, pkg, e.getKey());
+            } catch (RuntimeException e) { /* fewer results */ }
+            Log.i("Ganimede", "shortcuts indexed in " + (SystemClock.elapsedRealtime() - t1) + " ms");
+        }).start();
+    }
+
+    /**
+     * Hands a list read off the main thread over on it, if no newer load started; {@code done} runs only when what the
+     * home draws from it changed.
+     */
+    private void publish(int mine, List<Item> out, Runnable done, String took) {
+        Map<String, Item> keys = new HashMap<>(), pkgs = new HashMap<>(), groups = new HashMap<>();
+        List<String> read = new ArrayList<>();
+        for (Item it : out) {
+            keys.putIfAbsent(it.key, it); pkgs.putIfAbsent(it.pkg, it); groups.putIfAbsent(it.notifGroup, it);
+            read.add(AppList.row(it.key, it.label, it.installed, it.resolvedFor));
+        }
+        ui.post(() -> {
+            if (mine != loads) return; // a newer load is on its way
+            landed = mine;
+            if (AppList.same(rows, read)) { // a package event that changed nothing drawn: the home, and a press on it, stay
+                Log.i("Ganimede", "apps unchanged " + out.size());
+                return;
+            }
+            rows = read;
+            all = out;
+            byKey = keys;
+            byPkg = pkgs;
+            byGroup = groups;
+            shortcutIcons.clear();
+            // the e2e suite waits on "apps loaded" (12-folders-b)
+            Log.i("Ganimede", "apps loaded " + out.size() + took);
+            done.run();
+        });
     }
 
     /** The pack and "Category icons" settings differ from those the latest load was started for. */

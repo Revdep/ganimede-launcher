@@ -303,7 +303,7 @@ final class SettingsPreview extends FrameLayout {
 
         boolean light = fg == Colors.WHITE;
         line.look(p, fg, face, light);
-        line.updateDate(p, clock.drawsDate());
+        line.updateDate(p, clock.drawsDate(), battery);
         line.updateWeather(p);
         MediaController playing = MediaRow.session(c, p);
         mediaRow.setVisibility(playing != null ? VISIBLE : GONE);

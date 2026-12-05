@@ -2,12 +2,14 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.EventList;
+import org.ganimede.launcher.core.HomeRefresh;
 import org.ganimede.launcher.core.Wx;
 
 import android.Manifest;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.BatteryManager;
@@ -49,23 +51,25 @@ final class Outlook {
         return ui.prefs.getBoolean("fahrenheit", false);
     }
 
-    /** The line under the clock (shared with the settings' preview): the date unless the clock draws it, the battery. */
-    static String dateLine(Context c, SharedPreferences p, boolean clockDrawsDate) {
+    /** The line under the clock (shared with the settings' preview): the date unless the clock draws it, the battery (percent, 0: unknown). */
+    static String dateLine(Context c, SharedPreferences p, boolean clockDrawsDate, int battery) {
         StringBuilder s = new StringBuilder();
         if (p.getBoolean("show_date", true) && !clockDrawsDate)
             s.append(new SimpleDateFormat("EEE, d MMM", T.locale(c)).format(new Date()));
-        int pct = p.getBoolean("show_battery", false) ? battery(c) : 0;
+        int pct = p.getBoolean("show_battery", false) ? battery : 0;
         if (pct > 0) s.append(s.length() > 0 ? "  " : "").append(pct).append('%');
         return s.toString();
     }
 
-    /** The battery charge in percent; 0 when the phone doesn't say. */
+    /** The battery charge in percent, from the sticky BATTERY_CHANGED (no receiver is registered); 0 when the phone doesn't say. */
     static int battery(Context c) {
-        try {
-            return c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        } catch (RuntimeException noBattery) {
-            return 0;
-        }
+        return battery(c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
+    }
+
+    /** The charge a BATTERY_CHANGED intent reports (null: none), as the Home and its preview show it. */
+    static int battery(Intent i) {
+        return i == null ? 0 : HomeRefresh.batteryPercent(i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+                i.getIntExtra(BatteryManager.EXTRA_SCALE, -1));
     }
 
     /** The weather next to the date (shared with the settings' preview), or a hint to set it up. */
