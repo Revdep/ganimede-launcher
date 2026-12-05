@@ -74,6 +74,7 @@ public final class GanimedeRule extends ExternalResource {
     private final List<Uri> downloads = new ArrayList<>();
     private ActivityScenario<Activity> home;
     private boolean nightChanged, densityChanged, touchExplored;
+    private String fontScaleBefore; // the device's font_scale setting ("null": unset), put back after the test; null: untouched
 
     @Override public Statement apply(Statement base, Description description) {
         FailureHandler standard = new DefaultFailureHandler(app);
@@ -142,6 +143,7 @@ public final class GanimedeRule extends ExternalResource {
         if (home != null) home.close();
         if (nightChanged) Shell.run("cmd uimode night auto");
         if (densityChanged) Shell.run("wm density reset");
+        if (fontScaleBefore != null) applyFontScale(fontScaleBefore);
         if (touchExplored) touchExploration(false);
         try {
             finishAll();
@@ -167,6 +169,24 @@ public final class GanimedeRule extends ExternalResource {
         densityChanged = true;
         change("density " + dpi, () -> app.getResources().getConfiguration().densityDpi == dpi, this::onConfiguration,
                 () -> Shell.run("wm density " + dpi));
+    }
+
+    /**
+     * Sets Android's font size (Settings › Display › Font size; the device's put back after the test) and returns once the
+     * app's configuration says so, before any activity launches.
+     */
+    void fontScale(float scale) {
+        if (fontScaleBefore == null) fontScaleBefore = Shell.run("settings get system font_scale").trim();
+        applyFontScale(Float.toString(scale));
+    }
+
+    /** Writes the font_scale setting ("null": deleted, Android's 1.0) and waits for the app's configuration to have it. */
+    private void applyFontScale(String setting) {
+        boolean unset = setting.equals("null");
+        float scale = unset ? 1f : Float.parseFloat(setting);
+        change("font scale " + setting, () -> Math.abs(app.getResources().getConfiguration().fontScale - scale) < 0.001f,
+                this::onConfiguration,
+                () -> Shell.run(unset ? "settings delete system font_scale" : "settings put system font_scale " + setting));
     }
 
     /**
