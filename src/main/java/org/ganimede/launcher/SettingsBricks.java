@@ -394,7 +394,7 @@ final class SettingsBricks {
 
     /** A 0..100 % blur slider for {@code key}, its row found by {@code id}. */
     private void slider(LinearLayout c, int id, String title, String key, int def) {
-        kit.seeThroughSlider(c, kit.ui.tr(title), key, 0, 100, def);
+        kit.heldSlider(c, kit.ui.tr(title), key, 0, 100, def);
         c.getChildAt(c.getChildCount() - 1).setId(id);
     }
 

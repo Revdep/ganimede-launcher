@@ -11,7 +11,9 @@ import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.transition.ChangeBounds;
+import android.transition.ChangeScroll;
 import android.transition.TransitionManager;
+import android.transition.TransitionSet;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -128,12 +130,15 @@ final class Sheets {
 
     /**
      * The one hold of a menu sheet, kept in its tag: the fingers down on its rows (a row once per finger, the latest
-     * last). While any is down, the title and every other view on the way up from the held rows are GONE and the sheet
-     * shrinks to them with a short transition; the veil and blur of the pop-ups under it fade with the latest finger's
-     * pref (Motion.hold). The last finger up brings back every view and the scroll as they were.
+     * last). While any is down, the title and every other view on the way up from the held rows are GONE, the panel is
+     * opaque (nothing under it reads through) and the sheet shrinks to them with a short transition of its bounds and scroll,
+     * so a held row stays by the finger; the veil and blur of the pop-ups under it fade with the latest finger's pref
+     * (Motion.hold). The last finger up brings back every view, the panel's colour and the scroll as they were.
      */
     private static final class Held {
         private final View box;
+        private final GradientDrawable panel;
+        private final int rest;
         private final List<OnlyRow> fingers = new ArrayList<>();
         /** The views made GONE, with their visibility before. */
         private final Map<View, Integer> hidden = new HashMap<>();
@@ -145,6 +150,8 @@ final class Sheets {
 
         private Held(View box) {
             this.box = box;
+            panel = (GradientDrawable) box.getBackground(); // Sheets.box's
+            rest = panel.getColor().getDefaultColor();
         }
 
         /** The hold of the menu sheet {@code row} sits on, or null when it sits on none. */
@@ -174,7 +181,7 @@ final class Sheets {
                 pref = fingers.get(fingers.size() - 1).pref;
                 at(fade);
             } else {
-                View pull = (View) box.getParent(); // shrunk, the sheet's scroll box lost its place
+                View pull = (View) box.getParent(); // shrunk, the scroll box lost its place: back on layout, before the transition reads its end
                 SettingsKit.afterLayout(pull, () -> pull.scrollTo(0, scroll));
                 fade(0);
             }
@@ -182,8 +189,10 @@ final class Sheets {
 
         /** Every view back as it was, then GONE again what no finger holds. */
         private void show() {
-            TransitionManager.beginDelayedTransition((ViewGroup) box.getRootView(),
-                    new ChangeBounds().setDuration(Morph.FADE_MS).setInterpolator(Anim.EASE));
+            // bounds before scroll: each frame the scroll box clamps its scroll to the sizes already moved
+            TransitionManager.beginDelayedTransition((ViewGroup) box.getRootView(), new TransitionSet().addTransition(new ChangeBounds())
+                    .addTransition(new ChangeScroll()).setDuration(Morph.FADE_MS).setInterpolator(Anim.EASE));
+            panel.setColor(fingers.isEmpty() ? rest : Colors.alpha(rest, 0xFF));
             for (Map.Entry<View, Integer> v : hidden.entrySet()) v.getKey().setVisibility(v.getValue());
             hidden.clear();
             for (OnlyRow f : fingers)

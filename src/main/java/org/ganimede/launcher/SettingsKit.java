@@ -148,7 +148,7 @@ final class SettingsKit {
     }
 
     /** The same in steps of 1; while a finger holds it, its sheet shows only it over the preview (Sheets.OnlyRow). */
-    void seeThroughSlider(LinearLayout card, String title, String key, int min, int max, int def) {
+    void heldSlider(LinearLayout card, String title, String key, int min, int max, int def) {
         keyedSlider(card, title, key, min, max, def, 1, key);
     }
 

@@ -54,8 +54,8 @@ public class BlurTest {
     }
 
     // Specifica 9, 10: while the finger holds a blur slider of Customize's "More for Whole screen" sheet (a Motion pop-up at
-    // progress p), the sheet scales its veil and blur by Blur.veil(held, p, hold). hold is how far the sheet's see-through
-    // fade has gone (0: the sheet as a pop-up, 1: fully see-through; about 150 ms out on the press, back on the lift, the key
+    // progress p), the sheet scales its veil and blur by Blur.veil(held, p, hold). hold is how far the veil's fade under the
+    // held sheet has gone (0: the sheet as a pop-up, 1: faded all the way; about 150 ms out on the press, back on the lift, the key
     // still held until the fade back ends): p x (1 - hold) for the wallpaper's slider, p for any other or none.
 
     public static void testHoldingTheWallpaperSliderTakesTheSheetsVeilAndBlurAway() {
