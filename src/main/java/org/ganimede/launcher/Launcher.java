@@ -2,12 +2,15 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Entry;
+import org.ganimede.launcher.core.LaunchMode;
 
 import android.app.ActivityOptions;
 import android.content.Intent;
 import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Process;
@@ -16,6 +19,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Starting apps and pinned shortcuts from their icons, so their windows grow out of (and close back into) them. */
 final class Launcher {
@@ -77,18 +81,19 @@ final class Launcher {
         Rect bounds = new Rect();
         icon.getGlobalVisibleRect(bounds);
         try {
-            Bundle opts = ActivityOptions.makeScaleUpAnimation(icon, 0, 0, icon.getWidth(), icon.getHeight()).toBundle();
-            if (it.info.getUser().equals(Process.myUserHandle())) {
-                // A plain launcher intent carrying the icon's bounds. Android keeps them with the app's
-                // task, and its swipe-home animation closes the window back into that rectangle.
-                Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                        .setComponent(it.info.getComponentName())
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                i.setSourceBounds(bounds);
-                ui.a.startActivity(i, opts);
-            } else {
-                launcherApps.startMainActivity(it.info.getComponentName(), it.info.getUser(), bounds, opts); // work profile
-            }
+            start(icon, opts -> {
+                if (it.info.getUser().equals(Process.myUserHandle())) {
+                    // A plain launcher intent carrying the icon's bounds. Android keeps them with the app's
+                    // task, and its swipe-home animation closes the window back into that rectangle.
+                    Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            .setComponent(it.info.getComponentName())
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                    i.setSourceBounds(bounds);
+                    ui.a.startActivity(i, opts);
+                } else {
+                    launcherApps.startMainActivity(it.info.getComponentName(), it.info.getUser(), bounds, opts); // work profile
+                }
+            });
             landing.opened(it.key, from);
             launched = true;
             ui.prefs.edit().putInt("use:" + it.key, apps.uses(it) + 1).apply();
@@ -107,11 +112,26 @@ final class Launcher {
             View icon = iconIn(from);
             Rect b = new Rect();
             icon.getGlobalVisibleRect(b);
-            launcherApps.startShortcut(p[0], p[1], b, ActivityOptions.makeScaleUpAnimation(icon, 0, 0,
-                    icon.getWidth(), icon.getHeight()).toBundle(), Process.myUserHandle());
+            start(icon, opts -> launcherApps.startShortcut(p[0], p[1], b, opts, Process.myUserHandle()));
         } catch (Exception e) {
             ui.toast(ui.tr("This shortcut is no longer available"));
         }
+    }
+
+    /**
+     * Starts something with options that grow its window out of icon: the system scale-up, which Android 16+ keeps for a
+     * launcher only when the override key is set, and that key only when this install may set it (else it throws, issue 207).
+     */
+    private void start(View icon, Consumer<Bundle> start) {
+        // control-remote false: REMOTE, Ganimede drawing the opening itself, comes with IconOpen
+        LaunchMode mode = LaunchMode.of(Build.VERSION.SDK_INT, false, granted("android.permission.START_TASKS_FROM_RECENTS"), Anim.on());
+        Bundle opts = ActivityOptions.makeScaleUpAnimation(icon, 0, 0, icon.getWidth(), icon.getHeight()).toBundle();
+        if (mode == LaunchMode.OVERRIDE) opts.putBoolean("android:activity.overrideTaskTransition", true);
+        start.accept(opts);
+    }
+
+    private boolean granted(String permission) {
+        return ui.a.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Asks Android to uninstall an app, in the profile it belongs to (a work app from the work profile). */
