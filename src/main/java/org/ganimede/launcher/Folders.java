@@ -187,7 +187,7 @@ final class Folders {
                             .setTitle(name)
                             .setMessage(ui.tr("Add apps to this folder now?"))
                             .setPositiveButton(ui.tr("Yes, choose apps"), (x, y) -> chooseApps(id))
-                            .setNegativeButton(ui.tr("Later"), (x, y) -> show(id))
+                            .setNegativeButton(ui.tr("Later"), (x, y) -> show(id, null))
                             .show();
                 })
                 .setNegativeButton(ui.tr("Cancel"), null)
@@ -322,7 +322,7 @@ final class Folders {
                         f.put("apps", new JSONArray(FolderOrder.chosen(inside, listed, checked)));
                     } catch (Exception ignored) { return; }
                     save(id, f);
-                    show(id); // show the result right away
+                    show(id, null); // show the result right away
                 }).setNegativeButton(ui.tr("Cancel"), null).show();
     }
 
@@ -338,8 +338,8 @@ final class Folders {
         root.removeAllViews();
     }
 
-    /** A pop-up: the folder's widgets on top, then its apps. */
-    void show(String id) {
+    /** A pop-up: the folder's widgets on top, then its apps; it grows out of the icon in {@code from} (null: the button, a reopening). */
+    void show(String id, View from) {
         if (popup != null && popup.isShowing()) popup.dismiss(); // "New folder" from inside one must not open a second over it
         Dialog[] dlg = new Dialog[1];
         boolean button = id.equals("button"); // not a folder for the user: centred and up to 60 %, as before
@@ -365,7 +365,7 @@ final class Folders {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.setMargins(m, m, m, m);
         root.setLayoutParams(lp);
-        Motion shown = Motion.pop(ui, root, null); // out of the folder's icon, back into it
+        Motion shown = Motion.pop(ui, root, from == null ? null : Launcher.iconIn(from)); // out of the folder's icon, back into it
         dlg[0] = popup = shown;
         shown.setTitle(name(id, layout.folder(id))); // what TalkBack announces when the window opens
         shown.setOnDismissListener(x -> { // an older pop-up ending after its rebuild must not clear the new one
