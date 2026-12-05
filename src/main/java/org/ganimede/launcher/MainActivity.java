@@ -133,7 +133,7 @@ public class MainActivity extends Activity implements Actions.Home {
 
     // ---------------------------------------------------------------- Actions.Home
 
-    @Override public void showFolder(String id) { folders.show(id); }
+    @Override public void showFolder(String id) { folders.show(id, null); }
     @Override public void showNotifications() { notices.show(null); }
     @Override public void showAgenda() { screen.outlook.showAgenda(); }
     @Override public void showForecast() { screen.outlook.showForecast(); }
@@ -167,14 +167,14 @@ public class MainActivity extends Activity implements Actions.Home {
         landing = new Landing(this, layout, handler);
         launcher = new Launcher(ui, apps, launcherApps, handler, () -> { if (listMode) showHome(); }, landing);
         notices = new Notices(ui, apps, root, launcher::launch);
-        entries = new Entries(ui, apps, layout, launcher, notices, id -> folders.show(id), e -> menus.forEntry(e));
+        entries = new Entries(ui, apps, layout, launcher, notices, (id, from) -> folders.show(id, from), e -> menus.forEntry(e));
         widgets = new Widgets(this, ui, layout, handler, this::refreshAll);
         icons = new IconPicker(ui, sheets, handler, entries::name, this::refreshAll, this::loadApps);
         drag = new DragDrop(ui, sheets, layout, apps, launcher, notices, handler, e -> menus.forFavourite(e),
                 this::refreshAll);
         folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
-        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll);
+        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll, () -> listMode);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode,
                 () -> { clearAlphabetEdgeDrag(); screen.alpha.setVisibility(View.GONE); });

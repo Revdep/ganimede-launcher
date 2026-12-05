@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
+import static org.junit.Assert.assertTrue;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
@@ -29,12 +30,11 @@ public final class FolderHintFlow {
         return ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
     }
 
-    @Test public void foldersPageExplainsPopUpFolders() {
-        try (ActivityScenario<Activity> s = settings()) {
-            onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
-            SettingsPress.openMore();
-            onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
+    /** Issue 201: Cartelle opens the folders' Fader sheet; the explanation goes with it, in the sheet. */
+    @Test public void foldersSheetExplainsPopUpFolders() {
+        try (ActivityScenario<Activity> s = FolderFaderKit.openGlobal()) {
             onView(withId(R.id.folder_hint)).perform(scrollTo()).check(matches(isDisplayed()));
+            assertTrue("the explanation is in the folders' sheet", FolderFaderKit.root().findViewById(R.id.folder_hint) != null);
         }
     }
 

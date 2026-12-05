@@ -119,6 +119,7 @@ final class T {
         it("Remove widget", "Rimuovi widget");
         it("Edit widget", "Modifica widget");
         it("Remove this widget from the panel?", "Togliere questo widget dal pannello?");
+        it("Remove this widget from the pop-up?", "Togliere questo widget dal pop-up?");
         it("Taller", "Più alto");
         it("Shorter", "Più basso");
         it("Move to the next page", "Sposta alla pagina successiva");
@@ -134,6 +135,8 @@ final class T {
         it("Choose apps", "Scegli app");
         it("Customize folder", "Personalizza cartella");
         it("Use the defaults", "Usa i valori predefiniti");
+        it("Rows", "Righe");
+        it("None", "Nessuno");
         it("Delete folder", "Elimina cartella");
         it("Apps in this pop-up", "App in questo pop-up");
         it("This pop-up is empty. Add apps or a widget below.", "Questo pop-up è vuoto. Aggiungi app o un widget qui sotto.");

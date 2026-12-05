@@ -12,6 +12,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -128,11 +129,20 @@ public final class AlphabetSearchFlow {
         }
     }
 
+    /**
+     * Issue 164 as it stands after 191: an empty search lists no app, no section letter and no heading; only folder rows may be
+     * there (191), and the fixture has none. Read from the adapter's rows and the list's views.
+     */
     private static void assertNoRows() {
         onView(withId(R.id.app_list)).check((view, missing) -> {
             if (missing != null) throw missing;
             ListView list = (ListView) view;
-            assertTrue("empty search must expose no app rows", !list.isShown() || list.getCount() == 0);
+            for (int i = 0; i < list.getAdapter().getCount(); i++) {
+                Object row = list.getAdapter().getItem(i);
+                assertFalse("empty search must list no app: row " + i + " is " + row, row instanceof Apps.Item);
+                assertFalse("empty search must list no section letter or heading: row " + i + " is " + row, row instanceof String);
+            }
+            assertTrue("empty search must show no section letter", WidgetPanelKit.descendantsWithId(list, R.id.section_letter).isEmpty());
         });
     }
 

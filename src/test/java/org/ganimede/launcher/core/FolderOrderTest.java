@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
 import java.util.Map;
@@ -71,14 +72,33 @@ public class FolderOrderTest {
 
     public static void testAPopUpLooksTheSameUnlessWhatItDrawsChanges() {
         Map<String, String> names = Map.of("a", "Mail", "b", "Maps"), icons = Map.of("a", "", "b", "arcticons|maps");
-        var before = FolderOrder.looks(List.of("a", "b"), names::get, icons::get);
-        eq(before, FolderOrder.looks(List.of("b", "a"), names::get, icons::get), "reordered: the same look");
+        var before = FolderOrder.looks(List.of("a", "b"), List.of(), names::get, icons::get);
+        eq(before, FolderOrder.looks(List.of("b", "a"), List.of(), names::get, icons::get), "reordered: the same look");
         Map<String, String> renamed = Map.of("a", "Posta", "b", "Maps");
-        eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), renamed::get, icons::get)), "renamed: rebuilt");
+        eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), List.of(), renamed::get, icons::get)), "renamed: rebuilt");
         Map<String, String> picked = Map.of("a", "arcticons|okay", "b", "arcticons|maps");
-        eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), names::get, picked::get)), "a new icon: rebuilt");
-        eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), names::get, Map.of("b", "arcticons|maps")::get)),
+        eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), List.of(), names::get, picked::get)), "a new icon: rebuilt");
+        eq(false, before.equals(FolderOrder.looks(List.of("a", "b"), List.of(), names::get, Map.of("b", "arcticons|maps")::get)),
                 "an entry no longer drawn (uninstalled): rebuilt");
+    }
+
+    // issue 198: a widget leaves a folder
+    public static void testRemovingAWidgetKeepsTheFolderOtherWidgetsInOrder() {
+        eq(List.of("12", "56"), FolderOrder.withoutWidget(List.of("12", "34", "56"), "34"),
+                "the middle widget leaves, the others keep their order");
+        eq(List.of(), FolderOrder.withoutWidget(List.of("34"), "34"), "the folder's only widget leaves: none left");
+        eq(List.of("12", "56"), FolderOrder.withoutWidget(List.of("12", "56"), "34"),
+                "an id the folder no longer holds (a pop-up out of date): nothing changes");
+    }
+
+    public static void testAnOpenPopUpThatLostAWidgetIsBuiltAgain() {
+        Map<String, String> names = Map.of("a", "Mail", "b", "Maps"), icons = Map.of("a", "", "b", "");
+        List<String> apps = List.of("a", "b");
+        var two = FolderOrder.looks(apps, List.of("12", "34"), names::get, icons::get);
+        var one = FolderOrder.looks(apps, List.of("12"), names::get, icons::get);
+        yes(!two.equals(one), "one of two widgets removed: the open pop-up is rebuilt without it");
+        yes(!one.equals(FolderOrder.looks(apps, List.of(), names::get, icons::get)),
+                "the only widget removed, the apps unchanged: the open pop-up is rebuilt without it");
     }
 
     public static void testAnUpdateOfAnAppInTheFolderRedrawsItsIconOtherAppsUpdatesChangeNothing() {
@@ -89,9 +109,9 @@ public class FolderOrderTest {
         Map<String, String> before = Map.of("a", a, "b", b, "c", c);
         Map<String, String> otherUpdated = Map.of("a", a, "b", b, "c", FolderOrder.drawnIcon("", "/data/app/~~z2/c-2"));
         Map<String, String> mailUpdated = Map.of("a", FolderOrder.drawnIcon("", "/data/app/~~x2/a-2"), "b", b, "c", c);
-        var look = FolderOrder.looks(stored, names::get, before::get);
-        eq(look, FolderOrder.looks(stored, names::get, otherUpdated::get), "Camera updated: same look");
-        eq(false, look.equals(FolderOrder.looks(stored, names::get, mailUpdated::get)),
+        var look = FolderOrder.looks(stored, List.of(), names::get, before::get);
+        eq(look, FolderOrder.looks(stored, List.of(), names::get, otherUpdated::get), "Camera updated: same look");
+        eq(false, look.equals(FolderOrder.looks(stored, List.of(), names::get, mailUpdated::get)),
                 "Mail, in the folder, updated: rebuilt (its own icon may have changed)");
         eq(false, a.equals(FolderOrder.drawnIcon("arcticons|okay", "/data/app/~~x1/a-1")), "a picked icon: new look");
     }

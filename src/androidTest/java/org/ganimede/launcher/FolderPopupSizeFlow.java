@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * Issue 173 (user decision of 2026-12-02): every folder pop-up has the same width, 80 % of the screen, whatever its names,
- * its notification bubble or its columns, and is at most 60 % of the usable height tall; past that only the apps scroll,
+ * its notification bubble or its columns, and is at most 50 % of the usable height tall; past that only the apps scroll,
  * the title and "Modifica pop-up" stay put. Ids: folder_popup (the pop-up's root), folder_card (its background),
  * folder_scroll (new: the ScrollView holding the widgets and the apps, inside the card), folder_title, folder_edit, folder_entry.
  * R8 strips an id no view has: a NoSuchFieldError on folder_scroll is the red of a dev who has not assigned it yet.
@@ -37,7 +37,7 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class FolderPopupSizeFlow {
-    private static final String CLOCK_APP = "com.google.android.deskclock/com.android.deskclock.DeskClock";
+    static final String CLOCK_APP = "com.google.android.deskclock/com.android.deskclock.DeskClock";
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> home;
 
@@ -46,13 +46,13 @@ public final class FolderPopupSizeFlow {
         Notifications.noClock();
     }
 
-    private static String list(List<String> apps) {
+    static String list(List<String> apps) {
         String json = new JSONArray(apps).toString();
         return json.substring(1, json.length() - 1);
     }
 
     /** The first {@code n} launcher activities that are not the Clock app (it carries the notification of the tests). */
-    private static List<String> others(int from, int n) {
+    static List<String> others(int from, int n) {
         List<String> out = new ArrayList<>(FolderLookFlow.launcherApps(60));
         out.remove(CLOCK_APP);
         return out.subList(from, from + n);
@@ -79,14 +79,14 @@ public final class FolderPopupSizeFlow {
 
     private static int popupWidth() { return WidgetPanelKit.capture(R.id.folder_popup).getWidth(); }
 
-    private static void awaitNotice() {
+    static void awaitNotice() {
         View popup = WidgetPanelKit.capture(R.id.folder_popup);
         ViewConditionIdlingResource.await("the notification bubble in the pop-up", popup,
                 v -> v.findViewById(R.id.home_notice_row) != null && v.findViewById(R.id.home_notice_row).isShown()
                         && !v.getRootView().isLayoutRequested());
     }
 
-    private void withTimer(View screen) {
+    static void withTimer(View screen) {
         Notifications.noClock();
         Notifications.listenerOn();
         ViewConditionIdlingResource.await("notification listener binding", screen, v -> NotifService.connected);
@@ -182,7 +182,7 @@ public final class FolderPopupSizeFlow {
         open(0);
         View popup = WidgetPanelKit.capture(R.id.folder_popup), scroll = WidgetPanelKit.capture(R.id.folder_scroll);
         View title = WidgetPanelKit.capture(R.id.folder_title), edit = WidgetPanelKit.capture(R.id.folder_edit);
-        assertTrue("at most 60 % of the usable height: " + popup.getHeight(), popup.getHeight() <= Math.round(0.6f * (bars[1] - bars[0])) + 1);
+        assertTrue("at most 50 % of the usable height: " + popup.getHeight(), popup.getHeight() <= Math.round(0.5f * (bars[1] - bars[0])) + 1);
         Rect box = WidgetPanelKit.bounds(popup);
         assertTrue("the title is whole inside the pop-up", box.contains(WidgetPanelKit.bounds(title)));
         assertTrue("“Modifica pop-up” is whole inside the pop-up", box.contains(WidgetPanelKit.bounds(edit)));

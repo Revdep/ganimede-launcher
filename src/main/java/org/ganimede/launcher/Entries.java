@@ -27,6 +27,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -44,7 +45,8 @@ final class Entries {
     private final Layout layout;
     private final Launcher launcher;
     private final Notices notices;
-    private final Consumer<String> showFolder, menu;
+    private final BiConsumer<String, View> showFolder;
+    private final Consumer<String> menu;
     private final List<WeakReference<FrameLayout>> notificationViews = new ArrayList<>();
 
     /** An entry whose badge follows the notifications: an app (with its preview, if any) or a folder (app null). */
@@ -65,7 +67,7 @@ final class Entries {
     }
 
     Entries(Ui ui, Apps apps, Layout layout, Launcher launcher, Notices notices,
-            Consumer<String> showFolder, Consumer<String> menu) {
+            BiConsumer<String, View> showFolder, Consumer<String> menu) {
         this.ui = ui;
         this.apps = apps;
         this.layout = layout;
@@ -143,7 +145,7 @@ final class Entries {
     /** Opens an entry: an app from its icon (so it can close back onto it), a folder's pop-up, a shortcut. */
     void open(String entry, View from) {
         Entry.Kind kind = Entry.kind(entry);
-        if (kind == Entry.Kind.FOLDER) { showFolder.accept(Entry.folderId(entry)); return; }
+        if (kind == Entry.Kind.FOLDER) { showFolder.accept(Entry.folderId(entry), from); return; }
         if (kind == Entry.Kind.SHORTCUT) { launcher.openShortcut(entry, from); return; }
         Item it = apps.find(entry);
         if (it != null) launcher.launch(it, from);
@@ -167,26 +169,55 @@ final class Entries {
         View icon = icon(entry, size);
         if (icon == null) return null;
         icon.setTag(LAUNCH_ICON);
+        icon.setId(R.id.entry_icon);
         int count = count(entry, it, layout, apps::find);
         FrameLayout iconBox = iconBox(icon, size, vertical);
         addBadge(iconBox, count, iconDpNow, ui.accent);
-        int reach = ui.dp(Badge.OVERHANG_DP);
         String name = name(entry);
+        LinearLayout v = frame(ui, iconBox, label ? name : null, vertical, big, iconDpNow, labelBase, gapDp);
+        LinearLayout messages = null;
+        if (preview && it != null && !vertical && v.getChildCount() > 1) { // a folder's count has no message of its own to preview
+            LinearLayout col = (LinearLayout) v.getChildAt(1); // under the name
+            StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
+            if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
+            messages = col;
+        }
+        if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
+            iconBox.setTag(new NotificationView(entry, it, name, messages, iconDpNow, ui.accent));
+            notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
+            notificationViews.add(new WeakReference<>(iconBox));
+        }
+        v.setTag(R.id.entry_key, entry);
+        v.setContentDescription(described(name, count));
+        v.setOnClickListener(x -> open(entry, x));
+        ui.onLongPress(v, x -> { menu.accept(entry); return true; });
+        return v;
+    }
+
+    /**
+     * An entry's layout: {@code iconBox}, then {@code name} (null: none) beside it in a row, with a column under the name for
+     * the newest message (the entry's second child), or under it in a pop-up's cell ({@code vertical}).
+     */
+    private static LinearLayout frame(Ui ui, FrameLayout iconBox, String name, boolean vertical, boolean big,
+            int iconDpNow, float labelBase, int gapDp) {
+        int reach = ui.dp(Badge.OVERHANG_DP);
         LinearLayout v = new LinearLayout(ui.a);
         v.addView(iconBox);
         TextView nameView = null;
-        LinearLayout messages = null;
-        if (label) {
-            nameView = vertical ? new TextView(ui.a) : ui.text(ui.labelSp(big ? 22 : FolderLook.LABEL_SP), big);
+        if (name != null) {
+            nameView = vertical ? new TextView(ui.a) : ui.text(ui.labelSp(labelBase > 0 ? labelBase : big ? 22 : FolderLook.LABEL_SP), big);
             nameView.setId(R.id.entry_label);
-            if (vertical) nameView.setMaxLines(2); // a grid name wraps once, then ends in an ellipsis
-            else nameView.setSingleLine(true);
+            if (vertical) { // a grid name wraps once, between whole words (no hyphenation: API 26-28's default), then ends in an ellipsis
+                nameView.setMaxLines(2);
+                nameView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+            } else nameView.setSingleLine(true);
             nameView.setEllipsize(TextUtils.TruncateAt.END);
             nameView.setText(name);
         }
         if (vertical) { // a pop-up cell: icon over its name
             v.setOrientation(LinearLayout.VERTICAL);
-            v.setGravity(Gravity.CENTER_HORIZONTAL);
+            v.setGravity(Gravity.CENTER);
+            v.setMinimumHeight(ui.dp(Bricks.TARGET)); // a touch target, names or not
             v.setPaddingRelative(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
             if (nameView != null) {
                 nameView.setTextSize(ui.labelSp(labelBase));
@@ -205,28 +236,14 @@ final class Entries {
             v.setMinimumHeight(ui.dp(big ? rowDp : Bricks.target(rowDp)));
             // The spacing is room around the content, names or not; the badge's room above the icon is part of it.
             if (big) v.setPadding(0, ui.dp(FavouriteRow.topPaddingDp(spaceDp)), 0, ui.dp(spaceDp));
-            if (nameView != null) {
+            if (nameView != null || !big) { // a small row is a pop-up's: its messages stay without the name (197); hide_labels takes a big row's
                 LinearLayout col = new LinearLayout(ui.a);
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPaddingRelative(ui.dp(big ? 14 : 8), reach, 0, 0); // the name keeps the icon's centre line, the box's room above it counted
-                col.addView(nameView);
-                if (preview && it != null) { // a folder's count has no message of its own to preview
-                    StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
-                    if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
-                    messages = col;
-                }
+                if (nameView != null) col.addView(nameView);
                 v.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
             }
         }
-        if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
-            iconBox.setTag(new NotificationView(entry, it, name, messages, iconDpNow, ui.accent));
-            notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
-            notificationViews.add(new WeakReference<>(iconBox));
-        }
-        v.setTag(R.id.entry_key, entry);
-        v.setContentDescription(described(name, count));
-        v.setOnClickListener(x -> open(entry, x));
-        ui.onLongPress(v, x -> { menu.accept(entry); return true; });
         return v;
     }
 
@@ -248,7 +265,8 @@ final class Entries {
             if (count > 0) shown++;
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
-            if (row.messages.getChildCount() > 1) row.messages.removeViews(1, row.messages.getChildCount() - 1);
+            int name = row.messages.findViewById(R.id.entry_label) != null ? 1 : 0; // a pop-up row may have none (197)
+            row.messages.removeViews(name, row.messages.getChildCount() - name);
             StatusBarNotification latest = count > 0 ? NotifService.latest(row.app.notifGroup) : null;
             if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count, row.accent));
         }
@@ -341,13 +359,26 @@ final class Entries {
         return view(entry, true, !hideLabels(), true);
     }
 
-    /** A row of a one-column folder pop-up, an app or a shortcut alike: an {@code iconDp} icon, its name and newest message. */
-    View row(String entry, int iconDp) {
-        return view(entry, false, false, true, true, iconDp, 0, 0);
+    /**
+     * A row of a one-column folder pop-up, an app or a shortcut alike: an {@code iconDp} icon, its {@code labelBase} sp name
+     * (times the label-size setting; 0: no name) and newest message.
+     */
+    View row(String entry, int iconDp, float labelBase) {
+        return view(entry, false, false, labelBase > 0, true, iconDp, labelBase, 0);
     }
 
-    /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (times the label-size setting), {@code gapDp} between. */
+    /**
+     * A pop-up's entry as card() draws it, a cell or a one-column row, with a plain {@code iconDp} tile for its icon, no badge
+     * and a one-line {@code labelBase} sp name (0: none): what the Rows step measures and the folders' sheet shows (Settings).
+     */
+    static View sample(Ui ui, boolean cell, int iconDp, float labelBase, int gapDp) {
+        View icon = new View(ui.a);
+        icon.setBackground(Icons.softTile(ui.dp(iconDp)));
+        return frame(ui, iconBox(icon, ui.dp(iconDp), cell), labelBase > 0 ? "App" : null, cell, false, iconDp, labelBase, gapDp);
+    }
+
+    /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (as row's), {@code gapDp} between. */
     View cell(String entry, int iconDp, float labelBase, int gapDp) {
-        return view(entry, true, false, true, true, iconDp, labelBase, gapDp);
+        return view(entry, true, false, labelBase > 0, true, iconDp, labelBase, gapDp);
     }
 }

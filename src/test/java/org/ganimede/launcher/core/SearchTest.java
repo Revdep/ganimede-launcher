@@ -7,21 +7,120 @@ import java.util.List;
 import java.util.Map;
 
 public class SearchTest {
-    public static void testDrawerRowsPutsAListFolderUnderItsLetter() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Beta", "Bravo"), Map.of("f1", "B"));
+    // Issue 185: drawerRows(labels, folders): folders is id -> the folder's name; the folders close the list.
+    private static final Search.Row SEPARATOR = new Search.Row(null, null, List.of());
+
+    public static void testDrawerRowsPutsFoldersAfterEveryApp() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "B"));
         eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
-                new Search.Row("B", null, List.of()), new Search.Row(null, "f1", List.of()),
-                new Search.Row(null, null, List.of(1)), new Search.Row(null, null, List.of(2))), rows, "list: letter, folder under it, one app per row");
+                new Search.Row("Z", null, List.of()), new Search.Row(null, null, List.of(1))),
+                rows.subList(0, 4), "spec 2: the letters and apps stay A, Alpha, Z, Zulu, the folder is not under letter B");
+        eq(new Search.Row(null, "f1", List.of()), rows.get(rows.size() - 1), "spec 2: the folder comes after the last app");
     }
 
-    public static void testDrawerRowsKeepsAListFolderWhoseLetterHasNoApps() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "M", "f2", "Y", "f3", "#"));
-        eq(List.of(new Search.Row("#", null, List.of()), new Search.Row(null, "f3", List.of()),
-                new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
-                new Search.Row("M", null, List.of()), new Search.Row(null, "f1", List.of()),
-                new Search.Row("Y", null, List.of()), new Search.Row(null, "f2", List.of()),
-                new Search.Row("Z", null, List.of()), new Search.Row(null, null, List.of(1))), rows, "an empty letter still shows its folder, in alphabet order");
-        eq(List.of(new Search.Row("Z", null, List.of()), new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Z")), "no apps at all");
+    public static void testDrawerRowsOrdersTheFoldersByNameAtTheBottom() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Zeta", "f2", "Beta", "f3", "alfa"));
+        List<String> ids = new java.util.ArrayList<>();
+        for (Search.Row r : rows) if (r.folder() != null) ids.add(r.folder());
+        eq(List.of("f3", "f2", "f1"), ids, "spec 8: alfa, Beta, Zeta, alphabetical by name, ignoring case");
+    }
+
+    public static void testDrawerRowsSeparatesTheFoldersWithARowOfTheirOwn() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Beta"));
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)), SEPARATOR,
+                new Search.Row(null, "f1", List.of())), rows, "spec 11: a line row between the last app and the folders, no title row");
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0))),
+                Search.drawerRows(List.of("Alpha"), Map.of()), "no folder, no separator");
+    }
+
+    public static void testDrawerRowsLeavesTheButtonPopupOutOfTheList() {
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button", "f1", "Beta"));
+        for (Search.Row r : rows) yes(!"button".equals(r.folder()), "spec 10: the Ganimede button's pop-up has no row in the list");
+        yes(rows.contains(new Search.Row(null, "f1", List.of())), "the other folder is still there");
+        eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0))),
+                Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button")), "only the button's pop-up: no folder, no separator");
+    }
+
+    public static void testDrawerRowsWithoutAppsHasNoSeparator() {
+        eq(List.of(new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Zeta")),
+                "spec 11: the line goes between the last app and the folders; with no app there is nothing above to separate");
+    }
+
+    public static void testDrawerRowsListsAFolderThatIsStillAFavouriteToo() {
+        // spec 7: the list takes every folder id it is given (favourites are not asked); only the button's pop-up is dropped
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("fav", "Beta", "other", "Gamma"));
+        eq(List.of("fav", "other"), rows.stream().map(Search.Row::folder).filter(f -> f != null).toList(), "a favourite folder is at the bottom too");
+    }
+
+    // Issue 185 platform P0. API asked of the dev: Search.Row.isLine(); the adapter's isEnabled / areAllItemsEnabled and the
+    // view's importantForAccessibility follow it (Android, not provable here).
+    public static void testOnlyTheSeparatorRowIsALine() {
+        eq(true, new Search.Row(null, null, List.of()).isLine(), "the row with no letter, folder or app");
+        eq(false, new Search.Row("A", null, List.of()).isLine(), "a letter");
+        eq(false, new Search.Row(null, "f1", List.of()).isLine(), "a folder");
+        eq(false, new Search.Row(null, null, List.of(0)).isLine(), "an app");
+    }
+
+    // Issue 191. API asked of the dev: Search.shown(query, searchOpen) -> Search.Shown {FOLDERS, RESULTS, LIST}: what the
+    // list under the field holds. A query of spaces only counts as empty (the results of " " would be every app).
+    public static void testTheEmptyOpenSearchShowsTheFolders() {
+        eq(Search.Shown.FOLDERS, Search.shown("", true), "spec 1, 7: just opened, or the text deleted: the folders only");
+        eq(Search.Shown.FOLDERS, Search.shown("   ", true), "spaces only are an empty field");
+    }
+
+    public static void testATypedQueryShowsTheResults() {
+        eq(Search.Shown.RESULTS, Search.shown("a", true), "spec 4: one letter typed: only the results");
+        eq(Search.Shown.RESULTS, Search.shown(" maps roma ", true), "a query with spaces around it");
+    }
+
+    public static void testTheClosedSearchShowsTheAZList() {
+        eq(Search.Shown.LIST, Search.shown("", false), "no search open: the A-Z list, apps then the line then the folders");
+        eq(Search.Shown.LIST, Search.shown("  ", false), "spaces only, no search open: the list too");
+    }
+
+    // Issue 193. API asked of the dev: Search.foldersFor(Shown what, Map<String, String> folderName, List<String> favourites): the
+    // id -> name map to hand to drawerRows (keeping its order): every folder for the A-Z list, only those whose "f:<id>" is not in
+    // the favourites for the empty search, none for the results. drawerRows still drops the button's and sorts by name.
+    private static final Map<String, String> USER_FOLDERS = new java.util.LinkedHashMap<>();
+    static {
+        USER_FOLDERS.put("zeta", "Zeta");
+        USER_FOLDERS.put("alfa", "Alfa");
+        USER_FOLDERS.put("button", "Ganimede");
+    }
+
+    private static List<Search.Row> rowsOf(Search.Shown what, List<String> apps, List<String> favourites) {
+        return Search.drawerRows(what == Search.Shown.FOLDERS ? List.of() : apps, Search.foldersFor(what, USER_FOLDERS, favourites));
+    }
+
+    public static void testTheUsersEmptySearchListsOnlyTheFolderThatIsNotAFavourite() {
+        List<String> fav = List.of("cal/Main", "f:zeta");
+        eq(List.of(new Search.Row(null, "alfa", List.of())), rowsOf(Search.Shown.FOLDERS, List.of("Calendar"), fav),
+                "spec 1: Zeta is on the Home, so the empty search shows Alfa alone (the button's pop-up never)");
+        eq(List.of(new Search.Row("C", null, List.of()), new Search.Row(null, null, List.of(0)), new Search.Row(null, null, List.of()),
+                new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())), rowsOf(Search.Shown.LIST, List.of("Calendar"), fav),
+                "spec 3: the A-Z list keeps both, after the line");
+    }
+
+    public static void testTheEmptySearchShowsNothingWhenEveryFolderIsAFavourite() {
+        eq(List.of(), rowsOf(Search.Shown.FOLDERS, List.of(), List.of("f:zeta", "f:alfa")), "spec 4: no row, and no line");
+    }
+
+    public static void testTheEmptySearchShowsEveryFolderWhenNoneIsAFavourite() {
+        eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
+                rowsOf(Search.Shown.FOLDERS, List.of(), List.of("cal/Main")), "all of them, Alfa then Zeta");
+        eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
+                rowsOf(Search.Shown.FOLDERS, List.of(), List.of("zeta", "alfa")), "an app keyed like a folder's id is not that folder: only f:<id> counts");
+    }
+
+    public static void testTheResultsListNoFolder() {
+        eq(Map.of(), Search.foldersFor(Search.Shown.RESULTS, USER_FOLDERS, List.of()), "spec 2: typing hides the folders");
+    }
+
+    // Spec 1, 3, 5 (a guard, green today): with no app, drawerRows is the folders by name, without the button's, no line.
+    public static void testDrawerRowsWithoutAppsListsEveryFolderByNameWithoutTheButton() {
+        eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
+                Search.drawerRows(List.of(), Map.of("zeta", "Zeta", "alfa", "Alfa", "button", "Ganimede")),
+                "Alfa, Zeta; the button's pop-up out; no line row above them");
     }
 
     public static void testQuickSplitsTheAppFromItsTerms() {

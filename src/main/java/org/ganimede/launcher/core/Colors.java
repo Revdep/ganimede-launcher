@@ -93,6 +93,9 @@ public final class Colors {
         return alpha(darkText ? 0xFFF8F0 : 0x060418, a);
     }
 
+    /** The A-Z list's section letters, and the dash before its folders: the accent as chosen. */
+    public static int sectionColour(int accent) { return accent; }
+
     /** The colour's own red, green and blue at an opacity of a (0-255). */
     public static int alpha(int c, int a) { return (c & 0x00FFFFFF) | (a << 24); }
 

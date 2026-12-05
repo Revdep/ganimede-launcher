@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * What the home holds, as saved in settings: the favourites and the pop-up folders. Entries are apps ("component",
@@ -47,6 +47,13 @@ final class Layout {
     boolean entryExists(String entry, java.util.function.Predicate<String> app) {
         if (entry.startsWith("f:")) return hasFolder(entry.substring(2));
         return entry.startsWith("s:") || app.test(entry);
+    }
+
+    /** Adds the entry to the favourites, or takes it away if it is there. */
+    void toggleFavourite(String entry) {
+        List<String> fav = favourites();
+        if (!fav.remove(entry)) fav.add(entry);
+        saveFavourites(fav);
     }
 
     void saveFavourites(List<String> f) {
@@ -120,7 +127,7 @@ final class Layout {
         prefs.edit().putString("stack", WidgetPages.serialize(pages)).apply();
     }
 
-    // ---- pop-up folders: "folder:<id>" → {"name", "where", "apps": [...], "widgets": [...]}
+    // ---- pop-up folders: "folder:<id>" → {"name", "apps": [...], "widgets": [...]}
 
     JSONObject folder(String id) {
         try {
@@ -156,22 +163,20 @@ final class Layout {
         return strings(folder(id).optJSONArray("apps"));
     }
 
-    /** Changes a folder's entries and saves it; false (nothing saved) if it can't be written. */
-    boolean editFolderApps(String id, Consumer<List<String>> change) {
+    /** Replaces a folder's list ("apps" or "widgets") by `change` of it and saves; false (nothing saved) if it can't be written. */
+    boolean editFolder(String id, String list, UnaryOperator<List<String>> change) {
         JSONObject f = folder(id);
-        List<String> a = strings(f.optJSONArray("apps"));
-        change.accept(a);
-        try { f.put("apps", new JSONArray(a)); } catch (Exception e) { return false; }
+        try { f.put(list, new JSONArray(change.apply(strings(f.optJSONArray(list))))); } catch (Exception e) { return false; }
         saveFolder(id, f);
         return true;
     }
 
-    /** A new folder ("where": fav) holding these entries; returns its id, or null if it can't be written. */
+    /** A new folder holding these entries; returns its id, or null if it can't be written. */
     String newFolder(String name, List<String> apps) {
         String id = String.valueOf(System.currentTimeMillis());
         JSONObject f = new JSONObject();
         try {
-            f.put("name", name).put("where", "fav").put("apps", new JSONArray(apps));
+            f.put("name", name).put("apps", new JSONArray(apps));
         } catch (Exception e) {
             return null;
         }

@@ -61,12 +61,22 @@ public final class FolderOrder {
         return out;
     }
 
+    /** A copy of a folder's widget ids without `id` (absent: unchanged, a pop-up out of date), the others in order. */
+    public static List<String> withoutWidget(List<String> widgets, String id) {
+        List<String> out = new ArrayList<>(widgets);
+        out.remove(id);
+        return out;
+    }
+
     /**
-     * What an open pop-up draws, order aside: each stored entry with its name and icon (icon: a stable key of the icon
-     * drawn, null for an entry not drawn). Equal looks: nothing to rebuild; a reorder alone keeps the look.
+     * What an open pop-up draws, order aside: each widget id, and each stored entry with its name and icon (icon: a
+     * stable key of the icon drawn, null for an entry not drawn). Equal looks: nothing to rebuild; a reorder alone keeps
+     * the look.
      */
-    public static Set<String> looks(List<String> stored, Function<String, String> name, Function<String, String> icon) {
+    public static Set<String> looks(List<String> stored, List<String> widgets, Function<String, String> name,
+                                    Function<String, String> icon) {
         Set<String> out = new HashSet<>();
+        for (String w : widgets) out.add("widget " + w);
         for (String k : stored) {
             String drawn = icon.apply(k);
             if (drawn != null) out.add(k + "\n" + name.apply(k) + "\n" + drawn);

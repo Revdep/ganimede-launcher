@@ -81,6 +81,9 @@ final class ItSettings {
         it("Automatic", "Automatico");
         it("Background opacity (%)", "Opacità dello sfondo (%)");
         it("Columns", "Colonne");
+        it("Opacity", "Opacità");
+        it("Labels", "Etichette");
+        it("Auto", "Auto");
         it("Overlap", "Sovrapposto");
         it("Basic", "Semplice");
         it("Day of week", "Giorno della settimana");

@@ -10,7 +10,7 @@ enum Page {
     HIDDEN("eyeoff", "Hidden apps", null, false), PRIVACY("shield", "Privacy & permissions", "This phone", false),
     BACKUP("backup", "Backup & restore", null, false), LANGUAGE("globe", "Language", null, false), ABOUT("info", "About", null, false),
     HOME(null, "Settings", null, true), SHORTCUTS(null, "My shortcuts", null, false),
-    THEMES(null, "Themes", null, true), FOLDERS(null, "Folders", null, true), // opened from "More for Whole screen"; Back returns to Customize
+    THEMES(null, "Themes", null, true), // opened from "More for Whole screen"; Back returns to Customize
     W_LANG("globe", "Welcome", null, false), W_HOME("home", "Make it your home", null, false),
     W_CUSTOM("edit", "Make it yours", null, false),
     W_FAVS("star", "Your favourite apps", null, true), W_ICONS("apps", "Icons", null, true), W_FONT("type", "Font", null, true),

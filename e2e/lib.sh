@@ -225,6 +225,15 @@ tapn() { # tapn text max-scrolls: waits for the text (or scrolls to it), then ta
   A shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 shot() { A exec-out screencap -p > "$OUT/$1.png"; }
+popup_shot() { # popup_shot photo-name: the Home's folder (its only folder_row) opened, at rest, photographed, closed again
+  local fx fy
+  wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no folder_row to open for $1"; return 1; }
+  read -r fx fy <<<"$(rcx folder_row)"; A shell input tap "$fx" "$fy"
+  wait_until 10 eval 'rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up of $1 did not open"
+  shot "$1"
+  A shell input keyevent KEYCODE_BACK
+  wait_until 10 eval '! rcx folder_card >/dev/null' && wait_until 10 settled
+}
 dp() { echo $(($1 * DENS / 160)); }
 launcher_comps() { # installed launcher activities as "package/class", sorted (query-activities --brief indents lines and may print ".Class" short names)
   A shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
@@ -238,6 +247,24 @@ pref() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | _val "$1"; }
 prefs_read() { PREFS_XML=$(A exec-out run-as $PK cat shared_prefs/ganimede.xml); grep -q '</map>' <<<"$PREFS_XML"; }
 pref_lacks() { prefs_read && ! grep -q "$2" <<<"$(_val "$1" <<<"$PREFS_XML")"; }
 set_lacks() { prefs_read && ! awk -v k="name=\"$1\"" 'index($0,k) { if ($0 ~ /\/>[ \t]*$/) next; on=1 } on { print } /<\/set>/ { on=0 }' <<<"$PREFS_XML" | grep -q "$2"; } # a self-closed <set name="x" /> is an empty set
+rcx() { # centre of the view with this resource id, read fresh: "x y"
+  local b; b=$(dump | grep -o "resource-id=\"$PK:id/$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' ')
+  [ -n "$b" ] || return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+mv_to() { A shell input motionevent MOVE "$1" "$2"; } # a finger already down
+# The A-Z list, opened from the drawn alphabet (a tap on its letters browses, no keyboard), then pulled up until nothing moves.
+list_bottom() {
+  local n=0 prev=
+  A shell input tap $((W - $(dp 29))) $((H * 6 / 10))
+  wait_until 10 has "Cerca app" && wait_until 10 settled
+  while [ $n -lt 40 ] && [ "$(dump)" != "$prev" ]; do # guard-ok: loop control of a photo, not a check
+    prev=$(screen)
+    A shell input swipe $((W / 2)) $((H * 8 / 10)) $((W / 2)) $((H * 2 / 10)) 250
+    wait_until 10 settled
+    n=$((n + 1))
+  done
+}
+
 # bounds of the first node whose text (or content-desc with "desc:") is exactly $1: "x1 y1 x2 y2", empty if none
 bounds() {
   local attr=text v="$1" r; case "$v" in desc:*) attr=content-desc; v="${v#desc:}";; esac

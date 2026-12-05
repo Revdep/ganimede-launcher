@@ -36,6 +36,12 @@ public final class Favourites {
     /** Whether to say how to fill the column: nothing drawn, and the app list loaded (before that every favourite is dropped). */
     public static boolean showHint(int drawn, boolean appsLoaded) { return drawn == 0 && appsLoaded; }
 
+    /** The Ganimede button's pop-up lives on the button only: no "Add to favourites" for it. */
+    public static boolean canToggle(String entry) { return !entry.equals("f:button"); }
+
+    /** A folder made from anything on the Home is a favourite; one made from the A-Z list never is. */
+    public static boolean newFolderIsFavourite(boolean fromList) { return !fromList; }
+
     /** "Move up" in an app's long-press menu: only for a favourite (at: its place in the saved list, -1 if none) pressed on the favourites list, where the order is the user's. */
     public static boolean canMoveUp(boolean onFavourites, int at) {
         return onFavourites && at > 0;

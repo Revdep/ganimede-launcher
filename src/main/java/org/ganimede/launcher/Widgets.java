@@ -20,7 +20,9 @@ import android.os.Bundle;
 import android.os.UserHandle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.util.SizeF;
 import android.widget.ArrayAdapter;
@@ -68,12 +70,49 @@ final class Widgets {
         this.handler = handler;
         host = new AppWidgetHost(a, 1024) {
             @Override protected AppWidgetHostView onCreateView(Context context, int id, AppWidgetProviderInfo info) {
-                AppWidgetHostView view = new AppWidgetHostView(context);
+                AppWidgetHostView view = new HostView(context);
                 view.setExecutor(UPDATES); // inflate RemoteViews and load their images off the opening frame
                 return view;
             }
         };
         awm = AppWidgetManager.getInstance(a);
+    }
+
+    /**
+     * A hosted widget whose long-click listener (a pop-up's "Remove widget") also fires over the widget's own buttons,
+     * as Launcher3's widgets do; the rest of that touch is then taken from them, so no button is pressed. Without a
+     * listener (the widget panel, which handles its own presses) it is a plain AppWidgetHostView.
+     */
+    private static final class HostView extends AppWidgetHostView {
+        private final GestureDetector press;
+        private boolean held; // a long press fired during this touch
+
+        HostView(Context c) {
+            super(c);
+            press = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
+                @Override public void onLongPress(MotionEvent e) {
+                    held = performLongClick();
+                    if (!held) return;
+                    requestDisallowInterceptTouchEvent(false); // a widget's list may have disallowed it on DOWN
+                    getParent().requestDisallowInterceptTouchEvent(true); // nor scrolls nor pulls the pop-up away
+                }
+            });
+        }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) held = false;
+            if (isLongClickable()) press.onTouchEvent(e);
+            return super.dispatchTouchEvent(e);
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            return held || super.onInterceptTouchEvent(e);
+        }
+
+        //noinspection ClickableViewAccessibility: the long press is detected in dispatchTouchEvent; TalkBack calls performLongClick
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            return held || isLongClickable() || super.onTouchEvent(e); // long-clickable: keep the touch, press detects it
+        }
     }
 
     void start() {
@@ -222,13 +261,10 @@ final class Widgets {
 
     /** Frees the widgets of a folder being deleted. */
     void deleteAll(List<String> stored) {
-        for (String w : stored) if (id(w) >= 0) {
-            views.remove(String.valueOf(id(w)));
-            host.deleteAppWidgetId(id(w));
-        }
+        for (String w : stored) delete(w);
     }
 
-    /** Frees a widget taken off the stack, unless the stack still holds it. */
+    /** Frees a widget taken off the stack or out of a folder, unless the stack still holds it. */
     void delete(String stored) {
         if (!stack().contains(stored) && id(stored) >= 0) {
             views.remove(String.valueOf(id(stored)));

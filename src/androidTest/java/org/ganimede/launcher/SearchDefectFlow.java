@@ -313,7 +313,7 @@ public final class SearchDefectFlow {
         onView(withId(R.id.home_alphabet)).check(matches(not(isDisplayed())));
     }
 
-    private static void ime(View view, boolean visible) {
+    static void ime(View view, boolean visible) {
         ViewConditionIdlingResource.await("IME visible=" + visible, view, v -> {
             WindowInsets insets = v.getRootWindowInsets();
             return insets != null && insets.isVisible(WindowInsets.Type.ime()) == visible;

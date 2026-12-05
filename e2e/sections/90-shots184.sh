@@ -1,10 +1,5 @@
 # Issue 184, rule 26: photos of the user's real configuration (MagnetStartFlow's seed, the favourites of the fixture) before and
 # after the update from main's build. Not a test: run.sh skips it unless asked (ONLY=shots184); the photos are in $OUT.
-rcx() { # centre of the view with this resource id, read fresh: "x y"
-  local b; b=$(dump | grep -o "resource-id=\"$PK:id/$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' ')
-  [ -n "$b" ] || return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2))
-}
-mv_to() { A shell input motionevent MOVE "$1" "$2"; } # a finger already down
 SEED=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font sans-serif-condensed string clock_style dayofweek int alpha_size 12
   boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64

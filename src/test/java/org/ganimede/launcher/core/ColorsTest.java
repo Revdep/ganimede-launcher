@@ -82,4 +82,33 @@ public class ColorsTest {
         eq(Colors.WHITE, Colors.lineIcon(indigo, Colors.WHITE), "indigo on a dark wallpaper falls back to the white text colour");
         eq(Colors.INK, Colors.lineIcon(Colors.ACCENT, Colors.INK), "lavender on a light wallpaper falls back to the ink text colour");
     }
+
+    /** Issue 162: on every card a user can pick (white, AMOLED, dark blue, the theme colours; Automatic is white or black) every accent reads at 4.5:1. */
+    public static void testCardAccentReadsOnEveryCardColour() {
+        for (int card : FolderLook.palette(Colors.accents()))
+            for (int accent : Colors.accents())
+                yes(Colors.contrast(Colors.cardAccent(accent, card), card) >= 4.5,
+                        "accent " + Integer.toHexString(accent) + " on card " + Integer.toHexString(card) + " reaches 4.5:1");
+    }
+
+    /** Issue 162: the line icon of the card's accent is that accent, not the card's text colour. */
+    public static void testLineIconOfCardAccentIsTheAccentNotTheText() {
+        for (int card : FolderLook.palette(Colors.accents()))
+            for (int accent : Colors.accents()) {
+                int a = Colors.cardAccent(accent, card);
+                eq(a, Colors.lineIcon(a, Colors.on(card)),
+                        "accent " + Integer.toHexString(accent) + " on card " + Integer.toHexString(card) + " keeps its line icon");
+            }
+    }
+
+    /**
+     * Issue 185 spec 11 (changed 4 Dec after the photos): the dash before the folders has the colour of the section letters,
+     * which is the accent as chosen, not a colour made from the list's text colour. API asked of the dev:
+     * Colors.sectionColour(accent), used for the letters and for the dash alike; Colors.listLine goes. (The 3:1 on the veil
+     * of the old grey line has no meaning for the accent: the letters read on the veil as they always did.)
+     */
+    public static void testTheDashAndTheSectionLettersShareTheAccent() {
+        for (int accent : Colors.accents())
+            eq(accent, Colors.sectionColour(accent), "accent " + Integer.toHexString(accent) + ": letters and dash are drawn in it, unchanged");
+    }
 }

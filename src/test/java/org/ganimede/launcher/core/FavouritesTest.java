@@ -46,4 +46,18 @@ public class FavouritesTest {
         eq(false, Favourites.canMoveUp(true, -1), "not a favourite at all");
         eq(false, Favourites.canMoveDown(true, -1, 3), "not a favourite at all");
     }
+
+    // Issue 185. API asked of the dev: Favourites.canToggle(entry), Favourites.newFolderIsFavourite(fromList).
+    public static void testTheButtonPopupHasNoFavouriteToggle() {
+        eq(false, Favourites.canToggle("f:button"), "spec 10: the Ganimede button's pop-up is not offered \"Add to favourites\"");
+        eq(true, Favourites.canToggle("f:1733300000000"), "any other folder is");
+        eq(true, Favourites.canToggle("com.app/com.app.Main"), "an app is");
+    }
+
+    public static void testANewFolderIsAFavouriteWheneverItStartsFromTheHome() {
+        // spec 6 and 6b: the favourites' rows, a suggested app, an app in a folder opened from the Home and "Create pop-up
+        // folder" all start from the Home (fromList false); the A-Z list never does, even for an app that is a favourite.
+        eq(true, Favourites.newFolderIsFavourite(false), "started from the Home");
+        eq(false, Favourites.newFolderIsFavourite(true), "started from the A-Z list");
+    }
 }

@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.Wx;
 
@@ -351,9 +352,7 @@ final class Forecast {
 
     /** The width of the text's longest word: the narrowest it can be without breaking one. */
     private static int widestWord(TextView t) {
-        float widest = 0;
-        for (String word : t.getText().toString().split("\\s+")) widest = Math.max(widest, t.getPaint().measureText(word));
-        return (int) Math.ceil(widest);
+        return (int) Math.ceil(FolderLook.widestWord(t.getText().toString(), t.getPaint()::measureText));
     }
 
     /** The views, already in their parents, all as wide as the widest needs (whatever the text size). */

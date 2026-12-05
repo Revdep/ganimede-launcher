@@ -12,6 +12,16 @@ public class MorphTest {
         eq(0.85f, Morph.startScale(10, 10, 0, 0), "a card not laid out yet");
     }
 
+    /** Issue 199: a folder card 864 x 480 px (80 % of a 1080 px screen) opened from a full-width row 1080 x 147 px. */
+    public static void testAFullWidthRowBarelyFoldsTheCard() {
+        eq(0.85f, Morph.startScale(1080, 147, 864, 480), "a row wider than the card: 1080/864 = 1.25, held at MAX_SCALE");
+    }
+
+    /** Issue 199: the same card opened from the folder's 32 dp icon (84 x 84 px at 2.625): it starts about the icon's size. */
+    public static void testAFolderIconFoldsTheCardToAboutItsSize() {
+        near(0.175f, Morph.startScale(84, 84, 864, 480), "the icon's height on the card's: 84/480 (its width gives 84/864, smaller)");
+    }
+
     public static void testPivotCentresTheFoldedCardOnTheOrigin() {
         float start = 100, size = 600, s = 0.25f;
         for (float o : new float[]{50, 400, 1000}) {

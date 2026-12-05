@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Search;
 
@@ -19,6 +20,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.FrameLayout;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -51,6 +53,9 @@ final class AppList {
 
     /** A glyph-only button, so TalkBack reads its description ("Call Anna") instead of the glyph. */
     private record Button(String glyph, String description, Runnable action) {}
+
+    /** The line between the last app and the folders. */
+    private static final Object DIVIDER = new Object();
 
     static final class FolderRow {
         final String id;
@@ -171,7 +176,8 @@ final class AppList {
         if (!Search.showAllHolds(contactsAll, q)) contactsAll = ""; // another text, or search closed: the first few again
         if (visibleCache == null) visibleCache = apps.visible(); // reordered once, not at every key
         List<Item> visible = visibleCache;
-        if (!ql.isEmpty()) {
+        Search.Shown what = Search.shown(q, searching);
+        if (what == Search.Shown.RESULTS) {
             JSONArray links = Sunflower.links(ui.a); // parsed once per key
             // Ranked by the search score, worked out once per app; ties go to the app you open most.
             rows.addAll(Search.rank(visible, apps::label, apps::uses, ql));
@@ -187,18 +193,17 @@ final class AppList {
             rows.add(new Extra("⌕", ui.f("Search %s for “%s”", engine[0], q), () -> web(q)));
             // Search shortcuts: my links with %s become "search there for what I typed".
             for (Sunflower.Hit h : Sunflower.searches(ui.a, links, q)) rows.add(new Extra("⌕", h.label, () -> Sunflower.open(ui.a, h)));
-        } else if (!searching) {
-            Map<String, String> listFolders = new LinkedHashMap<>(); // id → section letter, each folder read once
-            for (String id : layout.folderIds()) {
-                JSONObject f = layout.folder(id);
-                if ("list".equals(f.optString("where"))) listFolders.put(id, Search.letter(f.optString("name")));
-            }
+        } else {
+            Map<String, String> folderNames = new LinkedHashMap<>(); // id → name, each folder read once
+            for (String id : layout.folderIds()) folderNames.put(id, layout.folder(id).optString("name"));
+            List<Item> shown = what == Search.Shown.FOLDERS ? List.of() : visible; // an empty search lists the folders only (164: no apps)
             List<String> names = new ArrayList<>();
-            for (Item it : visible) names.add(apps.label(it));
-            for (Search.Row r : Search.drawerRows(names, listFolders)) {
+            for (Item it : shown) names.add(apps.label(it));
+            for (Search.Row r : Search.drawerRows(names, Search.foldersFor(what, folderNames, layout.favourites()))) {
                 if (r.letter() != null) rows.add(r.letter());
+                else if (r.isLine()) rows.add(DIVIDER);
                 else if (r.folder() != null) rows.add(new FolderRow(r.folder()));
-                else rows.add(visible.get(r.apps().get(0)));
+                else rows.add(shown.get(r.apps().get(0)));
             }
         }
         adapter.notifyDataSetChanged();
@@ -300,10 +305,12 @@ final class AppList {
         public int getCount() { return rows.size(); }
         public Object getItem(int i) { return rows.get(i); }
         public long getItemId(int i) { return i; }
-        public int getViewTypeCount() { return 4; }
+        public int getViewTypeCount() { return 5; }
+        public boolean areAllItemsEnabled() { return false; }
+        public boolean isEnabled(int i) { return rows.get(i) != DIVIDER; }
         public int getItemViewType(int i) {
             Object r = rows.get(i);
-            return r instanceof String ? 0 : r instanceof Item ? 1 : r instanceof Extra ? 2 : 3;
+            return r instanceof String ? 0 : r instanceof Item ? 1 : r instanceof Extra ? 2 : r == DIVIDER ? 4 : 3;
         }
 
         public View getView(int i, View old, ViewGroup parent) {
@@ -315,16 +322,37 @@ final class AppList {
             if (r instanceof Item) v = entries.appRow((Item) r, false);
             else if (r instanceof Extra) return extraRow((Extra) r);
             else if (r instanceof FolderRow) v = entries.folderRow(((FolderRow) r).id, false);
-            else {
-                TextView h = ui.text(15, true);
-                if (ui.tr("Hidden").equals(r)) h.setId(R.id.app_hidden_section);
-                h.setTextColor(ui.accent);
-                h.setText((String) r);
-                h.setPaddingRelative(ui.dp(14), ui.dp(18), 0, ui.dp(4));
-                v = h;
-            }
+            else if (r == DIVIDER) v = dash();
+            else v = sectionRow((String) r);
             rowCache.put(key, v);
             return v;
         }
+    }
+
+    /** A section letter ("Hidden" and "Web" too) in the accent. */
+    private TextView sectionRow(String text) {
+        TextView h = ui.text(15, true);
+        h.setId(ui.tr("Hidden").equals(text) ? R.id.app_hidden_section : R.id.section_letter);
+        h.setTextColor(Colors.sectionColour(ui.accent));
+        h.setText(text);
+        h.setPaddingRelative(ui.dp(14), ui.dp(18), 0, ui.dp(4));
+        return h;
+    }
+
+    /** The row before the folders: as tall as a letter's, with a short dash under the letters' own column, as wide as the narrowest letter. */
+    private View dash() {
+        TextView ruler = sectionRow(""); // gives the row a letter's height and the dash its width and left edge
+        View bar = new View(ui.a);
+        bar.setId(R.id.folder_divider);
+        bar.setBackgroundColor(Colors.sectionColour(ui.accent));
+        FrameLayout row = new FrameLayout(ui.a);
+        ruler.setId(View.NO_ID); // not a letter to look up
+        row.addView(ruler);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams((int) ruler.getPaint().measureText("I"), ui.dp(2), Gravity.START | Gravity.CENTER_VERTICAL);
+        p.setMarginStart(ruler.getPaddingStart());
+        p.topMargin = ui.dp(14); // the text's line, not the row, is what the dash sits on: the letter's 18 dp above less its 4 below
+        row.addView(bar, p);
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return row;
     }
 }

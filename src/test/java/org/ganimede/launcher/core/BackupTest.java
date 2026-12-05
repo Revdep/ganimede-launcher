@@ -100,6 +100,18 @@ public class BackupTest {
                 "a folder has from one to five columns");
     }
 
+    /**
+     * Issue 197, Specifica 8: "Righe" goes up to the rows that fit the screen, no fixed 10, so a backup keeps them. A tablet in
+     * portrait (window 1280 dp, usable 1230: L = 922 + 128 = 1050, less the 24 dp margin and about 100 fixed: 926 dp) with
+     * 48 dp rows holds 19 rows; the restored phone cuts them to its own room (FolderLook.folderHeight).
+     */
+    public static void testFolderRowsTravelPastTheOldCapOfTen() {
+        yes(Backup.fits("folder_rows", 0), "0, Automatico, comes back");
+        yes(Backup.fits("folder_rows", 11), "11 rows, past the first round's 10, come back");
+        yes(Backup.fits("folder_rows", 19), "a tablet's 19 rows come back");
+        yes(!Backup.fits("folder_rows", -1), "a negative row count is refused");
+    }
+
     public static void testWidgetPanelLookTravelsWithTheBackupInItsRanges() {
         eq("i", Backup.typeOf("panel_bg"), "the panel's background colour");
         eq("i", Backup.typeOf("panel_alpha"), "the panel's background opacity");
