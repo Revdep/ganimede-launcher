@@ -63,7 +63,7 @@ final class IconPicker {
         List<Sheets.Row> rows = new ArrayList<>();
         boolean picked = ui.prefs.contains(IconSet.pickedKey(entry));
         rows.add(item(picked ? "reset" : "check", ui.tr("Original icon"), () -> apply(entry, null)));
-        rows.add(item("search", ui.tr("All icon packs"), () -> grid(entry, new ArrayList<>(packs.keySet()), ui.tr("All icon packs"))));
+        rows.add(item(R.id.menu_icon_all_packs, "search", ui.tr("All icon packs"), () -> grid(entry, new ArrayList<>(packs.keySet()), ui.tr("All icon packs"))));
         for (Map.Entry<String, String> e : packs.entrySet())
             rows.add(item(e.getKey().equals(IconSet.PACK) ? R.id.menu_icon_builtin : View.NO_ID, "image", e.getValue(),
                     () -> grid(entry, List.of(e.getKey()), e.getValue())));

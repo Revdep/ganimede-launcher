@@ -84,7 +84,7 @@ public final class IconRenderTest {
     static final String BUILTIN = "builtin:arcticons";
     static final int ACCENT = 0xFFE01010, INK = 0xFF1B1820;
     private static final int FIXTURE_ROW = 1; // after Calendar, when both are favourites
-    private static final String FIXTURE = "org.ganimede.fixture/org.ganimede.fixture.Open";
+    static final String FIXTURE = "org.ganimede.fixture/org.ganimede.fixture.Open";
     private static final String CAL = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
