@@ -90,8 +90,8 @@ final class SettingsKit {
         Runnable next = () -> button.postDelayed(repeat[0], Math.max(0, down[0] - SystemClock.uptimeMillis()
                 + KeyRepeat.at(held[0] + 1, ViewConfiguration.getKeyRepeatTimeout(), ViewConfiguration.getKeyRepeatDelay())));
         repeat[0] = () -> {
+            if (held[0] == 0 && only != null) only.hold(); // the first repeat: this finger holds
             held[0]++;
-            if (only != null) only.hold(); // each repeat asks; only the first holds
             button.getParent().requestDisallowInterceptTouchEvent(true); // from here on it's a hold, not a scroll
             step.run();
             next.run();
@@ -111,7 +111,8 @@ final class SettingsKit {
                 case android.view.MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
                     v.removeCallbacks(repeat[0]);
-                    if (only != null) only.lift();
+                    if (held[0] > 0 && only != null) only.lift();
+                    held[0] = 0;
                     break;
             }
             return true;
@@ -256,7 +257,7 @@ final class SettingsKit {
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
-        Sheets.OnlyRow only = held == null ? null : new Sheets.OnlyRow(ui, r, held);
+        Sheets.OnlyRow only = held == null ? null : new Sheets.OnlyRow(r, held);
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
         head.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));

@@ -53,7 +53,7 @@ final class Motion extends Dialog {
     private boolean opened, closing, placed, pullingDown;
     /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
     private boolean themed;
-    /** The key of the Settings slider a finger holds over this pop-up (null: none) and how far its sheet faded: Blur.veil's. */
+    /** The key of the Settings slider a finger holds over this pop-up (null: none) and how far its fade went: Blur.veil's. */
     private String held;
     private float hold;
     private java.util.function.BooleanSupplier handled;
@@ -247,8 +247,8 @@ final class Motion extends Dialog {
     }
 
     /**
-     * A finger holds the Settings slider of {@code key} over the pop-ups on screen (null: lifted), its sheet {@code fade} of the
-     * way to see-through; a pop-up opened later holds none.
+     * A finger holds the Settings slider of {@code key} over the pop-ups on screen (null: lifted), {@code fade} of the way through
+     * its fade (Blur.veil); a pop-up opened later holds none.
      */
     static void hold(String key, float fade) {
         for (Motion m : OPEN) {
