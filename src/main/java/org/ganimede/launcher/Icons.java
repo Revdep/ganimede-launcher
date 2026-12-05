@@ -366,7 +366,7 @@ final class Icons {
         return b;
     }
 
-    private static Path shapePath(String shape, int size) {
+    static Path shapePath(String shape, int size) {
         Path path = new Path();
         RectF r = new RectF(0, 0, size, size);
         float s = size;

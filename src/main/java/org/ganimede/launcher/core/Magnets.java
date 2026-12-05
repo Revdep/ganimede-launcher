@@ -356,6 +356,24 @@ public final class Magnets {
         return placed;
     }
 
+    /** A piece changes height: keep its top, shift the solid pieces below by the difference, then settle at the edges. */
+    public static List<Box> reflow(List<Box> boxes, String id, int height, Area a) {
+        Box was = find(boxes, id).orElse(null);
+        if (was == null || was.h() == height) return boxes;
+        List<Box> shifted = new ArrayList<>();
+        for (Box b : boxes) {
+            if (b.id().equals(id)) b = b.sized(b.w(), height);
+            else if (solid(b.id(), id) && b.y() >= was.bottom()) b = b.at(b.x(), b.y() + height - was.h());
+            shifted.add(b);
+        }
+        // Place the anchor and upper pieces first, even when the start arrangement lists favourites first.
+        shifted.sort(java.util.Comparator.comparingInt((Box b) -> solid(b.id(), id) && b.y() >= was.bottom() ? 1 : 0)
+                .thenComparingInt(Box::y));
+        List<Box> settled = settle(clip(shifted, "apps", TARGET, a), a);
+        return boxes.stream().map(b -> find(settled, b.id()).orElseThrow(IllegalStateException::new))
+                .collect(java.util.stream.Collectors.toList());
+    }
+
     /**
      * A part that grew on its own (more favourites: one more row) stops short of the part under it, or of the bottom, and
      * keeps its place; its content scrolls. Never under {@code least} dp tall.

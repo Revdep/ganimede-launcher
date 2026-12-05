@@ -186,7 +186,7 @@ final class SettingsBricks {
     }
 
     /** The tabs' names where the part's full name (the sheet's title) is too long for a tab. */
-    private static final Map<String, String> SHORT = Map.of("Whole screen", "Screen", "Date and weather", "Date");
+    private static final Map<String, String> SHORT = Map.of("Whole screen", "Screen", "Date and weather", "Weather");
 
     /** The tabs by name, always in view under the preview: another way to pick a part. */
     private void chips(List<String[]> pills) {
@@ -320,7 +320,7 @@ final class SettingsBricks {
                 kit.toggle(c, kit.ui.tr("Show weather"), null, "show_weather", true, kit::render);
                 kit.toggle(c, kit.ui.tr("Show battery percentage"), null, "show_battery", false, kit::render);
                 break;
-            case "media": pages.music(c); break;
+            case "media": pages.music(c, () -> { preview.home.keepMediaPlace(); kit.refresh(); }); break;
             case "event": event(c); break;
             case "apps": apps(c); break;
             default: alphabet(c);

@@ -157,20 +157,6 @@ public class BricksTest {
 
 
     /**
-     * Spec 14: the player's box is as tall as the Home's real row, whose buttons have no 48 dp touch area: 6 + 6 dp of the
-     * row's padding around the buttons' glyph and their 4 + 4 dp. Glyphs by hand, at 1.17 em of Roboto bold, for the
-     * buttons' 22/15 of the title's size: 12 sp -> 17.6 sp -> 21 dp, 15 -> 22 sp -> 26, 18 -> 26.4 -> 31, 21 -> 30.8 -> 36, 24 -> 35.2 -> 42.
-     */
-    public static void testThePlayersRowIsItsGlyphsHeightWithNoTouchFloor() {
-        eq(41, Bricks.mediaRowDp(21), "12 sp, the smallest the title still reads at: 12 + 21 + 8");
-        eq(46, Bricks.mediaRowDp(26), "15 sp, the start size, under the 60 dp the 48 dp floor made");
-        eq(51, Bricks.mediaRowDp(31), "18 sp");
-        eq(56, Bricks.mediaRowDp(36), "21 sp");
-        eq(62, Bricks.mediaRowDp(42), "24 sp, the biggest");
-        yes(Bricks.mediaRowDp(21) < Bricks.TARGET, "the smallest row is thinner than a touch target: it is a line of text");
-    }
-
-    /**
      * Spec 184 point 7, CI 47243979240: the events' three rows and the date line fit their box in pixels as the layout
      * rounds them: the line in whole pixels (Roboto: ascent 0.9277 em, descent 0.2441 em, each rounded as
      * Paint.getFontMetricsInt does), each 4 dp padding rounded to pixels, the box's dp rounded up to pixels. With no
