@@ -16,7 +16,7 @@ frames199() { # frames199 name x y: films (screenrecord) the pop-up opening from
   A shell rm -f /sdcard/f199.mp4
   A shell screenrecord --time-limit 7 /sdcard/f199.mp4 & local rec=$!
   sleep 1; A shell input tap "$2" "$3"
-  sleep 2.5; A shell input tap $((w / 2)) $((h / 20)) # beside the card: it shrinks back into where it came from
+  sleep 2.5; A shell input tap $((w / 2)) $((h / 4)) # beside the card (the dim over the Home, under the status bar): it shrinks back into where it came from
   wait "$rec"; A pull /sdcard/f199.mp4 "$OUT/$1.mp4" >/dev/null
   A shell settings put global animator_duration_scale "${ANIM:-0}"
   wait_until 10 eval '! rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up of $1 did not close"
