@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.near;
 import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
@@ -340,6 +341,26 @@ public class MagnetsTest {
         List<Magnets.Box> drawn = Magnets.settle(after, phone);
         eq(box("clock", 16, 16, 147, 88), drawn.get(0), "the clock keeps its place");
         eq(others, drawn.subList(1, drawn.size()), "and no other part moves");
+    }
+
+    /** Spec 218 on the user's 187 Home: the minutes' row must clear the events below the clock. */
+    public static void testTheUsersHomeFitsBig3ByItsTwoLineBox() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        Magnets.Box clock = box("clock", 16, 16, 152, 107);
+        List<Magnets.Box> others = List.of(box("line", 176, 16, 110, 28), box("event", 16, 132, 189, 82),
+                box("media", 16, 400, 297, 46), box("apps", 60, 456, 291, 315));
+        // A 72 dp wide row: the measured footprint is narrow enough beside the line, but both rows count in its height.
+        java.util.function.IntFunction<int[]> big3 = size -> new int[]{size, ClockText.timeRows("big3") * size};
+        Magnets.Restyled fit = Magnets.restyle(others, clock, 72, 0, 40, 4, big3, phone);
+        eq(new Magnets.Restyled(52, 72), fit, "52: bottom 120, gap 12; 56: bottom 128, only 4 from the events");
+        int[] measured = big3.apply(fit.size());
+        List<Magnets.Box> placed = new java.util.ArrayList<>();
+        placed.add(clock.sized(measured[0], measured[1]));
+        placed.addAll(others);
+        List<Magnets.Box> settled = Magnets.settle(placed, phone);
+        eq(box("clock", 16, 16, 52, 104), settled.get(0), "the complete two-line box stays at the user's position");
+        eq(others, settled.subList(1, settled.size()), "the other parts keep their places");
+        near(0.5f, ClockFit.scale(52, 52, measured[1], 52), "half-height room fits the entire two-line drawing");
     }
 
     /** Spec 187 point 1: when even the smallest size touches a part, the size stays and the others make room (settle). */

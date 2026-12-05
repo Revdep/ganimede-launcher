@@ -52,7 +52,7 @@ hsee "Quadrato arrotondato" "✓ Squircle" && tap "Quadrato arrotondato"
 wait_until 5 has "✓ Quadrato arrotondato" && label_whole "✓ Quadrato arrotondato" 45 60 && ok "tile “Quadrato arrotondato” shows its whole label" || ko "tile “✓ Quadrato arrotondato” is cut"
 tap "Avanti"
 expect "Ognuno è mostrato" && shot 06-font; tap "Avanti"
-expect "Dodici stili" && shot 07-clock; tap "Avanti"
+expect "Sedici stili" && shot 07-clock; tap "Avanti"
 expect "Il pulsante Ganimede" && tap "Usa il pulsante Ganimede"; shot 08-button
 tap "Avanti"
 expect "Tutto pronto" && shot 09-done

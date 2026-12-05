@@ -21,6 +21,16 @@ Version 1.1, whose text follows.
   This Font Software is licensed under the SIL Open Font License, Version 1.1.
   The font file itself carries the note: "Copyright (c) 2014 by Tyler Finck. All rights reserved."
   and "Blackout Midnight is a trademark of Tyler Finck."
+- outward-block.ttf (Outward Block 2.003), from Velvetyne Type Foundry,
+  https://github.com/raoulaudouin/outward (outward-block.ttf)
+  Copyright (c) 2017, Raoul Audouin (http://raoulaudouin.fr), with Reserved Font Name Outward.
+- TulpenOne-Regular.ttf (Tulpen One 1.002), from the Google Fonts repository,
+  https://github.com/google/fonts/tree/main/ofl/tulpenone (TulpenOne-Regular.ttf)
+  Copyright (c) 2011, Naima Ben Ayed, with Reserved Font Names "Tulpen" and "Tulpen One".
+- SairaExtraCondensed-ExtraBold.ttf (Saira ExtraCondensed ExtraBold 0.072, static, weight 800),
+  from the Google Fonts repository, https://github.com/google/fonts/tree/main/ofl/sairaextracondensed
+  (SairaExtraCondensed-ExtraBold.ttf)
+  Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
 
 - Electroharmonix.otf (Electroharmonix 4.001, by Ray Larabie, Typodermic Fonts) is not under the
   OFL. It comes from https://typodermicfonts.com/public-domain/ (the download

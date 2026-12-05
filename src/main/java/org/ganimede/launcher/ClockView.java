@@ -34,10 +34,8 @@ import java.util.TimeZone;
  */
 public class ClockView extends View {
     private static final int EDGE_DP = 4;
-    static final String[] STYLES = {"overlap", "basic", "dayofweek", "vertical", "horizontal", "electroharmonix", "bebas-neue",
-            "blackout", "words", "flip", "analog", "none"};
-    static final String[] NAMES = {"Overlap", "Basic", "Day of week", "Vertical", "Horizontal", "Electroharmonix", "Bebas Neue",
-            "Blackout", "Words", "Flip", "Analog", "No clock"};
+    static final String[] STYLES = ClockText.STYLES;
+    static final String[] NAMES = ClockText.NAMES;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dateBox = new RectF();
@@ -122,7 +120,8 @@ public class ClockView extends View {
         float sp = getResources().getDisplayMetrics().scaledDensity;
         switch (style) {
             case "none": return 0;
-            case "basic": case "electroharmonix": case "bebas-neue": case "blackout": return 70 * sp;
+            case "basic": case "electroharmonix": case "bebas-neue": case "blackout":
+            case "big3": case "ios4": case "ios5": case "ios6": return 70 * sp * ClockText.timeRows(style);
             case "horizontal": return 60 * sp;
             case "words": return 110 * sp;
             case "dayofweek": return 140 * sp;
@@ -327,9 +326,17 @@ public class ClockView extends View {
     private void drawStyle(Canvas c, RectF bounds, RectF dateBounds, Calendar now, int hour, int min, int hh,
                            String hs, String ms, float w, float h) {
         switch (style) {
-            case "basic": case "electroharmonix": case "bebas-neue": case "blackout": { // the time alone
+            case "basic": case "electroharmonix": case "bebas-neue": case "blackout":
+            case "big3": case "ios4": case "ios5": case "ios6": { // the time alone
                 text(64, style.equals("basic")); // a clock font in its own weight, never a faked bold
-                clockText(c, bounds, hs + ":" + ms, 0, h - p.descent() / 2);
+                String[] lines = ClockText.timeLines(style, hs, ms);
+                Paint.FontMetrics fm = p.getFontMetrics();
+                float step = fm.bottom - fm.top + 2 * paintInk();
+                float y = h - p.descent() / 2 - (lines.length - 1) * step;
+                for (String line : lines) {
+                    clockText(c, bounds, line, 0, y);
+                    y += step;
+                }
                 break;
             }
             case "horizontal": {

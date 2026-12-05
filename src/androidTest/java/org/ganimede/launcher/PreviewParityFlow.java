@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -227,23 +228,34 @@ public final class PreviewParityFlow {
     }
 
     /**
-     * lot-1205c point 1, spec 187 point 8: each clock font is a clock style drawing the time alone, as tall as Basic (its
-     * clock_dp in sp), at the same place and size on the Home and in the preview.
+     * Specs 187 and 218: each clock font draws the time alone, with Big 3 on two rows, at the same place and size on the
+     * Home and in the preview.
      */
     @Test public void eachClockFontStyleDrawsTheTimeAloneLikeTheHome() {
-        for (String style : new String[]{"electroharmonix", "bebas-neue", "blackout"}) {
+        for (String style : new String[]{"electroharmonix", "bebas-neue", "blackout", "big3", "ios4", "ios5", "ios6"}) {
             ganimede.seed().putString("clock_style", style).commit();
             home = WidgetPanelKit.launchHome();
             View homeClock = WidgetPanelKit.capture(R.id.home_clock);
             ViewConditionIdlingResource.await("the Home's clock laid out", homeClock, v -> v.getHeight() > 0 && !v.getRootView().isLayoutRequested());
             float sp = homeClock.getResources().getDisplayMetrics().scaledDensity;
-            assertEquals(style + ": as tall as Basic, clock_dp in sp (px)", ganimede.prefs().getInt("clock_dp", -1) * sp, homeClock.getHeight(), 1.5f);
+            int rows = style.equals("big3") ? 2 : 1;
+            assertEquals(style + ": the full height of " + rows + " row(s), clock_dp in sp (px)",
+                    rows * ganimede.prefs().getInt("clock_dp", -1) * sp, homeClock.getHeight(), 1.5f);
+            int width = homeClock.getWidth();
+            onView(withId(R.id.home_clock)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                assertFalse(style + ": the date stays in the date/weather line", ((ClockView) view).drawsDate());
+                assertEquals(style + ": its own bundled face", Ui.font(view.getContext(),
+                        org.ganimede.launcher.core.Fonts.clock(style).orElseThrow()), ((ClockView) view).face);
+            });
             float[] clockAt = PreviewFrame.onHome(homeClock);
             WidgetPanelKit.destroyForRelaunch(home);
             home = null;
 
             settings = SettingsPress.openCustomize();
-            float[] clockShown = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview), WidgetPanelKit.capture(R.id.preview_clock_mark));
+            View previewClock = WidgetPanelKit.capture(R.id.preview_clock_mark);
+            float[] clockShown = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview), previewClock);
+            assertEquals(style + ": clock width", width, previewClock.getWidth(), 1f);
             assertEquals(style + ": clock left", clockAt[0], clockShown[0], TOLERANCE);
             assertEquals(style + ": clock top", clockAt[1], clockShown[1], TOLERANCE);
             assertEquals(style + ": clock bottom", 2 * clockAt[3] - clockAt[1], 2 * clockShown[3] - clockShown[1], TOLERANCE);

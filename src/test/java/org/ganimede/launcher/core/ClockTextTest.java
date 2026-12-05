@@ -3,6 +3,8 @@ package org.ganimede.launcher.core;
 import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.near;
 
+import java.util.List;
+
 /** The words a screen reader gets for the drawn clock, where the date tap goes. */
 public class ClockTextTest {
     public static void testTwentyFourHourClockPadsTheHour() {
@@ -26,5 +28,25 @@ public class ClockTextTest {
         near(1f, ClockText.scale(70), "70 dp: the plain clock's own 70 sp height");
         near(40 / 70f, ClockText.scale(40), "at 40 dp");
         near(160 / 70f, ClockText.scale(160), "at 160 dp");
+    }
+
+    public static void testTheApprovedStylesFollowTheFontStylesOf187() {
+        eq(List.of("overlap=Overlap", "basic=Basic", "dayofweek=Day of week", "vertical=Vertical", "horizontal=Horizontal",
+                "electroharmonix=Electroharmonix", "bebas-neue=Bebas Neue", "blackout=Blackout", "big3=Big 3",
+                "ios4=iOS 4", "ios5=iOS 5", "ios6=iOS 6", "words=Words", "flip=Flip", "analog=Analog", "none=No clock"),
+                FontsTest.pairs(ClockText.STYLES, ClockText.NAMES), "the carousel's saved values and labels, without a second Samurai");
+    }
+
+    public static void testBig3PutsTheHoursAboveTheMinutesWithoutAColonOrDate() {
+        eq(new String[]{"18", "08"}, ClockText.timeLines("big3", "18", "08"), "hours first, padded minutes second");
+        eq(new String[]{"9", "07"}, ClockText.timeLines("big3", "9", "07"), "12-hour time keeps its unpadded hour");
+        eq(2, ClockText.timeRows("big3"), "measurement reserves both lines");
+        near(144, 70 * ClockText.timeRows("big3") * ClockText.scale(72), "the user's 72 dp size has a 144 sp two-line box");
+        for (String style : new String[]{"electroharmonix", "bebas-neue", "blackout", "ios4", "ios5", "ios6"}) {
+            eq(new String[]{"18:08"}, ClockText.timeLines(style, "18", "08"), style + " draws the time on one line");
+            eq(1, ClockText.timeRows(style), style + " keeps Basic's height");
+        }
+        for (String style : new String[]{"big3", "ios4", "ios5", "ios6"})
+            eq(false, ClockFit.drawsDate(style), style + " leaves the date in the date/weather line");
     }
 }
