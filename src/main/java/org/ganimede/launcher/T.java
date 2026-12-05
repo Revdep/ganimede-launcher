@@ -158,9 +158,25 @@ final class T {
         it("Tomorrow", "Domani");
         it("Now", "Adesso");
         it("All day", "Tutto il giorno");
-        it("Humidity %d%%", "Umidità %d%%");
-        it("Wind %d km/h", "Vento %d km/h");
-        it("Source: %s · updated %s", "Fonte: %s · aggiornato %s");
+        it("updated %s · %s", "aggiornato %s · %s");
+        it("Feels like %s", "Percepita %s");
+        it("rain at %s", "pioggia alle %s");
+        it("from %s to %s", "da %s a %s");
+        it("now %s", "adesso %s");
+        it("rain %d%%", "pioggia %d%%");
+        it("Next hours", "Prossime ore");
+        it("This hour", "Ora");
+        it("Days", "Giorni");
+        it("Humidity", "Umidità");
+        it("Wind", "Vento");
+        it("UV", "UV");
+        it("Sunrise · Sunset", "Alba · Tramonto");
+        // UV levels on the WHO scale (Wx.uvTxt), shown lowercase after the index
+        it("Low", "Basso");
+        it("Moderate", "Moderato");
+        it("High", "Alto");
+        it("Very high", "Molto alto");
+        it("Extreme", "Estremo");
         it("Breezy Weather", "Breezy Weather");
         it("Weather", "Meteo");
         it("Clear", "Sereno");

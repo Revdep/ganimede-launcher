@@ -15,9 +15,6 @@ import android.os.Handler;
 import android.provider.CalendarContract;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,7 +23,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
@@ -78,7 +74,7 @@ final class Outlook {
     }
 
     /** Index of today in the weather's "days" (it may have come days ago). */
-    private static int dayShift(JSONObject w) {
+    static int dayShift(JSONObject w) {
         long now = System.currentTimeMillis();
         return Wx.dayShift(w.optLong("time", now), now);
     }
@@ -96,67 +92,8 @@ final class Outlook {
             ui.settings();
             return;
         }
-        boolean f = fahrenheit();
-        int k = w.optInt("k", 3);
-        LinearLayout box = new LinearLayout(ui.a);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPaddingRelative(0, ui.dp(8), 0, ui.dp(8)); // the dialog gives the sides
-        TextView now = popupText();
-        now.setTextSize(30);
-        now.setText(Wx.sym(k) + " " + Wx.temp(w.optDouble("t"), f) + "  " + ui.tr(Wx.txt(k)));
-        box.addView(now);
-        StringBuilder sub = new StringBuilder();
-        if (w.optInt("hum", -1) >= 0) sub.append(ui.f("Humidity %d%%", w.optInt("hum"))).append("   ");
-        if (w.optDouble("wind", -1) >= 0) sub.append(ui.f("Wind %d km/h", Math.round(w.optDouble("wind"))));
-        TextView st = popupText();
-        st.setText(sub);
-        st.setPaddingRelative(0, ui.dp(4), 0, ui.dp(10));
-        box.addView(st);
-
-        JSONArray hours = w.optJSONArray("hours");
-        if (hours != null && hours.length() > 0) {
-            HorizontalScrollView hs = new HorizontalScrollView(ui.a);
-            LinearLayout strip = new LinearLayout(ui.a);
-            SimpleDateFormat hf = new SimpleDateFormat(Prefs.clock24(ui.a, ui.prefs) ? "HH" : "ha", T.locale(ui.a));
-            long[] stamps = new long[hours.length()];
-            for (int i = 0; i < stamps.length; i++) stamps[i] = hours.optJSONObject(i).optLong("ts");
-            for (int i : Wx.hoursAhead(stamps, System.currentTimeMillis())) {
-                JSONObject h = hours.optJSONObject(i);
-                TextView cell = popupText();
-                cell.setGravity(Gravity.CENTER);
-                cell.setPaddingRelative(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-                int pp = h.optInt("pp", -1);
-                cell.setText(hf.format(new Date(h.optLong("ts"))) + "\n" + Wx.sym(h.optInt("k", 3)) + "\n"
-                        + Wx.temp(h.optDouble("t"), f) + (pp > 0 ? "\n" + pp + "%" : ""));
-                strip.addView(cell);
-            }
-            hs.addView(strip);
-            box.addView(hs);
-        }
-        JSONArray days = w.optJSONArray("days");
-        Calendar c = Calendar.getInstance();
-        SimpleDateFormat dayName = new SimpleDateFormat("EEE d", T.locale(ui.a));
-        // days[0] is the day the weather was received: days before today are skipped.
-        int today = dayShift(w);
-        for (int i = today; days != null && i < days.length(); i++) {
-            JSONObject d = days.optJSONObject(i);
-            if (d == null) { c.add(Calendar.DAY_OF_MONTH, 1); continue; } // a day Breezy sent broken
-            TextView t = popupText();
-            t.setId(R.id.forecast_day);
-            t.setTextSize(16);
-            t.setPaddingRelative(0, ui.dp(5), 0, ui.dp(5));
-            t.setText((i == today ? ui.tr("Today") : dayName.format(c.getTime())) + "     " + Wx.sym(d.optInt("k", 3)) + "     "
-                    + Wx.temp(d.optDouble("max"), f) + " / " + Wx.temp(d.optDouble("min"), f));
-            box.addView(t);
-            c.add(Calendar.DAY_OF_MONTH, 1);
-        }
-        TextView src = popupText();
-        src.setText(ui.f("Source: %s · updated %s", w.optString("src"), Prefs.time(ui.a, w.optLong("time"))));
-        src.setAlpha(0.7f);
-        src.setPaddingRelative(0, ui.dp(10), 0, 0);
-        box.addView(src);
         ScrollView sv = new ScrollView(ui.a);
-        sv.addView(box);
+        sv.addView(new Forecast(ui, w, fahrenheit()).view());
         Ask d = ui.ask()
                 .setTitle(w.optString("place", ui.tr("Weather")))
                 .setView(sv)

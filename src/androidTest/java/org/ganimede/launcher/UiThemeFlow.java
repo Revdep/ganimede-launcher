@@ -161,7 +161,9 @@ public final class UiThemeFlow {
         }).perform(click());
         onView(withId(R.id.forecast_day)).check((day, missing) -> {
             if (missing != null) throw missing;
-            assertTrue("the forecast's day row: " + ((TextView) day).getText(), ((TextView) day).getText().toString().endsWith("22° / 12°"));
+            List<String> texts = new ArrayList<>(); // the row (issue 202): name, symbol, rain, min, the week's bar, max
+            for (TextView t : WidgetPanelKit.descendants(day, TextView.class)) if (t.getText().length() > 0) texts.add(t.getText().toString());
+            assertEquals("the forecast's day row ends with its min and max: " + texts, List.of("12°", "22°"), texts.subList(Math.max(0, texts.size() - 2), texts.size()));
         }).check(readable("day: the forecast's day row is under 4.5:1 on the dialog card", 2));
     }
 
