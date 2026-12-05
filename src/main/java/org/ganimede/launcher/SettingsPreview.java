@@ -404,7 +404,7 @@ final class SettingsPreview extends FrameLayout {
         ImageView icon = new ImageView(getContext());
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         Apps.resolveIcon(getContext(), p, a); // the pack, a picked icon or "Category icons" may have just changed
-        Icons.apply(icon, a.icon, a.fromPack, a.category, a.info.getUser(), look, fg, accent, size);
+        Icons.apply(icon, a.icon, a.fromPack, a, look, fg, accent, size);
         return icon;
     }
 
@@ -473,7 +473,7 @@ final class SettingsPreview extends FrameLayout {
         if (picked != null) {
             ImageView iv = new ImageView(getContext());
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            Icons.apply(iv, picked, true, null, null, look, fg, accent, icon);
+            Icons.apply(iv, picked, true, null, look, fg, accent, icon);
             return iv;
         }
         if (entry.startsWith("f:")) return Entries.folderTile(getContext(), layout, this::resolved, entry.substring(2), icon, look, fg, accent); // as the home draws it

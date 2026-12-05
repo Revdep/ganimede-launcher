@@ -52,7 +52,7 @@ android {
         shrinkResources true
         proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
-    // Framework only: no Google Play Services, no AndroidX, no trackers.
+    // No proprietary or closed-source code, no Google Play Services, no trackers: only free, offline, privacy-harmless libraries.
     dependenciesInfo { includeInApk false; includeInBundle false }
     lint {
         checkReleaseBuilds false // its tools aren't available offline

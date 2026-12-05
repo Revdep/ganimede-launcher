@@ -1,5 +1,7 @@
 package org.ganimede.launcher.core;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -23,5 +25,16 @@ public final class AppList {
     /** The same rows in the same order: nothing on the home would change. */
     public static boolean same(List<String> before, List<String> after) {
         return before != null && before.equals(after); // null: nothing read yet, never the same
+    }
+
+    /** The same rows for these keys in both reads: the column drawn from the first read (the favourites' apps) stays as it is. */
+    public static boolean sameFor(List<String> before, List<String> after, Collection<String> keys) {
+        return before != null && only(before, keys).equals(only(after, keys));
+    }
+
+    private static List<String> only(List<String> rows, Collection<String> keys) {
+        List<String> out = new ArrayList<>();
+        for (String r : rows) if (keys.contains(r.substring(0, r.indexOf('\0')))) out.add(r);
+        return out;
     }
 }
