@@ -14,15 +14,6 @@ device_apps() {
   A shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER | tr -d '\r' \
     | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+' | grep -v "^$PK/" | sort -u | head -"$1" | sed 's/.*/"&"/' | paste -sd, -
 }
-# The Home's folder (the only folder_row on it) opened and at rest, photographed, closed again.
-popup191() { # popup191 name
-  wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no folder_row to open for $1"; return 1; }
-  read -r fx fy <<<"$(rcx folder_row)"; A shell input tap "$fx" "$fy"
-  wait_until 10 eval 'rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up of $1 did not open"
-  shot "$1"
-  A shell input keyevent KEYCODE_BACK
-  wait_until 10 eval '! rcx folder_card >/dev/null' && wait_until 10 settled
-}
 folder191() { # folder191 name apps-json  -> the folder's JSON
   echo "{\"name\":\"$1\",\"apps\":[$2]}"
 }
@@ -41,11 +32,11 @@ shot 191-search-empty
 
 # 2. a small folder (2 apps) opened from the Home
 seed "${SEED191[@]}" string folder:fix "$(folder191 Fixture "$small")" string fav "$CAL191&#10;f:fix"; wait_until 10 settled
-popup191 192-popup-small-home
+popup_shot 192-popup-small-home
 
 # 3. a full folder (12 or more apps) opened from the Home: the 50 % height, the apps scrolling inside
 seed "${SEED191[@]}" string folder:fix "$(folder191 Fixture "$big")" string fav "$CAL191&#10;f:fix"; wait_until 10 settled
-popup191 192-popup-many-home
+popup_shot 192-popup-many-home
 
 # 4. the folder (not a favourite) opened from the bottom of the A-Z list
 seed "${SEED191[@]}" string folder:fix "$(folder191 Fixture "$big")" string fav "$CAL191"; wait_until 10 settled
