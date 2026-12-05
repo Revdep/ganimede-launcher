@@ -130,7 +130,8 @@ public final class BlurSettingsFlow {
 
     /** Specifica 1, 2: the wallpaper's slider and the blur switch are in the sheet; the strength slider only with the switch on. */
     @Test public void theBlurControlsAreInTheWholeScreenSheet() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().commit();
         openScreenSheet();
         onView(allOf(withId(R.id.blur_home_control), isDescendantOfA(withId(R.id.menu_sheet)))).perform(scrollTo()).check(matches(isDisplayed()));
@@ -146,7 +147,8 @@ public final class BlurSettingsFlow {
 
     /** Specifica 4, 6: the preview follows the wallpaper's slider: the radius on Settings' window moves with blur_home. */
     @Test public void theWallpaperSliderMovesTheSettingsWindowRadius() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur behind a window is Android 12's (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 100).commit();
         openScreenSheet();
         Window w = window(settings);
@@ -238,7 +240,8 @@ public final class BlurSettingsFlow {
 
     /** Specifica 9, 10: while the finger holds "Blur the wallpaper" only that slider shows on the sheet; lifted, the sheet is back. */
     @Test public void holdingTheWallpaperSliderLeavesOnlyItOnTheSheet() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().commit();
         openScreenSheet();
         holdThenLift(R.id.blur_home_control, R.id.settings_slider, true);
@@ -246,7 +249,8 @@ public final class BlurSettingsFlow {
 
     /** Specifica 9, 10: while the finger holds "Blur strength" only that slider shows on the sheet; lifted, the sheet is back. */
     @Test public void holdingTheStrengthSliderLeavesOnlyItOnTheSheet() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putBoolean("blur_on", true).commit();
         openScreenSheet();
         holdThenLift(R.id.blur_control, R.id.settings_slider, true);
@@ -254,7 +258,8 @@ public final class BlurSettingsFlow {
 
     /** Specifica 10: holding − of "Blur the wallpaper" (it repeats) leaves only its row on the sheet, as dragging does. */
     @Test public void holdingTheWallpaperSlidersMinusLeavesOnlyItOnTheSheet() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 50).commit();
         openScreenSheet();
         holdThenLift(R.id.blur_home_control, R.id.settings_slider_less, false);
@@ -262,7 +267,8 @@ public final class BlurSettingsFlow {
 
     /** Specifica 10: holding + of "Blur strength" (it repeats) leaves only its row on the sheet, as dragging does. */
     @Test public void holdingTheStrengthSlidersPlusLeavesOnlyItOnTheSheet() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putBoolean("blur_on", true).commit();
         openScreenSheet();
         holdThenLift(R.id.blur_control, R.id.settings_slider_more, false);
@@ -273,7 +279,8 @@ public final class BlurSettingsFlow {
      * while either holds, and comes back exactly as it was only when both have lifted.
      */
     @Test public void theSheetStaysReducedUntilTheLastFingerOnAnotherSliderLifts() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 50).putBoolean("blur_on", true).putInt("blur", 0).commit();
         openScreenSheet();
         twoFingers(R.id.blur_home_control, R.id.blur_control, R.id.settings_slider_more, "blur", true);
@@ -281,7 +288,8 @@ public final class BlurSettingsFlow {
 
     /** Specifica 9, 10, one finger on "Blur the wallpaper"'s bar and another on its own −: the same, on one row. */
     @Test public void theSheetStaysReducedUntilTheLastFingerOnTheSameSliderLifts() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 50).commit();
         openScreenSheet();
         twoFingers(R.id.blur_home_control, R.id.blur_home_control, R.id.settings_slider_less, "blur_home", false);
@@ -300,7 +308,8 @@ public final class BlurSettingsFlow {
      * BlurTest).
      */
     @Test public void theSheetShrinksAndGrowsBackOverFrames() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().commit();
         slowAnimators(() -> {
             openScreenSheet();
@@ -339,7 +348,8 @@ public final class BlurSettingsFlow {
      * theSheetShrinksAndGrowsBackOverFrames.
      */
     @Test public void onAScrolledSheetTheHeldRowStaysByTheFingerAndTheScrollComesBack() {
-        assumeTrue("the blur controls work where the system draws window blurs (issue 203)", drawn());
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putBoolean("blur_on", true).commit();
         slowAnimators(() -> {
             openScreenSheet();
