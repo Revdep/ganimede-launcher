@@ -92,7 +92,7 @@ public final class CalendarBrickFlow {
      */
     @Test public void emptyEventsAreAFaintBoxWhateverPillIsPicked() {
         Notifications.listenerOff();
-        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false), "event", X, FREE_Y).commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false).putBoolean("music_on_headset", false), "event", X, FREE_Y).commit();
         settings = SettingsPress.openCustomize();
         android.graphics.Rect[] before = PlaceholderKit.parts();
         View mark = PlaceholderKit.shown(R.id.preview_event_mark);
@@ -116,7 +116,7 @@ public final class CalendarBrickFlow {
     }
 
     @Test public void emptyEventMarkIsWhereTheHomeWillShowTheEvent() {
-        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false), "event", X, Y).commit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putBoolean("media_player", false).putBoolean("music_on_headset", false), "event", X, Y).commit();
         settings = SettingsPress.openCustomize();
         selectPill();
         float[] placeholder = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview),

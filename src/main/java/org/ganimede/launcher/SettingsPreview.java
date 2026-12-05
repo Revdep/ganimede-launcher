@@ -332,8 +332,12 @@ final class SettingsPreview extends FrameLayout {
         line.updateDate(p, clock.drawsDate());
         line.updateWeather(p);
         MediaController playing = MediaRow.session(c, p);
-        mediaRow.setVisibility(playing != null ? VISIBLE : GONE);
-        if (playing != null) mediaRow.show(playing, p, fg, face, light, null);
+        mediaRow.setVisibility(playing != null ? VISIBLE : INVISIBLE);
+        if (playing != null) mediaRow.show(playing, p, fg, face, light, pkg -> {
+            for (Apps.Item a : items) if (a.info.getComponentName().getPackageName().equals(pkg))
+                return iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
+            return null;
+        }, null);
         mediaHolder.look("▶  " + T.t(c, "Media player"), home.size(MediaRow.SPEC), fg, face, light);
         MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), k -> {
             Apps.Item a = resolved(k);

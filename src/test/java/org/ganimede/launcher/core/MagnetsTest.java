@@ -428,4 +428,40 @@ public class MagnetsTest {
         eq(Magnets.BORDER, Magnets.refuses(parts, at, at.at(at.x(), 0), a), "past the 4 dp edge: refused");
         eq(null, Magnets.refuses(parts, clock, clock.at(16, 20), a), "down from the start: free");
     }
+    /** Issue 189: the approved Home's Overlap clock above the player never moves; favourites below follow it. */
+    public static void testMusicSwitchPushesAndPullsOnlyThePartsBelow() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 180, 152, 107), box("line", 32, 312, 110, 28),
+                box("media", 32, 352, 312, 56), box("apps", 60, 420, 284, 256), box("alpha", 353, 388, 58, 330));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(0), on.get(0), "clock above stays put");
+        eq(off.get(1), on.get(1), "date/weather above stays put");
+        eq(box("media", 32, 352, 312, 112), on.get(2), "player keeps its top");
+        eq(off.get(3).at(60, 476), on.get(3), "favourites pushed down by one row");
+        eq(off.get(4), on.get(4), "alphabet is independent");
+        eq(off, Magnets.reflow(on, "media", 56, phone), "off pulls the favourites back by exactly one row");
+        eq(off, Magnets.reflow(off, "media", 56, phone), "an unchanged height does nothing");
+    }
+
+    public static void testMusicReflowSettlesTheShiftedPartsInsideTheScreen() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 180, 152, 107), box("media", 32, 352, 312, 56),
+                box("apps", 60, 680, 284, 160));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(0), on.get(0), "above is fixed even near the bottom edge");
+        eq(352, on.get(1).y(), "player is anchored");
+        eq(0, Magnets.outside(on.get(2), phone), "settle keeps favourites within the bottom edge");
+        eq(List.of(), Magnets.blockers(on, on.get(2)), "settle leaves no collision");
+    }
+
+    public static void testMusicReflowAnchorsThePlayerEvenWhenStartListsFavouritesFirst() {
+        Magnets.Area phone = new Magnets.Area(411, 620);
+        List<Magnets.Box> off = List.of(box("apps", 60, 420, 284, 160), box("media", 32, 352, 312, 56),
+                box("clock", 32, 180, 152, 107));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(1).sized(312, 112), on.get(1), "the player is placed before the pushed favourites, regardless of list order");
+        eq(off.get(2), on.get(2), "the clock above never moves");
+        eq(List.of(), Magnets.blockers(on, on.get(0)), "at the bottom, favourites scroll in their shortened box");
+    }
+
 }

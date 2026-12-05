@@ -17,11 +17,13 @@ final class Glyph extends Drawable {
     static final String[] NAMES = {"palette", "home", "button", "cloud", "calendar", "search", "gesture", "bell", "shield",
             "eyeoff", "backup", "globe", "info", "folder", "widget", "close", "image", "gear", "star", "edit", "trash", "up",
             "down", "music", "pause", "pin", "shortcut", "plus", "panelPlus", "panelGear", "grid", "list", "check", "lock", "contrast", "type", "clock",
-            "camera", "flash", "play", "apps", "layers", "arrow", "hand", "alert", "link", "reset"};
+            "camera", "flash", "play", "apps", "layers", "arrow", "hand", "alert", "link", "reset", "previous", "next"};
 
     private final String name;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean halo;
+    private float progress;
+    private int progressColor;
     private float rotationDegrees;
 
     Glyph(String name, int color) {
@@ -36,6 +38,26 @@ final class Glyph extends Drawable {
         paint.setColor(color);
         if (halo) paint.setShadowLayer(1.5f, 0, 0, org.ganimede.launcher.core.Colors.on(color));
         invalidateSelf();
+    }
+
+    /** A transport circle can carry the track progress, in the current theme's accent. */
+    void setProgress(float fraction, int color) {
+        progress = fraction;
+        progressColor = color;
+        invalidateSelf();
+    }
+
+    private void transportCircle(Canvas c) {
+        int color = paint.getColor();
+        if (progress > 0) paint.setColor(org.ganimede.launcher.core.Colors.alpha(color, 0x59));
+        c.drawCircle(12, 12, 9, paint);
+        if (progress > 0) {
+            paint.setColor(progressColor);
+            paint.setStrokeWidth(1.8f + .4f / 1.5f);
+            c.drawArc(new RectF(3, 3, 21, 21), -90, progress * 360, false, paint);
+            paint.setStrokeWidth(1.8f);
+        }
+        paint.setColor(color);
     }
 
     void setHalo(boolean halo) {
@@ -312,18 +334,30 @@ final class Glyph extends Drawable {
                 c.drawPath(p, paint);
                 break;
             case "pause":
-                c.drawCircle(12, 12, 9, paint);
+                transportCircle(c);
                 c.drawLine(10, 8.5f, 10, 15.5f, paint);
                 c.drawLine(14, 8.5f, 14, 15.5f, paint);
                 break;
             case "play":
-                c.drawCircle(12, 12, 9, paint);
+                transportCircle(c);
                 p.moveTo(10, 8.5f);
                 p.lineTo(15.5f, 12);
                 p.lineTo(10, 15.5f);
                 p.close();
                 c.drawPath(p, paint);
                 break;
+            case "previous":
+            case "next": {
+                boolean previous = name.equals("previous");
+                float base = previous ? 16.5f : 7.5f, tip = previous ? 9 : 15, bar = previous ? 6.5f : 17.5f;
+                p.moveTo(base, 7);
+                p.lineTo(tip, 12);
+                p.lineTo(base, 17);
+                p.close();
+                c.drawPath(p, paint);
+                c.drawLine(bar, 7, bar, 17, paint);
+                break;
+            }
             case "pin":
                 p.moveTo(12, 21);
                 p.cubicTo(12, 21, 5.5f, 14.5f, 5.5f, 9.5f);

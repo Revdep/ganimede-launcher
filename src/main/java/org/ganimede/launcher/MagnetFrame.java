@@ -5,6 +5,7 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Magnets;
+import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.Wave;
 
 import android.content.Context;
@@ -26,8 +27,8 @@ import java.util.Map;
  * these, so they always agree. Boxes never touch (Magnets.settle); the content of a box fits itself inside it.
  */
 final class MagnetFrame extends FrameLayout {
-    /** dp per sp of the prototype's widths: the line, the events and the player (design/anteprima-magneti.html). */
-    static final int LINE_W = 110, LINE_SP = 16, EVENT_W = 189, EVENT_SP = 16, MEDIA_W = 297, MEDIA_SP = 15;
+    /** Text widths from the prototype; the player uses the approved 336 dp mock, capped to the Home area. */
+    static final int LINE_W = 110, LINE_SP = 16, EVENT_W = 189, EVENT_SP = 16, MEDIA_W = 336;
     /** The events reserve three full rows. */
     static final int EVENT_ROWS = 3;
 
@@ -74,7 +75,7 @@ final class MagnetFrame extends FrameLayout {
             case "line": return line != null && (line.date.getVisibility() == VISIBLE || line.weather.getVisibility() == VISIBLE);
             case "event": return p.getBoolean("event_preview", true);
             case "media": return p.getBoolean("media_player", true)
-                    || p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty();
+                    || p.getBoolean("music_on_headset", true);
             case "alpha": return alpha != null && p.getBoolean("alpha_home", true);
             default: return true;
         }
@@ -88,9 +89,8 @@ final class MagnetFrame extends FrameLayout {
             case "line": return new int[]{wide(LINE_W, LINE_SP, size), Bricks.textRowsDp(1, linePx(line.date.getTypeface(), size), d)};
             case "event": return new int[]{wide(EVENT_W, EVENT_SP, size), Bricks.textRowsDp(EVENT_ROWS, linePx(events.face, size), d)};
             case "media": {
-                int h = Bricks.mediaRowDp(text(Typeface.DEFAULT_BOLD, size * 22f / Bricks.find("media").sdef()));
-                if (p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty()) h += MediaRows.MUSIC_ROW_DP;
-                return new int[]{wide(MEDIA_W, MEDIA_SP, size), h};
+                return new int[]{Math.min(MEDIA_W, area.w() - Magnets.BAND - 2 * Magnets.EDGE),
+                        MediaLayout.height(p.getBoolean("music_on_headset", true))};
             }
             case "apps": return apps(size);
             default: {
@@ -203,6 +203,23 @@ final class MagnetFrame extends FrameLayout {
         for (Bricks.Spec s : Bricks.of()) e.putInt(s.ksize(), size(s));
         for (Magnets.Box b : boxes) e.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
         return e;
+    }
+
+    /** The music-apps switch changes this piece's height; persist the settled places so Home and Undo agree. */
+    void keepMediaPlace() {
+        if (area.w() == 0) return;
+        List<Magnets.Box> before = new ArrayList<>(boxes);
+        if (find("media") == null && on("media")) {
+            Bricks.Spec s = Bricks.find("media");
+            Magnets.Box at = Magnets.find(start(area, false).boxes(), "media").orElse(null);
+            if (at != null) before.add(new Magnets.Box("media", p.getInt(s.kx(), at.x()), p.getInt(s.ky(), at.y()), at.w(), 0));
+        }
+        int height = on("media") ? MediaLayout.height(p.getBoolean("music_on_headset", true)) : 0;
+        List<Magnets.Box> moved = Magnets.reflow(before, "media", height, area);
+        SharedPreferences.Editor e = keep();
+        for (Magnets.Box b : moved) e.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
+        e.apply();
+        boxes = moved;
     }
 
     /**

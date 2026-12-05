@@ -19,15 +19,6 @@ public final class Bricks {
     /** The height of a row or slot whose content is {@code dp} high: never under the smallest touch target. */
     public static int target(int dp) { return Math.max(TARGET, dp); }
 
-    /** dp: the player's row padding above and below its buttons, and each button's around its glyph. */
-    public static final int MEDIA_ROW_PAD = 6, MEDIA_BUTTON_PAD = 4;
-
-    /**
-     * The player's row height (dp) when its buttons' glyphs are {@code glyphDp} high: as tall as what it draws (spec 184
-     * point 14). The buttons keep a 48 dp touch area outside the row, not as its height.
-     */
-    public static int mediaRowDp(int glyphDp) { return 2 * MEDIA_ROW_PAD + glyphDp + 2 * MEDIA_BUTTON_PAD; }
-
     /** dp above and below a line of text in the events' rows and the date line's weather. */
     public static final int TEXT_PAD = 4;
 
