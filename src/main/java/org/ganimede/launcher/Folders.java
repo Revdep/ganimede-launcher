@@ -637,8 +637,8 @@ final class Folders {
             if (t != null) labels.add(t);
         }
         if (labels.isEmpty()) return; // names: None
-        int inner = FolderLook.cardWidth(ui.a.getResources().getDisplayMetrics().widthPixels) - 2 * ui.dp(PAD_DP);
-        int room = FolderLook.tileRoom(inner, columns, 0, 2 * ui.dp(CELL_PAD_DP));
+        int room = FolderLook.cellRoom(FolderLook.cardWidth(ui.a.getResources().getDisplayMetrics().widthPixels), columns,
+                ui.dp(PAD_DP), ui.dp(CELL_PAD_DP));
         Paint at = new Paint(labels.get(0).getPaint()); // the cells' typeface; its size is the sp one in px (Android 14+'s non-linear scale)
         ToDoubleBiFunction<String, Double> widthAt = (s, px) -> {
             at.setTextSize(px.floatValue());
