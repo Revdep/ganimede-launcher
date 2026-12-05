@@ -119,6 +119,8 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         sv.addView(kit.box);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         sv.getViewTreeObserver().addOnPreDrawListener(this::fitFavourites);
+        sv.getViewTreeObserver().addOnGlobalLayoutListener(this::stickSearch);
+        sv.setOnScrollChangeListener((v, x, y, oldX, oldY) -> stickSearch()); // in the scroll itself: a fling moves the bar in the same frame
 
         // Setup wizard: a fixed bar with Back and a big Next.
         wizBar = new LinearLayout(this);
@@ -143,10 +145,11 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         root.addView(wizBar, new LinearLayout.LayoutParams(-1, -2));
 
         root.setOnApplyWindowInsetsListener((v, in) -> {
-            // Reserve a real viewport: ScrollView can scroll controls into its padding, under system gestures.
+            // Reserve a real viewport: ScrollView can scroll controls into its padding, under system gestures; edge to edge
+            // the window is not resized for the keyboard, so its room comes off the bottom too.
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets safe = Insets.max(in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()),
-                        in.getInsets(WindowInsets.Type.mandatorySystemGestures()));
+                        Insets.max(in.getInsets(WindowInsets.Type.mandatorySystemGestures()), in.getInsets(WindowInsets.Type.ime())));
                 root.setPadding(safe.left, safe.top, safe.right, safe.bottom);
             } else root.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
             top.setPadding(kit.ui.dp(8), kit.ui.dp(8), kit.ui.dp(16), kit.ui.dp(8));
@@ -360,21 +363,27 @@ public class SettingsActivity extends Activity implements Ui.Owner {
 
     /**
      * The wizard's favourites step (issue 188), before each frame: the list gets 2/5 of the screen from the preview above
-     * it (spec 1), its search bar stays on top while it scrolls, and the list is never shorter than the screen under the
-     * bar, so the bar can always reach the top (spec 2). False, and laid out again first, when a height changed.
+     * it (spec 1) and is never shorter than the screen under its search bar, so the bar can always reach the top (spec 2).
+     * False, and laid out again first, when a height changed.
      */
     private boolean fitFavourites() {
         View list = stack.peek() == Page.W_FAVS ? kit.box.findViewById(R.id.wizard_fav_list) : null;
         if (list == null) return true;
-        View bar = (View) kit.box.findViewById(R.id.wizard_fav_search).getParent();
+        int min = sv.getHeight() - ((View) kit.box.findViewById(R.id.wizard_fav_search).getParent()).getHeight();
+        boolean grown = list.getMinimumHeight() != min;
+        if (grown) list.setMinimumHeight(min); // it lays out again: only on a change, not at every frame
+        boolean resized = preview.makeRoomForList(sv.getHeight() - list.getTop());
+        return !grown && !resized;
+    }
+
+    /** The favourites step's search bar stays on top of the page while it scrolls (spec 2), after each scroll and layout. */
+    private void stickSearch() {
+        View search = stack.peek() == Page.W_FAVS ? kit.box.findViewById(R.id.wizard_fav_search) : null;
+        if (search == null) return;
+        View bar = (View) search.getParent();
         int stuck = Math.max(0, sv.getScrollY() - bar.getTop());
         bar.setTranslationY(stuck);
         bar.setTranslationZ(stuck > 0 ? kit.ui.dp(2) : 0); // drawn and touched over the rows passing under it
-        int min = sv.getHeight() - bar.getHeight();
-        boolean grown = list.getMinimumHeight() != min;
-        list.setMinimumHeight(min);
-        boolean resized = preview.makeRoomForList(sv.getHeight() - list.getTop());
-        return !grown && !resized;
     }
 
     /** Customize's preview height (px): 268 dp wide, less where the 96 dp column and the 16 dp margins need the width of this window. */

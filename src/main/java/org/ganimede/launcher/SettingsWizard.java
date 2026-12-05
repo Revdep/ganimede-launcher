@@ -158,7 +158,7 @@ final class SettingsWizard {
         search.setHintTextColor(kit.ui.pal().subText);
         search.setBackground(kit.ui.round(kit.ui.pal().card, 24));
         search.setPaddingRelative(kit.ui.dp(18), kit.ui.dp(12), kit.ui.dp(18), kit.ui.dp(12));
-        // Typing: the preview scrolls away so the list has the screen above the keyboard (spec 2).
+        // Typing: the preview scrolls away so the list has the page above the keyboard, whose room SettingsActivity keeps off the page's bottom (spec 2).
         search.setOnFocusChangeListener((v, focused) -> {
             ScrollView page = (ScrollView) kit.box.getParent();
             if (focused) page.smoothScrollTo(0, Math.max(page.getScrollY(), bar.getTop()));

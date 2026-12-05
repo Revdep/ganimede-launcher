@@ -17,6 +17,8 @@ import android.content.Intent;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.ScrollView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.ViewInteraction;
@@ -126,5 +128,41 @@ public final class WizardFavouritesFlow {
         });
         assertEquals("both favourites kept", 2, favourites());
         assertFalse("fixture: two different apps", ticked.equals(label(list.getChildAt(found))));
+    }
+
+    /** lot-1205c point 3: once the step has settled, a frame asks for no layout (the list's least height is set only when it changes). */
+    @Test public void aSettledStepLaysNothingOutAgainAtTheNextFrame() {
+        favouritesStep();
+        onView(withId(R.id.wizard_fav_list)).check((v, missing) -> {
+            if (missing != null) throw missing;
+            v.getViewTreeObserver().dispatchOnPreDraw();
+            assertFalse("a frame of the settled step asked for a layout", v.isLayoutRequested());
+        });
+    }
+
+    /** lot-1205c point 5: the search bar follows the page in the scroll itself (a fling moves it in the same frame), not at the next pre-draw. */
+    @Test public void theSearchBarFollowsTheScrollAtOnce() {
+        favouritesStep();
+        onView(withId(R.id.wizard_fav_search)).check((v, missing) -> {
+            if (missing != null) throw missing;
+            View bar = (View) v.getParent();
+            ScrollView page = (ScrollView) bar.getParent().getParent();
+            page.scrollTo(0, bar.getTop() + bar.getHeight() / 2);
+            assertTrue("fixture: the page scrolled past the bar's place", page.getScrollY() > bar.getTop());
+            assertEquals("the bar stays at the top of the page as it scrolls (px)", page.getScrollY() - bar.getTop(), bar.getTranslationY(), 0.5f);
+        });
+    }
+
+    /** lot-1205c point 4: with the keyboard open (edge to edge, Android 11+), Next and the page end above it. */
+    @Test public void theKeyboardLeavesNextAboveIt() {
+        favouritesStep();
+        onView(withId(R.id.wizard_fav_search)).perform(click());
+        View next = WidgetPanelKit.capture(R.id.wizard_next);
+        SearchDefectFlow.ime(next, true);
+        ViewConditionIdlingResource.await("Next above the keyboard", next, v -> {
+            WindowInsets in = v.getRootWindowInsets();
+            return in != null && WidgetPanelKit.bounds(v).bottom <= v.getRootView().getHeight() - in.getInsets(WindowInsets.Type.ime()).bottom
+                    && !v.getRootView().isLayoutRequested();
+        });
     }
 }
