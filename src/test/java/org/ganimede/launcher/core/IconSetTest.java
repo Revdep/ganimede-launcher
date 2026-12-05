@@ -359,6 +359,32 @@ public class IconSetTest {
     }
 
     /**
+     * Issue 222: icons.bin is mapped read-only from its copy in no-backup storage (FileChannel.map: a direct buffer in
+     * big-endian order, no backing array) instead of decompressed into a 4 MB byte[]; the set reads the same from it.
+     */
+    public static void testSameAnswersFromAMappedBuffer() throws IOException {
+        IconSet bytes = fixture(), mapped;
+        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(Path.of("src/test/resources/icons/icons-fixture.bin"))) {
+            mapped = IconSet.of(ch.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, ch.size()));
+        }
+        eq(bytes.count(), mapped.count(), "the same number of icons");
+        eq(bytes.names(), mapped.names(), "the same names, in id order");
+        for (int i = 0; i < bytes.count(); i++) {
+            String name = bytes.name(i);
+            eq(OptionalInt.of(i), mapped.id(name), "the picked icon " + name + " is found by name");
+            List<PathData> want = bytes.icon(i), got = mapped.icon(i);
+            eq(want.size(), got.size(), name + ": the same number of paths");
+            for (int p = 0; p < want.size(); p++) {
+                PathData w = want.get(p), g = got.get(p);
+                String what = name + " path " + p;
+                eq(List.of(w.stroke(), w.fill(), w.evenOdd(), w.alpha()), List.of(g.stroke(), g.fill(), g.evenOdd(), g.alpha()), what + ": stroke, fill, even-odd, alpha");
+                eq(w.ops(), g.ops(), what + ": the same ops");
+                eq(w.points(), g.points(), what + ": the same points");
+            }
+        }
+    }
+
+    /**
      * Lot-perf1, defect 8: an installed icon pack updated changes the icons of every app it draws, the pack in use or one
      * an icon was picked from (Apps.resolveIcon reads "icon:<entry>" = "<pack>|<drawable>" through IconPacks.named). Such
      * an update reads every app again (Apps.reload falls back to the whole load) and makes a new pack revision, so the

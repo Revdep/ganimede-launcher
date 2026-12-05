@@ -12,13 +12,21 @@ import android.content.res.XmlResourceParser;
 import android.graphics.drawable.Drawable;
 
 import org.ganimede.launcher.core.AppList;
+import org.ganimede.launcher.core.AssetCopy;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.LimitedInputStream;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserFactory;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -147,19 +155,79 @@ final class IconPacks {
 
     /**
      * The built-in set, read once: the home's pack, the icon picker and picked icons share it. Called on background
-     * threads only (a 4 MB read); on the main thread {@link #named} uses what is already read.
+     * threads only (the first start of a version copies 4 MB); on the main thread {@link #named} uses what is already read.
      */
     static IconSet builtin(Context c) throws IOException {
         IconSet set = builtin;
-        if (set == null) synchronized (Icons.class) { // two threads must not each read the 4 MB
+        if (set == null) synchronized (Icons.class) { // two threads must not each copy the 4 MB
             set = builtin;
-            if (set == null) {
-                try (InputStream in = c.getAssets().open("icons.bin")) {
-                    builtin = set = IconSet.of(LimitedInputStream.readAll(in, 16 << 20)); // the set is 4 MB
+            if (set == null) builtin = set = read(c);
+        }
+        return set;
+    }
+
+    private static final String BUILTIN = "icons.bin";
+
+    /**
+     * icons.bin mapped read-only from its copy in no-backup storage, made once per APK version (issue 222): no 4 MB array
+     * on the heap and no decompression at each start. A copy that cannot be made (a full disk) or does not read (a power
+     * cut left it unwritten): read from the APK as before, and the unreadable copy goes so the next start makes it again.
+     */
+    private static IconSet read(Context c) throws IOException {
+        File copy;
+        try {
+            copy = copied(c);
+        } catch (IOException | PackageManager.NameNotFoundException noCopy) {
+            return IconSet.of(asset(c));
+        }
+        return AssetCopy.read(() -> IconSet.of(mapped(copy)), () -> {
+            try {
+                return IconSet.of(asset(c));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e); // the callers take any RuntimeException as an unreadable set
+            }
+        }, copy::delete);
+    }
+
+    private static ByteBuffer mapped(File copy) {
+        try (FileChannel ch = new FileInputStream(copy).getChannel()) {
+            return ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size()); // the mapping outlives the channel
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static byte[] asset(Context c) throws IOException {
+        try (InputStream in = c.getAssets().open(BUILTIN)) {
+            return LimitedInputStream.readAll(in, 16 << 20); // the set is 4 MB
+        }
+    }
+
+    /** The current version's whole copy of icons.bin, written under a temporary name and renamed; old and broken copies go. */
+    private static File copied(Context c) throws IOException, PackageManager.NameNotFoundException {
+        File dir = c.getNoBackupFilesDir();
+        String name = AssetCopy.name(BUILTIN, c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime);
+        File file = new File(dir, name);
+        try (InputStream in = c.getAssets().open(BUILTIN)) {
+            long expected = in.available(); // a compressed asset reports its whole uncompressed length
+            if (!AssetCopy.usable(file.exists() ? file.length() : -1, expected)) {
+                File tmp = new File(dir, name + ".tmp");
+                try {
+                    try (FileOutputStream out = new FileOutputStream(tmp)) {
+                        byte[] buffer = new byte[64 << 10];
+                        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                        out.getFD().sync(); // on the disk before the rename: a power cut cannot leave a named copy unwritten
+                    }
+                    if (!AssetCopy.usable(tmp.length(), expected) || !tmp.renameTo(file)) throw new IOException("icons.bin not copied");
+                } finally {
+                    tmp.delete(); // a cut copy (a full disk) does not stay; after the rename there is none
                 }
             }
         }
-        return set;
+        String[] files = dir.list();
+        for (String old : AssetCopy.stale(files == null ? List.of() : Arrays.asList(files), name, AssetCopy.base(BUILTIN)))
+            new File(dir, old).delete();
+        return file;
     }
 
     /** Reads the built-in set now (Apps.load, in the background) when a picked icon needs it and the pack doesn't. */
@@ -168,13 +236,6 @@ final class IconPacks {
             if (IconSet.needed(p.getAll())) builtin(c);
         } catch (IOException | RuntimeException damaged) { // picked icons fall back to the usual ones
         }
-    }
-
-    /** Icon pickers open: they read the built-in set on the main thread, so a trim must not release it under them. */
-    private static final java.util.concurrent.atomic.AtomicInteger PICKERS = new java.util.concurrent.atomic.AtomicInteger();
-
-    static void pickerOpen(boolean open) {
-        PICKERS.addAndGet(open ? 1 : -1);
     }
 
     /**
@@ -286,10 +347,12 @@ final class IconPacks {
     }
 
 
-    /** Memory is short and no screen of ours shows: the picked glyphs go, and the 4 MB set too unless the pack or a picked icon uses it. */
-    static void trim(boolean background, SharedPreferences p) {
+    /**
+     * Memory is short and no screen of ours shows: the picked glyphs go. The built-in set stays: it is mapped from its copy
+     * (issue 222), not on the heap, and dropping it would only make the next read map it again.
+     */
+    static void trim(boolean background) {
         if (background) GLYPHS.evictAll();
-        if (background && loaded.set == null && PICKERS.get() == 0 && !IconSet.needed(p.getAll())) builtin = null;
     }
 
     /** The built-in set when it is the loaded pack, else null. */

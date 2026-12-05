@@ -100,12 +100,12 @@ final class Icons {
 
 
     /** Memory is short: fewer drawn icons; with no screen of ours showing, none (and see {@link IconPacks#trim}). Hiding the home alone frees nothing: it comes back at once. */
-    static void trim(int level, SharedPreferences p) {
+    static void trim(int level) {
         if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
                 || level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
         boolean background = level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND;
         CACHE.trimToSize(background ? 0 : CACHE.size() / 2);
-        IconPacks.trim(background, p);
+        IconPacks.trim(background);
     }
 
     /** The icon settings of the home. */
