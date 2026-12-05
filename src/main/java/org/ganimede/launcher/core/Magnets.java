@@ -64,16 +64,21 @@ public final class Magnets {
         return id.equals("alpha") ? a.w() : a.w() - (keepsOut(id) ? BAND : EDGE);
     }
 
-    /** Where a part starts in the start column: 24 dp in, or less where it would pass its end limit, never before its start limit. */
+    /** Where a part starts in the start column: {@link #START_X} dp in, or less where it would pass its end limit, never before its start limit. */
     private static int columnX(String id, int w, Area a) {
         return Math.max(begin(id, a), Math.min(START_X, down(end(id, a) - w)));
     }
 
     /** How much two boxes touch: the area they share once each is grown by the contact margin; 0 when apart. */
     public static long contact(Box a, Box b) {
+        return contact(a, b, CONTACT);
+    }
+
+    /** The same with each box grown by {@code margin}: 0 when they are at least that far apart. */
+    private static long contact(Box a, Box b, int margin) {
         if (!solid(a.id(), b.id())) return 0;
-        long ox = Math.min(a.right(), b.right()) - Math.max(a.x(), b.x()) + CONTACT;
-        long oy = Math.min(a.bottom(), b.bottom()) - Math.max(a.y(), b.y()) + CONTACT;
+        long ox = Math.min(a.right(), b.right()) - Math.max(a.x(), b.x()) + margin;
+        long oy = Math.min(a.bottom(), b.bottom()) - Math.max(a.y(), b.y()) + margin;
         return ox > 0 && oy > 0 ? ox * oy : 0;
     }
 
@@ -212,16 +217,29 @@ public final class Magnets {
 
     /**
      * A part whose drawing changed (the clock in a new style, spec 187 point 1) keeps its top start corner {@code at} at
-     * the largest size from {@code size} down to {@code min}, in {@code step}s, whose box touches no part and is inside
-     * its limits; -1 when none is (its size stays and {@link #settle} makes room). foot gives the box's {w, h} at a size.
+     * the largest size from {@code size} down to {@code min}, in {@code step}s, whose box is {@link #BESIDE} dp or more
+     * from every part (spec 187 point 4) and inside its limits; -1 when none is. foot gives the box's {w, h} at a size.
      */
     public static int fit(List<Box> parts, Box at, int size, int min, int step, IntFunction<int[]> foot, Area a) {
         for (int s = size; s >= min; s -= step) {
             int[] f = foot.apply(s);
             Box b = at.sized(f[0], f[1]);
-            if (outside(b, a) == 0 && blockers(parts, b).isEmpty()) return s;
+            if (outside(b, a) == 0 && parts.stream().noneMatch(o -> !o.id().equals(b.id()) && contact(b, o, BESIDE) > 0)) return s;
         }
         return -1;
+    }
+
+    /** The clock's size in a new style, and the size the user chose, to remember while a style keeps it smaller. */
+    public record Restyled(int size, int chosen) {}
+
+    /**
+     * The clock drawn in a new style (spec 187 points 1 and 7): it {@link #fit}s from the size the user chose
+     * ({@code chosen}, 0 when none is remembered: then the size it has), not from the one an earlier style shrank it to;
+     * when no size fits, it takes the chosen one and {@link #settle} makes room.
+     */
+    public static Restyled restyle(List<Box> parts, Box at, int size, int chosen, int min, int step, IntFunction<int[]> foot, Area a) {
+        int want = chosen > 0 ? chosen : size, s = fit(parts, at, want, min, step, foot, a);
+        return new Restyled(s < 0 ? want : s, want);
     }
 
     /**
@@ -229,8 +247,8 @@ public final class Magnets {
      * at the top, {@link #START_X} dp from the edges and {@link #BESIDE} apart, the events under them; the player and the
      * favourites from the start edge, 8 dp apart, ending {@link #FREE_BELOW} dp above the bottom; the alphabet in the
      * middle of its band. Absent parts take no room (null footprint). While the line does not fit beside the clock, the
-     * clock goes one step smaller; while the top and the bottom meet, the tallest part but the favourites and the alphabet
-     * does. Returns the boxes and the sizes.
+     * clock goes one step smaller, back to its size with the line under it when not even the smallest leaves room; while
+     * the top and the bottom meet, the tallest part but the favourites and the alphabet does. Returns the boxes and the sizes.
      *
      * @param sizes current size of each part of {@link #IDS} (same order); mins and steps its limits
      * @param foot  footprint {w, h} of a part at a size, or null when the part is off
@@ -238,10 +256,15 @@ public final class Magnets {
     public static Start start(Area a, int[] sizes, int[] mins, int[] steps, Foot foot) {
         int[] s = sizes.clone();
         int cut = 0;
+        boolean beside = true; // the line may still come beside the clock
         while (true) {
             List<Box> boxes = column(a, s, foot, cut);
             Box clock = find(boxes, "clock"), line = find(boxes, "line");
-            if (clock != null && line != null && line.y() != clock.y() && s[0] - steps[0] >= mins[0]) { s[0] -= steps[0]; continue; }
+            if (beside && clock != null && line != null && line.y() != clock.y()) {
+                if (s[0] - steps[0] >= mins[0]) s[0] -= steps[0];
+                else { s[0] = sizes[0]; beside = false; }
+                continue;
+            }
             int over = over(boxes, a);
             if (over <= 0) return new Start(boxes, s);
             int tallest = -1, th = 0;
@@ -289,7 +312,7 @@ public final class Magnets {
         if (clock != null) { out.add(c = new Box("clock", columnX("clock", clock[0], a), START_X, clock[0], clock[1])); under = up(c.bottom() + BESIDE); }
         if (line != null) {
             Box l = new Box("line", columnX("line", line[0], a), under, line[0], line[1]); // under the clock where it does not fit beside
-            if (c != null && up(c.right() + BESIDE) + line[0] <= end("line", a)) l = l.at(up(c.right() + BESIDE), START_X);
+            if (c != null && up(c.right() + BESIDE) + line[0] <= a.w() - START_X) l = l.at(up(c.right() + BESIDE), START_X);
             out.add(l);
             under = Math.max(under, up(l.bottom() + BESIDE));
         }

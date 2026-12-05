@@ -400,7 +400,9 @@ final class BrickOverlay extends FrameLayout {
         if (b == null) return;
         Magnets.Sized r = Magnets.size(home.boxes, b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
         if (r.size() != home.size(s)) {
-            home.keep().putInt(s.ksize(), r.size()).apply();
+            SharedPreferences.Editor e = home.keep().putInt(s.ksize(), r.size());
+            if (s.id().equals("clock")) e.remove(MagnetFrame.CHOSEN); // the size chosen is this one now
+            e.apply();
             if (onChange != null) onChange.run();
         }
         if (r.stop() != null) blocked(r.stop());

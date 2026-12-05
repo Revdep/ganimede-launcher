@@ -309,7 +309,7 @@ public class MagnetsTest {
      * events 189 x 82 (three rows), the empty player 297 x 46, five favourites with names 291 x 315 (rows of 63 dp).
      * Spec 187: the clock and the line side by side at the top, 16 dp from the edges, 8 dp apart; the events under the pair;
      * the player and the favourites as before, 87 dp free under them. Choosing Day of week, the clock keeps its place at the
-     * largest size whose box touches nothing: its end must stay 4 dp short of the line at 176, so 240 x s / 72 <= 156, s =
+     * largest size whose box touches nothing: its end must stay 8 dp short of the line at 176, so 240 x s / 72 <= 152, s =
      * 44 on the 4 dp steps (147 x 88). Nothing else moves; before, the clock stayed 72 and the parts it hit were pushed
      * away (the favourites ended above the clock).
      */
@@ -360,7 +360,51 @@ public class MagnetsTest {
             case "line" -> new int[]{110, 22};
             default -> null;
         });
-        eq(48, s.sizes()[0], "52 is 274 wide: the line at 300 (298 on the grid) would end at 410, past the end limit 407");
+        eq(48, s.sizes()[0], "52 is 274 wide: the line at 300 (298 on the grid) would end at 410, past 411 - 16 = 395");
         eq(List.of(box("clock", 16, 16, 253, 48), box("line", 280, 16, 110, 22)), s.boxes(), "48 is 253 wide: the line at 277 on the grid 280, side by side");
+    }
+
+    /** lot-1205c point 2, spec 187 point 7: Overlap 72, Day of week shrinks it to 44 to keep its place, back to Overlap it is 72 again. */
+    public static void testTheClockTakesBackTheChosenSizeWhenTheStyleAllowsIt() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        java.util.function.IntFunction<int[]> overlap = s -> new int[]{Math.round(152 * s / 72f), (int) Math.ceil(104 * s / 70f)},
+                dayOfWeek = s -> new int[]{Math.round(240 * s / 72f), (int) Math.ceil(140 * s / 70f)};
+        List<Magnets.Box> others = List.of(box("apps", 60, 456, 291, 315), box("media", 16, 400, 297, 46),
+                box("line", 176, 16, 110, 28), box("event", 16, 132, 189, 82)); // the user's start (test above)
+        Magnets.Box clock = box("clock", 16, 16, 0, 0);
+        Magnets.Restyled day = Magnets.restyle(others, clock, 72, 0, 40, 4, dayOfWeek, phone);
+        eq(new Magnets.Restyled(44, 72), day, "Day of week at 44 keeps the place; the 72 chosen is remembered");
+        eq(new Magnets.Restyled(72, 72), Magnets.restyle(others, clock, day.size(), day.chosen(), 40, 4, overlap, phone),
+                "back to Overlap: from the chosen 72, which fits again (152 wide ends at 168, 8 dp before the line)");
+        eq(new Magnets.Restyled(72, 72), Magnets.restyle(List.of(box("line", 56, 16, 110, 28)), clock, 44, 72, 40, 4,
+                s -> new int[]{s, s}, PHONE), "a style that fits nowhere takes the chosen size, and the others make room (settle)");
+    }
+
+    /** lot-1205c point 12, spec 187 point 4: the clock shrunk to keep its place stays 8 dp from its neighbours, not 4. */
+    public static void testAClockThatKeepsItsPlaceStaysEightDpFromItsNeighbours() {
+        eq(68, Magnets.fit(List.of(box("line", 92, 16, 110, 28)), box("clock", 16, 16, 0, 0), 72, 40, 4, s -> new int[]{s, s}, PHONE),
+                "72 ends at 88, 4 dp before the line; 68 ends at 84, 8 dp before it");
+    }
+
+    /** lot-1205c point 11, spec 187 point 4: the line beside the clock ends 16 dp from the end edge, not 4. */
+    public static void testTheLineBesideTheClockEndsSixteenDpFromTheEdge() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{Math.round(268 * size / 72f), size};
+            case "line" -> new int[]{110, 22};
+            default -> null;
+        });
+        eq(68, s.sizes()[0], "72 is 268 wide: the line at 292 would end at 402, past 411 - 16 = 395");
+        eq(List.of(box("clock", 16, 16, 253, 68), box("line", 280, 16, 110, 22)), s.boxes(), "68 is 253 wide: the line at 277, 280 on the grid, ends at 390");
+    }
+
+    /** lot-1205c point 10: when the line fits beside not even the smallest clock, the clock keeps its start size and the line goes under it. */
+    public static void testALineThatFitsBesideNoClockLeavesTheClockItsSize() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{Math.round(380 * size / 72f), size};
+            case "line" -> new int[]{300, 22};
+            default -> null;
+        });
+        eq(72, s.sizes()[0], "at 40 the clock is 211 wide: the line at 236 would end at 536; no size helps, so none is lost");
+        eq(List.of(box("clock", 16, 16, 380, 72), box("line", 16, 96, 300, 22)), s.boxes(), "the line 8 dp under the clock (88 + 8)");
     }
 }
