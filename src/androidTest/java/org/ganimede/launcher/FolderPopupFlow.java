@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onData;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.replaceText;
@@ -58,6 +59,10 @@ import java.util.List;
  *   after the lift the pop-up is built again without the app     until the open pop-up has no fixture entry
  *   the pop-up is open                                           Contacts' entry displayed
  *   (a ko) the fixture app could not be reinstalled              pm install -r of the APK kept before says Success
+ * Folders: New folder made from an open pop-up replaces it, never stacks over it (c3 P2-1)
+ *   one pop-up card on screen after the new folder opened        aNewFolderFromAnOpenPopUpReplacesIt: Aggiungi a una cartella,
+ *                                                                Nuova cartella, Crea, Più tardi by id; the old pop-up gone, one on screen
+ *   Back closes the only pop-up, none is left under it           the new pop-up gone, none on screen
  * </pre>
  */
 @RunWith(AndroidJUnit4.class)
@@ -198,6 +203,29 @@ public final class FolderPopupFlow {
             Shell.run("rm -f " + apk);
         }
         assertTrue("the fixture app could not be reinstalled: " + back, back.contains("Success"));
+    }
+
+    @Test
+    public void aNewFolderFromAnOpenPopUpReplacesIt() throws Exception {
+        View popup = start("folder:ord", ORD + "]}", "f:ord", CLOCK);
+
+        inPopup(CALENDAR).perform(longClick());
+        WidgetPanelKit.tapInSheet(R.id.menu_add_to_folder);
+        WidgetPanelKit.tapInSheet(R.id.menu_new_folder);
+        View name = WidgetPanelKit.captureInDialog(R.id.ask_input);
+        WidgetPanelKit.inFocusedDialog(R.id.ask_input).perform(replaceText("Altra"));
+        WidgetPanelKit.tapInSheet(R.id.ask_positive); // Crea
+        ViewConditionIdlingResource.await("the folder name's dialog closed", name, v -> !v.isAttachedToWindow());
+        WidgetPanelKit.tapInSheet(R.id.ask_negative); // Più tardi: the new folder's pop-up opens
+
+        ViewConditionIdlingResource.await("the old pop-up closed", popup, v -> !v.isAttachedToWindow());
+        View fresh = WidgetPanelKit.captureInDialog(R.id.folder_popup);
+        ViewConditionIdlingResource.await("the new folder's pop-up focused", fresh, View::hasWindowFocus);
+        assertEquals("pop-ups on screen after the new folder opened", List.of(fresh), popups());
+
+        pressBack();
+        ViewConditionIdlingResource.await("Back closed the new pop-up", fresh, v -> !v.isAttachedToWindow());
+        assertEquals("an older pop-up was left open under the new one", List.of(), popups());
     }
 
     /** The Home with folder Scorciatoie on the favourites, its pop-up open with {@code key} shown. */
