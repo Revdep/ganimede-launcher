@@ -70,6 +70,21 @@ public class FontsTest {
         eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face(null), "nothing saved is the Default");
     }
 
+    /** Spec 218: four clock tiles after 187, three files, no extra Home font choices. */
+    public static void testTheFourApprovedClockStylesUseTheSuppliedFreeFonts() {
+        for (String style : new String[]{"big3", "ios5"})
+            eq(java.util.Optional.of(new Fonts.Face("fonts/outward-block.ttf", "sans-serif", 400, 100)), Fonts.clock(style), style);
+        eq(java.util.Optional.of(new Fonts.Face("fonts/TulpenOne-Regular.ttf", "sans-serif", 400, 100)), Fonts.clock("ios4"), "iOS 4");
+        eq(java.util.Optional.of(new Fonts.Face("fonts/SairaExtraCondensed-ExtraBold.ttf", "sans-serif", 800, 100)), Fonts.clock("ios6"), "iOS 6 uses ExtraBold");
+        for (String style : new String[]{"big3", "ios4", "ios5", "ios6"})
+            eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face(style), style + " is no Home font");
+    }
+
+    public static void testTheApprovedFontFilesAreShipped() {
+        for (String file : new String[]{"outward-block.ttf", "TulpenOne-Regular.ttf", "SairaExtraCondensed-ExtraBold.ttf"})
+            yes(Files.isRegularFile(Path.of("src/main/assets/fonts", file)), file + " ships unchanged in assets");
+    }
+
     /**
      * lot-1205c points 7 and 8: LICENSE-FONTS gives every font in the APK with the URL it comes from; Blackout also with
      * the note its file carries and the licence file of its repository (theleagueof/blackout, "Open Font License.markdown").

@@ -87,7 +87,7 @@ public class TranslationsTest {
         for (String[] where : new String[][]{{"SettingsPages.java", "Built-in fonts:"}, {"ItSettings.java", "Caratteri integrati:"}}) {
             String line = read(MAIN.resolve(where[0])).lines().filter(l -> l.contains(where[1])).findFirst().orElse("");
             for (String part : new String[]{"Roboto", "Roboto Mono", "Carrois Gothic SC", "Bebas Neue", "Blackout",
-                    "SIL Open Font License 1.1", "Electroharmonix", "CC0"})
+                    "Outward Block", "Tulpen One", "Saira ExtraCondensed ExtraBold", "SIL Open Font License 1.1", "Electroharmonix", "CC0"})
                 yes(line.contains(part), where[0] + ": the fonts' credit lacks \"" + part + "\": " + line);
         }
     }
@@ -127,7 +127,7 @@ public class TranslationsTest {
     /** Texts the sources pass through a variable (a name table, a title field), which the literal scan cannot see. */
     public static void testEveryTextHeldInATableHasItalian() throws IOException {
         Set<String> have = scan(KEY, "T.java", "ItSettings.java"), held = new TreeSet<>(), missing = new TreeSet<>();
-        for (String[] names : new String[][]{Fonts.NAMES, IconLook.GLYPH_NAMES, IconLook.CONTAINER_NAMES, IconLook.FILL_NAMES,
+        for (String[] names : new String[][]{Fonts.NAMES, ClockText.NAMES, IconLook.GLYPH_NAMES, IconLook.CONTAINER_NAMES, IconLook.FILL_NAMES,
                 IconLook.COLOR_NAMES, Wx.TXT}) held.addAll(java.util.Arrays.asList(names));
         for (Bricks.Spec b : Bricks.of()) held.add(b.title());
         for (Object[] preset : Preferences.PRESETS) { held.add((String) preset[0]); held.add((String) preset[1]); }

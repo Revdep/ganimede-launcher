@@ -351,7 +351,7 @@ final class SettingsPages {
         kit.para(c, kit.ui.tr("A free, minimalist home screen without Google: no ads, no tracking, no internet."), 15, kit.ui.pal().text);
         kit.para(c, kit.ui.tr("Weather by Breezy Weather, sent from your own phone."), 15, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled."), 15, kit.ui.pal().subText);
-        kit.para(c, kit.ui.tr("Built-in fonts: Roboto, Roboto Mono, Carrois Gothic SC, Bebas Neue and Blackout, SIL Open Font License 1.1 (https://openfontlicense.org); Electroharmonix by Ray Larabie, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)."), 15, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Built-in fonts: Roboto, Roboto Mono, Carrois Gothic SC, Bebas Neue, Blackout, Outward Block, Tulpen One and Saira ExtraCondensed ExtraBold, SIL Open Font License 1.1 (https://openfontlicense.org); Electroharmonix by Ray Larabie, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)."), 15, kit.ui.pal().subText);
         kit.row(c, "gear", kit.ui.tr("App info"), null, () -> Ui.appInfo(kit.activity()));
         kit.row(c, "arrow", kit.ui.tr("Run the setup wizard again"), null, restart).setId(R.id.settings_wizard_restart);
     }
