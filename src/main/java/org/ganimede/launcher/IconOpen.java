@@ -28,7 +28,7 @@ import android.window.WindowAnimationState;
  */
 @TargetApi(35) @SuppressLint("UseRequiresApi") // LaunchMode.REMOTE starts at Android 15; RequiresApi is AndroidX, kept out
 final class IconOpen extends IRemoteTransition.Stub {
-    // shortcut: duplicates Motion.DIM until Morph.Pop (after i200 merge)
+    // shortcut: duplicates Motion.DIM until Morph.Pop (after i200 merge), issue 210
     private static final int DIM = 0x99;
     /** WindowManager's hidden TransitionMode values of a window coming in. */
     private static final int TRANSIT_OPEN = 1, TRANSIT_TO_FRONT = 3;
@@ -36,7 +36,7 @@ final class IconOpen extends IRemoteTransition.Stub {
     private final Activity a;
     private final Rect origin = new Rect();
     private final ColorDrawable dim = new ColorDrawable(Color.BLACK);
-    private final SurfaceControl.Transaction frame = new SurfaceControl.Transaction();
+    private SurfaceControl.Transaction frame;
     private TransitionInfo info;
     private IRemoteTransitionFinishedCallback done;
     private SurfaceControl leash;
@@ -66,15 +66,21 @@ final class IconOpen extends IRemoteTransition.Stub {
     @Override
     public void mergeAnimation(IBinder transition, TransitionInfo info, SurfaceControl.Transaction t, IBinder mergeTarget,
             IRemoteTransitionFinishedCallback done) {
-        info.releaseAllSurfaces(); // not merged: Android plays it with its own copies
-        a.runOnUiThread(() -> { if (run != null) run.end(); });
+        t.close(); // not merged: Android plays it with its own copies
+        info.releaseAllSurfaces();
+        a.runOnUiThread(this::finish);
     }
 
-    /** Nothing to carry on from: ends where it is. */
+    /** Nothing to carry on from: it lands at once, apart from any opening this runner is playing. */
     @Override
     public void takeOverAnimation(IBinder transition, TransitionInfo info, SurfaceControl.Transaction t,
             IRemoteTransitionFinishedCallback done, WindowAnimationState[] states) {
-        a.runOnUiThread(() -> { this.info = info; this.done = done; t.apply(); finish(); });
+        try {
+            t.apply();
+        } finally {
+            t.close();
+            tell(info, done);
+        }
     }
 
     @Override
@@ -83,6 +89,7 @@ final class IconOpen extends IRemoteTransition.Stub {
     private void play(TransitionInfo info, SurfaceControl.Transaction t, IRemoteTransitionFinishedCallback done) {
         this.info = info;
         this.done = done;
+        frame = new SurfaceControl.Transaction();
         try {
             TransitionInfo.Change app = opening(info);
             if (app != null) {
@@ -104,7 +111,7 @@ final class IconOpen extends IRemoteTransition.Stub {
             run = Anim.run(0, 1, Morph.OPEN_MS, Anim.EASE, p -> at(frame, p).apply(), this::finish);
             run.start();
         } catch (Throwable e) {
-            android.util.Log.w("Ganimede", "icon opening not drawn", e);
+            android.util.Log.w("Ganimede", "icon opening not drawn: " + e.getClass().getSimpleName());
             try {
                 t.apply(); // the app shows at its full size; applied twice it does nothing more
             } finally {
@@ -130,20 +137,26 @@ final class IconOpen extends IRemoteTransition.Stub {
     private void finish() {
         if (finished) return;
         finished = true;
+        if (run != null) run.cancel(); // no frame after this one: the surfaces go back to Android below
         try {
             if (leash != null) at(frame, 1).apply(); // open and in place, whatever stopped it
         } catch (Throwable ignored) {
             // the surface went with its task: nothing left to put back
         } finally {
             a.getWindow().getDecorView().getOverlay().remove(dim);
-            try {
-                done.onTransitionFinished(null, null);
-            } catch (RemoteException ignored) {
-                // SystemUI is gone and the transition with it
-            } finally {
-                frame.close();
-                info.releaseAllSurfaces();
-            }
+            frame.close();
+            tell(info, done);
+        }
+    }
+
+    /** Hands a transition back to Android: its surfaces released, and the word that it is over. */
+    private static void tell(TransitionInfo info, IRemoteTransitionFinishedCallback done) {
+        try {
+            done.onTransitionFinished(null, null);
+        } catch (RemoteException ignored) {
+            // SystemUI is gone and the transition with it
+        } finally {
+            info.releaseAllSurfaces();
         }
     }
 }
