@@ -147,7 +147,7 @@ final class Apps {
     private static Consumer<List<Item>> waiting;
 
     private final Context c;
-    private final SharedPreferences prefs;
+    private final SharedPreferences prefs, live;
     private final LauncherApps launcherApps;
     private final Handler ui;
     // The latest list read, kept for the process as IconPacks keeps its pack and Icons its pictures: a recreated Home draws
@@ -170,6 +170,7 @@ final class Apps {
     Apps(Context c, SharedPreferences prefs, Handler ui) {
         this.c = c.getApplicationContext(); // the Items outlive this Home (the list above): none of them may hold the activity
         this.prefs = prefs;
+        live = Prefs.live(this.c);
         this.launcherApps = this.c.getSystemService(LauncherApps.class);
         this.ui = ui;
         if (!listFor(prefs).equals(rowsFor)) { // read for another pack, "Category icons", language or density, or never: read anew
@@ -417,7 +418,7 @@ final class Apps {
     }
 
     int uses(Item it) {
-        return prefs.getInt("use:" + it.key, 0);
+        return live.getInt("use:" + it.key, 0);
     }
 
     Set<String> hidden() {
@@ -426,15 +427,15 @@ final class Apps {
 
     /** Apps not hidden, A to Z by section letter; with smart sorting the most used first within each letter. */
     List<Item> visible() {
-        return visible(all, prefs);
+        return visible(all, prefs, live);
     }
 
-    /** The same for any list of apps (the Settings preview has its own). */
-    static List<Item> visible(List<Item> all, SharedPreferences p) {
+    /** The same for any list of apps (the Settings preview has its own); the launch counts are in {@code live}. */
+    static List<Item> visible(List<Item> all, SharedPreferences p, SharedPreferences live) {
         Set<String> hidden = p.getStringSet("hidden", Set.of());
         List<Item> shown = new ArrayList<>();
         for (Item it : all) if (!hidden.contains(it.key)) shown.add(it);
-        return Search.order(shown, it -> label(p, it), it -> p.getInt("use:" + it.key, 0), p.getBoolean("smart_sort", false));
+        return Search.order(shown, it -> label(p, it), it -> live.getInt("use:" + it.key, 0), p.getBoolean("smart_sort", false));
     }
 
     /** An app's own shortcuts (dynamic and from its manifest); empty when this isn't the default home app. */

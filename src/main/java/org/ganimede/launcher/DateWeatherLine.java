@@ -60,7 +60,7 @@ final class DateWeatherLine extends LinearLayout {
 
     void updateWeather(SharedPreferences p) {
         Context c = getContext();
-        JSONObject w = WeatherStore.current(p);
+        JSONObject w = WeatherStore.current(c);
         weather.setVisibility(p.getBoolean("show_weather", true) ? VISIBLE : GONE);
         String t = Outlook.weatherText(c, w, p.getBoolean("fahrenheit", false));
         if (w != null && Wx.stale(w.optLong("time"), System.currentTimeMillis()))

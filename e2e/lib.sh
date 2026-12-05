@@ -246,6 +246,10 @@ pref() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | _val "$1"; }
 # unless the file was read whole (it ends with </map>). pref_lacks key regex: the value of the key doesn't match; set_lacks key regex: no item of the set does.
 prefs_read() { PREFS_XML=$(A exec-out run-as $PK cat shared_prefs/ganimede.xml); grep -q '</map>' <<<"$PREFS_XML"; }
 pref_lacks() { prefs_read && ! grep -q "$2" <<<"$(_val "$1" <<<"$PREFS_XML")"; }
+# The small file of what the app writes often (issue 222: launch counts "use:", the weather wx, summary state). Not there yet
+# (nothing written since a seed) reads as an empty map; a read that fails or is cut has no </map>, as for prefs_read.
+live_read() { LIVE_XML=$(A exec-out "run-as $PK sh -c 'cat shared_prefs/ganimede_live.xml 2>/dev/null || echo \"<map></map>\"'"); grep -q '</map>' <<<"$LIVE_XML"; }
+live_pref() { live_read && _val "$1" <<<"$LIVE_XML"; }
 set_lacks() { prefs_read && ! awk -v k="name=\"$1\"" 'index($0,k) { if ($0 ~ /\/>[ \t]*$/) next; on=1 } on { print } /<\/set>/ { on=0 }' <<<"$PREFS_XML" | grep -q "$2"; } # a self-closed <set name="x" /> is an empty set
 rcx() { # centre of the view with this resource id, read fresh: "x y"
   local b; b=$(dump | grep -o "resource-id=\"$PK:id/$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' ')
@@ -480,6 +484,8 @@ SEED_FAV="com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;
 seed() {
   local f="$OUT/seed.xml"
   A shell am force-stop $PK; noclock
+  # a whole new state: the small file goes too (issue 222); counts or weather a step seeds move there at the start, as on an update
+  A shell "run-as $PK rm -f shared_prefs/ganimede_live.xml shared_prefs/ganimede_live.xml.bak"
   cat > "$f" <<XML
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>

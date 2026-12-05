@@ -101,7 +101,7 @@ final class Launcher {
             });
             landing.opened(it.key, from);
             launched = true;
-            ui.prefs.edit().putInt("use:" + it.key, apps.uses(it) + 1).apply();
+            Prefs.live(ui.a).edit().putInt("use:" + it.key, apps.uses(it) + 1).apply();
             if (ui.prefs.getStringSet("breaker_apps", Set.of()).contains(it.key))
                 BreakReceiver.schedule(ui.a, apps.label(it), ui.prefs.getInt("breaker_min", 15));
             handler.postDelayed(showHome, 400);

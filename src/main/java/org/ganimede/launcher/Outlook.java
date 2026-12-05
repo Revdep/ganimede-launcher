@@ -91,7 +91,7 @@ final class Outlook {
     }
 
     void showForecast() {
-        JSONObject w = WeatherStore.current(ui.prefs);
+        JSONObject w = WeatherStore.current(ui.a);
         if (w == null) {
             ui.settings();
             return;
@@ -154,7 +154,7 @@ final class Outlook {
         LinearLayout box = new LinearLayout(ui.a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(0, ui.dp(10), 0, ui.dp(10));
-        JSONObject w = WeatherStore.current(ui.prefs);
+        JSONObject w = WeatherStore.current(ui.a);
         JSONArray days = w == null ? null : w.optJSONArray("days");
         int shift = w == null ? 0 : dayShift(w); // days[0] is the day the weather came
         SimpleDateFormat dayFmt = new SimpleDateFormat("EEEE d MMMM", T.locale(ui.a));

@@ -308,7 +308,7 @@ final class SettingsPreview extends FrameLayout {
 
     void refresh() {
         Context c = getContext();
-        visible = Apps.visible(items, p); // once per refresh: the alphabet and the suggestions both use it
+        visible = Apps.visible(items, p, Prefs.live(c)); // once per refresh: the alphabet and the suggestions both use it
         String want = p.getString("icon_pack", "");
         if (!want.equals(pack)) loadPack(want);
         boolean dark = Ui.darkText(p);
@@ -441,9 +441,11 @@ final class SettingsPreview extends FrameLayout {
         List<String> favourites = layout.favourites();
         List<String> shown = Favourites.shown(favourites, p.getStringSet("hidden", java.util.Set.of()), k -> layout.entryExists(k, all::containsKey));
         List<String> faint = new ArrayList<>();
-        if (p.getBoolean("suggest", false))
+        if (p.getBoolean("suggest", false)) {
+            SharedPreferences live = Prefs.live(c); // the launch counts
             faint = Favourites.suggested(visible.stream().map(ap -> ap.key).collect(java.util.stream.Collectors.toList()),
-                    favourites, p.getStringSet("unsuggested", java.util.Set.of()), k -> p.getInt("use:" + k, 0));
+                    favourites, p.getStringSet("unsuggested", java.util.Set.of()), k -> live.getInt("use:" + k, 0));
+        }
         if (Favourites.showHint(shown.size() + faint.size(), !items.isEmpty())) { // as the home: say how to fill the column
             TextView hint = new TextView(c);
             hint.setTextSize(15);

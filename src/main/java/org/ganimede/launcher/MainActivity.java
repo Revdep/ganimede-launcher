@@ -100,8 +100,9 @@ public class MainActivity extends Activity implements Actions.Home {
     private boolean builtAt24;
     /** An app was opened with smart sort or suggestions on: the list reorders itself when shown, the suggestions are checked at the next return. */
     private boolean usesMoved;
-    private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (p, key) -> {
-        boolean smartSort = p.getBoolean("smart_sort", false), suggest = p.getBoolean("suggest", false);
+    /** Hears both files (Prefs.live: counts and weather); the switches are read from the settings file. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (file, key) -> {
+        boolean smartSort = prefs.getBoolean("smart_sort", false), suggest = prefs.getBoolean("suggest", false);
         if (Preferences.rebuildsHome(key, smartSort, suggest)) prefChanges++;
         else if (Preferences.reordersList(key, smartSort, suggest)) usesMoved = true;
         if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
@@ -125,10 +126,13 @@ public class MainActivity extends Activity implements Actions.Home {
         } catch (android.content.pm.PackageManager.NameNotFoundException gone) {
             // uninstalled
         }
-        SharedPreferences.Editor e = ui.prefs.edit();
-        for (String k : AppPrefs.of(ui.prefs.getAll().keySet(), pkg)) e.remove(k);
-        for (String k : IconSet.pickedKeysOf(ui.prefs.getAll(), pkg)) e.remove(k); // else the 4 MB set stays needed, and in the backup
-        e.apply();
+        for (SharedPreferences file : new SharedPreferences[]{ui.prefs, Prefs.live(this)}) { // names and icons; launch counts
+            Map<String, ?> all = file.getAll();
+            SharedPreferences.Editor e = file.edit();
+            for (String k : AppPrefs.of(all.keySet(), pkg)) e.remove(k);
+            for (String k : IconSet.pickedKeysOf(all, pkg)) e.remove(k); // else the 4 MB set stays needed, and in the backup
+            e.apply();
+        }
     }
 
     /** A work profile paused, resumed or unlocked: its apps leave or come back. */
@@ -245,6 +249,7 @@ public class MainActivity extends Activity implements Actions.Home {
         // Keep listening while another app is in front: only this Home's state is reset.
         register(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         prefs.registerOnSharedPreferenceChangeListener(prefWatch);
+        Prefs.live(this).registerOnSharedPreferenceChangeListener(prefWatch);
         media.register();
         NotifService.listener = notified;
         loadApps();
@@ -280,6 +285,7 @@ public class MainActivity extends Activity implements Actions.Home {
         unregister(profiles);
         unregister(screenOff);
         prefs.unregisterOnSharedPreferenceChangeListener(prefWatch);
+        Prefs.live(this).unregisterOnSharedPreferenceChangeListener(prefWatch);
         media.unregister();
         if (NotifService.listener == notified) NotifService.listener = null; // a newer home may have taken it already
         handler.removeCallbacksAndMessages(null); // queued refreshes, reloads and timeouts die with this screen

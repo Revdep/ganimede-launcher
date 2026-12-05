@@ -15,11 +15,13 @@ import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.view.Surface;
 import android.view.View;
@@ -35,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.ganimede.launcher.core.Backup;
 import org.hamcrest.Matcher;
 import org.junit.Rule;
 import org.junit.Test;
@@ -378,6 +381,69 @@ public final class SettingsPagesFlow {
         ViewConditionIdlingResource.await("the restore confirmation closed", title, v -> !v.isAttachedToWindow());
         onView(withId(android.R.id.message)).check(doesNotExist());
         back();
+    }
+
+    private static final String COUNTED = "use:com.android.settings/com.android.settings.Settings";
+
+    /** An older version's settings file: a launch count, the weather and the summary's state in it, beside a setting. */
+    private SharedPreferences.Editor olderVersion() {
+        return ganimede.seed().putInt(COUNTED, 7).putString(Backup.WEATHER, "{\"t\":18}").putLong("summary_last", 1733400000000L)
+                .putInt("summary_count", 3).putStringSet("summary_held", Set.of("k1|5", "k2|5")).putInt("fav_gap", 12);
+    }
+
+    /**
+     * Lot-perf4, defect 2 (issue 222): the first start after the update moves what an older version kept in the settings
+     * file into the small file, each value with its type, and they leave the settings file; a setting stays where it was.
+     */
+    @Test
+    public void anOlderVersionsLiveKeysMoveToTheSmallFileOnce() throws Exception {
+        assertTrue(olderVersion().commit());
+        ganimede.launchHome();
+        SharedPreferences live = ganimede.live(), settings = ganimede.prefs();
+        assertEquals("the launch count", 7, live.getInt(COUNTED, 0));
+        assertEquals("the weather", "{\"t\":18}", live.getString(Backup.WEATHER, null));
+        assertEquals("the summary's last time", 1733400000000L, live.getLong("summary_last", 0));
+        assertEquals("the summary's count", 3, live.getInt("summary_count", 0));
+        assertEquals("the held notifications", Set.of("k1|5", "k2|5"), live.getStringSet("summary_held", Set.of()));
+        for (String k : new String[]{COUNTED, Backup.WEATHER, "summary_last", "summary_count", "summary_held"})
+            assertFalse(k + " left the settings file", settings.contains(k));
+        assertEquals("a setting stays in the settings file", 12, settings.getInt("fav_gap", 0));
+        assertFalse("and does not go into the small file", live.contains("fav_gap"));
+    }
+
+    /** Lot-perf4, defect 2: a count the small file already holds is newer than the settings file's: the move keeps it. */
+    @Test
+    public void aValueAlreadyInTheSmallFileWinsTheMove() throws Exception {
+        assertTrue(olderVersion().commit());
+        assertTrue(ganimede.live().edit().putInt(COUNTED, 9).commit());
+        ganimede.launchHome();
+        assertEquals("the small file's count stays", 9, ganimede.live().getInt(COUNTED, 0));
+        assertFalse("the settings file's older count is gone", ganimede.prefs().contains(COUNTED));
+    }
+
+    /**
+     * Issue 222: a restore replaces the settings file only; this phone's launch counts and weather live in the small file,
+     * which it leaves as it was.
+     */
+    @Test
+    public void aRestoreKeepsThisPhonesLaunchCountsAndWeather() throws Exception {
+        ganimede.download("ganimede-live.json", "application/json", out -> out.write(
+                "{\"app\":\"ganimede-launcher\",\"version\":1,\"values\":{\"fav_gap\":{\"t\":\"i\",\"v\":12}}}".getBytes(StandardCharsets.UTF_8)));
+        String counted = "use:com.android.settings/com.android.settings.Settings", weather = "{\"t\":18}";
+        assertTrue(ganimede.live().edit().putInt(counted, 7).putString(Backup.WEATHER, weather).commit());
+        settings(ganimede.seed().putInt("fav_gap", 20));
+        open(withId(R.id.settings_backup), withId(R.id.settings_backup_create));
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> {
+            tap(withId(R.id.settings_backup_restore));
+            Picker.pick("ganimede-live.json");
+        });
+        restoreAsked();
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // starts the restore on its own thread
+        awaitFileJobEnded();
+        ganimede.awaitPref("fav_gap", 12); // the file's setting came back: the restore ran
+        assertEquals("the launch count stays on this phone", 7, ganimede.live().getInt(counted, 0));
+        assertEquals("the weather stays on this phone", weather, ganimede.live().getString(Backup.WEATHER, null));
+        assertTrue("nothing of the small file went into the settings file", !ganimede.prefs().contains(counted));
     }
 
     /**

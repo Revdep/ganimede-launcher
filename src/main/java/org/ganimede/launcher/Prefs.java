@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.IconLook;
+import org.ganimede.launcher.core.LivePrefs;
 import org.ganimede.launcher.core.Preferences;
 
 import android.content.Context;
@@ -11,20 +12,44 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Every setting of the app lives in this one file. */
+/** Every setting of the app lives in one file; what the app itself writes often, in a small one beside it ({@link LivePrefs}). */
 final class Prefs {
-    /** Whether this process has brought the file up to date ({@link #prepare}): once per process (issue 222). */
+    /** Whether this process has brought the files up to date (prepare, the one-time move): once per process (issue 222). */
     private static final AtomicBoolean PREPARED = new AtomicBoolean();
 
     static SharedPreferences of(Context c) {
         SharedPreferences p = c.getSharedPreferences("ganimede", Context.MODE_PRIVATE);
-        if (!PREPARED.get()) synchronized (PREPARED) { // a second thread waits: nothing reads the file before it is ready
+        if (!PREPARED.get()) synchronized (PREPARED) { // a second thread waits: nothing reads the files before they are ready
             if (!PREPARED.get()) {
                 prepare(p);
+                moveLive(p, c.getSharedPreferences(LIVE, Context.MODE_PRIVATE));
                 PREPARED.set(true);
             }
         }
         return p;
+    }
+
+    static final String LIVE = "ganimede_live";
+
+    /** The small file: launch counts ("use:"), the weather, the summary's timing and held notifications. */
+    static SharedPreferences live(Context c) {
+        of(c); // moved out of the settings file first
+        return c.getSharedPreferences(LIVE, Context.MODE_PRIVATE);
+    }
+
+    /**
+     * Moves what an older version kept in the settings file into the small one, once: the small file is saved first
+     * (commit), then the keys leave the settings file, so a process dying in between loses nothing; a value the small file
+     * already has is newer and stays.
+     */
+    private static void moveLive(SharedPreferences p, SharedPreferences live) {
+        Map<String, ?> all = p.getAll();
+        Map<String, Object> moved = LivePrefs.split(all);
+        if (moved.isEmpty()) return;
+        SharedPreferences.Editor l = live.edit(), e = p.edit();
+        for (Map.Entry<String, Object> m : LivePrefs.split(all, live.getAll().keySet()).entrySet()) put(l, m.getKey(), m.getValue());
+        for (String k : moved.keySet()) e.remove(k);
+        if (l.commit()) e.apply();
     }
 
     static boolean widgetPanelEnabled(SharedPreferences p) {
