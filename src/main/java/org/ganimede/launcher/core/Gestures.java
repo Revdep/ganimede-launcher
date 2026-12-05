@@ -58,11 +58,12 @@ public final class Gestures {
 
     /**
      * A left swipe on Home opens the widget panel: clearly horizontal (1.5x its vertical travel) and either 48 dp long
-     * or 16 dp at 300 dp/s. Travel and speed in dp, negative = left; the app list and alphabet column keep their own.
+     * or 16 dp at 300 dp/s. Travel and speed in dp, negative = left; the app list and alphabet column keep their own,
+     * and a touch already claimed by the Ganimede button or a row never opens it.
      */
     public static boolean opensWidgetPanel(float dxDp, float dyDp, float vxDpPerSecond, boolean listMode,
-                                           boolean alphabetColumn) {
-        return dxDp < 0 && Math.abs(dxDp) > Math.abs(dyDp) * 1.5f && !listMode && !alphabetColumn
+                                           boolean alphabetColumn, boolean claimed) {
+        return dxDp < 0 && Math.abs(dxDp) > Math.abs(dyDp) * 1.5f && !listMode && !alphabetColumn && !claimed
                 && (-dxDp >= 48 || (-dxDp >= 16 && -vxDpPerSecond >= 300));
     }
 

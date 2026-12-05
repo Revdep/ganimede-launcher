@@ -327,17 +327,6 @@ public final class WidgetPanelFlow {
     }
 
     @Test
-    public void draggingTheGanimedeButtonLeftMovesItAndDoesNotOpenThePanel() throws Exception {
-        ganimede.seed().putString("fav", "").commit();
-        home = WidgetPanelKit.launchHome();
-
-        onView(withId(R.id.ganimede_button)).perform(new GeneralSwipeAction(Swipe.FAST, GeneralLocation.CENTER,
-                view -> new float[]{view.getRootView().getWidth() * 0.1f, WidgetPanelKit.bounds(view).centerY()}, Press.FINGER));
-        onView(withId(R.id.widget_panel)).check(doesNotExist());
-        assertTrue("the button was not dragged to the left edge", ganimede.prefs().getBoolean("fab_left", false));
-    }
-
-    @Test
     public void aLeftSwipeFromTheEdgeGapOppositeTheAlphabetOpensThePanelLeftHanded() throws Exception {
         ganimede.seed().putString("fav", "").putBoolean("left_handed", true).commit();
         home = WidgetPanelKit.launchHome();

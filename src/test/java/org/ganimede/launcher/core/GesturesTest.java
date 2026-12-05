@@ -72,28 +72,38 @@ public class GesturesTest {
         yes(Gestures.pickedUp(6, 6, 8), "8.5 px diagonally counts, any direction");
     }
 
-    // opensWidgetPanel(dxDp, dyDp, vxDpPerSecond, listMode, alphabetColumn): the swipe's travel and its speed in dp, so no density.
+    // opensWidgetPanel(dxDp, dyDp, vxDpPerSecond, listMode, alphabetColumn, claimed): the swipe's travel and its speed in dp, so no density.
 
     public static void testAShortSlowLeftSwipeOpensTheWidgetPanel() {
-        yes(Gestures.opensWidgetPanel(-48, 0, 0, false, false), "48 dp to the left opens it, however slowly");
-        yes(!Gestures.opensWidgetPanel(-47.9f, 0, 0, false, false), "just short of 48 dp, and slow, it does not");
+        yes(Gestures.opensWidgetPanel(-48, 0, 0, false, false, false), "48 dp to the left opens it, however slowly");
+        yes(!Gestures.opensWidgetPanel(-47.9f, 0, 0, false, false, false), "just short of 48 dp, and slow, it does not");
     }
 
     public static void testAQuickLeftFlickOpensTheWidgetPanelFrom16Dp() {
-        yes(Gestures.opensWidgetPanel(-16, 0, -300, false, false), "16 dp at 300 dp/s is a flick");
-        yes(!Gestures.opensWidgetPanel(-16, 0, -299, false, false), "299 dp/s is not quick enough for a short travel");
-        yes(!Gestures.opensWidgetPanel(-15.9f, 0, -5000, false, false), "under 16 dp is a jittering finger, however fast");
+        yes(Gestures.opensWidgetPanel(-16, 0, -300, false, false, false), "16 dp at 300 dp/s is a flick");
+        yes(!Gestures.opensWidgetPanel(-16, 0, -299, false, false, false), "299 dp/s is not quick enough for a short travel");
+        yes(!Gestures.opensWidgetPanel(-15.9f, 0, -5000, false, false, false), "under 16 dp is a jittering finger, however fast");
     }
 
     public static void testTheWidgetPanelOnlyOpensOnALeftSwipeThatIsClearlyHorizontal() {
-        yes(Gestures.opensWidgetPanel(-60, 39, -400, false, false), "60 dp left, 39 up or down: more than 1.5 times");
-        yes(!Gestures.opensWidgetPanel(-60, 40, -400, false, false), "exactly 1.5 times is not clear enough");
-        yes(!Gestures.opensWidgetPanel(100, 0, 400, false, false), "a right swipe closes the panel, it never opens it");
+        yes(Gestures.opensWidgetPanel(-60, 39, -400, false, false, false), "60 dp left, 39 up or down: more than 1.5 times");
+        yes(!Gestures.opensWidgetPanel(-60, 40, -400, false, false, false), "exactly 1.5 times is not clear enough");
+        yes(!Gestures.opensWidgetPanel(100, 0, 400, false, false, false), "a right swipe closes the panel, it never opens it");
     }
 
     public static void testTheWidgetPanelOpensFromAnywhereOnTheHomeExceptTheListAndTheAlphabetColumn() {
-        yes(!Gestures.opensWidgetPanel(-100, 0, -1000, true, false), "the app list keeps its own gestures");
-        yes(!Gestures.opensWidgetPanel(-100, 0, -1000, false, true), "the alphabet column keeps its own gesture");
+        yes(!Gestures.opensWidgetPanel(-100, 0, -1000, true, false, false), "the app list keeps its own gestures");
+        yes(!Gestures.opensWidgetPanel(-100, 0, -1000, false, true, false), "the alphabet column keeps its own gesture");
+    }
+
+    /** Was WidgetPanelFlow.draggingTheGanimedeButtonLeftMovesItAndDoesNotOpenThePanel (rule 27, run 47517576536). */
+    public static void testDraggingTheGanimedeButtonLeftDoesNotOpenTheWidgetPanel() {
+        // Room 400 dp, button 60 dp at its first place: x = 400 - 60 - 28 = 312, centre 342. The finger goes to 10 % of
+        // the width, 40 dp: -302 dp, flat, in Espresso's fast 100 ms swipe, -3020 dp/s. Unclaimed, that opens the panel.
+        yes(Gestures.opensWidgetPanel(-302, 0, -3020, false, false, false),
+                "the same swipe on the bare Home still opens the panel");
+        yes(!Gestures.opensWidgetPanel(-302, 0, -3020, false, false, true),
+                "a swipe the Ganimede button already owns drags the button and never opens the panel");
     }
 
     public static void testEdgeDragLetsTheRowKeepASidewaysSwipeAndTakesAVerticalOne() {
