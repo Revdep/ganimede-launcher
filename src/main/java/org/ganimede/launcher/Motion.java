@@ -7,11 +7,13 @@ import org.ganimede.launcher.core.Morph;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -35,7 +37,6 @@ import java.util.List;
  * opening turns back from where it is.
  */
 final class Motion extends Dialog {
-    private static final int DIM = 0x99;
     /** Every pop-up and sheet on screen now, so Home can close them all (Launcher3's closeAllOpenViews). */
     private static final List<Motion> OPEN = new ArrayList<>();
 
@@ -43,14 +44,22 @@ final class Motion extends Dialog {
     private final View card;
     private final boolean sheet, side;
     private View header;
-    private final ColorDrawable dim = new ColorDrawable(Color.BLACK);
+    /** Its dim, in the window of this screen's lowest pop-up (hangVeils), under every card as it was on the home's window. */
+    private final View dim;
     private final Rect origin = new Rect();
+    /** The home's size when origin was last measured: a rotation since moves an origin no view backs. */
+    private int screenW, screenH;
     private View from;
     /** Where the touch was when it opened: the origin when no view is there (or once it's gone). */
     private float pointX = -1, pointY = -1;
     private float p, start, drop;
+    /** The blur's full radius, read when it shows and when a setting changes; the radius last given to the window (-1: none). */
+    private int blurMax, blurPx = -1;
     private ValueAnimator run;
-    private boolean opened, closing, placed, pullingDown;
+    /** delivered: its window handed its first frame to the screen, so an opening may start (Morph.startsOn). */
+    private boolean delivered, closing, placed, pullingDown;
+    /** When its first frame was drawn, and the fixed delay before its opening (Morph.startDelay). */
+    private long drawnAt, wait;
     /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
     private boolean themed;
     /** The key of the Settings slider a finger holds over this pop-up (null: none) and how far its fade went: Blur.veil's. */
@@ -104,6 +113,8 @@ final class Motion extends Dialog {
         if (!sheet && !side && card.getLayoutParams() == null) lp.setMargins(m, m, m, m);
         root.addView(card, lp);
         setContentView(root);
+        dim = veil(ui.a);
+        dim.setId(R.id.popup_dim);
         Window w = getWindow();
         if (w == null) return;
         w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -129,13 +140,22 @@ final class Motion extends Dialog {
         pointX = ui.touchX;
         pointY = ui.touchY;
         if (from == null && pointX >= 0) from = hit(decor, (int) pointX, (int) pointY);
-        dim.setAlpha(0);
-        decor.getOverlay().add(dim); // under this window, over the home: the dim lives on the home's side
-        // Folded onto its origin in the pre-draw of its first frame, once its size is known: nothing shows before.
+        readBlur();
+        hangVeils();
+        // Folded onto its origin in the pre-draw of its first frame, once its size is known: nothing shows before. The opening
+        // starts once that frame is handed to the screen (a new window shows a few frames after its first drawing), or after
+        // 48 ms where nothing tells.
         card.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
-                card.getViewTreeObserver().removeOnPreDrawListener(this);
+                ViewTreeObserver tree = card.getViewTreeObserver();
+                tree.removeOnPreDrawListener(this);
+                drawnAt = SystemClock.uptimeMillis();
+                wait = Morph.startDelay(Build.VERSION.SDK_INT, card.isHardwareAccelerated());
+                if (wait == 0) {
+                    tree.registerFrameCommitCallback(Motion.this::delivered); // once this frame is handed to the screen
+                    card.postDelayed(Motion.this::open, Morph.DELIVERY_MS); // a dropped callback never leaves it folded and invisible
+                } else delivered = true;
                 if (!closing) go(1, side ? Morph.SNAP_MS : Morph.OPEN_MS);
                 return true;
             }
@@ -188,10 +208,23 @@ final class Motion extends Dialog {
         });
         card.setLayerType(View.LAYER_TYPE_HARDWARE, null); // drawn once, then only moved and faded
         at(p);
-        // A new window reaches the screen a few frames after its first drawing: an opening waits for it, folded.
-        if (!opened && !side) run.setStartDelay(48);
-        opened = true;
-        run.start();
+        if (to == 0 || side) run.start();
+        else {
+            run.setStartDelay(wait);
+            wait = 0; // the first opening only: a sheet springing back after a pull starts at once
+            open();
+        }
+    }
+
+    /** Its window's first frame reached the screen: an opening waiting for it starts. */
+    private void delivered() {
+        delivered = true;
+        open();
+    }
+
+    /** An opening waiting for its first frame starts once Morph.startsOn says so; closing: a close already runs, or the window is gone. */
+    private void open() {
+        if (!closing && run != null && !run.isStarted() && Morph.startsOn(delivered, SystemClock.uptimeMillis() - drawnAt)) run.start();
     }
 
     private void at(float progress) {
@@ -204,8 +237,55 @@ final class Motion extends Dialog {
         else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
         float veil = Blur.veil(held, p, hold);
-        dim.setAlpha(Math.round(DIM * veil));
-        WindowBlur.background(getWindow(), Blur.popup(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50), veil));
+        dim.setAlpha(Morph.dim(veil) / 255f); // a RenderNode property: no window draws its views again for it
+        int px = Blur.popupAt(blurMax, veil);
+        if (Blur.changed(blurPx, px)) WindowBlur.background(getWindow(), blurPx = px);
+    }
+
+    private void readBlur() {
+        blurMax = Blur.popupMax(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50));
+    }
+
+    /** A black veil whose alpha is the dim (Morph.dim / 255), cheap to fade: one colour, so no offscreen layer for its alpha. */
+    static View veil(Context c) {
+        View v = new View(c) {
+            @Override
+            public boolean hasOverlappingRendering() {
+                return false;
+            }
+        };
+        v.setBackgroundColor(Color.BLACK);
+        v.setAlpha(0);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return v;
+    }
+
+    /**
+     * Every open pop-up hangs its dim in the window of its screen's lowest one (Morph.veilHost), under that one's card: stacked,
+     * each dim sits under every card, as each did on the home's window, and the home draws nothing while they fade. Returns the
+     * content that took a dim out of another window, or null.
+     */
+    private static View hangVeils() {
+        List<Activity> screens = screens();
+        View moved = null;
+        for (int i = 0; i < OPEN.size(); i++) {
+            View dim = OPEN.get(i).dim;
+            ViewGroup host = OPEN.get(Morph.veilHost(screens, i)).findViewById(android.R.id.content);
+            if (dim.getParent() == host) continue;
+            if (dim.getParent() != null) {
+                ((ViewGroup) dim.getParent()).removeView(dim);
+                moved = host;
+            }
+            host.addView(dim, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        return moved;
+    }
+
+    /** The screen of each open pop-up, in the order they opened. */
+    private static List<Activity> screens() {
+        List<Activity> screens = new ArrayList<>();
+        for (Motion m : OPEN) screens.add(m.ui.a);
+        return screens;
     }
 
     /** Back first asks this: when it answers true it handled the Back and the pop-up stays. */
@@ -243,7 +323,10 @@ final class Motion extends Dialog {
 
     /** A setting changed: every pop-up on screen takes it where it stands (its blur, live under Customize's sheet). */
     static void refreshAll() {
-        for (Motion m : OPEN) m.at(m.p);
+        for (Motion m : OPEN) {
+            m.readBlur();
+            m.at(m.p);
+        }
     }
 
     /**
@@ -268,10 +351,44 @@ final class Motion extends Dialog {
     }
 
     private void end() {
+        int i = OPEN.indexOf(this);
+        boolean handsOff = i >= 0 && Morph.handsOff(screens(), i); // asked while still open: not at all once already ended
         OPEN.remove(this);
         if (run != null) run.cancel();
-        ui.a.getWindow().getDecorView().getOverlay().remove(dim);
-        if (!ui.a.isDestroyed()) super.dismiss(); // else its window went with the screen it belonged to
+        if (dim.getParent() != null) ((ViewGroup) dim.getParent()).removeView(dim);
+        View receiver = hangVeils(); // the lowest pop-up went: the others' dims move to the next one's window
+        if (handsOff) goAfter(receiver);
+        else gone();
+    }
+
+    /**
+     * Its window handed the others' dims to {@code receiver}'s: it goes once that window delivered a frame with them (the next
+     * frame where no frame-commit callback tells), or with that window, so for no frame the dim is doubled or missing.
+     */
+    private void goAfter(View receiver) {
+        View.OnAttachStateChangeListener withIt = new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {}
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                v.removeOnAttachStateChangeListener(this);
+                gone();
+            }
+        };
+        receiver.addOnAttachStateChangeListener(withIt);
+        Runnable after = () -> {
+            receiver.removeOnAttachStateChangeListener(withIt);
+            gone();
+        };
+        // where a frame-commit callback tells (the openings' case without a fixed delay), else the next frame
+        if (Morph.startDelay(Build.VERSION.SDK_INT, receiver.isHardwareAccelerated()) == 0)
+            receiver.getViewTreeObserver().registerFrameCommitCallback(after);
+        else receiver.postOnAnimation(after);
+    }
+
+    private void gone() {
+        if (!ui.a.isDestroyed()) super.dismiss(); // else its window went with the screen it belonged to; a second call does nothing
     }
 
     /** Where the card is, untouched by its own movement, and where its origin is now (or was, once it's gone). */
@@ -281,14 +398,19 @@ final class Motion extends Dialog {
         root.getLocationOnScreen(xy);
         float left = xy[0] + card.getLeft(), top = xy[1] + card.getTop(), w = card.getWidth(), h = card.getHeight();
         View decor = ui.a.getWindow().getDecorView();
-        dim.setBounds(0, 0, decor.getWidth(), decor.getHeight());
+        int sw = decor.getWidth(), sh = decor.getHeight();
         if (from != null && from.isAttachedToWindow() && from.isShown()) {
             from.getLocationOnScreen(xy);
             origin.set(xy[0], xy[1], xy[0] + from.getWidth(), xy[1] + from.getHeight());
         } else if (!placed) { // nothing to grow from: the touch point itself, or else the card's middle
             int x = pointX >= 0 ? (int) pointX : (int) (left + w / 2), y = pointY >= 0 ? (int) pointY : (int) (top + h / 2);
             origin.set(x, y, x, y);
+        } else if (sw != screenW || sh != screenH) { // the screen turned: the origin keeps its share of it
+            float x = origin.exactCenterX(), y = origin.exactCenterY();
+            origin.offset(Math.round(Morph.resized(x, screenW, sw) - x), Math.round(Morph.resized(y, screenH, sh) - y));
         }
+        screenW = sw;
+        screenH = sh;
         placed = true;
         if (sheet || side) {
             start = Morph.SHEET_SCALE;
@@ -302,9 +424,10 @@ final class Motion extends Dialog {
                 drop = root.getHeight() - card.getTop(); // all the way below the screen's edge
             }
         } else {
-            start = Morph.startScale(origin.width(), origin.height(), w, h);
-            card.setPivotX(Morph.pivot(left, w, origin.exactCenterX(), start));
-            card.setPivotY(Morph.pivot(top, h, origin.exactCenterY(), start));
+            Morph.Pop pop = Morph.Pop.of(origin.exactCenterX(), origin.exactCenterY(), origin.width(), origin.height(), left, top, w, h);
+            start = pop.start();
+            card.setPivotX(pop.pivotX());
+            card.setPivotY(pop.pivotY());
         }
     }
 

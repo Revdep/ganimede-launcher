@@ -35,6 +35,7 @@ without any of them.
 | Expand status bar | Swipe down to open notifications |
 | Request uninstall | "Uninstall" from an app's menu |
 | Set alarm (`SET_ALARM`) | "New alarm" and "New timer" actions |
+| Start tasks from recents, control app transitions (`START_TASKS_FROM_RECENTS`, `CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS`) | Apps opening out of their icon as folders do. Only with the system install via the Magisk/KernelSU module; never granted to a normal install |
 
 ## Installation
 
@@ -43,6 +44,14 @@ repository's URL and install the APK from [Releases](../../releases). Then set G
 
 When an APK is sideloaded, Android 13 and later may block notification access and the accessibility service. To allow
 them, open *App info → ⋮ → Allow restricted settings*.
+
+### System install (optional, root)
+
+Each release also ships `Ganimede-Launcher-magisk.zip`, a Magisk/KernelSU module that installs Ganimede as a privileged
+system app, so apps open growing out of their icon as folders do (a green dot in *Settings → Privacy & permissions*
+shows it is active). It needs a rooted phone. The module carries the release APK: an installed copy signed with another
+key (for example a debug build) makes the installation abort, so the copy and its data are left as they are. Removing the
+module when no user-installed copy is left removes Ganimede and its data: export a backup first.
 
 ## Building from source
 

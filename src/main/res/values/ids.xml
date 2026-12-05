@@ -228,6 +228,7 @@
     <item type="id" name="settings_permission_home" />
     <item type="id" name="settings_permission_notifications" />
     <item type="id" name="settings_app_info" />
+    <item type="id" name="settings_privileged_dot" /> <!-- issue 207: green dot in Permissions, privileged install only -->
     <item type="id" name="wizard_title" />
     <item type="id" name="media_previous" />
     <item type="id" name="media_play_pause" />
@@ -267,4 +268,5 @@
     <item type="id" name="menu_sheet_title" />
     <item type="id" name="menu_sheet_grip" />
     <item type="id" name="menu_sheet_scrim" />
+    <item type="id" name="popup_dim" />
 </resources>

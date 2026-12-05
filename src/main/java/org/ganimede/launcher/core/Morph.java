@@ -1,5 +1,7 @@
 package org.ganimede.launcher.core;
 
+import java.util.List;
+
 /**
  * The geometry and timing of a pop-up or sheet that grows out of what was touched and shrinks back onto it.
  * Progress p runs from 0 (folded onto its origin) to 1 (open). Lengths are pixels along one axis.
@@ -12,6 +14,38 @@ public final class Morph {
     public static final float MIN_SCALE = 0.1f, MAX_SCALE = 0.85f;
     /** A bottom sheet rises this much narrower, leaning towards what opened it. */
     public static final float SHEET_SCALE = 0.92f;
+    /** How dark the home goes under a pop-up, a sheet or an app opening from its icon, once it is all there. */
+    private static final int DIM = 0x99;
+
+    /**
+     * A card growing out of an origin: a folder pop-up (a view, scaled about its pivot) and an app opening from its icon
+     * (a surface, scaled from its corner and moved by x and y). Pivots are measured from the card's start.
+     */
+    public record Pop(float start, float pivotX, float pivotY) {
+        /** A card at left,top of w x h growing out of an origin w x h centred on x,y. */
+        public static Pop of(float originX, float originY, float originW, float originH, float left, float top, float w, float h) {
+            float s = startScale(originW, originH, w, h);
+            return new Pop(s, pivot(left, w, originX, s), pivot(top, h, originY, s));
+        }
+
+        public float scale(float p) {
+            return Morph.scale(start, p);
+        }
+
+        public float alpha(float p) {
+            return Morph.alpha(p);
+        }
+
+        /** How far a card scaled from its corner moves across to sit where one scaled about the pivot does. */
+        public float x(float p) {
+            return pivotX * (1 - scale(p));
+        }
+
+        /** The same, down. */
+        public float y(float p) {
+            return pivotY * (1 - scale(p));
+        }
+    }
 
     /** The scale a card starts from: about the size of its origin. */
     public static float startScale(float originW, float originH, float cardW, float cardH) {
@@ -34,6 +68,45 @@ public final class Morph {
     /** Fully there by 30% of the way: it shows as it grows, and fades only as a close lands on its origin. */
     public static float alpha(float p) {
         return clamp(p / 0.3f, 0, 1);
+    }
+
+    /** The home's dim, veil of the way there (0 to 1), as an alpha. */
+    public static int dim(float veil) {
+        return Math.round(DIM * veil);
+    }
+
+    /** The most an opening waits for its first frame to be delivered: about six frames at 60 Hz, should the callback be dropped. */
+    public static final long DELIVERY_MS = 100;
+
+    /**
+     * The fixed delay before an opening (lot-perf2, defects 2 and 3): none where a frame-commit callback tells when its first
+     * frame reached the screen (Android 10, API 29, or later, on a hardware-drawn window), else the 48 ms of before issue 221.
+     */
+    public static long startDelay(int sdk, boolean hardware) {
+        return sdk >= 29 && hardware ? 0 : 48;
+    }
+
+    /**
+     * Whether an opening waiting for its first frame starts now (issue 221): once that frame was delivered, folded on its origin,
+     * or DELIVERY_MS after it was drawn, should the delivery never be told; never before.
+     */
+    public static boolean startsOn(boolean frameDelivered, long waitedMs) {
+        return frameDelivered || waitedMs >= DELIVERY_MS;
+    }
+
+    /**
+     * Which open pop-up hosts the dim of the i-th (screens: the screen of each, in the order they opened): the lowest one of the
+     * same screen, so every dim sits under every card of that screen, as on the home's window before issue 221.
+     */
+    public static int veilHost(List<?> screens, int i) {
+        return screens.indexOf(screens.get(i));
+    }
+
+    /** Whether closing the i-th open pop-up moves the dims of others out of its window: it then goes only once they are shown elsewhere. */
+    public static boolean handsOff(List<?> screens, int i) {
+        if (veilHost(screens, i) != i) return false;
+        for (int j = 0; j < screens.size(); j++) if (j != i && veilHost(screens, j) == i) return true;
+        return false;
     }
 
     /** How long icon i waits to come in: one after the other, the later ones together. */
@@ -59,6 +132,16 @@ public final class Morph {
     /** A point o seen from a card spanning start..start+size, kept on the card. */
     public static float inside(float o, float start, float size) {
         return clamp(o - start, 0, size);
+    }
+
+    /** A dialog card's width in a room roomPx wide: 24 dp clear of each side, at most 420 dp. */
+    public static int dialogWidth(int roomPx, float density) {
+        return Math.min(roomPx - Math.round(48 * density), Math.round(420 * density));
+    }
+
+    /** A point o on a screen was px long, at the same share of it once it is now px long (a rotation). */
+    public static float resized(float o, float was, float now) {
+        return was <= 0 ? o : o * now / was;
     }
 
     private static float clamp(float v, float lo, float hi) {

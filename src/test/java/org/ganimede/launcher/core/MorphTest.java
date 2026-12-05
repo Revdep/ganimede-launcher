@@ -4,6 +4,8 @@ import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.near;
 import static org.ganimede.launcher.Expect.yes;
 
+import java.util.List;
+
 public class MorphTest {
     public static void testStartScaleFitsTheOrigin() {
         eq(0.25f, Morph.startScale(150, 150, 600, 900), "an icon a quarter of the card's width");
@@ -92,5 +94,45 @@ public class MorphTest {
         eq(18L, Morph.stagger(1), "then 18 ms apart");
         eq(180L, Morph.stagger(10), "the tenth is 180 ms in");
         eq(180L, Morph.stagger(40), "later icons do not wait longer");
+    }
+    /**
+     * Issue 210: the folder card 864 x 480 px at 108,700 opened from its 84 px icon at 400,1500 (issue 199). Pop is the very
+     * start and pivots Motion.measure and IconOpen worked out themselves before it.
+     */
+    public static void testPopIsTheGeometryMotionAndIconOpenComputed() {
+        Morph.Pop pop = Morph.Pop.of(442, 1542, 84, 84, 108, 700, 864, 480);
+        float s = Morph.startScale(84, 84, 864, 480);
+        eq(s, pop.start(), "the start scale of the folder card");
+        eq(Morph.pivot(108, 864, 442, s), pop.pivotX(), "its pivot across");
+        eq(Morph.pivot(700, 480, 1542, s), pop.pivotY(), "its pivot down");
+        for (int i = 0; i <= 10; i++) {
+            float p = i / 10f, sp = Morph.scale(s, p);
+            eq(sp, pop.scale(p), "the same scale at " + p);
+            eq(Morph.alpha(p), pop.alpha(p), "the same opacity at " + p);
+            eq(pop.pivotX() * (1 - sp), pop.x(p), "IconOpen's surface shift across at " + p);
+            eq(pop.pivotY() * (1 - sp), pop.y(p), "IconOpen's surface shift down at " + p);
+        }
+    }
+
+    /** Issue 210: a surface scaled from its corner and moved by x(p), y(p) lands where a view scaled about the pivot does. */
+    public static void testASurfaceScaledFromItsCornerFoldsOntoTheOrigin() {
+        Morph.Pop pop = Morph.Pop.of(442, 1542, 84, 84, 0, 0, 1080, 2400);
+        for (int i = 0; i <= 10; i++) {
+            float p = i / 10f, s = pop.scale(p);
+            near(pop.pivotX(), pop.x(p) + s * pop.pivotX(), "the pivot stays put across at " + p);
+            near(pop.pivotY(), pop.y(p) + s * pop.pivotY(), "the pivot stays put down at " + p);
+        }
+        float s = pop.start();
+        near(442, pop.x(0) + s * 1080 / 2, "folded, the app's middle sits on the icon's across");
+        near(1542, pop.y(0) + s * 2400 / 2, "folded, the app's middle sits on the icon's down");
+        near(0, pop.x(1), "open, the app is in place across");
+        near(0, pop.y(1), "open, the app is in place down");
+    }
+
+    /** Issue 210: one dim for every pop-up, sheet and app opening, 0x99 when it is all there. */
+    public static void testTheDimFollowsItsVeil() {
+        eq(0, Morph.dim(0), "none when folded");
+        eq(0x99, Morph.dim(1), "0x99 when open");
+        eq(77, Morph.dim(0.5f), "half way: 76.5 rounded");
     }
 }
