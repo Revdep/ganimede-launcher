@@ -1,5 +1,6 @@
 emu_only "clock: disables apps and sets accessibility" || return 0
-# Clock, second half: alarms, the date for a screen reader, destinations, the log. Starts from its own seeds.
+# Clock, second half: the date for a screen reader, destinations, the log (the tap that opens the alarms: ClockAlarmsFlow).
+# Starts from its own seeds.
 clock_fixture_cleanup() {
   A shell pm enable --user 0 com.google.android.deskclock >/dev/null 2>&1
   A uninstall "$FIX" >/dev/null 2>&1
@@ -35,9 +36,6 @@ a11y_date_action() { A logcat -d -s $A11Y_TAG:I | grep -iEq 'action label=.*(dat
 DATE_ACTION='data|agenda|calendario'
 
 
-launcher_has_alarm_permission() {
-  A shell dumpsys package "$PK" | grep -q 'com.android.alarm.permission.SET_ALARM: granted=true'
-}
 fixture_alarms_front() {
   A shell dumpsys window | grep -q 'mCurrentFocus.*org.ganimede.fixture.*Alarms'
 }
@@ -49,20 +47,6 @@ clock_result() {
   if cant_open_visible; then CLOCK_RESULT=refused; return 0; fi
   return 1
 }
-
-step "Il tocco sull'orologio apre le sveglie protette"
-clock_fixture_on
-launcher_has_alarm_permission \
-  && ok "Ganimede ha il permesso SET_ALARM" || ko "Ganimede non ha il permesso SET_ALARM concesso"
-seed
-CLOCK_RESULT=
-read -r clock_x clock_y <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-A shell input tap "$clock_x" "$clock_y"
-wait_until 5 clock_result
-[ "$CLOCK_RESULT" = opened ] \
-  && ok "la schermata sveglie della fixture è in primo piano" \
-  || ko "la schermata sveglie della fixture non è in primo piano"
-clock_fixture_cleanup
 
 step "Orologio con data: azione accessibile separata e click da accessibilità"
 clock_fixture_on
@@ -94,7 +78,7 @@ seed string clock_style dayofweek boolean agenda true
 read -r time_x date_x band_y <<<"$(dayofweek_points)"
 A shell input swipe "$date_x" "$band_y" "$date_x" "$band_y" 1300
 A shell input keyevent KEYCODE_BACK; wait_until 5 focus
-CLOCK_RESULT=; a11y click # the alarms step's result just before must not count
+CLOCK_RESULT=; a11y click # an earlier result must not count
 wait_until 5 clock_result
 [ "$CLOCK_RESULT" = opened ] && hasnt "La tua agenda" \
   && ok "dopo una pressione lunga sulla data, il click accessibile apre le sveglie" \
