@@ -9,18 +9,12 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.View;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.ViewAction;
-import androidx.test.espresso.action.GeneralLocation;
-import androidx.test.espresso.action.GeneralSwipeAction;
-import androidx.test.espresso.action.Press;
-import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.Rule;
@@ -29,14 +23,13 @@ import org.junit.runner.RunWith;
 
 /**
  * F29, the Ganimede button on the home (was e2e/sections/14-pages.sh "Ganimede button: tap opens its pop-up, drag to the left
- * edge saves fab_left"); which edge it snaps to is core's GesturesTest.TheButtonSnapsToTheNearerEdge, here the real touches.
- * Each check of the shell step, and the assertion that replaced it:
+ * edge saves fab_left"). Here only the real tap; the drag to the left edge is core's
+ * ButtonPlaceTest.testADropAtTheLeftEdgeSavesFabLeftAndAnchorsSixteenDpFromIt and GesturesTest.testTheButtonSnapsToTheNearerEdge
+ * (rule 27: the slow drag tripped the button's long press).
  * <pre>
  * tap opens the button's pop-up                            folder_title displayed in a dialog, with the current name
  * an old pop-up shows no old name                          no old name among the pop-up's TextViews
- * starts anchored on the right (fab_left unset)            fab_left absent from the prefs
- * drag to the left edge: fab_left = true                   the stored preference is true
- * the button now sits on the left                         bounds read from the button after it snaps to the edge
+ * back closes it                                           folder_popup detached and gone
  * </pre>
  */
 @RunWith(AndroidJUnit4.class)
@@ -44,7 +37,7 @@ public final class FabFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
     @Test
-    public void tapOpensItsPopUpAndADragToTheLeftEdgeSavesFabLeft() {
+    public void tapOpensItsPopUpWithTodaysName() {
         // A pop-up saved by an older build kept its default name: it must read as today's single name.
         ganimede.seed().putString("folder:button", "{\"name\":\"Pulsante rapido\",\"apps\":[]}").commit();
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
@@ -66,31 +59,6 @@ public final class FabFlow {
             pressBack();
             ViewConditionIdlingResource.await("button pop-up closed", popup, v -> !v.isAttachedToWindow());
             onView(withId(R.id.folder_popup)).check(doesNotExist());
-
-            assertFalse("fab_left is set already", ganimede.prefs().contains("fab_left"));
-            WidgetPanelKit.awaitHomeFocus();
-            onView(withId(R.id.ganimede_button)).perform(dragToLeftEdge());
-            ViewConditionIdlingResource.await("button snapped to the left", button, v -> {
-                float margin = 16 * v.getResources().getDisplayMetrics().density;
-                return ganimede.prefs().getBoolean("fab_left", false) && Math.abs(v.getX() - margin) <= 1;
-            });
-            onView(withId(R.id.ganimede_button)).check((view, missing) -> {
-                if (missing != null) throw missing;
-                assertTrue("fab_left was not saved", ganimede.prefs().getBoolean("fab_left", false));
-                int[] xy = new int[2];
-                view.getLocationOnScreen(xy);
-                assertTrue("the button is not on the left", xy[0] + view.getWidth() / 2f < view.getRootView().getWidth() / 2f);
-            });
         }
-    }
-
-    private static ViewAction dragToLeftEdge() {
-        return new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, view -> {
-            float[] from = GeneralLocation.CENTER.calculateCoordinates(view);
-            View parent = (View) view.getParent();
-            int[] xy = new int[2];
-            parent.getLocationOnScreen(xy);
-            return new float[]{xy[0] + view.getWidth() / 2f, from[1]};
-        }, Press.FINGER);
     }
 }
