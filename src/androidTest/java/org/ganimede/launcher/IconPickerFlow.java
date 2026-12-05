@@ -130,14 +130,10 @@ public final class IconPickerFlow {
         onView(withId(android.R.id.button3)).inRoot(isDialog()).check(text("Fai un backup"));
         assertTrue("the pack changed before an answer: icon_pack=" + pref("icon_pack"), noPack() && okayKept());
 
-        try {
-            shell("settings put system accelerometer_rotation 0");
+        Shell.rotationLocked(() -> {
             turnedTo(1, android.content.res.Configuration.ORIENTATION_LANDSCAPE);
             turnedTo(0, android.content.res.Configuration.ORIENTATION_PORTRAIT);
-        } finally {
-            shell("settings put system user_rotation 0");
-            shell("settings put system accelerometer_rotation 1");
-        }
+        });
 
         View ask = WidgetPanelKit.captureInDialog(android.R.id.message);
         pressBack();
@@ -186,8 +182,7 @@ public final class IconPickerFlow {
         WidgetPanelKit.tapInSheet(R.id.menu_icon_all_packs);
         View search = WidgetPanelKit.captureInDialog(R.id.icon_picker_search);
         onView(withId(R.id.ask_negative)).inRoot(isDialog()).check(text("Annulla"));
-        try {
-            shell("settings put system accelerometer_rotation 0");
+        Shell.rotationLocked(() -> {
             shell("settings put system user_rotation 1");
             // the home handles the turn itself (configChanges): the same dialog is laid out again for the new screen
             ViewConditionIdlingResource.await("the screen did not turn", search, v -> v.hasWindowFocus()
@@ -195,10 +190,7 @@ public final class IconPickerFlow {
                     && !v.getRootView().isLayoutRequested());
             onView(withId(R.id.icon_picker_search)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withId(R.id.ask_negative)).inRoot(isDialog()).check(text("Annulla")).check(matches(isDisplayed()));
-        } finally {
-            shell("settings put system user_rotation 0");
-            shell("settings put system accelerometer_rotation 1");
-        }
+        });
     }
 
     /**

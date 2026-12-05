@@ -377,19 +377,15 @@ public final class SettingsPagesFlow {
             Picker.pick("ganimede-rot.json");
         });
         restoreAsked();
-        String auto = Shell.run("settings get system accelerometer_rotation").trim(), user = Shell.run("settings get system user_rotation").trim();
-        Shell.run("settings put system accelerometer_rotation 0");
-        try {
+        String user = Shell.run("settings get system user_rotation").trim();
+        Shell.rotationLocked(() -> {
             Activity turned = ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.run("settings put system user_rotation 1"));
             int rotation = turned.getDisplay().getRotation();
             assertTrue("the screen did not turn (rotation " + rotation + ")", rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270);
             restoreAsked();
             // turned back before the next check or test: Settings is built again for it
-            ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.run(put("user_rotation", user, "0")));
-        } finally {
-            Shell.run(put("user_rotation", user, "0"));
-            Shell.run(put("accelerometer_rotation", auto, "1"));
-        }
+            ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.restoreSetting("system", "user_rotation", user));
+        });
         // turned back, Settings and its dialog are built again: Espresso picks the dialog's root only once it has the focus
         restoreAsked();
         View title = WidgetPanelKit.captureInDialog(android.R.id.message);
@@ -600,9 +596,5 @@ public final class SettingsPagesFlow {
     /** Changes the font size (a configuration change) and waits for the Settings Android builds again for it. */
     private Activity rebuilt(float scale) throws InterruptedException {
         return ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.fontScale(scale));
-    }
-
-    private static String put(String key, String was, String otherwise) {
-        return "settings put system " + key + " " + (was.equals("null") ? otherwise : was);
     }
 }
