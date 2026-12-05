@@ -239,29 +239,61 @@ public final class FolderLookFlow {
     }
 
     /**
+     * Issue 199: tapped with the keyboard up, the pop-up hides it (Motion.show) and, its window resizing, the card moves down
+     * once the keyboard is gone: its opening grew out of the icon only if the pivot it left, before any close, is Morph's for
+     * the icon and the card where it came to rest, not where it was laid out with the keyboard still up.
+     */
+    @Test public void emptySearchFolderTappedWithTheKeyboardUpGrowsOutOfItsIcon() {
+        Rect[] rest = alfaTappedWithTheKeyboardUp();
+        View card = WidgetPanelKit.capture(R.id.folder_popup);
+        assertPivotLeft(card, rest, "the folder's icon, the card at rest once the keyboard is gone,");
+        closePopup();
+    }
+
+    /**
      * Issue 199: tapped with the keyboard up, the pop-up hides it (Motion.show); once it is gone, the pop-up shrinks back into
      * the icon where it is now: the pivot its close leaves on the card is Morph's for the icon's bounds read then.
      */
     @Test public void emptySearchFolderTappedWithTheKeyboardUpShrinksBackIntoItsIcon() {
+        Rect[] rest = alfaTappedWithTheKeyboardUp();
+        View card = WidgetPanelKit.capture(R.id.folder_popup);
+        pressBack();
+        ViewConditionIdlingResource.await("folder closed", card, v -> !v.isAttachedToWindow());
+        assertPivotLeft(card, rest, "the folder's icon, once the keyboard is gone,");
+    }
+
+    /**
+     * Alfa of the empty search tapped with the keyboard up, its pop-up open and the keyboard gone, the card laid out again
+     * without it: {the card's bounds, the folder icon's bounds} then, both on the screen.
+     */
+    private Rect[] alfaTappedWithTheKeyboardUp() {
         View search = emptySearch();
         Matcher<View> row = alfaLaidOut();
         View icon = WidgetPanelKit.capture(iconOf(row)); // read off the Home's views: the pop-up holds the focus from now on
         onView(row).perform(click());
         awaitOpen();
         SearchDefectFlow.ime(search, false);
-        View card = WidgetPanelKit.capture(R.id.folder_popup); // laid out again, without the keyboard
-        Rect open = WidgetPanelKit.bounds(card), now = new Rect();
+        View card = WidgetPanelKit.capture(R.id.folder_popup);
+        ViewConditionIdlingResource.await("the pop-up laid out again without the keyboard", card, v -> {
+            WindowInsets insets = v.getRootWindowInsets();
+            return insets != null && !insets.isVisible(WindowInsets.Type.ime()) && !v.isLayoutRequested();
+        });
+        Rect open = new Rect(), now = new Rect();
         boolean[] there = new boolean[1];
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            open.set(WidgetPanelKit.bounds(card));
             there[0] = icon.isAttachedToWindow() && icon.isShown();
             now.set(WidgetPanelKit.bounds(icon));
         });
         assertTrue("the folder's icon is still on the list once the keyboard is gone", there[0]);
-        pressBack();
-        ViewConditionIdlingResource.await("folder closed", card, v -> !v.isAttachedToWindow());
+        return new Rect[]{open, now};
+    }
+
+    /** The pivot card holds now is Morph's for a card at rest at rest[0] folding onto rest[1] (assertPivot). */
+    private static void assertPivotLeft(View card, Rect[] rest, String what) {
         float[] pivot = new float[2];
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> { pivot[0] = card.getPivotX(); pivot[1] = card.getPivotY(); });
-        assertPivot(pivot[0], pivot[1], open, now, "the folder's icon, once the keyboard is gone,");
+        assertPivot(pivot[0], pivot[1], rest[0], rest[1], what);
     }
 
     /** The user's Home, then the search opened by a swipe up, its field empty and the keyboard up: the search field. */
