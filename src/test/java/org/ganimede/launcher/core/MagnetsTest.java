@@ -407,4 +407,25 @@ public class MagnetsTest {
         eq(72, s.sizes()[0], "at 40 the clock is 211 wide: the line at 236 would end at 536; no size helps, so none is lost");
         eq(List.of(box("clock", 16, 16, 380, 72), box("line", 16, 96, 300, 22)), s.boxes(), "the line 8 dp under the clock (88 + 8)");
     }
+
+    /**
+     * CI 47546924467, SettingsArrowsFlow.clockArrowsClickRepeatAndDisplayTheMemoryValue (rule 27): from its start place 16
+     * dp from the top (spec 187 point 4) the clock's up arrow takes three 4 dp steps, to the 4 dp edge, and no more (the
+     * test held it for at least three more from 8); down it steps freely. Its sheet's value = memory stays UI in the
+     * line's, the favourites' and the alphabet's tests.
+     */
+    public static void testTheClocksUpArrowStepsFourDpFromItsStartPlaceToTheEdge() {
+        Magnets.Area a = new Magnets.Area(411, 866);
+        Magnets.Box clock = box("clock", 16, 16, 179, 72);
+        List<Magnets.Box> parts = List.of(clock, box("line", 204, 16, 110, 22), box("apps", 60, 452, 44, 324), box("alpha", 353, 388, 58, 330));
+        Magnets.Box at = clock;
+        for (int y : new int[]{12, 8, 4}) {
+            Magnets.Box up = at.at(at.x(), at.y() - Magnets.GRID);
+            eq(null, Magnets.refuses(parts, at, up, a), "up to y " + y);
+            eq(y, up.y(), "one 4 dp step");
+            at = up;
+        }
+        eq(Magnets.BORDER, Magnets.refuses(parts, at, at.at(at.x(), 0), a), "past the 4 dp edge: refused");
+        eq(null, Magnets.refuses(parts, clock, clock.at(16, 20), a), "down from the start: free");
+    }
 }

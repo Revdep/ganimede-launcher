@@ -23,7 +23,7 @@ import org.junit.runner.RunWith;
 /**
  * #114, in the terms of issue 184 (Magneti): the sheet's arrows click and repeat in 4 dp steps, and the sheet shows the
  * part's absolute place as it is in memory ("x N" over "y N"). Each part starts in the start arrangement, moved where it has
- * room: the clock up (the column ends far below the top), the line right (the events and the player off), the
+ * room: the line right (the events and the player off), the
  * favourites down (the band of about 87 dp kept free under them), the alphabet down (it starts in the middle of its band).
  * Reset is the top bar's, for every part at once: MagnetPreviewFlow.resetPutsBackTheStartAndUndoTakesItBack.
  */
@@ -34,7 +34,6 @@ public final class SettingsArrowsFlow {
 
     @After public void closeSettings() { if (settings != null) settings.close(); }
 
-    @Test public void clockArrowsClickRepeatAndDisplayTheMemoryValue() { arrows(R.id.settings_brick_clock, "clock", false, -1); }
     @Test public void lineArrowsClickRepeatAndDisplayTheMemoryValue() { arrows(R.id.settings_brick_line, "line", true, 1); }
     @Test public void appsArrowsClickRepeatAndDisplayTheMemoryValue() { arrows(R.id.settings_brick_apps, "apps", false, 1); }
     @Test public void alphabetArrowsClickRepeatAndDisplayTheMemoryValue() { arrows(R.id.settings_brick_alpha, "alpha", false, 1); }
