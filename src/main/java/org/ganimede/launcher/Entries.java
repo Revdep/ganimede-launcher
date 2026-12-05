@@ -38,8 +38,6 @@ import java.util.function.Function;
 final class Entries {
     /** Marks the exact square Android's launch and return animations target, including a whole folder tile. */
     static final Object LAUNCH_ICON = new Object();
-    /** A pop-up cell's padding above and below; the spacing of a small row (a pop-up's or the drawer's). */
-    private static final int CELL_PAD_DP = 6, SMALL_GAP_DP = 7;
 
     private final Ui ui;
     private final Apps apps;
@@ -172,13 +170,38 @@ final class Entries {
         int count = count(entry, it, layout, apps::find);
         FrameLayout iconBox = iconBox(icon, size, vertical);
         addBadge(iconBox, count, iconDpNow, ui.accent);
-        int reach = ui.dp(Badge.OVERHANG_DP);
         String name = name(entry);
+        LinearLayout v = frame(ui, iconBox, label ? name : null, vertical, big, iconDpNow, labelBase, gapDp);
+        LinearLayout messages = null;
+        if (preview && it != null && !vertical && v.getChildCount() > 1) { // a folder's count has no message of its own to preview
+            LinearLayout col = (LinearLayout) v.getChildAt(1); // under the name
+            StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
+            if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
+            messages = col;
+        }
+        if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
+            iconBox.setTag(new NotificationView(entry, it, name, messages, iconDpNow, ui.accent));
+            notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
+            notificationViews.add(new WeakReference<>(iconBox));
+        }
+        v.setTag(R.id.entry_key, entry);
+        v.setContentDescription(described(name, count));
+        v.setOnClickListener(x -> open(entry, x));
+        ui.onLongPress(v, x -> { menu.accept(entry); return true; });
+        return v;
+    }
+
+    /**
+     * An entry's layout: {@code iconBox}, then {@code name} (null: none) beside it in a row, with a column under the name for
+     * the newest message (the entry's second child), or under it in a pop-up's cell ({@code vertical}).
+     */
+    private static LinearLayout frame(Ui ui, FrameLayout iconBox, String name, boolean vertical, boolean big,
+            int iconDpNow, float labelBase, int gapDp) {
+        int reach = ui.dp(Badge.OVERHANG_DP);
         LinearLayout v = new LinearLayout(ui.a);
         v.addView(iconBox);
         TextView nameView = null;
-        LinearLayout messages = null;
-        if (label) {
+        if (name != null) {
             nameView = vertical ? new TextView(ui.a) : ui.text(ui.labelSp(labelBase > 0 ? labelBase : big ? 22 : FolderLook.LABEL_SP), big);
             nameView.setId(R.id.entry_label);
             if (vertical) nameView.setMaxLines(2); // a grid name wraps once, then ends in an ellipsis
@@ -190,7 +213,7 @@ final class Entries {
             v.setOrientation(LinearLayout.VERTICAL);
             v.setGravity(Gravity.CENTER);
             v.setMinimumHeight(ui.dp(Bricks.TARGET)); // a touch target, names or not
-            v.setPaddingRelative(ui.dp(2), ui.dp(CELL_PAD_DP), ui.dp(2), ui.dp(CELL_PAD_DP));
+            v.setPaddingRelative(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
             if (nameView != null) {
                 nameView.setTextSize(ui.labelSp(labelBase));
                 nameView.setTextColor(ui.fg);
@@ -202,7 +225,7 @@ final class Entries {
             }
         } else { // a row: icon, then the name, with the newest message under it
             v.setGravity(Gravity.CENTER_VERTICAL);
-            int spaceDp = big ? ui.prefs.getInt("fav_gap", 8) : SMALL_GAP_DP; // favourites: the spacing chosen in Settings
+            int spaceDp = big ? ui.prefs.getInt("fav_gap", 8) : 7; // favourites: the spacing chosen in Settings
             // The row is as tall as the Settings preview's (FavouriteRow); the 48 dp touch target is RowTargets', but a drawer row keeps it as height.
             int rowDp = FavouriteRow.rowHeightDp(iconDpNow, spaceDp);
             v.setMinimumHeight(ui.dp(big ? rowDp : Bricks.target(rowDp)));
@@ -213,23 +236,9 @@ final class Entries {
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPaddingRelative(ui.dp(big ? 14 : 8), reach, 0, 0); // the name keeps the icon's centre line, the box's room above it counted
                 if (nameView != null) col.addView(nameView);
-                if (preview && it != null) { // a folder's count has no message of its own to preview
-                    StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
-                    if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
-                    messages = col;
-                }
                 v.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
             }
         }
-        if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
-            iconBox.setTag(new NotificationView(entry, it, name, messages, iconDpNow, ui.accent));
-            notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
-            notificationViews.add(new WeakReference<>(iconBox));
-        }
-        v.setTag(R.id.entry_key, entry);
-        v.setContentDescription(described(name, count));
-        v.setOnClickListener(x -> open(entry, x));
-        ui.onLongPress(v, x -> { menu.accept(entry); return true; });
         return v;
     }
 
@@ -354,19 +363,11 @@ final class Entries {
     }
 
     /**
-     * Height in px of a pop-up's entry as view() lays it out, a cell or a one-column row, with an {@code iconDp} icon and a
-     * one-line {@code labelBase} sp name (0: none), no message: the "Rows" slider counts rows where none is drawn.
+     * A pop-up's entry as card() draws it, a cell or a one-column row, with a blank {@code iconDp} icon, no badge and a
+     * one-line {@code labelBase} sp name (0: none): what the "Rows" slider measures where no entry is drawn (Settings).
      */
-    static int popupHeight(Ui ui, boolean cell, int iconDp, float labelBase, int gapDp) {
-        int name = 0, reach = ui.dp(Badge.OVERHANG_DP);
-        if (labelBase > 0) {
-            TextView t = ui.text(ui.labelSp(labelBase), false);
-            t.setText("Ag");
-            t.measure(0, 0); // unspecified both ways
-            name = t.getMeasuredHeight();
-        }
-        if (!cell) return Math.max(ui.dp(Bricks.target(FavouriteRow.rowHeightDp(iconDp, SMALL_GAP_DP))), reach + name);
-        return Math.max(ui.dp(Bricks.TARGET), 2 * ui.dp(CELL_PAD_DP) + ui.dp(iconDp) + reach + (name > 0 ? ui.dp(gapDp) + name : 0));
+    static View sample(Ui ui, boolean cell, int iconDp, float labelBase, int gapDp) {
+        return frame(ui, iconBox(new View(ui.a), ui.dp(iconDp), cell), labelBase > 0 ? "Ag" : null, cell, false, iconDp, labelBase, gapDp);
     }
 
     /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (as row's), {@code gapDp} between. */

@@ -400,7 +400,7 @@ final class Folders {
      */
     static int maxRows(Ui ui, int icon, int label, int columns) {
         int fixed = ui.dp(TOP_DP + BOTTOM_DP) + measured(title(ui, "Ag")) + measured(edit(ui));
-        int row = Entries.popupHeight(ui, columns > 1, popupIcon(ui, icon, columns), FolderLook.LABEL_SP * label / 100f, GAP_DP);
+        int row = measured(Entries.sample(ui, columns > 1, popupIcon(ui, icon, columns), FolderLook.LABEL_SP * label / 100f, GAP_DP));
         int window, bars; // bars: what the pop-up's window (fitsSystemWindows) keeps its card off
         if (Build.VERSION.SDK_INT >= 30) { // laid out or not, as Settings' first page is
             WindowMetrics w = ui.a.getWindowManager().getCurrentWindowMetrics();
