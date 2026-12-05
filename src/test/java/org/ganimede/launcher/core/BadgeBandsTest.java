@@ -1,0 +1,134 @@
+package org.ganimede.launcher.core;
+
+import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
+
+import java.util.List;
+
+import org.ganimede.launcher.core.BadgeBands.Band;
+
+/** "Colore secondo il numero" (issue 161): the badge's colour bands, from 1 up with no maximum, edited without gaps or overlaps. */
+public class BadgeBandsTest {
+    /** The four default colours of the approved mock (design/ganimede-notifiche.figcraft). */
+    private static final int GREEN = 0xFF8AD5A3, YELLOW = 0xFFF3D779, ORANGE = 0xFFF5AD70, RED = 0xFFF28F98;
+    private static final int OPEN = BadgeBands.OPEN;
+
+    /** Every number from 1 up falls in exactly one band: the first starts at 1, each "Da" is the "A" before + 1, none is empty, the last is open. */
+    private static void noGaps(List<Band> bands, String what) {
+        yes(!bands.isEmpty(), what + ": at least one band");
+        eq(1, bands.get(0).from(), what + ": the first band starts at 1");
+        for (int i = 0; i < bands.size(); i++) {
+            Band b = bands.get(i);
+            boolean last = i == bands.size() - 1;
+            eq(last, b.to() == OPEN, what + ": only the last band is open (\"e oltre\"), band " + i);
+            yes(b.to() >= b.from(), what + ": band " + i + " is not empty (" + b.from() + "-" + b.to() + ")");
+            if (i > 0) eq(bands.get(i - 1).to() + 1, b.from(), what + ": band " + i + " starts right after the one before");
+        }
+    }
+
+    public static void testTheDefaultsAreGreenYellowOrangeRed() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 8, YELLOW), new Band(9, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().list(), "default bands: 1-3 green, 4-8 yellow, 9-12 orange, 13+ red");
+    }
+
+    public static void testACountTakesTheColourOfItsBand() {
+        BadgeBands d = BadgeBands.defaults();
+        eq(GREEN, d.colorFor(1), "1 is green");
+        eq(GREEN, d.colorFor(3), "3, the green band's last number");
+        eq(YELLOW, d.colorFor(4), "4, the yellow band's first number");
+        eq(YELLOW, d.colorFor(8), "8 is yellow");
+        eq(ORANGE, d.colorFor(9), "9 is orange");
+        eq(ORANGE, d.colorFor(12), "12 is orange");
+        eq(RED, d.colorFor(13), "13 is red");
+    }
+
+    public static void testTheLastBandHasNoMaximum() {
+        BadgeBands d = BadgeBands.defaults();
+        eq(RED, d.colorFor(99), "99, the highest count shown as it is");
+        eq(RED, d.colorFor(100), "100, shown as 99+");
+        eq(RED, d.colorFor(100_000), "far above: still the last band");
+    }
+
+    public static void testANewBandIsBornAfterTheLast() {
+        List<Band> after = BadgeBands.defaults().add().list();
+        eq(5, after.size(), "four bands plus the new one");
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 8, YELLOW), new Band(9, 12, ORANGE)), after.subList(0, 3),
+                "the bands before the last are untouched");
+        eq(13, after.get(3).from(), "the old last band keeps its start");
+        eq(RED, after.get(3).color(), "the old last band keeps its colour");
+        noGaps(after, "after adding a band");
+    }
+
+    public static void testABandCanBeAddedToASingleBand() {
+        BadgeBands one = BadgeBands.defaults().remove(3).remove(2).remove(1);
+        List<Band> two = one.add().list();
+        eq(2, two.size(), "one band plus the new one");
+        noGaps(two, "after adding to a single band");
+    }
+
+    public static void testRemovingABandLengthensTheOneBefore() {
+        eq(List.of(new Band(1, 8, GREEN), new Band(9, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().remove(1).list(), "removing 4-8: the band before reaches 8 (\"La fascia prima si allunga fino a 8\")");
+    }
+
+    public static void testRemovingTheLastBandOpensTheOneBefore() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 8, YELLOW), new Band(9, OPEN, ORANGE)),
+                BadgeBands.defaults().remove(3).list(), "removing 13+: 9-12 becomes 9 and above");
+    }
+
+    public static void testRemovingTheFirstBandMakesTheNextStartAtOne() {
+        eq(List.of(new Band(1, 8, YELLOW), new Band(9, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().remove(0).list(), "removing 1-3: no band before it, the next one covers from 1");
+    }
+
+    public static void testTheOnlyBandCannotBeRemoved() {
+        BadgeBands one = BadgeBands.defaults().remove(3).remove(2).remove(1);
+        eq(List.of(new Band(1, OPEN, GREEN)), one.list(), "three removals leave 1 and above, green");
+        eq(List.of(new Band(1, OPEN, GREEN)), one.remove(0).list(), "with one band left the bin does nothing");
+    }
+
+    public static void testChangingABandsEndMovesTheNextStart() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 10, YELLOW), new Band(11, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().setTo(1, 10).list(), "4-8 to 4-10: the next band starts at 11");
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 6, YELLOW), new Band(7, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().setTo(1, 6).list(), "4-8 to 4-6: the next band starts at 7");
+    }
+
+    public static void testABandCannotEndBeforeItStarts() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 4, YELLOW), new Band(5, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().setTo(1, 3).list(), "4-8 lowered to 3 stops at 4-4: it would be empty");
+    }
+
+    public static void testABandCannotSwallowTheNextOne() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 11, YELLOW), new Band(12, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().setTo(1, 12).list(), "4-8 raised to 12 stops at 11: 9-12 keeps one number");
+    }
+
+    public static void testTheBandBeforeTheLastCanGrowWithoutLimit() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 8, YELLOW), new Band(9, 50, ORANGE), new Band(51, OPEN, RED)),
+                BadgeBands.defaults().setTo(2, 50).list(), "9-12 to 9-50: the open last band starts at 51");
+    }
+
+    public static void testTheLastBandStaysOpen() {
+        eq(BadgeBands.defaults().list(), BadgeBands.defaults().setTo(3, 20).list(), "the last band has no \"A\": vale \"e oltre\"");
+    }
+
+    public static void testABandTakesTheChosenColour() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 8, 0xFF7FB3FF), new Band(9, 12, ORANGE), new Band(13, OPEN, RED)),
+                BadgeBands.defaults().setColor(1, 0xFF7FB3FF).list(), "4-8 turned blue, its range unchanged");
+    }
+
+    public static void testEditedBandsReadBackTheSame() {
+        BadgeBands edited = BadgeBands.defaults().setTo(0, 2).remove(2).add().setColor(1, 0xFFB9A6F2);
+        eq(edited.list(), BadgeBands.decode(edited.encode()).list(), "saved and read back: same bands, ranges and colours");
+    }
+
+    public static void testNothingSavedReadsAsTheDefaults() {
+        eq(BadgeBands.defaults().list(), BadgeBands.decode(null).list(), "a fresh install: the default bands");
+    }
+
+    public static void testAGarbledValueReadsAsTheDefaults() {
+        for (String bad : new String[]{"", "rosso", "3:zz", ";;;"})
+            eq(BadgeBands.defaults().list(), BadgeBands.decode(bad).list(), "a broken saved value \"" + bad + "\": the default bands, no crash");
+    }
+}
