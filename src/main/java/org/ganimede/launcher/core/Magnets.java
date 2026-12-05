@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
 
@@ -259,8 +260,8 @@ public final class Magnets {
         boolean beside = true; // the line may still come beside the clock
         while (true) {
             List<Box> boxes = column(a, s, foot, cut);
-            Box clock = find(boxes, "clock"), line = find(boxes, "line");
-            if (beside && clock != null && line != null && line.y() != clock.y()) {
+            Optional<Box> clock = find(boxes, "clock"), line = find(boxes, "line");
+            if (beside && clock.isPresent() && line.isPresent() && line.get().y() != clock.get().y()) {
                 if (s[0] - steps[0] >= mins[0]) s[0] -= steps[0];
                 else { s[0] = sizes[0]; beside = false; }
                 continue;
@@ -275,9 +276,8 @@ public final class Magnets {
             }
             if (tallest >= 0) { s[tallest] -= steps[tallest]; continue; }
             // Nothing left to shrink: the favourites' box gives the room; its rows scroll (review 184 D8).
-            Box apps = find(boxes, "apps");
             int more = up(over);
-            if (apps == null || apps.h() - more < TARGET) return new Start(boxes, s);
+            if (find(boxes, "apps").filter(apps -> apps.h() - more >= TARGET).isEmpty()) return new Start(boxes, s);
             cut += more;
         }
     }
@@ -333,10 +333,9 @@ public final class Magnets {
         return Math.max(topEnd == Integer.MIN_VALUE ? 0 : topEnd + BESIDE - bottomTop, highest == Integer.MAX_VALUE ? 0 : EDGE - highest);
     }
 
-    /** The box of a part, null when it has none. */
-    public static Box find(List<Box> boxes, String id) {
-        for (Box b : boxes) if (b.id().equals(id)) return b;
-        return null;
+    /** The box of a part, empty when it has none. */
+    public static Optional<Box> find(List<Box> boxes, String id) {
+        return boxes.stream().filter(b -> b.id().equals(id)).findFirst();
     }
 
     /**

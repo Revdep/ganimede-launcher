@@ -288,6 +288,6 @@ final class MagnetFrame extends FrameLayout {
     }
 
     Magnets.Box find(String id) {
-        return Magnets.find(boxes, id);
+        return Magnets.find(boxes, id).orElse(null);
     }
 }
