@@ -27,6 +27,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -44,7 +45,8 @@ final class Entries {
     private final Layout layout;
     private final Launcher launcher;
     private final Notices notices;
-    private final Consumer<String> showFolder, menu;
+    private final BiConsumer<String, View> showFolder;
+    private final Consumer<String> menu;
     private final List<WeakReference<FrameLayout>> notificationViews = new ArrayList<>();
 
     /** An entry whose badge follows the notifications: an app (with its preview, if any) or a folder (app null). */
@@ -65,7 +67,7 @@ final class Entries {
     }
 
     Entries(Ui ui, Apps apps, Layout layout, Launcher launcher, Notices notices,
-            Consumer<String> showFolder, Consumer<String> menu) {
+            BiConsumer<String, View> showFolder, Consumer<String> menu) {
         this.ui = ui;
         this.apps = apps;
         this.layout = layout;
@@ -143,7 +145,7 @@ final class Entries {
     /** Opens an entry: an app from its icon (so it can close back onto it), a folder's pop-up, a shortcut. */
     void open(String entry, View from) {
         Entry.Kind kind = Entry.kind(entry);
-        if (kind == Entry.Kind.FOLDER) { showFolder.accept(Entry.folderId(entry)); return; }
+        if (kind == Entry.Kind.FOLDER) { showFolder.accept(Entry.folderId(entry), from); return; }
         if (kind == Entry.Kind.SHORTCUT) { launcher.openShortcut(entry, from); return; }
         Item it = apps.find(entry);
         if (it != null) launcher.launch(it, from);
@@ -167,6 +169,7 @@ final class Entries {
         View icon = icon(entry, size);
         if (icon == null) return null;
         icon.setTag(LAUNCH_ICON);
+        icon.setId(R.id.entry_icon);
         int count = count(entry, it, layout, apps::find);
         FrameLayout iconBox = iconBox(icon, size, vertical);
         addBadge(iconBox, count, iconDpNow, ui.accent);
