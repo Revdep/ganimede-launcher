@@ -94,20 +94,29 @@ final class Entries {
         return layout.entryExists(entry, k -> apps.find(k) != null);
     }
 
-    /** The entry's icon at this size: an app's own (or picked) icon, a folder tile, a shortcut's icon. */
-    private View icon(String entry, int size) {
+    /** The entry's icon at this size: an app's own (or picked) icon, a folder tile, a shortcut's icon; find: the apps known. */
+    private View icon(String entry, int size, Function<String, Item> find) {
         IconLook look = ui.look;
         Entry.Kind kind = Entry.kind(entry);
         if (kind == Entry.Kind.APP) {
-            Item it = apps.find(entry);
+            Item it = find.apply(entry);
             return it == null ? null : ui.icon(it, size, look); // Apps.load already applied a picked icon
         }
         Drawable picked = IconPacks.picked(ui.a, ui.prefs, entry);
         if (picked != null) return ui.icon(picked, true, size, look);
-        if (kind == Entry.Kind.FOLDER) return folderTile(ui.a, layout, apps::find, Entry.folderId(entry), size, look, ui.fg, ui.accent);
+        if (kind == Entry.Kind.FOLDER) return folderTile(ui.a, layout, find, Entry.folderId(entry), size, look, ui.fg, ui.accent);
         String[] p = Entry.shortcut(entry);
         Drawable d = p.length > 1 ? apps.shortcutIcon(p[0], p[1]) : null;
         return d != null ? ui.icon(d, false, size, look) : folderTile(ui.a, layout, apps::find, null, size, look, ui.fg, ui.accent);
+    }
+
+    /**
+     * On Apps.load's thread, before the first bind: the favourite apps' and folders' icons drawn into the icon cache
+     * (Icons draws there off the main thread), so the rows come in with their own icons. find: the apps read so far.
+     */
+    void warm(Function<String, Item> find) {
+        int size = ui.dp(layout.iconSize());
+        for (String entry : layout.favourites()) if (Entry.kind(entry) != Entry.Kind.SHORTCUT) icon(entry, size, find); // a shortcut's icon is asked of the system at the bind
     }
 
     /** A folder's icon: a soft tile with the first four apps inside, two by two, in the look of the page it is on (or a folder mark). */
@@ -130,7 +139,7 @@ final class Entries {
             for (int k = r * 2; k < Math.min(inside.size(), r * 2 + 2); k++) {
                 ImageView iv = new ImageView(a);
                 Item it = inside.get(k); // drawn in the look of the page the tile is on, the tile as its plate
-                Icons.apply(iv, it.icon, it.fromPack, it.category, it.info.getUser(), look.inFolder(), fg, accent, mini);
+                Icons.apply(iv, it.icon, it.fromPack, it, look.inFolder(), fg, accent, mini);
                 LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(mini, mini);
                 if (k % 2 == 1) ml.setMarginStart(pad);
                 line.addView(iv, ml);
@@ -166,7 +175,7 @@ final class Entries {
         if (app && it == null) return null;
         int iconDpNow = iconDp > 0 ? iconDp : layout.iconSize();
         int size = ui.dp(iconDpNow);
-        View icon = icon(entry, size);
+        View icon = icon(entry, size, apps::find);
         if (icon == null) return null;
         icon.setTag(LAUNCH_ICON);
         icon.setId(R.id.entry_icon);

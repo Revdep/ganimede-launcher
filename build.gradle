@@ -52,7 +52,7 @@ android {
         shrinkResources true
         proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
-    // Framework only: no Google Play Services, no AndroidX, no trackers.
+    // No proprietary or closed-source code, no Google Play Services, no trackers: only free, offline, privacy-harmless libraries.
     dependenciesInfo { includeInApk false; includeInBundle false }
     lint {
         checkReleaseBuilds false // its tools aren't available offline
@@ -73,6 +73,10 @@ tasks.configureEach { t ->
         }
     }
 }
+
+// Baseline profile (issue 219): Android compiles the cold start ahead of time at install instead of interpreting it.
+// Apache 2.0, offline, no Google services.
+dependencies { implementation 'androidx.profileinstaller:profileinstaller:1.4.1' }
 
 // Instrumented tests (src/androidTest): black-box flows on a device, AndroidX Test only in the test APK, never in the app.
 dependencies {

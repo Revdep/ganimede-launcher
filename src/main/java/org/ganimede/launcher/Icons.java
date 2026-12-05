@@ -49,8 +49,9 @@ import java.util.function.BiPredicate;
 /** Icon packs (the common appfilter.xml format, or the built-in set of core/IconSet) and icon shapes. */
 final class Icons {
     /**
-     * A number for each icon object, never reused (identity hash codes can repeat, and a freed icon's code can come
-     * back for another one): the cache below can't hand out the wrong app's picture.
+     * A number for each icon object that is no app's (an app's is keyed by what it shows, {@link #key}), never reused
+     * (identity hash codes can repeat, and a freed icon's code can come back for another one): the cache below can't
+     * hand out the wrong picture.
      */
     private static final java.util.Map<Drawable, Integer> IDS = new java.util.WeakHashMap<>();
     private static int nextId;
@@ -70,7 +71,7 @@ final class Icons {
             return b.getByteCount();
         }
     };
-    private static boolean sized; // main thread only
+    private static volatile boolean sized; // set by the first apply: Apps.load's first read, or the main thread
     /** The Icons settings' Calendar from the built-in set, decoded once. */
     private static volatile BuiltinIcon sample;
 
@@ -80,7 +81,7 @@ final class Icons {
      */
     static void applySample(ImageView v, Drawable placeholder, IconLook look, int fg, int accent, int size) {
         BuiltinIcon s = sample;
-        if (s != null) { apply(v, s, false, null, null, look, fg, accent, size); return; }
+        if (s != null) { apply(v, s, false, null, look, fg, accent, size); return; }
         v.setImageDrawable(placeholder); // as it is: drawn in the look, it would be thrown away at once
         Context c = v.getContext().getApplicationContext();
         RENDER.execute(() -> {
@@ -90,7 +91,7 @@ final class Icons {
                     sample = IconPacks.glyph(set, set.index().find("com.google.android.calendar",
                             "com.android.calendar.AllInOneActivity").orElse(0));
                 }
-                MAIN.post(() -> { if (v.getDrawable() == placeholder) apply(v, sample, false, null, null, look, fg, accent, size); }); // the tile may show another icon by now
+                MAIN.post(() -> { if (v.getDrawable() == placeholder) apply(v, sample, false, null, look, fg, accent, size); }); // the tile may show another icon by now
             } catch (IOException | RuntimeException e) {
                 // an unreadable set: the placeholder stays
             }
@@ -113,10 +114,13 @@ final class Icons {
     }
 
     /**
-     * Puts an icon into an ImageView as the icon model says (glyph treatment, container, fill, colour). {@code user}: the
-     * profile of the app the icon is for (null: not an app's), whose badge goes on another profile's icon.
+     * Puts an icon into an ImageView as the icon model says (glyph treatment, container, fill, colour). {@code app}: the
+     * app the icon is for (null: no app's), with its category's glyph and its profile, whose badge goes on another
+     * profile's icon. Off the main thread (Apps.load's first read) it only draws the picture into the cache.
      */
-    static void apply(ImageView v, Drawable icon, boolean fromPack, BuiltinIcon category, UserHandle user, IconLook look, int fg, int accent, int size) {
+    static void apply(ImageView v, Drawable icon, boolean fromPack, Apps.Item app, IconLook look, int fg, int accent, int size) {
+        BuiltinIcon category = app == null ? null : app.category;
+        UserHandle user = app == null ? null : app.info.getUser();
         if (!sized) { // a drawer of 150 icons at 80 dp on 3.5x is 47 MB: more than a fixed cache holds
             sized = true;
             CACHE.resize(IconCache.bytes(v.getContext().getSystemService(android.app.ActivityManager.class).getMemoryClass()));
@@ -148,7 +152,7 @@ final class Icons {
                 : s != IconSource.MONOCHROME || mono != null);
         if (source == IconSource.ARCTICONS || source == IconSource.CATEGORY) { // built-in geometry, with the treatment's stroke (original draws as Line)
             Drawable glyph = source == IconSource.CATEGORY ? category : icon; // the app has no entry: its category's glyph
-            renderInto(v, () -> ((BuiltinIcon) plain(glyph, colours.glyph())).look(look), colours.alpha(), user, idOf(glyph) + "|" + user + "|" + look + "|" + colours.glyph() + "|" + colours.fill() + "|" + px, () -> {
+            renderInto(v, () -> ((BuiltinIcon) plain(glyph, colours.glyph())).look(look), colours.alpha(), user, key(app, glyph, look + "|" + colours.glyph() + "|" + colours.fill(), px), () -> {
                 BuiltinIcon fresh = (BuiltinIcon) copy(glyph); // its own tint, alpha and look: the shared one stays as it is
                 Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
                 fresh.render(new Canvas(b), look, colours.glyph(), colours.fill(), px);
@@ -156,9 +160,9 @@ final class Icons {
             });
         } else if (look.glyph().equals("original")) { // the app's own icon, cut to the container if there is one
             if (!look.container().equals("none") && icon instanceof AdaptiveIconDrawable adaptive)
-                renderInto(v, () -> copy(icon), 0xFF, user, idOf(icon) + "|" + user + "|" + look.container() + "|" + px, () -> clip(adaptive, look.container(), px));
+                renderInto(v, () -> copy(icon), 0xFF, user, key(app, icon, look.container(), px), () -> clip(adaptive, look.container(), px));
             else if (user == null || user.equals(Process.myUserHandle())) v.setImageDrawable(copy(icon));
-            else renderInto(v, () -> copy(icon), 0xFF, user, idOf(icon) + "|" + user + "|own|" + px, () -> { // the badge once, in the cache, not at every bind
+            else renderInto(v, () -> copy(icon), 0xFF, user, key(app, icon, "own", px), () -> { // the badge once, in the cache, not at every bind
                 Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
                 Drawable d = copy(icon);
                 int w = d.getIntrinsicWidth(), h = d.getIntrinsicHeight();
@@ -182,10 +186,19 @@ final class Icons {
                 Drawable placeholder = copy(layer != null ? layer : icon); // the monochrome layer already looks as it will
                 if (layer != null) placeholder.setTint(tint);
                 return placeholder;
-            }, colours.alpha(), user, idOf(icon) + "|" + user + "|" + source + "|" + fit + "|" + tintGreys + "|" + tint + "|" + colours.ground() + "|" + px,
+            }, colours.alpha(), user, key(app, icon, source + "|" + fit + "|" + tintGreys + "|" + tint + "|" + colours.ground(), px),
                     () -> styled(icon, layer, fit, tint, colours.ground(), tintGreys, px));
         }
         if (look.plated()) v.setBackground(plate(look.container(), colours, px));
+    }
+
+    /**
+     * A drawn icon's cache key: an app's from what it shows, the same after a reload (new Items, new Drawables), so a
+     * recreated Home finds its pictures; any other icon's from the drawable itself.
+     */
+    private static String key(Apps.Item app, Drawable d, String look, int px) {
+        return app != null && app.resolvedFor != null ? IconCache.key(app.key, app.installed, app.resolvedFor, look, px)
+                : IconCache.key(String.valueOf(idOf(d)), "", "", look, px);
     }
 
     /** An icon of another profile's app with that profile's badge (the work briefcase); others as they are. */
@@ -253,12 +266,8 @@ final class Icons {
         return b;
     }
 
-    /** Renders on one background thread: a drawer of hundreds of apps must not block the UI. */
-    private static final java.util.concurrent.Executor RENDER = java.util.concurrent.Executors.newSingleThreadExecutor(r ->
-            new Thread(() -> {
-                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
-                r.run();
-            }, "icon-render"));
+    /** Renders on one thread beside the UI, at its normal priority: the Home waits for these pictures, a drawer of hundreds of apps must not block the UI. */
+    private static final java.util.concurrent.Executor RENDER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "icon-render"));
     /** Results go back through the main looper: View.post on a view not yet attached queues until it attaches, and can be lost. */
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
@@ -270,6 +279,10 @@ final class Icons {
     private static void renderInto(ImageView v, java.util.function.Supplier<Drawable> placeholderOf, int alpha, UserHandle user, String key, java.util.function.Supplier<Bitmap> draw) {
         Context c = v.getContext();
         String k = key + "|" + alpha;
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { // Apps.load's first read: drawn here, so the first bind finds it
+            try { cached(k, () -> badged(c, faded(draw.get(), alpha), user)); } catch (RuntimeException e) { /* drawn again at the bind */ }
+            return;
+        }
         Bitmap cached = CACHE.get(k);
         if (cached != null) {
             v.setImageDrawable(new BitmapDrawable(null, cached));

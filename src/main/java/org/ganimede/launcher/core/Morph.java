@@ -73,6 +73,14 @@ public final class Morph {
         return Math.round(DIM * veil);
     }
 
+    /** Why the Home is showing again (issue 219). The app cannot tell Recents, a notification, a shortcut and the Home key apart: all come back alike. */
+    public enum ReturnSource { HOME_IN_HOME, LIST_TO_HOME, COLD_START, APP_FROM_GANIMEDE, RECENTS, NOTIFICATION, SHORTCUT, HOME_KEY_FROM_APP }
+
+    /** Whether the favourites' rows rise into place: only on the Home itself and at a cold start; back from any app they are already there. */
+    public static boolean rowsEnter(ReturnSource from) {
+        return from == ReturnSource.HOME_IN_HOME || from == ReturnSource.LIST_TO_HOME || from == ReturnSource.COLD_START;
+    }
+
     /** How long icon i waits to come in: one after the other, the later ones together. */
     public static long stagger(int i) {
         return Math.min(i, 10) * 18L;

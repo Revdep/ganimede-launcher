@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /** The installed apps (every profile that isn't paused), with the names, icons and launch counts the home shows. */
 final class Apps {
@@ -37,7 +38,7 @@ final class Apps {
         /** The icon picked for it when this Item was made ("" for none): what its icon shows, as a stable key. */
         String picked = "";
         /** What {@link #resolveIcon} last resolved this icon for (picked icon, pack, category setting): the same again keeps the drawable, and its cached render. */
-        private volatile String resolvedFor;
+        volatile String resolvedFor;
         /**
          * Its app's install as of this Item: the APK path, which changes with every update (an update may bring a new
          * icon of its own), in its own profile. Android 11+ installs each update under a new random /data/app/~~…/
@@ -75,14 +76,19 @@ final class Apps {
     private static Item read(Context c, SharedPreferences prefs, UserManager um, LauncherActivityInfo info, UserHandle user) {
         if (info.getComponentName().getPackageName().equals(c.getPackageName())) return null;
         try {
-            boolean mine = user == null || user.equals(Process.myUserHandle());
-            Item it = new Item(info, info.getComponentName().flattenToString() + (mine ? "" : "#" + um.getSerialNumberForUser(user)));
+            Item it = new Item(info, keyOf(info, user, um));
             if (prefs != null) resolveIcon(c, prefs, it);
             return it;
         } catch (RuntimeException e) {
             android.util.Log.w("Ganimede", "app left out: " + info.getComponentName(), e);
             return null;
         }
+    }
+
+    /** The key an app is saved under: "package/class", with "#serial" for another profile's (um names it). */
+    private static String keyOf(LauncherActivityInfo info, UserHandle user, UserManager um) {
+        boolean mine = user == null || user.equals(Process.myUserHandle());
+        return info.getComponentName().flattenToString() + (mine ? "" : "#" + um.getSerialNumberForUser(user));
     }
 
     /**
@@ -141,78 +147,135 @@ final class Apps {
     private final SharedPreferences prefs;
     private final LauncherApps launcherApps;
     private final Handler ui;
-    private List<Item> all = List.of();
-    /** What the home was last built from, as {@link AppList#row}s; null until the first load, which always reports done. */
-    private List<String> rows;
-    /** The {@link IconPacks#loadKey} of the latest load started: kept in memory, as every new process loads in onCreate anyway. */
-    private String loadedFor;
-    private Map<String, Item> byKey = Map.of(), byPkg = Map.of(), byGroup = Map.of();
+    // The latest list read, kept for the process as IconPacks keeps its pack and Icons its pictures: a recreated Home draws
+    // it at once, and its own load confirms it (AppList.same). Main thread only.
+    private static List<Item> all = List.of();
+    /** What the home was last built from, as {@link AppList#row}s; null until the first whole read, which always reports done. */
+    private static List<String> rows;
+    /** The {@link IconPacks#loadKey} the list above was read for. */
+    private static String rowsFor;
+    /** Apps.load's first read (the favourites' apps, see {@link #load}) has landed: the column can be drawn before the whole list. */
+    private static boolean firstRead;
+    private static Map<String, Item> byKey = Map.of(), byPkg = Map.of(), byGroup = Map.of();
     /** Counts loads: a slower, older load that finishes last must not replace a newer list. */
-    private int loads;
+    private static int loads;
+    /** The {@link IconPacks#loadKey} of the latest load started by this Home (each new one loads in onCreate). */
+    private String loadedFor;
     /** Pinned shortcuts' icons by "pkg|id", read once per load (two calls into the system each). */
     private final Map<String, Drawable> shortcutIcons = new HashMap<>();
 
-    Apps(Context c, SharedPreferences prefs, LauncherApps launcherApps, Handler ui) {
-        this.c = c;
+    Apps(Context c, SharedPreferences prefs, Handler ui) {
+        this.c = c.getApplicationContext(); // the Items outlive this Home (the list above): none of them may hold the activity
         this.prefs = prefs;
-        this.launcherApps = launcherApps;
+        this.launcherApps = this.c.getSystemService(LauncherApps.class);
         this.ui = ui;
+        if (!IconPacks.loadKey(prefs).equals(rowsFor)) { // read for another pack or "Category icons", or never: read anew
+            all = List.of();
+            rows = null;
+            firstRead = false;
+            index(List.of());
+        }
     }
 
-    /** Reads every app on a background thread, then (on the main thread, if no newer load started) runs done. */
-    void load(Runnable done) {
+    /** The first of each key, package and notification group (main thread). */
+    private static void index(List<Item> items) {
+        Map<String, Item> keys = new HashMap<>(), pkgs = new HashMap<>(), groups = new HashMap<>();
+        for (Item it : items) { keys.putIfAbsent(it.key, it); pkgs.putIfAbsent(it.pkg, it); groups.putIfAbsent(it.notifGroup, it); }
+        byKey = keys;
+        byPkg = pkgs;
+        byGroup = groups;
+    }
+
+    private static String row(Item it) {
+        return AppList.row(it.key, it.label, it.installed, it.resolvedFor);
+    }
+
+    /**
+     * Reads the apps on a background thread. While nothing is read yet (a new process) the apps {@code first} names
+     * (Favourites.phaseOneKeys) come first: {@code warm} draws their icons there, then {@code drawn} runs on the main
+     * thread with only them known, so the column comes in whole. Then every app; on the main thread, if no newer load
+     * started and the apps changed, {@code drawn} runs, or only {@code listed} when the first read's rows are the same
+     * (the column stays as it came in; the list, letters and suggestions take the whole list).
+     */
+    void load(List<String> first, Consumer<Function<String, Item>> warm, Runnable drawn, Runnable listed) {
         String pack = prefs.getString("icon_pack", "");
-        loadedFor = IconPacks.loadKey(prefs);
+        String readFor = loadedFor = IconPacks.loadKey(prefs);
+        List<String> firstKeys = ready() ? null : first;
         int mine = ++loads;
         new Thread(() -> {
             long t0 = SystemClock.elapsedRealtime();
             UserManager um = c.getSystemService(UserManager.class);
-            List<Item> out = new ArrayList<>();
             List<UserHandle> users;
             try { users = launcherApps.getProfiles(); } catch (RuntimeException e) { users = List.of(Process.myUserHandle()); }
             IconPacks.load(c, pack);
             long t1 = SystemClock.elapsedRealtime();
             IconPacks.preload(c, prefs); // a folder's or shortcut's picked built-in icon: drawn on the main thread at refreshAll
+            List<LauncherActivityInfo> infos = new ArrayList<>(); // one list for both reads: the same apps, in the same order
             for (UserHandle user : users) {
-                    // Paused work profiles and a locked private space stay out of the list.
-                    List<LauncherActivityInfo> list;
+                // Paused work profiles and a locked private space stay out of the list.
+                try {
+                    if (!user.equals(Process.myUserHandle()) && um.isQuietModeEnabled(user)) continue;
+                    infos.addAll(launcherApps.getActivityList(null, user));
+                } catch (RuntimeException e) { // a profile going away right now
+                }
+            }
+            Item[] items = new Item[infos.size()]; // the first read's, kept for the whole read
+            List<String> firstRows = firstKeys == null ? null : new ArrayList<>();
+            if (firstKeys != null) {
+                List<Item> early = new ArrayList<>();
+                for (int i = 0; i < infos.size(); i++) {
+                    LauncherActivityInfo info = infos.get(i);
                     try {
-                        if (!user.equals(Process.myUserHandle()) && um.isQuietModeEnabled(user)) continue;
-                        list = launcherApps.getActivityList(null, user);
-                    } catch (RuntimeException e) { // a profile going away right now
+                        if (!firstKeys.contains(keyOf(info, info.getUser(), um))) continue;
+                    } catch (RuntimeException e) { // its profile going away: left to the whole read
                         continue;
                     }
-                    for (LauncherActivityInfo info : list) {
-                        Item it = read(c, prefs, um, info, user);
-                        if (it != null) out.add(it);
-                    }
+                    items[i] = read(c, prefs, um, info, info.getUser());
+                    if (items[i] != null) { early.add(items[i]); firstRows.add(row(items[i])); }
+                }
+                Map<String, Item> found = new HashMap<>();
+                for (Item it : early) found.putIfAbsent(it.key, it);
+                warm.accept(found::get);
+                ui.post(() -> {
+                    if (mine != loads) return; // a newer load is on its way
+                    index(early); // only find() knows them: the list, letters and suggestions wait for the whole read
+                    firstRead = true;
+                    drawn.run();
+                    // what the person waits for from the tap that started the process; the time is the phone's to measure
+                    Log.i("Ganimede", "favourites drawn in " + (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) + " ms (" + early.size() + " apps)");
+                });
+            }
+            List<Item> out = new ArrayList<>();
+            List<String> read = new ArrayList<>();
+            for (int i = 0; i < infos.size(); i++) {
+                Item it = items[i] != null ? items[i] : read(c, prefs, um, infos.get(i), infos.get(i).getUser());
+                if (it != null) { out.add(it); read.add(row(it)); }
             }
             long t2 = SystemClock.elapsedRealtime();
-            Map<String, Item> keys = new HashMap<>(), pkgs = new HashMap<>(), groups = new HashMap<>();
-            List<String> read = new ArrayList<>();
-            for (Item it : out) {
-                keys.putIfAbsent(it.key, it); pkgs.putIfAbsent(it.pkg, it); groups.putIfAbsent(it.notifGroup, it);
-                read.add(AppList.row(it.key, it.label, it.installed, it.resolvedFor));
-            }
             ui.post(() -> {
                 if (mine != loads) return; // a newer load is on its way
-                if (AppList.same(rows, read)) { // a package event that changed nothing drawn: the home, and a press on it, stay
+                if (firstRows == null && AppList.same(rows, read)) { // a package event that changed nothing drawn: the home, and a press on it, stay
                     Log.i("Ganimede", "apps unchanged " + out.size());
                     return;
                 }
                 rows = read;
+                rowsFor = readFor;
                 all = out;
-                byKey = keys;
-                byPkg = pkgs;
-                byGroup = groups;
+                index(out);
                 shortcutIcons.clear();
                 Log.i("Ganimede", "apps loaded " + out.size() + " in " + (t2 - t0) + " ms (pack " + (t1 - t0) + ", apps " + (t2 - t1) + ")");
-                done.run();
+                if (firstRows != null && AppList.sameFor(firstRows, read, firstKeys)) listed.run();
+                else drawn.run();
             });
             // Only search needs the shortcut index: the home's icons don't wait for it.
             try { Sunflower.reindex(c); } catch (RuntimeException e) { /* fewer results */ }
             Log.i("Ganimede", "shortcuts indexed in " + (SystemClock.elapsedRealtime() - t2) + " ms");
         }).start();
+    }
+
+    /** Something to draw the column from: the first read (the favourites' apps) or the whole list. */
+    boolean ready() {
+        return firstRead || rows != null;
     }
 
     /** The pack and "Category icons" settings differ from those the latest load was started for. */
