@@ -1,7 +1,8 @@
 # Issue 202, rule 26: photos of the weather pop-up, dark and light, before (main's text pop-up) and after (the cards), from
 # Breezy's real broadcast with a payload built on the device's clock and only Breezy's own fields (as WeatherPopupFlow):
 # Kelvin as whole numbers, km/h, Unix seconds, 14 hours, 6 days; an invented place, no personal data. "bare" leaves out
-# feels-like, UV, sunrise and sunset, as a source may: their tiles go. The behaviour belongs to WeatherPopupFlow.
+# feels-like, UV, sunrise and sunset, as a source may: their tiles go. Issue 206: the hours' rain chances as the user's photo
+# (3%, 0%, 20%, 15%) and then one hour without it (empty drop, no number). The behaviour belongs to WeatherPopupFlow.
 # Not a test: run.sh skips it unless asked (ONLY=shots202); the photos are in $OUT: main's build first
 # (e2e/legacy/ganimede-main.apk), then this build over it. "Before" is local main:
 # gh workflow run e2e.yml --ref <branch> --field only=shots202 --field legacy=<local main's commit>.
@@ -10,7 +11,7 @@ payload202() { # payload202 full|bare: Breezy's JSON around the device's clock
   local mode=$1
   local now h m s mid hour0 i fc= hr= day
   local -a temp=(285 286 287 288 288 287 286 284 283 282 281 281 280 280) code=(803 802 500 501 500 803 801 800 800 800 800 800 800 800) \
-    pp=(0 10 30 60 80 40 20 10 0 0 0 0 0 0) days=("801 289 279 0" "500 286 280 20" "501 284 278 60" "502 283 277 80" "800 287 276 5" "600 278 271 100")
+    pp=(3 0 20 15 '' 60 80 40 20 10 0 0 0 0) days=("801 289 279 0" "500 286 280 20" "501 284 278 60" "502 283 277 80" "800 287 276 5" "600 278 271 100")
   IFS=: read -r now h m s <<<"$(A shell date +%s:%H:%M:%S | tr -d '\r')"
   mid=$((now - 10#$h * 3600 - 10#$m * 60 - 10#$s)); hour0=$((now / 3600 * 3600))
   for day in "${days[@]}"; do
@@ -18,7 +19,7 @@ payload202() { # payload202 full|bare: Breezy's JSON around the device's clock
     fc+="${fc:+,}{\"conditionCode\":$1,\"maxTemp\":$2,\"minTemp\":$3,\"precipProbability\":$4}"
   done
   for i in "${!temp[@]}"; do
-    hr+="${hr:+,}{\"timestamp\":$((hour0 + i * 3600)),\"temp\":${temp[i]},\"conditionCode\":${code[i]},\"precipProbability\":${pp[i]}}"
+    hr+="${hr:+,}{\"timestamp\":$((hour0 + i * 3600)),\"temp\":${temp[i]},\"conditionCode\":${code[i]}${pp[i]:+,\"precipProbability\":${pp[i]}}}"
   done
   printf '{"timestamp":%s,"location":"Zz Prova","currentTemp":285,"currentConditionCode":803,"currentHumidity":72,' "$now"
   printf '"todayMaxTemp":288,"todayMinTemp":280,"windSpeed":14.4,"precipProbability":10,'

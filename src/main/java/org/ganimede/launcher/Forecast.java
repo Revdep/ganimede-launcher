@@ -7,13 +7,16 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Space;
 import android.widget.TextView;
@@ -192,21 +195,25 @@ final class Forecast {
         cell.addView(curve, new LinearLayout.LayoutParams(-1, -2)); // the whole cell wide, so the halves meet...
         cell.setMinimumWidth(curve.getMinimumWidth()); // ...but a match-parent child does not widen its column: its value does here
         cell(cell, ui.plain(18, false, pal.text), Wx.sym(k), 0);
-        FrameLayout bar = new FrameLayout(ui.a); // the rain chance: a little column filled from the bottom
-        bar.setBackground(ui.round(pal.line, 4));
-        if (pp > 0) {
-            View fill = new View(ui.a);
-            fill.setBackground(ui.round(rain, 4));
-            bar.addView(fill, new FrameLayout.LayoutParams(-1, ui.dp(22 * pp / 100f), Gravity.BOTTOM));
-        }
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(18), ui.dp(22));
+        ImageView drop = new ImageView(ui.a); // the rain chance: a drop filled from the bottom, empty when missing (issue 206)
+        drop.setId(R.id.forecast_hour_rain);
+        drop.setImageDrawable(new LayerDrawable(new Drawable[] {drop(pal.line), new ClipDrawable(drop(rain), Gravity.BOTTOM, ClipDrawable.VERTICAL)}));
+        drop.setImageLevel(Math.max(pp, 0) * 100);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.topMargin = ui.dp(6);
-        lp.setMarginStart(ui.dp(8)); // room between the bars of two hours
+        lp.setMarginStart(ui.dp(8)); // room between the drops of two hours
         lp.setMarginEnd(ui.dp(8));
-        cell.addView(bar, lp);
-        cell(cell, ui.plain(10, false, rainText), pp > 0 ? pp + "%" : "", 0);
-        describe(cell, name + ", " + t + ", " + ui.tr(Wx.txt(k)) + (pp > 0 ? ", " + ui.f("rain %d%%", pp) : ""));
+        cell.addView(drop, lp);
+        cell(cell, ui.plain(10, false, rainText), pp < 0 ? "" : pp + "%", 0).setId(R.id.forecast_hour_rain_pct);
+        describe(cell, name + ", " + t + ", " + ui.tr(Wx.txt(k)) + (pp < 0 ? "" : ", " + ui.f("rain %d%%", pp)));
         return cell;
+    }
+
+    /** The rain drop in one colour: its own copy, so a tint does not reach the other drops. */
+    private Drawable drop(int colour) {
+        Drawable d = ui.a.getDrawable(R.drawable.rain_drop).mutate();
+        d.setTint(colour);
+        return d;
     }
 
     /** «Days»: per day its name, symbol, rain chance, min, its min–max on the week's scale (and now on today's), max. */
