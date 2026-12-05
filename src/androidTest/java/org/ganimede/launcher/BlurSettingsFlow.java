@@ -50,7 +50,6 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -233,10 +232,13 @@ public final class BlurSettingsFlow {
      * Specifica 10: the sheet gets shorter, and taller again, with a short transition, not in one jump. With the animators
      * running ten times slower (CI turns them off; this test turns them on and back), so that even a slow emulator draws frames
      * inside the transition, the top of the sheet on screen is read at every frame while the slider is held and lifted: it
-     * passes through places between the full sheet's and the reduced one's, on the way down and on the way back up. The first
-     * pre-draw after each change sees the end layout before the transition puts back its start (e.g. tops [178, 2024, 178,
-     * 1859, 2024, …]), so the way down is everything before the last reduced frame, the way up everything after it. The length
-     * (about 150 ms) is a time, seen on the emulator; the veil's fade is Blur.veil's hold (core BlurTest).
+     * passes through places between the full sheet's and the reduced one's, on the way down and on the way back up. The finger
+     * lifts only once the shrink is over (the views from the sheet up to its window as tall as they measure), so the reduced
+     * top is read from the end layout, whatever the frame rate; the way down is every frame before then, the way up every
+     * frame after (Sheet.awaitBack waits for the sheet back in place). The first pre-draw after each change sees the end layout
+     * before the transition puts back its start (e.g. tops [136, 1921, 136, 139, …]), so the end top itself is not counted as
+     * a place between. The length (about 150 ms) is a time, seen on the emulator; the veil's fade is Blur.veil's hold (core
+     * BlurTest).
      */
     @Test public void theSheetShrinksAndGrowsBackOverFrames() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
@@ -249,16 +251,23 @@ public final class BlurSettingsFlow {
                 box.getGlobalVisibleRect(shown);
                 return shown.top;
             });
+            int[] held = new int[2]; // frames seen until the shrink was over, and the sheet's top then
             try {
-                holdThenLift(R.id.blur_home_control, R.id.settings_slider, true);
+                holdThenLift(R.id.blur_home_control, R.id.settings_slider, true, ui -> {
+                    ViewConditionIdlingResource.await(ui, "the sheet's transition over: the views from the sheet up to its "
+                            + "window as tall as they measure", box, b -> settled(b, b.getRootView()));
+                    held[0] = tops.values.size();
+                    box.getGlobalVisibleRect(shown);
+                    held[1] = shown.top;
+                });
             } finally {
                 tops.stop();
             }
             List<Integer> t = tops.values;
-            int full = t.get(0), low = Collections.max(t), last = t.lastIndexOf(low);
+            int full = t.get(0), low = held[1];
             assertTrue("held, the sheet's top goes down: tops " + t, low > full);
-            assertTrue("it gets shorter over frames, not in one jump: tops " + t, between(t.subList(0, last), full, low));
-            assertTrue("it grows back over frames, not in one jump: tops " + t, between(t.subList(last + 1, t.size()), full, low));
+            assertTrue("it gets shorter over frames, not in one jump: tops " + t, between(t.subList(0, held[0]), full, low));
+            assertTrue("it grows back over frames, not in one jump: tops " + t, between(t.subList(held[0], t.size()), full, low));
         });
     }
 
@@ -288,10 +297,7 @@ public final class BlurSettingsFlow {
                 holdThenLift(R.id.blur_control, R.id.settings_slider, true, ui -> {
                     View pull = (View) ancestor(row, R.id.menu_sheet).getParent();
                     ViewConditionIdlingResource.await(ui, "the sheet's transition over: the views from the held row up to the "
-                            + "sheet's scroll box as tall as they measure", pull, p -> {
-                        for (View at = row; at.getHeight() == at.getMeasuredHeight(); at = (View) at.getParent()) if (at == p) return true;
-                        return false;
-                    });
+                            + "sheet's scroll box as tall as they measure", pull, p -> settled(row, p));
                     held[0] = tops.values.size();
                     held[1] = screenTop(row);
                 });
@@ -304,6 +310,12 @@ public final class BlurSettingsFlow {
                 assertTrue("held on the scrolled sheet, the row's top stays between where the finger took it (" + from
                         + ") and its place on the reduced sheet (" + held[1] + "), on every frame: tops " + t, top >= lo && top <= hi);
         });
+    }
+
+    /** ChangeBounds is over on the way from {@code from} up to its ancestor {@code to}: each view as tall as it measures. */
+    private static boolean settled(View from, View to) {
+        for (View at = from; at.getHeight() == at.getMeasuredHeight(); at = (View) at.getParent()) if (at == to) return true;
+        return false;
     }
 
     /** px: the row's top on screen sums the animated tops of the views it sits in, each rounded to a pixel. */
