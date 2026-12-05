@@ -355,12 +355,12 @@ public final class SettingsPagesFlow {
         back();
     }
 
-    /** Issue 207: the read-only "opens from the icon" row is for a privileged install only; the CI one is normal. */
+    /** Issue 207, spec point 3: the green "system app" dot in Permissions is for a privileged install only; the CI one is normal. */
     @Test
-    public void privacyHasNoIconOpenRowOnANormalInstall() throws Exception {
+    public void privacyHasNoPrivilegedDotOnANormalInstall() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_privacy), withId(R.id.settings_app_info));
-        onView(withId(R.id.settings_icon_open)).check(doesNotExist());
+        onView(withId(R.id.settings_privileged_dot)).check(doesNotExist());
         back();
     }
 

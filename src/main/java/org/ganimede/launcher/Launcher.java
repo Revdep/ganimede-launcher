@@ -30,6 +30,8 @@ final class Launcher {
     private final Handler handler;
     private final Runnable showHome;
     private final Landing landing;
+    private static final String CONTROL_REMOTE = "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS",
+            START_TASKS = "android.permission.START_TASKS_FROM_RECENTS";
     /** Set when an app was opened from here: coming back from it, the home doesn't play its own entrance. */
     private boolean launched;
 
@@ -142,6 +144,11 @@ final class Launcher {
     static LaunchMode mode(Context c, boolean remote) {
         return LaunchMode.of(Build.VERSION.SDK_INT, remote && granted(c, "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"),
                 granted(c, "android.permission.START_TASKS_FROM_RECENTS"), Anim.on());
+    }
+
+    /** Installed as a privileged system app (the Magisk/KernelSU module): the green dot in Settings → Permissions. */
+    static boolean privileged(Context c) {
+        return LaunchMode.privileged(granted(c, CONTROL_REMOTE), granted(c, START_TASKS));
     }
 
     private static Bundle opts(View icon, LaunchMode mode) {

@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Fonts;
-import org.ganimede.launcher.core.LaunchMode;
 import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
 import org.ganimede.launcher.core.Summary;
@@ -515,9 +514,8 @@ final class SettingsPages {
             kit.perm(c, perms.granted(Manifest.permission.POST_NOTIFICATIONS), kit.ui.tr("Post notifications"), kit.ui.tr("Break reminders"),
                     () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS));
         kit.perm(c, perms.lockAllowed(), kit.ui.tr("Accessibility (Quick Lock and button actions)"), kit.ui.tr("Turns the screen off with a double-tap"), perms::fixLock);
-        if (Launcher.mode(kit.activity(), true) == LaunchMode.REMOTE) // read-only: the privileged install (Magisk module) decides it
-            kit.row(c, "✓", kit.ui.tr("Apps open from their icon"), kit.ui.tr("Ganimede is a system app here, so apps grow out of their icon as folders do"), null)
-                    .setId(R.id.settings_icon_open);
+        if (Launcher.privileged(kit.activity())) // spec point 3: a dot, no text; the Magisk/KernelSU module decides it
+            kit.dot(c, kit.ui.tr("Ganimede is a system app")).setId(R.id.settings_privileged_dot);
 
         c = kit.card("Privacy");
         kit.para(c, kit.ui.tr("Ganimede never connects to the internet: it doesn't even have permission to. No accounts, no ads, no analytics. The weather comes from Breezy Weather on your phone, and backups stay where you save them."), 15, kit.ui.pal().subText);

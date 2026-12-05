@@ -555,13 +555,30 @@ final class SettingsKit {
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
     LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
-        LinearLayout r = row(card, ok ? "✓" : "!", ui.systemDark() ? (ok ? GOOD : BAD) : Colors.onLight(ok ? GOOD : BAD), text(title, 17, ui.pal().text), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
+        LinearLayout r = row(card, ok ? "✓" : "!", tone(ok), text(title, 17, ui.pal().text), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
         if (!ok) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
             pl.setMarginStart(ui.dp(12));
             r.addView(pill(ui.tr("Allow"), fix), pl);
         }
         return r;
+    }
+
+    /** A status dot in an allowed permission's green, no text: TalkBack reads description. */
+    View dot(LinearLayout card, String description) {
+        View d = new View(a);
+        d.setBackground(oval(tone(true)));
+        d.setContentDescription(description);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(12), ui.dp(12));
+        lp.setMargins(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+        card.addView(d, lp);
+        return d;
+    }
+
+    /** The ✓ or ! colour of a permission, readable on the card in either theme. */
+    private int tone(boolean ok) {
+        int c = ok ? GOOD : BAD;
+        return ui.systemDark() ? c : Colors.onLight(c);
     }
 
     TextView pill(String s, Runnable click) {

@@ -46,4 +46,18 @@ public class LaunchModeTest {
         eq(LaunchMode.PLAIN, LaunchMode.of(A15, true, false, false), "animations off, control-remote granted: PLAIN");
         eq(LaunchMode.PLAIN, LaunchMode.of(A15, false, true, false), "animations off, start-tasks granted: PLAIN");
     }
+
+    // Spec point 3 (revised): the green dot in Permissions shows the install, not the mode. Expected API, pure:
+    // static boolean privileged(boolean controlRemoteGranted, boolean startTasksGranted), true when either is granted,
+    // whatever the sdk or the animations (no such parameter): today the row shows only in REMOTE, so start-tasks alone hides it.
+    public static void testEitherPermissionMakesAPrivilegedInstall() {
+        eq(true, LaunchMode.privileged(true, false), "control-remote alone: privileged install, the dot shows");
+        eq(true, LaunchMode.privileged(false, true), "start-tasks alone: privileged install, the dot shows");
+        eq(true, LaunchMode.privileged(true, true), "both granted: privileged install, the dot shows");
+    }
+
+    public static void testANormalInstallIsNotPrivileged() {
+        eq(false, LaunchMode.privileged(false, false), "neither granted: normal install, no dot");
+    }
+
 }

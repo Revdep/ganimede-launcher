@@ -15,4 +15,9 @@ public enum LaunchMode {
         if (controlRemoteGranted && sdk >= 35) return REMOTE;
         return startTasksGranted ? OVERRIDE : PLAIN; // without START_TASKS_FROM_RECENTS the override key throws
     }
+
+    /** Installed as a privileged system app (the Magisk/KernelSU module): either permission granted, whatever it opens with. */
+    public static boolean privileged(boolean controlRemoteGranted, boolean startTasksGranted) {
+        return controlRemoteGranted || startTasksGranted;
+    }
 }
