@@ -32,7 +32,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
-import org.junit.Before;
 import org.junit.FixMethodOrder;
 import org.junit.Rule;
 import org.junit.Test;
@@ -67,20 +66,11 @@ public final class FolderCustomizeFaderFlow {
     private static final int SKY = 0xFF8AB4F8;
     private final WidgetPanelKit widgets = new WidgetPanelKit();
     private ActivityScenario<Activity> home, settings;
-    private String fontScale;
-
-    @Before public void saveFontScale() {
-        fontScale = Shell.run("settings get system font_scale").trim();
-    }
 
     @After public void close() {
-        try {
-            if (settings != null) settings.close();
-            if (home != null) home.close();
-            widgets.close();
-        } finally {
-            Shell.run(fontScale == null || fontScale.equals("null") ? "settings delete system font_scale" : "settings put system font_scale " + fontScale);
-        }
+        if (settings != null) settings.close();
+        if (home != null) home.close();
+        widgets.close();
     }
 
     /** Rule 25: the folder "Sette", its own values put before "apps" ({@code own} as JSON members, e.g. "\"cols\":3,"). */
@@ -370,7 +360,7 @@ public final class FolderCustomizeFaderFlow {
      * the two pills one above the other, MoreRowTest.testFolderSheetPillsStandOneAboveTheOtherAtTheLargestFont.
      */
     @Test public void atTheLargestFontTheTilesAreWholeAndApart() {
-        Shell.run("settings put system font_scale 2.0");
+        ganimede.fontScale(2f);
         openSheet(sette(USER));
         View root = root();
         Rect p = WidgetPanelKit.bounds(preview(root)), r = WidgetPanelKit.bounds(root.findViewById(R.id.folder_rail));
@@ -462,7 +452,7 @@ public final class FolderCustomizeFaderFlow {
 
     /** Defect list item 4: at Android's 200 % font the column shows Etichette's "Nessuno" whole, on one line inside its 96 dp. */
     @Test public void atTheLargestFontTheColumnShowsNessunoWhole() {
-        Shell.run("settings put system font_scale 2.0");
+        ganimede.fontScale(2f);
         openSheet(sette("\"label\":0," + USER));
         onView(withId(R.id.folder_fader_label)).perform(scrollTo());
         pick(R.id.folder_fader_label);
