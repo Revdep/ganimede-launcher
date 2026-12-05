@@ -6,9 +6,10 @@ import static org.ganimede.launcher.Expect.yes;
 /**
  * Issue 201, Specifica approvata 8: holding a − / + of the app (SettingsKit.repeating). KeyRepeat.at(n, timeout, delay) is
  * when, in ms after the finger went down, the n-th repeated step falls (n from 1): the first at Android's key-repeat timeout
- * (ViewConfiguration.getKeyRepeatTimeout()), then one every key-repeat delay (getKeyRepeatDelay(), 50 ms) up to 1 s of
- * holding, then one every 25 ms; always one step each. A tap released before the timeout makes no repeat: its one step is
- * the click's. Expected values by hand from the rule.
+ * (ViewConfiguration.getKeyRepeatTimeout()), then one every key-repeat delay (getKeyRepeatDelay(), 50 ms) up to
+ * max(1 s, timeout + 0.6 s) of holding, then one every 25 ms; always one step each (spec 8 as updated on 2026-12-05: a long
+ * Accessibility "Touch & hold delay" still gets 0.6 s of slow steps before the fast ones). A tap released before the timeout
+ * makes no repeat: its one step is the click's. Expected values by hand from the rule.
  */
 public class KeyRepeatTest {
     public static void testHoldTimings() {
@@ -21,22 +22,38 @@ public class KeyRepeatTest {
         eq(1500L, KeyRepeat.at(33, 400, 50), "1000 + 20 x 25: the 33rd repeat at 1.5 s");
     }
 
-    /** Accessibility's "Touch & hold delay" (medium 1000 ms, long 1500 ms) moves the timeout past 1 s: from there 25 ms. */
-    public static void testATimeoutPastOneSecondGoesStraightToTheFastPace() {
+    /**
+     * Accessibility's "Touch & hold delay" (medium 1000 ms, long 1500 ms) moves the timeout past 1 s: 0.6 s of slow steps
+     * still come first, 50 ms apart, then the 25 ms ones.
+     */
+    public static void testALongTouchAndHoldDelayStillGivesSixHundredMsOfSlowSteps() {
         eq(1000L, KeyRepeat.at(1, 1000, 50), "medium touch & hold delay: the first repeat at 1000");
-        eq(1025L, KeyRepeat.at(2, 1000, 50), "already 1 s held: the next 25 ms later");
+        eq(1050L, KeyRepeat.at(2, 1000, 50), "then one every 50 ms, not 25: the fast pace waits for 1000 + 600 ms");
+        eq(1600L, KeyRepeat.at(13, 1000, 50), "1000, 1050, ..., 1600: twelve slow steps, 0.6 s at 20 steps a second");
+        eq(1625L, KeyRepeat.at(14, 1000, 50), "from 1600 ms held, one every 25 ms: 1625");
         eq(1500L, KeyRepeat.at(1, 1500, 50), "long touch & hold delay: the first repeat at 1500");
-        eq(1525L, KeyRepeat.at(2, 1500, 50), "then every 25 ms");
+        eq(1550L, KeyRepeat.at(2, 1500, 50), "then 50 ms later");
+        eq(2100L, KeyRepeat.at(13, 1500, 50), "1500 + 12 x 50: the slow phase ends at 2100");
+        eq(2125L, KeyRepeat.at(14, 1500, 50), "then every 25 ms");
+    }
+
+    /** max(1 s, timeout + 0.6 s): a timeout of 450 ms puts the fast pace at 1050 ms, not 1000. */
+    public static void testATimeoutOverFourHundredMovesTheFastPaceLaterToo() {
+        eq(1000L, KeyRepeat.at(12, 450, 50), "450 + 11 x 50 = 1000: still a slow step");
+        eq(1050L, KeyRepeat.at(13, 450, 50), "at 1000 ms only 550 ms of slow steps: the next is 50 ms later, 1050");
+        eq(1075L, KeyRepeat.at(14, 450, 50), "from 1050 = 450 + 600 ms, one every 25 ms");
     }
 
     public static void testEveryRepeatComesAfterTheLastAndNeverSlower() {
-        long before = KeyRepeat.at(1, 400, 50);
-        for (int n = 2; n <= 60; n++) {
-            long at = KeyRepeat.at(n, 400, 50);
-            yes(at > before, "repeat " + n + " (" + at + " ms) comes after repeat " + (n - 1) + " (" + before + " ms)");
-            yes(at - before <= 50, "repeat " + n + " is at most one key-repeat delay after the last, got " + (at - before) + " ms");
-            if (before >= 1000) eq(25L, at - before, "past 1 s held, repeat " + n + " comes 25 ms after the last");
-            before = at;
+        for (int timeout : new int[]{400, 450, 1000, 1500}) {
+            long fastFrom = Math.max(1000, timeout + 600), before = KeyRepeat.at(1, timeout, 50);
+            for (int n = 2; n <= 60; n++) {
+                long at = KeyRepeat.at(n, timeout, 50);
+                String what = "timeout " + timeout + ", repeat " + n + " (" + at + " ms) after repeat " + (n - 1) + " (" + before + " ms)";
+                yes(at > before, what + ": later");
+                eq(before >= fastFrom ? 25L : 50L, at - before, what + ": 50 ms apart before " + fastFrom + " ms held, 25 from there");
+                before = at;
+            }
         }
     }
 }

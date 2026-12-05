@@ -426,4 +426,30 @@ public class FolderLookTest {
         eq(new int[]{5}, FolderLook.tileRows(5, 0, 72, 6), "a strip not laid out yet (width 0): one row");
         eq(new int[0], FolderLook.tileRows(0, 384, 72, 6), "no tiles: no rows");
     }
+
+    // Defect list items 3, 5 and 8 (issue 201, Specifica 4): the tiles stay 64 dp, their texts on one line, whichever is picked.
+    // FolderLook.tileNeed(names, values, nameWidth, valueWidth, padPx) is the needPx tileRows gets: the widest of every name as
+    // the picked tile shows it, "✓ " + name (nameWidth: the 12 sp name), and of every value a tile can show (valueWidth: at
+    // the smallest size the value may shrink to), rounded up, plus the tile's padding. Widths by hand: 10 px a character for
+    // a name, 14 for a value.
+    private static final java.util.function.ToDoubleFunction<String> NAME = t -> 10 * t.length(), VALUE = t -> 14 * t.length();
+
+    public static void testATileHasRoomForThePickedTick() {
+        eq(118, FolderLook.tileNeed(new String[]{"Righe", "Etichette"}, new String[]{"3"}, NAME, VALUE, 8),
+                "\"✓ Etichette\", 11 characters = 110 px, + 8 px of padding: the bare name's 98 px would wrap it once picked");
+    }
+
+    public static void testATileHasRoomForItsWidestValue() {
+        eq(106, FolderLook.tileNeed(new String[]{"Righe"}, new String[]{"Auto", "Nessuno"}, NAME, VALUE, 8),
+                "\"Nessuno\" = 7 x 14 = 98 px is wider than \"✓ Righe\" = 70 px: 98 + 8");
+    }
+
+    public static void testTileNeedRoundsUpToAWholePixel() {
+        eq(69, FolderLook.tileNeed(new String[]{"Icone"}, new String[]{"44"}, t -> 60.2, t -> 20, 8),
+                "60.2 px of name is 61 whole pixels, + 8");
+    }
+
+    public static void testTileNeedOfNoTextsIsThePadding() {
+        eq(8, FolderLook.tileNeed(new String[0], new String[0], NAME, VALUE, 8), "nothing to show: only the padding");
+    }
 }

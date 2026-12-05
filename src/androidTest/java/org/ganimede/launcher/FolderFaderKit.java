@@ -48,8 +48,17 @@ final class FolderFaderKit {
     static void customize(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(FolderLookFlow.at(R.id.folder_row, R.id.home_screen, index)).perform(longClick());
-        WidgetPanelKit.tapInSheet(R.id.menu_customize_folder);
+        WidgetPanelKit.inFocusedDialog(R.id.menu_customize_folder).perform(scrollTo(), click()); // a short landscape window at 200 % scrolls the menu
         ready();
+    }
+
+    /**
+     * Back from the folders' sheet (Specifica 14: to Personalizza), then out of Settings by Back to the Home underneath, the
+     * same live Home, which must show the new values without a new launch.
+     */
+    static void leaveGlobal(ActivityScenario<Activity> settings) {
+        close();
+        WidgetPanelKit.backFromSettingsPage(settings);
     }
 
     /** Back closes the sheet: its window goes. */

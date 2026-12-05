@@ -11,6 +11,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -20,12 +21,15 @@ import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -61,6 +65,7 @@ public final class FolderCustomizeFaderFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private static final String KEY = "folder:sette";
     private static final int SKY = 0xFF8AB4F8;
+    private final WidgetPanelKit widgets = new WidgetPanelKit();
     private ActivityScenario<Activity> home, settings;
     private String fontScale;
 
@@ -72,6 +77,7 @@ public final class FolderCustomizeFaderFlow {
         try {
             if (settings != null) settings.close();
             if (home != null) home.close();
+            widgets.close();
         } finally {
             Shell.run(fontScale == null || fontScale.equals("null") ? "settings delete system font_scale" : "settings put system font_scale " + fontScale);
         }
@@ -359,8 +365,9 @@ public final class FolderCustomizeFaderFlow {
     }
 
     /**
-     * Specifica 12: at Android's 200 % font the five tiles wrap 3 + 2, whole and apart; the preview is as tall as the column;
-     * the two pills, one above the other, are reached by scrolling the sheet.
+     * Specifica 12: at Android's 200 % font the five tiles wrap 3 + 2, whole and apart; the preview is as tall as the column.
+     * Whether the two pills stand one above the other is MoreRow.stacked's, checked in core (rule 27, issue 110):
+     * MoreRowTest.testFolderSheetPillsStandOneAboveTheOtherAtTheLargestFont.
      */
     @Test public void atTheLargestFontTheTilesWrapThreeAndTwo() {
         Shell.run("settings put system font_scale 2.0");
@@ -369,7 +376,12 @@ public final class FolderCustomizeFaderFlow {
         Rect p = WidgetPanelKit.bounds(preview(root)), r = WidgetPanelKit.bounds(root.findViewById(R.id.folder_rail));
         assertEquals("preview and column share their top", p.top, r.top, 1);
         assertEquals("the preview is as tall as the column", r.height(), p.height(), 1);
-        Rect sheet = WidgetPanelKit.bounds(root.findViewById(R.id.menu_sheet));
+        assertTilesThreeAndTwo();
+    }
+
+    /** The five tiles in 3 + 2, each inside the sheet's width with its whole name, none over another. */
+    private static void assertTilesThreeAndTwo() {
+        Rect sheet = WidgetPanelKit.bounds(root().findViewById(R.id.menu_sheet));
         Rect[] b = new Rect[TILES.length];
         for (int i = 0; i < TILES.length; i++) {
             onView(withId(TILES[i])).perform(scrollTo()).check(matches(isDisplayed()));
@@ -384,12 +396,172 @@ public final class FolderCustomizeFaderFlow {
         assertTrue("the second row is under the first", b[3].top >= b[0].bottom);
         assertTrue("no overlap on the first row", b[0].right <= b[1].left && b[1].right <= b[2].left);
         assertTrue("no overlap on the second row", b[3].right <= b[4].left);
-        onView(withId(R.id.folder_look_defaults)).perform(scrollTo()).check(matches(isDisplayed()));
-        Rect defaults = WidgetPanelKit.bounds(root().findViewById(R.id.folder_look_defaults));
-        onView(withId(R.id.folder_look_close)).perform(scrollTo()).check(matches(isDisplayed()));
-        Rect close = WidgetPanelKit.bounds(root().findViewById(R.id.folder_look_close));
-        assertTrue("the pills are one above the other", close.top - defaults.top >= defaults.height());
     }
+
+    /** A text laid out whole on one line of its view: not wrapped, cut or ellipsized, within the view's width. */
+    private static void oneWholeLine(String what, TextView t) {
+        android.text.Layout l = t.getLayout();
+        assertNotNull(what + " is laid out", l);
+        String shown = what + " (\"" + t.getText() + "\")";
+        assertEquals(shown + " is on one line", 1, l.getLineCount());
+        assertEquals(shown + " is whole, not cut", t.getText().length(), l.getLineEnd(0));
+        assertEquals(shown + " is not ellipsized", 0, l.getEllipsisCount(0));
+        assertTrue(shown + " fits its view's width", l.getLineWidth(0) <= t.getWidth() - t.getTotalPaddingLeft() - t.getTotalPaddingRight() + 1);
+    }
+
+    /** Every tile 64 dp tall and inside the sheet, its value and its name ("✓ " in front on the picked one) each on one whole line. */
+    private static void assertTilesAt64dpOnOneLine(String when) {
+        View root = root();
+        float dp = density(root);
+        Rect sheet = WidgetPanelKit.bounds(root.findViewById(R.id.menu_sheet));
+        for (int i = 0; i < TILES.length; i++) {
+            View t = root.findViewById(TILES[i]);
+            List<TextView> texts = WidgetPanelKit.descendants(t, TextView.class);
+            oneWholeLine(when + ", " + NAMES[i] + "'s value", texts.get(0));
+            oneWholeLine(when + ", " + NAMES[i] + "'s name", texts.get(texts.size() - 1));
+        }
+        for (int i = 0; i < TILES.length; i++) { // the texts first: a wrapped one is the cause, a taller row of tiles its effect
+            Rect b = WidgetPanelKit.bounds(root.findViewById(TILES[i]));
+            assertEquals(when + ", " + NAMES[i] + ": 64 dp tall", 64 * dp, b.height(), dp);
+            assertTrue(when + ", " + NAMES[i] + " is inside the sheet's width", b.left >= sheet.left && b.right <= sheet.right);
+        }
+    }
+
+    private static Rect[] tileBounds() {
+        Rect[] b = new Rect[TILES.length];
+        for (int i = 0; i < TILES.length; i++) b[i] = WidgetPanelKit.bounds(root().findViewById(TILES[i]));
+        return b;
+    }
+
+    /**
+     * Defect list items 3, 5 and 8 (Specifica 4): with Etichette at Nessuno the five tiles stay 64 dp, each value and name on
+     * one whole line ("Nessuno" at 17 sp does not wrap mid-word); picking Etichette ("✓ Etichette") moves and grows no tile.
+     */
+    @Test public void withEtichetteAtNessunoTheTilesStay64dpOnOneLineAndAPickMovesNone() {
+        openSheet(sette("\"label\":0," + USER));
+        assertEquals("fixture: Etichette shows Nessuno", "Nessuno", tile(root(), R.id.folder_fader_label, true));
+        assertTilesAt64dpOnOneLine("Colonne picked");
+        Rect[] before = tileBounds();
+        pick(R.id.folder_fader_label);
+        assertTilesAt64dpOnOneLine("Etichette picked");
+        Rect[] after = tileBounds();
+        for (int i = 0; i < TILES.length; i++) assertEquals(NAMES[i] + " stays where it was when Etichette is picked", before[i], after[i]);
+    }
+
+    /**
+     * Defect list item 8: on a 360 dp wide screen (Display size larger) with Etichette at Nessuno, whichever tile is picked the
+     * five stay 64 dp, inside the sheet, every value and name on one whole line.
+     */
+    @Test public void onA360dpScreenEveryPickedTileStays64dpOnOneLine() {
+        android.util.DisplayMetrics screen = InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getDisplayMetrics();
+        ganimede.density(Math.round(Math.min(screen.widthPixels, screen.heightPixels) * 160f / 360));
+        openSheet(sette("\"label\":0," + USER));
+        View root = root();
+        assertEquals("fixture: the sheet's window is 360 dp wide", 360, root.getWidth() / density(root), 2);
+        for (int i : new int[]{1, 0, 2, 3, 4}) {
+            if (i != 1) pick(TILES[i]);
+            assertTilesAt64dpOnOneLine("360 dp, " + NAMES[i] + " picked");
+        }
+    }
+
+    /** Defect list item 4: at Android's 200 % font the column shows Etichette's "Nessuno" whole, on one line inside its 96 dp. */
+    @Test public void atTheLargestFontTheColumnShowsNessunoWhole() {
+        Shell.run("settings put system font_scale 2.0");
+        openSheet(sette("\"label\":0," + USER));
+        onView(withId(R.id.folder_fader_label)).perform(scrollTo());
+        pick(R.id.folder_fader_label);
+        View root = root();
+        TextView figure = (TextView) in(root, R.id.folder_rail, R.id.magnet_size_value);
+        assertEquals("the column shows Etichette's value", "Nessuno", figure.getText().toString());
+        oneWholeLine("the column's figure at 200 %", figure);
+        Rect f = WidgetPanelKit.bounds(figure), rail = WidgetPanelKit.bounds(root.findViewById(R.id.folder_rail));
+        assertTrue("the figure is inside the column", f.left >= rail.left && f.right <= rail.right);
+    }
+
+    /**
+     * Defect list items 1 and 10: a sheet drawn by day closes when the system turns night while it is open (Motion.themed, as
+     * the notices' sheet): never half in the day palette, half in the night one.
+     */
+    @Test public void aDayToNightSwitchClosesTheSheetDrawnByDay() {
+        ganimede.night(false);
+        openSheet(sette(USER));
+        View content = WidgetPanelKit.capture(R.id.folder_look_content);
+        ganimede.night(true);
+        ViewConditionIdlingResource.await("the sheet drawn by day closed when the system turned night", content, v -> !v.isAttachedToWindow());
+    }
+
+    /**
+     * Defect list item 2: with TalkBack, a double tap on a colour tile picks it and TalkBack's focus stays on that tile once the
+     * sheet is drawn again, as it does on a value tile.
+     */
+    @Test public void talkBackKeepsItsFocusOnThePickedColourTile() {
+        openSheet(sette(USER));
+        onView(withId(R.id.folder_background_sky)).perform(scrollTo());
+        ganimede.touchExploration(true);
+        onView(withId(R.id.folder_background_sky)).perform(WidgetPanelKit.accessibility(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS));
+        assertTrue("fixture: TalkBack's focus is on the sky tile", root().findViewById(R.id.folder_background_sky).isAccessibilityFocused());
+        onView(withId(R.id.folder_background_sky)).perform(WidgetPanelKit.accessibility(AccessibilityNodeInfo.ACTION_CLICK)); // TalkBack's double tap
+        awaitSheet("sky picked", r -> checked(r.findViewById(R.id.folder_background_sky)));
+        awaitSheet("TalkBack's focus is back on the sky tile it picked, not lost with the old sheet", r -> {
+            View sky = r.findViewById(R.id.folder_background_sky);
+            return sky != null && sky.isAccessibilityFocused();
+        });
+        ganimede.touchExploration(false);
+    }
+
+    /**
+     * Defect list item 6: the Home turns by itself with its dialogs open. At 200 % the sheet opened in landscape (five tiles
+     * in one row) is laid out again for the portrait width once the Home turns (tiles 3 + 2 with whole names, column and pills
+     * inside the sheet), or it closes; never left at the landscape layout, cut.
+     */
+    @Test public void turningTheHomeLaysTheOpenSheetOutForTheNewWidthOrClosesIt() {
+        Shell.run("settings put system font_scale 2.0");
+        String auto = Shell.run("settings get system accelerometer_rotation").trim(), user = Shell.run("settings get system user_rotation").trim();
+        Shell.run("settings put system accelerometer_rotation 0");
+        try {
+            Shell.run("settings put system user_rotation 1");
+            openSheet(sette(USER), ganimede.seed().putBoolean("rotate", true));
+            View root = root();
+            assertTrue("fixture: the sheet opened on a landscape Home", root.getWidth() > root.getHeight());
+            Rect[] wide = tileBounds();
+            assertEquals("fixture: in landscape the five tiles fit one row", wide[0].top, wide[4].top);
+            View content = WidgetPanelKit.capture(R.id.folder_look_content);
+            Shell.run("settings put system user_rotation 0");
+            ViewConditionIdlingResource.await("the Home turned portrait under the sheet, or the sheet closed", content,
+                    v -> !v.isAttachedToWindow() || v.getRootView().getWidth() < v.getRootView().getHeight());
+            if (!content.isAttachedToWindow()) return; // closing it on the turn is the other fix the defect list allows
+            awaitSheet("the open sheet laid out again for the portrait width: Etichette on a second row of tiles", r -> {
+                View opacity = r.findViewById(TILES[0]), labels = r.findViewById(TILES[3]);
+                return opacity != null && labels != null && WidgetPanelKit.bounds(labels).top >= WidgetPanelKit.bounds(opacity).bottom;
+            });
+            assertTilesThreeAndTwo();
+            Rect sheet = WidgetPanelKit.bounds(root().findViewById(R.id.menu_sheet));
+            Rect rail = WidgetPanelKit.bounds(root().findViewById(R.id.folder_rail));
+            assertTrue("the column is inside the portrait sheet", rail.left >= sheet.left && rail.right <= sheet.right);
+            for (int id : new int[]{R.id.folder_look_defaults, R.id.folder_look_close}) {
+                onView(withId(id)).perform(scrollTo());
+                Rect pill = WidgetPanelKit.bounds(root().findViewById(id));
+                assertTrue("a pill is inside the portrait sheet", pill.left >= sheet.left && pill.right <= sheet.right);
+            }
+        } finally {
+            Shell.run("settings put system user_rotation " + (user.equals("null") ? "0" : user));
+            Shell.run("settings put system accelerometer_rotation " + (auto.equals("null") ? "1" : auto));
+        }
+    }
+
+    /** Defect list item 11: the preview of a folder holding only a widget (it draws no widget) does not say the pop-up is empty. */
+    @Test public void aWidgetsOnlyFolderPreviewDoesNotSayItIsEmpty() throws Exception {
+        Notifications.noClock();
+        int widget = widgets.stopwatches(1).get(0);
+        openSheet(new JSONObject().put("name", "Widget").put("where", "fav").put("apps", new JSONArray())
+                .put("widgets", new JSONArray(List.of(String.valueOf(widget)))).toString());
+        View preview = preview(root());
+        assertNotNull("the live preview", preview);
+        for (TextView t : WidgetPanelKit.descendants(preview, TextView.class))
+            assertNotEquals("the preview of a folder holding a widget says it is empty", EMPTY, t.getText().toString());
+    }
+
+    private static final String EMPTY = "Questo pop-up è vuoto. Aggiungi app o un widget qui sotto.";
 
     /** Specifica 10: Settings › Personalizza › Cartelle opens the same sheet, which edits the folders' global keys. */
     @Test public void foldersRowOpensTheSameSheetOnTheGlobalKeys() {

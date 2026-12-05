@@ -275,9 +275,8 @@ public final class FolderLabelRowsFlow {
         assertEquals("the step before 60, nessuno, is saved as 0", 0, ganimede.prefs().getInt("folder_label", -1));
         FolderFaderKit.step(R.id.folder_fader_rows, true, 2);
         assertEquals("2 rows for every folder", 2, ganimede.prefs().getInt("folder_rows", -1));
-        settings.close();
+        FolderFaderKit.leaveGlobal(settings); // the live Home, not a new launch, picks the folders' values up
         settings = null;
-        launch();
 
         FolderFaderKit.customize(0);
         FolderFaderKit.step(R.id.folder_fader_label, true, 1);

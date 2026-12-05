@@ -419,8 +419,8 @@ public final class FolderLookFlow {
     }
     /** Settings › Personalizza › Altro › Cartelle: the folders' global sheet (issue 201). */
     private void folderSettings() { settings = FolderFaderKit.openGlobal(); }
-    /** Settings closed, the Home launched again on the saved values. */
-    private void leaveSettings() { settings.close(); settings = null; launchHome(); }
+    /** Back out of the sheet and of Settings to the live Home (not a new launch): it shows the saved values by itself. */
+    private void leaveSettings() { FolderFaderKit.leaveGlobal(settings); settings = null; }
     private void open(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(click());
