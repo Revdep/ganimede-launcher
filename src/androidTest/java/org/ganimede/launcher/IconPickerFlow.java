@@ -45,7 +45,8 @@ import java.util.regex.Pattern;
 /**
  * F35, picking an entry's own icon and what keeps it (was the steps "Picker reaches icons past 4000" of
  * e2e/sections/18-icons-a.sh, "Remove from favourites also drops the shortcut's picked icon" and "Icon pack change with a
- * customised icon asks first" of 18-icons-b.sh). The search and the pack change's rules are core's (IconSetTest); here the
+ * customised icon asks first" of 18-icons-b.sh, "Icon picker: in landscape the search and Cancel stay on the screen" of
+ * 18-icons-c.sh). The search and the pack change's rules are core's (IconSetTest); here the
  * real long-press menu, picker, question, rotation and Save picker. Each check, and the assertion that replaced it:
  * <pre>
  * Picker reaches icons past 4000                                                    pickerReachesIconsPast4000
@@ -70,6 +71,11 @@ import java.util.regex.Pattern;
  *   the backup file is saved, with the customised icon                                Download/ganimede-backup.json holds icon:Calendar
  *   after the backup the same question again                                          until the question (asked once the file is written)
  *   Sì: no pack, and the customised icon is replaced                                  until icon_pack is "" and the pick is gone
+ * In landscape the picker's search and Annulla stay on the screen (issue 064)      inLandscapeThePickersSearchAndCancelStayOnTheScreen
+ *   (the fixture, an icon pack, as the favourite) Icona dell'app…, All icon packs      tapped by id in the menu and the icon sheet
+ *   Annulla shown                                                                     the dialog's ask_negative reads Annulla
+ *   the screen turned                                                                 until the picker's resources are landscape, laid out
+ *   the search field and Annulla both on the screen                                   both isDisplayed in the landscape dialog
  * </pre>
  */
 @RunWith(AndroidJUnit4.class)
@@ -166,6 +172,34 @@ public final class IconPickerFlow {
         }
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
         ganimede.awaitPref("icon_pack", "Sì: no pack, the customised icon replaced", v -> "".equals(v) && !ganimede.prefs().contains(PICKED));
+    }
+
+    @Test
+    public void inLandscapeThePickersSearchAndCancelStayOnTheScreen() throws Exception {
+        // rotate: the picker is a dialog of the home, which stays upright unless its rotation is allowed (HomeLook)
+        assertTrue(ganimede.seed().putString("fav", IconRenderTest.FIXTURE).putBoolean("hide_labels", false)
+                .putBoolean("rotate", true).commit());
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        onView(firstFavourite()).perform(longClick());
+        WidgetPanelKit.tapInSheet(R.id.menu_app_icon);
+        WidgetPanelKit.tapInSheet(R.id.menu_icon_all_packs);
+        View search = WidgetPanelKit.captureInDialog(R.id.icon_picker_search);
+        onView(withId(R.id.ask_negative)).inRoot(isDialog()).check(text("Annulla"));
+        try {
+            shell("settings put system accelerometer_rotation 0");
+            shell("settings put system user_rotation 1");
+            // the home handles the turn itself (configChanges): the same dialog is laid out again for the new screen
+            ViewConditionIdlingResource.await("the screen did not turn", search, v -> v.hasWindowFocus()
+                    && v.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    && !v.getRootView().isLayoutRequested());
+            onView(withId(R.id.icon_picker_search)).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withId(R.id.ask_negative)).inRoot(isDialog()).check(text("Annulla")).check(matches(isDisplayed()));
+        } finally {
+            shell("settings put system user_rotation 0");
+            shell("settings put system accelerometer_rotation 1");
+        }
+        onView(withId(R.id.ask_negative)).inRoot(isDialog()).perform(click());
     }
 
     /**

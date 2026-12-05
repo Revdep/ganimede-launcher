@@ -176,6 +176,7 @@
     <item type="id" name="wizard_page_icon" />
     <item type="id" name="menu_app_icon" />
     <item type="id" name="menu_icon_builtin" />
+    <item type="id" name="menu_icon_all_packs" />
     <item type="id" name="icon_picker_search" />
     <item type="id" name="icon_picker_grid" />
     <item type="id" name="menu_choose_apps" />
