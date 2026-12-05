@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
@@ -72,6 +73,7 @@ final class HomeLook {
         list.pane.setPaddingRelative(ui.dp(Gestures.ALPHABET_ZONE_DP), ui.dp(16),
                 ui.dp(Gestures.ALPHABET_ZONE_DP + 6), 0);
         fab.style(!listMode.getAsBoolean());
+        blur();
         activity.setRequestedOrientation(prefs.getBoolean("rotate", false)
                 ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         boolean hideBar = prefs.getBoolean("hide_status_bar", false);
@@ -79,6 +81,13 @@ final class HomeLook {
             if (hideBar) activity.getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
             else activity.getWindow().getInsetsController().show(WindowInsets.Type.statusBars());
         }
+    }
+
+    /** The wallpaper's blur behind this window: the Home's, or in the app list the blur strength when the blur is on. */
+    void blur() {
+        int sdk = Build.VERSION.SDK_INT, wallpaper = prefs.getInt("blur_home", 0);
+        WindowBlur.behind(activity.getWindow(), listMode.getAsBoolean()
+                ? Blur.list(sdk, wallpaper, prefs.getBoolean("blur_on", false), prefs.getInt("blur", 50)) : Blur.home(sdk, wallpaper));
     }
 
 }

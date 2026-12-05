@@ -188,6 +188,7 @@ public class MainActivity extends Activity implements Actions.Home {
         View content = screen.build();
         look = new HomeLook(this, prefs, ui, list, fab, screen, () -> listMode);
         setContentView(content);
+        WindowBlur.follow(getWindow(), null); // the saved blur back on the Home when the system allows it again (issue 203)
         launcherApps.registerCallback(appsChanged, handler);
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE);
@@ -429,6 +430,7 @@ public class MainActivity extends Activity implements Actions.Home {
     public void showList(boolean typing) {
         listMode = true;
         root.setBackgroundColor(Colors.veil(prefs.getInt("dim", 60), !ui.light()));
+        look.blur();
         screen.home.setVisibility(View.GONE);
         fab.view.setVisibility(View.GONE);
         if (typing) list.startSearch(); else list.rebuild();

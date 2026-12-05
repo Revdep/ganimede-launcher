@@ -225,8 +225,7 @@ final class FolderSheet {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         String name = kit.ui.tr(knob.title);
-        ArrayList<View> keys = new ArrayList<>();
-        View[] head = SettingsBricks.head(kit, col, keys, name + ": " + kit.ui.tr("Increase"), name + ": " + kit.ui.tr("Decrease"));
+        View[] head = SettingsBricks.head(kit, col, name + ": " + kit.ui.tr("Increase"), name + ": " + kit.ui.tr("Decrease"));
         TextView title = (TextView) head[0];
         title.setText(name);
         title.setGravity(Gravity.CENTER);
@@ -239,7 +238,7 @@ final class FolderSheet {
         figure.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads each step
         kit.repeating(head[2], () -> step(1));
         kit.repeating(head[3], () -> step(-1));
-        reset = SettingsBricks.key(kit, col, keys, "reset", R.id.settings_position_reset, name + ": " + kit.ui.tr("Default size"),
+        reset = SettingsBricks.key(kit, col, "reset", R.id.settings_position_reset, name + ": " + kit.ui.tr("Default size"),
                 kit.ui.dp(48), kit.ui.dp(48));
         reset.setOnClickListener(v -> kit.askDefaultSize(() -> {
             level().put(null, Knob.ICON.key);
@@ -338,8 +337,7 @@ final class FolderSheet {
             if (k == knob) fit(figure, shown, sp(FIGURE), sp(FIGURE_MIN), kit.ui.dp(RAIL));
         }
         boolean on = knob.resettable(level().own(Knob.ICON.key));
-        reset.setEnabled(on);
-        reset.setAlpha(on ? 1 : .35f);
+        SettingsKit.usable(reset, on);
         preview.removeAllViews();
         preview.addView(drawn);
     }

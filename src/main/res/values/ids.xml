@@ -27,6 +27,9 @@
     <item type="id" name="settings_position_down" />
     <item type="id" name="settings_position_reset" />
     <item type="id" name="folder_alpha_control" />
+    <item type="id" name="blur_home_control" />
+    <item type="id" name="blur_control" />
+    <item type="id" name="settings_summary" />
     <item type="id" name="folder_columns_control" />
     <item type="id" name="folder_icon_control" />
     <item type="id" name="settings_slider_less" />
@@ -262,5 +265,6 @@
     <item type="id" name="settings_button_triple" />
     <item type="id" name="settings_button_long" />
     <item type="id" name="menu_sheet_title" />
+    <item type="id" name="menu_sheet_grip" />
     <item type="id" name="menu_sheet_scrim" />
 </resources>

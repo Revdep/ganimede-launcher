@@ -33,7 +33,7 @@ public final class Preferences {
             "m_apps_x", "m_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
             "alpha_home", "m_alpha_x", "m_alpha_y", "alpha_size", "alpha_tint", "left_handed", "fab",
             "fab_left", "fab_y", ButtonSize.KEY, "fab_icon", "fab_tap", "fab_double", "fab_triple", "fab_long",
-            "hide_status_bar", "rotate", "dim", "dim_home",
+            "hide_status_bar", "rotate", "dim", "dim_home", "blur_home", "blur_on", "blur",
             "font", "text_color", "accent", "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_pack", "icon_category",
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
             FolderLook.LABEL_KEY, FolderLook.ROWS_KEY);
@@ -61,7 +61,7 @@ public final class Preferences {
     /** Settings that make up a theme (shared with "copy theme"). */
     public static final String[] THEME_KEYS = {"clock_style", "font", "text_color", "accent",
             "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_size",
-            "hide_labels", "show_battery", "show_date", "alpha_home", "fab", "dim", "dim_home", "hide_status_bar",
+            "hide_labels", "show_battery", "show_date", "alpha_home", "fab", "dim", "dim_home", "blur_home", "blur_on", "blur", "hide_status_bar",
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
             FolderLook.LABEL_KEY, FolderLook.ROWS_KEY};
 

@@ -20,6 +20,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
@@ -79,12 +80,18 @@ final class SettingsKit {
      * it and moves on is scrolling the page.
      */
     void repeating(View button, Runnable step) {
+        repeating(button, step, null);
+    }
+
+    /** The same; while it repeats, {@code only} (unless null) leaves only its row on the sheet, as dragging its bar does. */
+    private void repeating(View button, Runnable step, Sheets.OnlyRow only) {
         Runnable[] repeat = new Runnable[1];
         int[] held = new int[1]; // the repeats so far
         long[] down = new long[1];
         Runnable next = () -> button.postDelayed(repeat[0], Math.max(0, down[0] - SystemClock.uptimeMillis()
                 + KeyRepeat.at(held[0] + 1, ViewConfiguration.getKeyRepeatTimeout(), ViewConfiguration.getKeyRepeatDelay())));
         repeat[0] = () -> {
+            if (held[0] == 0 && only != null) only.hold(); // the first repeat: this finger holds
             held[0]++;
             button.getParent().requestDisallowInterceptTouchEvent(true); // from here on it's a hold, not a scroll
             step.run();
@@ -105,6 +112,8 @@ final class SettingsKit {
                 case android.view.MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
                     v.removeCallbacks(repeat[0]);
+                    if (held[0] > 0 && only != null) only.lift();
+                    held[0] = 0;
                     break;
             }
             return true;
@@ -136,7 +145,16 @@ final class SettingsKit {
 
     /** The same, in steps of {@code step} (an icon size: Bricks.STEP). */
     void slider(LinearLayout card, String title, String key, int min, int max, int def, int step) {
-        slider(card, title, p.getInt(key, def), min, max, step, v -> {
+        keyedSlider(card, title, key, min, max, def, step, null);
+    }
+
+    /** The same in steps of 1; while a finger holds it, its sheet shows only it over the preview (Sheets.OnlyRow). */
+    void heldSlider(LinearLayout card, String title, String key, int min, int max, int def) {
+        keyedSlider(card, title, key, min, max, def, 1, key);
+    }
+
+    private void keyedSlider(LinearLayout card, String title, String key, int min, int max, int def, int step, String held) {
+        sliderLine(card, title, p.getInt(key, def), min, max, step, held, v -> {
             if (p.getInt(key, def) == v) return;
             p.edit().putInt(key, v).apply();
             refresh.run();
@@ -150,7 +168,7 @@ final class SettingsKit {
 
     /** The same control in steps of {@code step} from {@code min} (− and + move one step), e.g. 4 dp for a size. */
     void slider(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
-        sliderLine(card, title, current, min, max, step, pick);
+        sliderLine(card, title, current, min, max, step, null, pick);
     }
 
     /**
@@ -172,7 +190,7 @@ final class SettingsKit {
             p.edit().putInt(key, next).apply();
             value.setText(String.valueOf(next));
             refresh.run();
-        });
+        }, null);
         r.addView(pair[0]);
         r.addView(value);
         r.addView(pair[1]);
@@ -193,13 +211,13 @@ final class SettingsKit {
         return value;
     }
 
-    /** The − and + of a setting's row (a hold repeats): {@code step} gets -1 or +1. */
-    private FrameLayout[] minusPlus(String title, IntConsumer step) {
+    /** The − and + of a setting's row (a hold repeats, and holds {@code only} unless null): {@code step} gets -1 or +1. */
+    private FrameLayout[] minusPlus(String title, IntConsumer step, Sheets.OnlyRow only) {
         FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
         less.setId(R.id.settings_slider_less);
         more.setId(R.id.settings_slider_more);
-        repeating(less, () -> step.accept(-1));
-        repeating(more, () -> step.accept(1));
+        repeating(less, () -> step.accept(-1), only);
+        repeating(more, () -> step.accept(1), only);
         return new FrameLayout[]{less, more};
     }
 
@@ -210,7 +228,7 @@ final class SettingsKit {
     void inheritingSlider(LinearLayout card, String title, Integer own, int inherited, int min, int max, int step,
             IntConsumer pick, Runnable reset) {
         FrameLayout[] button = new FrameLayout[1]; // made after the slider, shown by its first move
-        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, v -> {
+        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, null, v -> {
             pick.accept(v);
             button[0].setVisibility(View.VISIBLE);
         });
@@ -229,14 +247,18 @@ final class SettingsKit {
         dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);
     }
 
-    /** The slider's row; returns its line (−, bar, +) for a button beside it. */
-    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
+    /**
+     * The slider's row; while a finger holds the bar, − or + of a {@code held} key (null: none) only this row shows on its
+     * sheet. Returns its line (−, bar, +) for a button beside it.
+     */
+    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, String held, IntConsumer pick) {
         int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
         IntUnaryOperator valueAt = v -> min + v * step;
         IntFunction<String> shown = v -> String.valueOf(valueAt.applyAsInt(v));
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
+        Sheets.OnlyRow only = held == null ? null : new Sheets.OnlyRow(r, held);
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
         head.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
@@ -260,12 +282,16 @@ final class SettingsKit {
                 show.accept(v);
                 pick.accept(valueAt.applyAsInt(v));
             }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
+            @Override public void onStartTrackingTouch(SeekBar s) {
+                if (only != null) only.hold();
+            }
+            @Override public void onStopTrackingTouch(SeekBar s) { // the finger lifted, or the gesture was cancelled
+                if (only != null) only.lift();
+            }
         });
         LinearLayout line = new LinearLayout(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout[] pair = minusPlus(title, d -> bar.setProgress(bar.getProgress() + d));
+        FrameLayout[] pair = minusPlus(title, d -> bar.setProgress(bar.getProgress() + d), only);
         line.addView(pair[0]);
         line.addView(bar, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
         line.addView(pair[1]);
@@ -373,7 +399,10 @@ final class SettingsKit {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(title);
-        if (summary != null) col.addView(summary);
+        if (summary != null) {
+            summary.setId(R.id.settings_summary);
+            col.addView(summary);
+        }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         r.setContentDescription(summary == null ? title.getText() : title.getText() + ". " + summary.getText());
         if (click != null) {
@@ -512,6 +541,17 @@ final class SettingsKit {
         selectable(tile, on);
         tile.setOnClickListener(x -> pick.run());
         return tile;
+    }
+
+    /** Greys {@code v} (faded, no touches, each view in it: setEnabled does not reach the children), or gives it back. */
+    static void usable(View v, boolean on) {
+        v.setAlpha(on ? 1 : .35f);
+        enable(v, on);
+    }
+
+    private static void enable(View v, boolean on) {
+        v.setEnabled(on);
+        if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) enable(g.getChildAt(i), on);
     }
 
     static void selectable(View v, boolean on) {

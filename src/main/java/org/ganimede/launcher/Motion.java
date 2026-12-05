@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 
@@ -52,6 +53,9 @@ final class Motion extends Dialog {
     private boolean opened, closing, placed, pullingDown;
     /** Drawn in the system theme it was made in, and not rebuilt for another: it closes when the theme changes. */
     private boolean themed;
+    /** The key of the Settings slider a finger holds over this pop-up (null: none) and how far its fade went: Blur.veil's. */
+    private String held;
+    private float hold;
     private java.util.function.BooleanSupplier handled;
 
     /** A card that grows out of `from` (null: what was last touched), centred unless it brings its own layout. */
@@ -72,7 +76,7 @@ final class Motion extends Dialog {
     }
 
     private Motion(Ui ui, View content, boolean sheet, View header) {
-        super(ui.a, android.R.style.Theme_DeviceDefault_NoActionBar);
+        super(ui.a, R.style.Popup);
         this.ui = ui;
         this.sheet = sheet;
         this.side = header != null;
@@ -199,7 +203,9 @@ final class Motion extends Dialog {
         if (sheet || pullingDown) card.setTranslationY(Morph.drop(p, drop));
         else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
-        dim.setAlpha(Math.round(DIM * p));
+        float veil = Blur.veil(held, p, hold);
+        dim.setAlpha(Math.round(DIM * veil));
+        WindowBlur.background(getWindow(), Blur.popup(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50), veil));
     }
 
     /** Back first asks this: when it answers true it handled the Back and the pop-up stays. */
@@ -233,6 +239,23 @@ final class Motion extends Dialog {
     /** The system theme changed: closes every pop-up and sheet drawn in the old one and not rebuilt. */
     static void dismissThemed() {
         for (Motion m : new ArrayList<>(OPEN)) if (m.themed) m.dismiss();
+    }
+
+    /** A setting changed: every pop-up on screen takes it where it stands (its blur, live under Customize's sheet). */
+    static void refreshAll() {
+        for (Motion m : OPEN) m.at(m.p);
+    }
+
+    /**
+     * A finger holds the Settings slider of {@code key} over the pop-ups on screen (null: lifted), {@code fade} of the way through
+     * its fade (Blur.veil); a pop-up opened later holds none.
+     */
+    static void hold(String key, float fade) {
+        for (Motion m : OPEN) {
+            m.held = key;
+            m.hold = fade;
+        }
+        refreshAll();
     }
 
     /** HOME closes every pop-up; screen-off closes only the receiving Activity's windows, immediately. */

@@ -80,8 +80,8 @@ public final class LockResetFlow {
         if (home != null) home.close();
         if (settings != null) settings.close();
         widgets.close();
-        if (animatorScale != null) restoreSetting("global", "animator_duration_scale", animatorScale);
-        if (accessibilityServices != null) restoreSetting("secure", "enabled_accessibility_services", accessibilityServices);
+        if (animatorScale != null) Shell.restoreSetting("global", "animator_duration_scale", animatorScale);
+        if (accessibilityServices != null) Shell.restoreSetting("secure", "enabled_accessibility_services", accessibilityServices);
     }
 
     @Test public void screenOffClosesFolder() throws Exception { folder(false); }
@@ -226,8 +226,8 @@ public final class LockResetFlow {
                 Shell.run("settings put system screen_off_timeout 1000");
             });
         } finally {
-            restoreSetting("system", "screen_off_timeout", timeout);
-            restoreSetting("global", "stay_on_while_plugged_in", plugged);
+            Shell.restoreSetting("system", "screen_off_timeout", timeout);
+            Shell.restoreSetting("global", "stay_on_while_plugged_in", plugged);
         }
         assertCleanHome();
     }
@@ -407,8 +407,7 @@ public final class LockResetFlow {
     }
 
     private void startWithAnimations() {
-        animatorScale = Shell.run("settings get global animator_duration_scale").trim();
-        Shell.run("settings put global animator_duration_scale 3");
+        animatorScale = Shell.putSetting("global", "animator_duration_scale", "3");
         start("");
         onView(withId(R.id.folder_row)).check((view, missing) -> {
             if (missing != null) throw missing;
@@ -451,11 +450,6 @@ public final class LockResetFlow {
             entrance[1] = favourite.getTranslationY();
         });
         return entrance;
-    }
-
-    private static void restoreSetting(String table, String key, String value) {
-        Shell.run("settings " + ("null".equals(value) ? "delete " + table + " " + key
-                : "put " + table + " " + key + " " + value));
     }
 
     private void reset(boolean homeKey, View overlay) throws Exception {

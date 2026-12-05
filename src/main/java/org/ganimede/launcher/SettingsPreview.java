@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Badge;
+import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Bricks;
@@ -12,6 +13,7 @@ import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Search;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Outline;
@@ -19,6 +21,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.media.session.MediaController;
+import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -331,6 +334,8 @@ final class SettingsPreview extends FrameLayout {
         // Left-hand use mirrors the whole preview, like the home screen.
         stage.setLayoutDirection(Ui.handDirection(p, getContext()));
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
+        WindowBlur.behind(((Activity) c).getWindow(), Blur.home(Build.VERSION.SDK_INT, p.getInt("blur_home", 0))); // and blurred
+        Motion.refreshAll(); // the open "More for" sheet previews the pop-ups' blur
         QuickButton.size(fab, p);
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);

@@ -150,6 +150,12 @@ final class ItSettings {
         it("Allow home screen rotation", "Consenti la rotazione della schermata Home");
         it("Dim the wallpaper behind the app list", "Scurisci lo sfondo dietro l'elenco app");
         it("Darken the wallpaper on the home screen", "Scurisci lo sfondo della Home");
+        it("Blur the wallpaper", "Applica blur allo sfondo");
+        it("Enable blur", "Attiva blur");
+        it("Blur strength", "Intensità blur");
+        it("Blur turned off by the system: battery saver is on", "Blur disattivato dal sistema: risparmio energetico attivo");
+        it("Blur turned off by the system: blurs are off in Developer options", "Blur disattivato dal sistema: sfocature spente nelle Opzioni sviluppatore");
+        it("Blur turned off by the system: this phone does not support blur", "Blur disattivato dal sistema: il telefono non supporta il blur");
         it("Strong", "Forte");
         // Weather
         it("No weather received yet", "Ancora nessun meteo ricevuto");

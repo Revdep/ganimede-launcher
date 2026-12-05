@@ -187,10 +187,11 @@ final class HomeScreen {
             }
 
             private boolean openWidgets(MotionEvent a, MotionEvent e, float vx) {
-                if (a == null || ui.touchHasGesture) return false;
+                if (a == null) return false;
                 float dp = activity.getResources().getDisplayMetrics().density;
                 if (!Gestures.opensWidgetPanel((e.getRawX() - a.getRawX()) / dp,
-                        (e.getRawY() - a.getRawY()) / dp, vx / dp, activity.listMode, alpha.inColumn(a.getRawX()))) return false;
+                        (e.getRawY() - a.getRawY()) / dp, vx / dp, activity.listMode, alpha.inColumn(a.getRawX()),
+                        ui.touchHasGesture)) return false;
                 activity.showWidgets();
                 ui.touchHasGesture = true;
                 return true;

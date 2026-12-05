@@ -106,4 +106,13 @@ public class PreferencesTest {
         org.ganimede.launcher.Expect.yes(drop.values().stream().allMatch(java.util.Objects::isNull), "as removals");
         eq(Map.of(), Preferences.layoutDiscard(Map.of("icon_size", 32, "alpha_size", 12, "m_clock_x", 24)), "sizes and new places stay");
     }
+
+    /** Issue 200, Specifica 8: Customize's Undo takes the blur back and a copied theme carries it, as "dim"/"dim_home". */
+    public static void testTheBlurIsUndoneAndPartOfATheme() {
+        java.util.List<String> theme = java.util.List.of(Preferences.THEME_KEYS);
+        for (String k : new String[]{"blur_home", "blur_on", "blur"}) {
+            org.ganimede.launcher.Expect.yes(Preferences.UNDO_KEYS.contains(k), k + ": Customize's Undo takes it back");
+            org.ganimede.launcher.Expect.yes(theme.contains(k), k + ": a copied theme carries it");
+        }
+    }
 }

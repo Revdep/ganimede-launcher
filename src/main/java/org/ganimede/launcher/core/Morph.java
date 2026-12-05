@@ -6,6 +6,8 @@ package org.ganimede.launcher.core;
  */
 public final class Morph {
     public static final long OPEN_MS = 250, CLOSE_MS = 200, SNAP_MS = 160;
+    /** A sheet shrinking to a held slider, and back, with the veil under it. */
+    public static final long FADE_MS = 150;
     /** Never a dot (it would be gone before it is seen), never so big that the growth goes unnoticed. */
     public static final float MIN_SCALE = 0.1f, MAX_SCALE = 0.85f;
     /** A bottom sheet rises this much narrower, leaning towards what opened it. */

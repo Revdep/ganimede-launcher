@@ -16,8 +16,8 @@ public final class Backup {
     private static final Map<String, String> TYPES = new HashMap<>();
 
     static {
-        int[][] r = {{25, 300}, {5, 100}, {0, 95}, {0, 95}, {0, 32}};
-        String[] k = {"label_scale", "list_apps_h", "dim", "dim_home", "fav_gap"};
+        int[][] r = {{25, 300}, {5, 100}, {0, 95}, {0, 95}, {0, 100}, {0, 100}, {0, 32}};
+        String[] k = {"label_scale", "list_apps_h", "dim", "dim_home", "blur_home", "blur", "fav_gap"};
         for (int i = 0; i < k.length; i++) RANGES.put(k[i], r[i]);
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(WidgetPages.ALPHA_KEY, new int[]{0, 100});
@@ -51,7 +51,7 @@ public final class Backup {
             "line_size", "i", "media_size", "i", "event_size", "i", "clock_dp", "i", "left_handed", "b",
             "m_placed", "b",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
-            "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
+            "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "blur_home", "i", "blur_on", "b", "blur", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
             "music_hearing_aids", "b", "music_apps", "set", "suggest", "b", "smart_sort", "b", "swipe_search", "b",
             "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s",

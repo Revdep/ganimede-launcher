@@ -12,16 +12,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 /**
  * The device's shell (uid shell, what adb runs as) for what the app's process may not do: grant the notification listener,
- * post as another app, read the system's notification list. Returns once the command has ended.
+ * post as another app, read the system's notification list, change a system setting for a test and put it back. Returns once
+ * the command has ended.
  */
 final class Shell {
-    private static final long WAIT_MS = 15_000, POLL_MS = 100;
-
     private Shell() {}
 
     /** Runs the command and returns what it printed. */
@@ -39,20 +36,15 @@ final class Shell {
         }
     }
 
-    /**
-     * Checks state that tells no event to the test (the system's lists, the files a background thread writes, the screen's
-     * pixels), off the main thread, until it holds; after 15 s fails with `failure`, read then.
-     */
-    static void until(Supplier<String> failure, BooleanSupplier holds) {
-        until(WAIT_MS, failure, holds);
+    /** Puts {@code value} in the system settings' {@code table} under {@code key}; returns what was there ("null": none), for restoreSetting. */
+    static String putSetting(String table, String key, String value) {
+        String before = run("settings get " + table + " " + key).trim();
+        run("settings put " + table + " " + key + " " + value);
+        return before;
     }
 
-    /** The same, for a state reached in a known longer time (a copy given up after its time limit). */
-    static void until(long ms, Supplier<String> failure, BooleanSupplier holds) {
-        long end = SystemClock.uptimeMillis() + ms;
-        while (!holds.getAsBoolean()) {
-            if (SystemClock.uptimeMillis() > end) fail(failure.get() + " (waited " + ms / 1000 + " s)");
-            SystemClock.sleep(POLL_MS);
-        }
+    /** Puts back what putSetting (or "settings get") returned: that value, or no value at all if there was none. */
+    static void restoreSetting(String table, String key, String before) {
+        run("settings " + ("null".equals(before) ? "delete " + table + " " + key : "put " + table + " " + key + " " + before));
     }
 }
