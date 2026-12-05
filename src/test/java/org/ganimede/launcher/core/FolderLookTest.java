@@ -275,6 +275,23 @@ public class FolderLookTest {
     }
 
     /**
+     * Issue 197 Specifica 1 and 2, from FolderLabelRowsFlow.controlsInSettingsAndPerFolder (rule 27): Settings puts every
+     * folder at nessuno (0) and 2 rows; "Customize folder" on Due starts from those values and goes one step up, its own 60 %
+     * and 3 rows; Nove, untouched, keeps the folders' values; "Use the defaults" takes Due's own values away (null again).
+     */
+    public static void testOneFoldersOwnValuesWinOverTheFoldersDefaultsUntilUseTheDefaults() {
+        eq(0, FolderLook.labelScale(null, 0), "Customize folder on Due starts from the folders' nessuno");
+        eq(2, FolderLook.rows(null, 2), "Customize folder on Due starts from the folders' 2 rows");
+        eq(60, FolderLook.labelScale(60, 0), "Due's own 60 %, the step after nessuno, shows its names over the folders' nessuno");
+        eq(3, FolderLook.rows(3, 2), "Due's own 3 rows, one more than the folders' 2");
+        eq(0, FolderLook.labelScale(null, 0), "Nove, with no value of its own, keeps the folders' nessuno: no names");
+        eq(2, FolderLook.rows(null, 2), "Nove, with no value of its own, keeps the folders' 2 rows");
+        Integer label = null, rows = null; // Use the defaults removed Due's "label" and "rows"
+        eq(0, FolderLook.labelScale(label, 0), "after Use the defaults Due is back at the folders' nessuno");
+        eq(2, FolderLook.rows(rows, 2), "after Use the defaults Due is back at the folders' 2 rows");
+    }
+
+    /**
      * Specifica 2 and 3: folderHeight(fixedPx, rowPx, maxRows, windowPx, usablePx, marginPx). fixedPx is everything but the
      * apps' rows (title, widgets on top, "Edit pop-up", paddings), rowPx the height of each row of apps in order. With maxRows
      * > 0: fixed + the first maxRows rows, at most the line L less the 24 dp margin (the bottom never moves, the top stops at the

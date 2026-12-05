@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -78,12 +79,14 @@ public final class GanimedeRule extends ExternalResource {
         FailureHandler standard = new DefaultFailureHandler(app);
         TestWatcher evidence = new TestWatcher() {
             private boolean espressoCaptured;
+            private long started;
 
             @Override protected void starting(Description test) {
+                started = System.currentTimeMillis();
                 Espresso.setFailureHandler((failure, matcher) -> {
                     // A test's @After may close Home before TestWatcher.failed gets the error.
                     if (!espressoCaptured && failure instanceof RuntimeException) {
-                        captureFailure(failure, test);
+                        captureFailure(failure, test, started);
                         espressoCaptured = true;
                     }
                     standard.handle(failure, matcher);
@@ -91,7 +94,7 @@ public final class GanimedeRule extends ExternalResource {
             }
 
             @Override protected void failed(Throwable failure, Description test) {
-                if (!espressoCaptured) captureFailure(failure, test);
+                if (!espressoCaptured) captureFailure(failure, test, started);
             }
 
             @Override protected void finished(Description test) { Espresso.setFailureHandler(standard); }
@@ -100,7 +103,8 @@ public final class GanimedeRule extends ExternalResource {
         return super.apply(evidence.apply(base, description), description);
     }
 
-    private void captureFailure(Throwable failure, Description test) {
+    /** Evidence of a failure in the test's outputs: the focus and the error, the device's log since {@code started} (ms), the screen. */
+    private void captureFailure(Throwable failure, Description test, long started) {
         String name = (test.getClassName() + "." + test.getMethodName()).replaceAll("[^A-Za-z0-9._-]", "_")
                 + "-" + System.currentTimeMillis();
         TestStorage storage = new TestStorage(app.getContentResolver());
@@ -109,6 +113,10 @@ public final class GanimedeRule extends ExternalResource {
                     + "\ndumpsys activity activities:\n" + focusLines("dumpsys activity activities", "ResumedActivity|topResumed")
                     + "\n" + android.util.Log.getStackTraceString(failure);
             out.write(focus.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception problem) { failure.addSuppressed(problem); }
+        try (OutputStream out = storage.openOutputFile(name + "-logcat.txt")) {
+            out.write(Shell.run(String.format(Locale.ROOT, "logcat -d -T %d.%03d", started / 1000, started % 1000))
+                    .getBytes(StandardCharsets.UTF_8));
         } catch (Exception problem) { failure.addSuppressed(problem); }
         try {
             Bitmap screen = instrumentation.getUiAutomation().takeScreenshot();

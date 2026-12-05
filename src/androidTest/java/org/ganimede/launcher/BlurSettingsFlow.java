@@ -49,8 +49,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 /**
  * Issue 200, Specifica approvata 1-7: the blur controls of Customize with no part picked ("More for Whole screen"), and the
@@ -61,11 +64,12 @@ import java.util.List;
  * Motion's pop-ups blur through Window.setBackgroundBlurRadius, which has no public getter: their radius is Blur.popup's
  * (core BlurTest), checked on an emulator that draws blurs. Android 12 (API 31) only: below it the controls are absent
  * (Specifica 5). Specifica 9, 10: while a finger holds a blur slider, on its bar or on its − or +, the sheet stays the real
- * one (same panel drawn whole, grip, colour, corners), anchored at the bottom, with only that slider: the title and the other
- * rows are GONE, so the sheet gets shorter with a short transition and the preview above shows. The hold lasts while any
- * finger holds one (two fingers: until the last lifts); lifted, the sheet is back as it was. Read from the views (visibility,
- * Drawable, bounds); the grip by its id menu_sheet_grip. The veil and blur the sheet adds meanwhile, and their fade, are
- * Blur.veil's (core BlurTest).
+ * one (same panel drawn whole, its colour made opaque so nothing under it reads through, grip, corners), anchored at the
+ * bottom, with only that slider: the title and the other rows are GONE, so the sheet gets shorter with a short transition
+ * and the preview above shows; scrolled, the held row stays by the finger. The hold lasts while any finger holds one (two
+ * fingers: until the last lifts); lifted, the sheet is back as it was, its colour and scroll too. Read from the views
+ * (visibility, Drawable, bounds, scroll); the grip by its id menu_sheet_grip. The veil and blur the sheet adds meanwhile,
+ * and their fade, are Blur.veil's (core BlurTest).
  */
 @RunWith(AndroidJUnit4.class)
 public final class BlurSettingsFlow {
@@ -227,44 +231,123 @@ public final class BlurSettingsFlow {
 
     /**
      * Specifica 10: the sheet gets shorter, and taller again, with a short transition, not in one jump. With the animators
-     * running (CI turns them off; this test turns them on and back), the top of the sheet on screen is read at every frame
-     * while the slider is held and lifted: it passes through places between the full sheet's and the reduced one's, on the
-     * way down and on the way back up. The length (about 150 ms) is a time, seen on the emulator; the veil's fade is
-     * Blur.veil's hold (core BlurTest).
+     * running ten times slower (CI turns them off; this test turns them on and back), so that even a slow emulator draws frames
+     * inside the transition, the top of the sheet on screen is read at every frame while the slider is held and lifted: it
+     * passes through places between the full sheet's and the reduced one's, on the way down and on the way back up. The first
+     * pre-draw after each change sees the end layout before the transition puts back its start (e.g. tops [178, 2024, 178,
+     * 1859, 2024, …]), so the way down is everything before the last reduced frame, the way up everything after it. The length
+     * (about 150 ms) is a time, seen on the emulator; the veil's fade is Blur.veil's hold (core BlurTest).
      */
     @Test public void theSheetShrinksAndGrowsBackOverFrames() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
         ganimede.seed().commit();
-        String scale = Shell.putSetting("global", "animator_duration_scale", "1");
-        try {
+        slowAnimators(() -> {
             openScreenSheet();
             View box = WidgetPanelKit.capture(R.id.menu_sheet);
-            List<Integer> tops = new ArrayList<>();
             Rect shown = new Rect();
-            boolean[] animating = new boolean[1];
-            ViewTreeObserver.OnPreDrawListener frame = () -> {
+            Frames tops = new Frames(box, () -> {
                 box.getGlobalVisibleRect(shown);
-                tops.add(shown.top);
+                return shown.top;
+            });
+            try {
+                holdThenLift(R.id.blur_home_control, R.id.settings_slider, true);
+            } finally {
+                tops.stop();
+            }
+            List<Integer> t = tops.values;
+            int full = t.get(0), low = Collections.max(t), last = t.lastIndexOf(low);
+            assertTrue("held, the sheet's top goes down: tops " + t, low > full);
+            assertTrue("it gets shorter over frames, not in one jump: tops " + t, between(t.subList(0, last), full, low));
+            assertTrue("it grows back over frames, not in one jump: tops " + t, between(t.subList(last + 1, t.size()), full, low));
+        });
+    }
+
+    /**
+     * Specifica 10, quinto giro punti 3 and 4, the sheet scrolled to its last row, "Blur strength", before the hold: on every
+     * frame from the finger down to the end of the shrink (the views from the row up to the scroll box as tall as they
+     * measure) the held row's top stays between where the finger took it and its place on the reduced sheet, never further
+     * (the scroll does not jump to 0 under it while the sheet animates). Lifted, the end state only: once the transition is
+     * over the sheet is scrolled as before (Sheet.awaitBack). The animators run, ten times slower, as in
+     * theSheetShrinksAndGrowsBackOverFrames.
+     */
+    @Test public void onAScrolledSheetTheHeldRowStaysByTheFingerAndTheScrollComesBack() {
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        ganimede.seed().putBoolean("blur_on", true).commit();
+        slowAnimators(() -> {
+            openScreenSheet();
+            Matcher<View> bar = FolderLookFlow.control(R.id.blur_control, R.id.settings_slider);
+            onView(bar).perform(scrollTo());
+            SettingsPress.awaitReady(bar);
+            View row = WidgetPanelKit.capture(allOf(withId(R.id.blur_control), isDescendantOfA(withId(R.id.menu_sheet))));
+            int[] scroll = new int[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> scroll[0] = ((View) ancestor(row, R.id.menu_sheet).getParent()).getScrollY());
+            assertTrue("fixture: the sheet is scrolled to reach its last row, Blur strength (scrollY " + scroll[0] + ")", scroll[0] > 0);
+            Frames tops = new Frames(row, () -> screenTop(row));
+            int[] held = new int[2]; // frames seen until the sheet was reduced and settled, and the row's top then
+            try {
+                holdThenLift(R.id.blur_control, R.id.settings_slider, true, ui -> {
+                    View pull = (View) ancestor(row, R.id.menu_sheet).getParent();
+                    ViewConditionIdlingResource.await(ui, "the sheet's transition over: the views from the held row up to the "
+                            + "sheet's scroll box as tall as they measure", pull, p -> {
+                        for (View at = row; at.getHeight() == at.getMeasuredHeight(); at = (View) at.getParent()) if (at == p) return true;
+                        return false;
+                    });
+                    held[0] = tops.values.size();
+                    held[1] = screenTop(row);
+                });
+            } finally {
+                tops.stop();
+            }
+            List<Integer> t = tops.values.subList(0, held[0]);
+            int from = t.get(0), lo = Math.min(from, held[1]) - ROUNDING, hi = Math.max(from, held[1]) + ROUNDING;
+            for (int top : t)
+                assertTrue("held on the scrolled sheet, the row's top stays between where the finger took it (" + from
+                        + ") and its place on the reduced sheet (" + held[1] + "), on every frame: tops " + t, top >= lo && top <= hi);
+        });
+    }
+
+    /** px: the row's top on screen sums the animated tops of the views it sits in, each rounded to a pixel. */
+    private static final int ROUNDING = 2;
+
+    private static int screenTop(View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return at[1];
+    }
+
+    /** Runs {@code check} with the animators on and ten times slower, then puts animator_duration_scale back. */
+    private static void slowAnimators(Runnable check) {
+        String scale = Shell.putSetting("global", "animator_duration_scale", "10");
+        try {
+            boolean[] on = new boolean[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> on[0] = ValueAnimator.areAnimatorsEnabled());
+            assertTrue("this check needs the animators running", on[0]);
+            check.run();
+        } finally {
+            Shell.restoreSetting("global", "animator_duration_scale", scale);
+        }
+    }
+
+    /** What {@code read} gives now and at every frame of {@code v}'s window until stop(), read on the main thread. */
+    private static final class Frames {
+        final List<Integer> values = new ArrayList<>();
+        private final View v;
+        private final ViewTreeObserver.OnPreDrawListener frame;
+
+        Frames(View v, IntSupplier read) {
+            this.v = v;
+            frame = () -> {
+                values.add(read.getAsInt());
                 return true;
             };
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-                animating[0] = ValueAnimator.areAnimatorsEnabled();
-                box.getGlobalVisibleRect(shown);
-                tops.add(shown.top);
-                box.getViewTreeObserver().addOnPreDrawListener(frame);
+                values.add(read.getAsInt());
+                v.getViewTreeObserver().addOnPreDrawListener(frame);
             });
-            try {
-                assertTrue("this check needs the animators running", animating[0]);
-                holdThenLift(R.id.blur_home_control, R.id.settings_slider, true);
-            } finally {
-                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> box.getViewTreeObserver().removeOnPreDrawListener(frame));
-            }
-            int full = tops.get(0), low = Collections.max(tops), first = tops.indexOf(low), last = tops.lastIndexOf(low);
-            assertTrue("held, the sheet's top goes down: tops " + tops, low > full);
-            assertTrue("it gets shorter over frames, not in one jump: tops " + tops, between(tops.subList(0, first), full, low));
-            assertTrue("it grows back over frames, not in one jump: tops " + tops, between(tops.subList(last + 1, tops.size()), full, low));
-        } finally {
-            Shell.restoreSetting("global", "animator_duration_scale", scale);
+        }
+
+        void stop() {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> v.getViewTreeObserver().removeOnPreDrawListener(frame));
         }
     }
 
@@ -276,10 +359,14 @@ public final class BlurSettingsFlow {
     /**
      * Puts a finger on {@code control} of the slider row {@code row} and keeps it down: on the bar ({@code drag}) it moves
      * sideways past the touch slop (a bar inside a scroll box starts tracking only then); − and + are held still (they repeat).
-     * Meanwhile the sheet is reduced to that row (Sheet.reduced); lifted, it is as it was (Sheet.asBefore). One gesture in
-     * one action, so the finger is always lifted, even on a failure.
+     * Meanwhile the sheet is reduced to that row (Sheet.await), and {@code whileHeld} runs then, before the finger lifts;
+     * lifted, it is as it was (Sheet.awaitBack). One gesture in one action, so the finger is always lifted, even on a failure.
      */
     private static void holdThenLift(int row, int control, boolean drag) {
+        holdThenLift(row, control, drag, ui -> {});
+    }
+
+    private static void holdThenLift(int row, int control, boolean drag, Consumer<UiController> whileHeld) {
         Matcher<View> target = FolderLookFlow.control(row, control);
         onView(target).perform(scrollTo());
         SettingsPress.awaitReady(target);
@@ -301,6 +388,7 @@ public final class BlurSettingsFlow {
                         }
                     }
                     rest.await(ui, "while the finger holds the blur slider", List.of(held), List.of());
+                    whileHeld.accept(ui);
                 } finally {
                     MotionEvents.sendUp(ui, down, to);
                     down.recycle();
@@ -401,8 +489,8 @@ public final class BlurSettingsFlow {
 
     /**
      * The "More" sheet at rest, read from its views: the views on the way from the box down to the held slider rows (grip,
-     * title, the body's other rows) with their visibility, the panel's Drawable and alpha, the rows' own backgrounds, and the
-     * part of the box on screen.
+     * title, the body's other rows) with their visibility, the panel's Drawable, alpha, colour and corners, the rows' own
+     * backgrounds, the part of the box on screen and the scroll of the sheet's scroll box (the box's parent).
      */
     private static final class Sheet {
         final View box, title, grip;
@@ -410,7 +498,8 @@ public final class BlurSettingsFlow {
         final int[] visibility;
         final Drawable[] backgrounds;
         final Drawable panel;
-        final int panelAlpha;
+        final int panelAlpha, color, scroll;
+        final float[] corners;
         final Rect shown = new Rect();
 
         Sheet(View box, View... rows) {
@@ -435,7 +524,11 @@ public final class BlurSettingsFlow {
             assertTrue("the sheet is on screen", box.getGlobalVisibleRect(shown));
             assertTrue("at rest the sheet shows its title", title != null && title.isShown());
             assertTrue("at rest the sheet shows its grip", grip != null && grip.isShown());
-            assertTrue("at rest the sheet's panel is a colour drawn whole", panel instanceof GradientDrawable && panelAlpha == 255);
+            assertTrue("at rest the sheet's panel is a colour drawn whole", panel instanceof GradientDrawable && panelAlpha == 255
+                    && ((GradientDrawable) panel).getColor() != null);
+            color = ((GradientDrawable) panel).getColor().getDefaultColor();
+            corners = ((GradientDrawable) panel).getCornerRadii();
+            scroll = ((View) box.getParent()).getScrollY();
             boolean others = false;
             for (View v : views) others |= v != title && v != grip && v.isShown();
             assertTrue("at rest the sheet shows rows besides the held ones", others);
@@ -448,17 +541,27 @@ public final class BlurSettingsFlow {
             return false;
         }
 
+        /** The panel's colour without its transparency: what the sheet is painted while held, so nothing under it reads through. */
+        int opaque() { return color | 0xFF000000; }
+
+        /** {@code d} is a panel of the colour {@code c}, drawn whole, with the rest panel's corners. */
+        boolean panelOf(Drawable d, int c) {
+            return d instanceof GradientDrawable g && g.getAlpha() == 255 && g.getColor() != null && g.getColor().getDefaultColor() == c
+                    && Arrays.equals(g.getCornerRadii(), corners);
+        }
+
         /**
-         * Held: the sheet is the real one, its panel the same Drawable drawn whole and its grip shown, anchored at the bottom
-         * and shorter, so the preview above shows; the title and every other row are GONE; each row of {@code shows} is fully
+         * Held: the sheet is the real one, its panel drawn whole with the same corners in the rest colour made opaque (quinto
+         * giro, punto 2: the text of the page under it does not read through) and its grip shown, anchored at the bottom and
+         * shorter, so the preview above shows; the title and every other row are GONE; each row of {@code shows} is fully
          * visible on the panel itself (its own background, no card), a row of {@code may} shows or is GONE, and one row shows.
          */
         void await(UiController ui, String when, List<View> shows, List<View> may) {
-            ViewConditionIdlingResource.await(ui, when + ": the sheet keeps its panel (alpha " + panelAlpha + ") and grip, anchored at "
-                    + "its bottom (" + shown.bottom + ") and lower than its top of " + shown.top + "; its title and the other "
-                    + (views.size() - 2) + " views of the sheet GONE, " + shows.size() + " held rows fully visible on the panel",
-                    box, b -> {
-                if (b.getBackground() != panel || panel.getAlpha() != panelAlpha) return false;
+            ViewConditionIdlingResource.await(ui, when + ": the sheet keeps its panel, opaque (colour " + Integer.toHexString(opaque())
+                    + " for " + Integer.toHexString(color) + " at rest, same corners), and grip, anchored at its bottom (" + shown.bottom
+                    + ") and lower than its top of " + shown.top + "; its title and the other " + (views.size() - 2)
+                    + " views of the sheet GONE, " + shows.size() + " held rows fully visible on the panel", box, b -> {
+                if (!panelOf(b.getBackground(), opaque())) return false;
                 if (!grip.isShown() || alpha(grip, null) != 1f || title.getVisibility() != View.GONE) return false;
                 for (View v : views) if (v != grip && v.getVisibility() != View.GONE) return false;
                 boolean any = false;
@@ -474,12 +577,16 @@ public final class BlurSettingsFlow {
             });
         }
 
-        /** Lifted: every view with its visibility of before, the panel as it was, and the sheet in the same place and size. */
+        /**
+         * Lifted: every view with its visibility of before, the panel as it was (the same Drawable, alpha and colour), the
+         * sheet in the same place and size and scrolled as before.
+         */
         void awaitBack(UiController ui, String when) {
-            ViewConditionIdlingResource.await(ui, when + ", the sheet is back as it was: its panel at alpha " + panelAlpha + ", the "
-                    + views.size() + " views of the sheet with their visibility of before, the held rows on their own background, "
-                    + "on screen " + shown.toShortString(), box, b -> {
-                if (b.getBackground() != panel || panel.getAlpha() != panelAlpha || !title.isShown() || !grip.isShown()) return false;
+            ViewConditionIdlingResource.await(ui, when + ", the sheet is back as it was: its panel at alpha " + panelAlpha + " in colour "
+                    + Integer.toHexString(color) + ", the " + views.size() + " views of the sheet with their visibility of before, the "
+                    + "held rows on their own background, on screen " + shown.toShortString() + ", scrolled to " + scroll, box, b -> {
+                if (b.getBackground() != panel || !panelOf(panel, color) || !title.isShown() || !grip.isShown()
+                        || ((View) b.getParent()).getScrollY() != scroll) return false;
                 for (int i = 0; i < views.size(); i++) if (views.get(i).getVisibility() != visibility[i]) return false;
                 for (int i = 0; i < rows.size(); i++) if (!rows.get(i).isShown() || rows.get(i).getBackground() != backgrounds[i]) return false;
                 Rect now = new Rect();
