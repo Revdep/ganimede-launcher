@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
@@ -26,6 +27,8 @@ import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.widget.TextView;
 
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -402,9 +405,17 @@ public final class SettingsPagesFlow {
         });
         restoreAsked();
         java.util.Map<String, ?> before = new java.util.HashMap<>(ganimede.prefs().getAll());
+        View question = WidgetPanelKit.captureInDialog(android.R.id.message);
+        Shell.run("logcat -c");
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // starts the restore on its own thread
-        for (Thread t : Thread.getAllStackTraces().keySet()) if (t.getName().equals("ganimede-file")) t.join(); // its end is posted to the main thread, which Espresso waits for
+        awaitFileJobEnded();
+        ViewConditionIdlingResource.await("the restore confirmation closed", question, v -> !v.isAttachedToWindow());
         onView(withId(android.R.id.message)).check(doesNotExist());
+        // the restore did run and failed on the file: without this the checks below would pass with no restore at all
+        Shell.run("log -t RestoreBarrier done"); // the log is in arrival order: once this line is read, the job's line is before it
+        Notifications.awaitSystem(() -> "the log never showed the barrier", () -> Shell.run("logcat -d -s RestoreBarrier:I").contains("done"));
+        String log = Shell.run("logcat -d -s Ganimede:W");
+        assertTrue("the restore did not fail on the broken file: " + log, log.contains("File job failed: org.json.JSONException"));
         firstWizardStep("a broken file leaves the wizard on its first step");
         assertEquals("a broken file writes no setting", before, ganimede.prefs().getAll());
         assertTrue("a broken file does not mark the wizard done", !ganimede.prefs().contains("onboarded"));
@@ -491,6 +502,30 @@ public final class SettingsPagesFlow {
             if (missing != null) throw missing;
             assertTrue(what + ": " + ((TextView) title).getText(), ((TextView) title).getText().toString().startsWith("Benvenuto"));
         });
+    }
+
+    /** Espresso waits until no file job thread is alive; the job's end, posted to the main thread, Espresso runs before it goes on. */
+    private static void awaitFileJobEnded() {
+        IdlingResource ended = new IdlingResource() {
+            @Override public String getName() { return "the file job thread " + SettingsPages.FILE_THREAD + " ended"; }
+            @Override public boolean isIdleNow() { return fileJobs().isEmpty(); }
+            @Override public void registerIdleTransitionCallback(ResourceCallback idle) {
+                new Thread(() -> {
+                    try {
+                        for (Thread t : fileJobs()) t.join();
+                    } catch (InterruptedException e) {
+                        return; // Espresso gave up and names this resource in its timeout
+                    }
+                    idle.onTransitionToIdle();
+                }, "file-job-watch").start();
+            }
+        };
+        IdlingRegistry.getInstance().register(ended);
+        try { onIdle(); } finally { IdlingRegistry.getInstance().unregister(ended); }
+    }
+
+    private static java.util.List<Thread> fileJobs() {
+        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.isAlive() && t.getName().equals(SettingsPages.FILE_THREAD)).toList();
     }
 
     /** The restore question, shown in a focused window. */
