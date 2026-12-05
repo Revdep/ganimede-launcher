@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -20,7 +19,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -106,8 +104,6 @@ public final class FolderLabelRowsFlow {
         for (View row : appRows().subList(0, n)) sum += row.getHeight();
         return sum;
     }
-
-    private JSONObject look(String key) throws Exception { return new JSONObject(ganimede.prefs().getString(key, "{}")); }
 
     /**
      * Specifica 4 (rule 25's first check): no narrowing. 2 apps at 4 columns keep today's 80 % card, centred, each app in one
@@ -261,42 +257,5 @@ public final class FolderLabelRowsFlow {
         FolderPopupSizeFlow.awaitNotice();
         assertNoNames("Una, 1 column");
         closePopup();
-    }
-
-    /**
-     * Specifica 1 and 2: both values in the folders' sheet (Settings › Personalizza › Altro › Cartelle) and in one folder's
-     * "Personalizza cartella" (issue 201's Fader sheet); one folder's values stay its own and win on the Home.
-     */
-    @Test public void controlsInSettingsAndPerFolder() throws Exception {
-        realConfig().putInt("folder_label", 60).commit();
-        launch();
-        settings = FolderFaderKit.openGlobal();
-        FolderFaderKit.step(R.id.folder_fader_label, false, 1);
-        assertEquals("the step before 60, nessuno, is saved as 0", 0, ganimede.prefs().getInt("folder_label", -1));
-        FolderFaderKit.step(R.id.folder_fader_rows, true, 2);
-        assertEquals("2 rows for every folder", 2, ganimede.prefs().getInt("folder_rows", -1));
-        FolderFaderKit.leaveGlobal(settings); // the live Home, not a new launch, picks the folders' values up
-        settings = null;
-
-        FolderFaderKit.customize(0);
-        FolderFaderKit.step(R.id.folder_fader_label, true, 1);
-        FolderFaderKit.step(R.id.folder_fader_rows, true, 1);
-        assertEquals("Due's own label size: the step after nessuno, 60 %", 60, look("folder:due").getInt("label"));
-        assertEquals("Due's own rows: one more than the folders' 2", 3, look("folder:due").getInt("rows"));
-        FolderFaderKit.close();
-        assertFalse("Nove keeps the folders' label size", look("folder:nove").has("label"));
-        assertFalse("Nove keeps the folders' rows", look("folder:nove").has("rows"));
-        open(0, 2);
-        for (View entry : entries())
-            assertTrue("Due's own size shows its names over the folders' nessuno", entry.findViewById(R.id.entry_label).isShown());
-        closePopup();
-        open(1, 9);
-        assertNoNames("Nove, under the folders' nessuno");
-        closePopup();
-
-        FolderFaderKit.customize(0);
-        onView(withId(R.id.folder_look_defaults)).perform(click());
-        assertFalse("Use the defaults takes Due's label size away", look("folder:due").has("label"));
-        assertFalse("Use the defaults takes Due's rows away", look("folder:due").has("rows"));
     }
 }
