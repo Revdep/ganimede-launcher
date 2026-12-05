@@ -3,6 +3,8 @@ package org.ganimede.launcher;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.os.SystemClock;
+
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
@@ -22,6 +24,8 @@ import java.util.regex.Pattern;
  */
 final class Picker {
     private static final long PICKER_MS = 10_000;
+    /** How long a root tap that was taken needs to close the drawer (its slide is about 250 ms). */
+    private static final long DRAWER_MS = 2_000;
 
     private Picker() {}
 
@@ -32,8 +36,13 @@ final class Picker {
                 device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), PICKER_MS));
         device.waitForIdle();
         BySelector downloads = By.text("Downloads");
-        if (!device.hasObject(downloads)) tap("the picker has no roots button", By.desc("Show roots"));
-        tap("the picker has no Downloads", downloads);
+        BySelector drawer = By.res(Pattern.compile(".*documentsui:id/roots_list"));
+        long end = SystemClock.uptimeMillis() + PICKER_MS;
+        // the picker can drop a root tap while it reloads its roots (ProvidersCache): the drawer then stays open, so tap again
+        do {
+            if (!device.hasObject(downloads)) tap("the picker has no roots button", By.desc("Show roots"));
+            tap("the picker has no Downloads", downloads);
+        } while (!Boolean.TRUE.equals(device.wait(Until.gone(drawer), DRAWER_MS)) && SystemClock.uptimeMillis() < end);
         // a list row shows the name as text, a grid cell only in its description ("name, size, date")
         tap("the picker did not offer " + name, By.text(name), By.desc(Pattern.compile(Pattern.quote(name) + ", .*")));
     }
