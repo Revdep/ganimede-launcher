@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
 # Usage: make-module.sh <apk> <zip> — the Magisk/KernelSU module that installs the APK as a privileged system app, so
-# apps open growing out of their icon (issue 207). The allowlist is made from the manifest: a privileged permission the
-# APK asks for without being allowlisted stops the phone from booting.
+# apps open growing out of their icon (issue 207). The allowlist is every android.permission.* the APK itself requests
+# (aapt2): a privileged permission asked for without being allowlisted stops an enforcing phone from booting, and Android
+# ignores the entries that are not privileged. Checked by e2e/module-check.sh.
 set -euo pipefail
 apk=$(realpath "$1") zip=$(realpath -m "$2")
 pkg=org.ganimede.launcher
 name=$(sed -n "s/^ *versionName '\(.*\)'$/\1/p" build.gradle)
 code=$(sed -n "s/^ *versionCode \([0-9]*\)$/\1/p" build.gradle)
 [ -n "$name" ] && [ -n "$code" ] || { echo "versionName or versionCode not found in build.gradle"; exit 1; }
-# The privileged ones: lint refuses any of them without tools:ignore="ProtectedPermissions" (lintDebug in ci.yml).
-perms=$(sed -n 's/.*<uses-permission android:name="\([^"]*\)".*tools:ignore="ProtectedPermissions".*/\1/p' src/main/AndroidManifest.xml)
-[ -n "$perms" ] || { echo "no privileged permission in the manifest"; exit 1; }
 aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-asked=$("$aapt2" dump permissions "$apk")
-for p in $perms; do
-    grep -qF "name='$p'" <<<"$asked" || { echo "$apk does not ask for $p: not the APK of this manifest"; exit 1; }
-done
+perms=$("$aapt2" dump permissions "$apk" | sed -nE "s/^uses-permission(-sdk-23)?: name='(android\.permission\.[^']+)'.*/\2/p" | sort -u)
+grep -qx android.permission.START_TASKS_FROM_RECENTS <<<"$perms" || { echo "$apk does not ask for START_TASKS_FROM_RECENTS"; exit 1; }
 
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
@@ -51,6 +47,13 @@ install_module
 exit 0
 EOF
 echo '#MAGISK' > "$dir/META-INF/com/google/android/updater-script"
+# Sourced by Magisk/KernelSU before system/ is mounted: pm refuses an APK signed with another key than the installed copy,
+# so the module stops there instead of hiding that copy and its data behind a system app.
+cat > "$dir/customize.sh" <<'EOF'
+ui_print "- Installing Ganimede / Installazione di Ganimede"
+pm install -r "$MODPATH/system/priv-app/Ganimede/Ganimede.apk" \
+    || abort "! Ganimede is installed with another signing key: uninstall it first / Ganimede installato con un'altra firma: disinstallalo prima"
+EOF
 rm -f "$zip"
-(cd "$dir" && python3 -I -m zipfile -c "$zip" META-INF system module.prop)
+(cd "$dir" && python3 -I -m zipfile -c "$zip" META-INF system module.prop customize.sh)
 echo "$zip: $(echo $perms)"
