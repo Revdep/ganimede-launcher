@@ -1,6 +1,6 @@
 The fonts in src/main/assets/fonts are not Ganimede's own work. They are copied unchanged from
-the Google Fonts repository (https://github.com/google/fonts, folder ofl/) and are licensed
-under the SIL Open Font License, Version 1.1, whose text follows.
+their sources below. All but Electroharmonix are licensed under the SIL Open Font License,
+Version 1.1, whose text follows.
 
 - Roboto.ttf (Roboto 3.015, variable: weight 100-900, width 75-100), from ofl/roboto/Roboto[wdth,wght].ttf
   Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)
@@ -8,6 +8,16 @@ under the SIL Open Font License, Version 1.1, whose text follows.
   Copyright 2015 The Roboto Mono Project Authors (https://github.com/googlefonts/robotomono)
 - CarroisGothicSC-Regular.ttf (Carrois Gothic SC 1.002), from ofl/carroisgothicsc/
   Copyright (c) 2011 by Ralph du Carrois, with Reserved Font Name 'Carrois'
+- BebasNeue-Regular.ttf (Bebas Neue 2.000), from ofl/bebasneue/BebasNeue-Regular.ttf
+  Copyright 2019 The Bebas Neue Project Authors (https://github.com/dharmatype/Bebas-Neue)
+- BlackoutMidnight.ttf (Blackout Midnight 2.003), "Blackout Midnight.ttf" from The League of
+  Moveable Type (https://github.com/theleagueof/blackout, commit 4864cfc), OFL 1.1 as stated there
+  Copyright (c) 2012, Tyler Finck <hello@sursly.com>, with Reserved Font Name: "Blackout".
+
+Electroharmonix.otf (Electroharmonix 4.001, by Ray Larabie, Typodermic Fonts) is not under the OFL:
+"Released in 2024 under CC0 license. No rights reserved." To the extent possible under law,
+Raymond Larabie has waived all copyright and related or neighboring rights to this font
+(Creative Commons CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/).
 
 The rest of Ganimede is under GPL-3.0-or-later (see LICENSE).
 

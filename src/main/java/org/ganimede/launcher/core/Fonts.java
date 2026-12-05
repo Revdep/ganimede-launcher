@@ -4,18 +4,21 @@ import java.util.Arrays;
 
 /**
  * The font choices the settings offer. The saved value is a system font family name (kept for old prefs and backups);
- * the weights, the width, small caps and monospace draw with fonts Ganimede carries in assets/fonts (OFL, see
- * LICENSE-FONTS), because a phone whose maker or theme replaces the system font maps all those aliases to that one font
+ * the weights, the width, small caps, monospace and the clock fonts draw with fonts Ganimede carries in assets/fonts
+ * (OFL and CC0, see LICENSE-FONTS), because a phone whose maker or theme replaces the system font maps all those aliases to that one font
  * (issue 092). Default, Serif, Casual and Handwriting stay the phone's own families.
  */
 public final class Fonts {
     public static final String DEFAULT = "sans-serif";
     public static final String[] FAMILIES = {DEFAULT, "sans-serif-light", "sans-serif-thin", "sans-serif-medium",
-            "sans-serif-condensed", "serif", "monospace", "casual", "cursive", "sans-serif-smallcaps"};
+            "sans-serif-condensed", "serif", "monospace", "casual", "cursive", "sans-serif-smallcaps", "electroharmonix",
+            "bebas-neue", "blackout"};
     /** What the settings call each choice, in the same order. */
     public static final String[] NAMES = {"Default", "Light", "Thin", "Medium", "Condensed", "Serif", "Monospace",
-            "Casual", "Handwriting", "Small caps"};
+            "Casual", "Handwriting", "Small caps", "Electroharmonix", "Bebas Neue", "Blackout"};
     private static final String ROBOTO = "fonts/Roboto.ttf", MONO = "fonts/RobotoMono.ttf", SMALL_CAPS = "fonts/CarroisGothicSC-Regular.ttf";
+    /** The clock fonts of issue 187: free ones only (CC0, OFL). */
+    private static final String ELECTRO = "fonts/Electroharmonix.otf", BEBAS = "fonts/BebasNeue-Regular.ttf", BLACKOUT = "fonts/BlackoutMidnight.ttf";
 
     /**
      * How a choice draws: the asset font at its weight and width (wght and wdth axes), or, when asset is null, the system
@@ -43,6 +46,9 @@ public final class Fonts {
             case "sans-serif-condensed" -> new Face(ROBOTO, f, 400, 75);
             case "monospace" -> new Face(MONO, f, 400, 100);
             case "sans-serif-smallcaps" -> new Face(SMALL_CAPS, f, 400, 100);
+            case "electroharmonix" -> new Face(ELECTRO, DEFAULT, 400, 100);
+            case "bebas-neue" -> new Face(BEBAS, DEFAULT, 400, 100);
+            case "blackout" -> new Face(BLACKOUT, DEFAULT, 400, 100);
             default -> new Face(null, f, 400, 100);
         };
     }

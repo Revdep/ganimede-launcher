@@ -64,7 +64,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         SettingsSamples samples = new SettingsSamples(kit);
         pages = new SettingsPages(kit, perms, () -> { start(Page.W_LANG); render(); },
                 this::restored, () -> look.askPack());
-        look = new SettingsLook(kit, perms, samples, pages::pickButtonIcon, pages::backupThenAsk);
+        look = new SettingsLook(kit, perms, samples, pages::pickButtonIcon, pages::backupThenAsk, () -> preview.home.keepClockPlace());
         wizard = new SettingsWizard(kit, perms, look, pages);
         Kept kept = (Kept) getLastNonConfigurationInstance();
         if (kept != null) pages.adopt(kept.job); // a file job the screen before this one started

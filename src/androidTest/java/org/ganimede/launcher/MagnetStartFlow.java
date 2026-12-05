@@ -22,9 +22,9 @@ import org.junit.runner.RunWith;
  * CI's Pixel 9, 1080 px at 2.625 like the user's 1080x2400). Only the non-layout values come from the backup: icons 32,
  * no gap, names hidden, the condensed font, the Weekday clock, letters at 12; the favourites are the fixture's apps, no
  * personal data. Their old layout (a big clock moved right, the line pulled up, the bottom edge) is there too, and must be
- * dropped, not translated (spec 0). The parts start in the start arrangement (spec 10): the clock on top, the date and
- * weather line and the events side by side under it, the player, the favourites, about 87 dp free under them, nothing
- * touching. The empty events and player show as faint boxes in the preview (spec 8).
+ * dropped, not translated (spec 0). The parts start in the start arrangement (spec 187, in place of 184's point 10): the
+ * clock and the date and weather line side by side at the top, 16 dp from the edges and 8 dp apart, the events under them,
+ * the player, the favourites, about 87 dp free under them, nothing touching. The empty events and player show as faint boxes in the preview (spec 8).
  * Ids: preview_clock_mark, preview_line, preview_event_mark, preview_media_mark, settings_preview_favourites (the preview's
  * parts or their faint boxes); home_screen, home_favourites_panel (the Home).
  */
@@ -59,10 +59,14 @@ public final class MagnetStartFlow {
                 player = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.preview_media_mark)),
                 apps = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.settings_preview_favourites));
         String all = "clock " + clock + ", line " + line + ", events " + events + ", player " + player + ", favourites " + apps;
-        assertTrue("the clock is on top: " + all, clock.bottom <= line.top && clock.bottom <= events.top);
-        assertEquals("the line and the events side by side, tops level: " + all, line.top, events.top, 1);
-        assertTrue("the events after the line, not under it: " + all, events.left >= line.right);
-        assertTrue("then the player: " + all, player.top >= Math.max(line.bottom, events.bottom));
+        float mini = dp * PreviewFrame.miniatureScale(WidgetPanelKit.capture(R.id.settings_preview));
+        Rect home = PreviewFrame.bounds((View) WidgetPanelKit.capture(R.id.magnet_outline).getParent()); // the editing layer, over the Home area
+        assertEquals("the clock 16 dp from the start edge: " + all + " in " + home, 16 * mini, clock.left - home.left, 2);
+        assertEquals("and from the top: " + all + " in " + home, 16 * mini, clock.top - home.top, 2);
+        assertEquals("the clock and the line side by side, tops level: " + all, clock.top, line.top, 1);
+        assertTrue("the line after the clock: " + all, line.left >= clock.right);
+        assertTrue("the events under both: " + all, events.top >= Math.max(clock.bottom, line.bottom));
+        assertTrue("then the player: " + all, player.top >= events.bottom);
         assertTrue("then the favourites: " + all, apps.top >= player.bottom);
         Rect[] parts = {clock, line, events, player, apps};
         for (int i = 0; i < parts.length; i++)
