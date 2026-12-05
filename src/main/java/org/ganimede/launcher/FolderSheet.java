@@ -70,7 +70,7 @@ final class FolderSheet {
     private TextView figure;
     private View reset;
     private final TextView[] values = new TextView[TILES.length];
-    private final float[] rooms = new float[TILES.length]; // px inside each tile's sides, its texts' room
+    private final int[] rooms = new int[TILES.length]; // px inside each tile's sides, its texts' room
     private final View[] tiles = new View[TILES.length];
 
     /** One folder's sheet: {@code folder} is its JSON, {@code card} its pop-up's card as the Home draws it. */
@@ -117,9 +117,12 @@ final class FolderSheet {
     /** The room inside the content's sides as laid out: 0 or less before that. */
     private int inner() { return content.getWidth() - content.getPaddingLeft() - content.getPaddingRight(); }
 
-    /** The room inside the content's sides: as laid out, or before that the screen's width less the sheet's sides. */
+    /** The room inside the content's sides: as laid out, or before that the screen's width less the panel's and the content's sides. */
     private int width() {
-        return content.getWidth() > 0 ? inner() : kit.activity().getResources().getDisplayMetrics().widthPixels - kit.ui.dp(32);
+        if (content.getWidth() > 0) return inner();
+        View box = (View) content.getParent(); // Sheets.box, as wide as the screen
+        return kit.activity().getResources().getDisplayMetrics().widthPixels - box.getPaddingLeft() - box.getPaddingRight()
+                - content.getPaddingLeft() - content.getPaddingRight();
     }
 
     private float sp(float sp) { return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, kit.activity().getResources().getDisplayMetrics()); }
@@ -180,9 +183,11 @@ final class FolderSheet {
      */
     private static void fit(TextView t, CharSequence s, float maxPx, float minPx, float roomPx) {
         Paint at = new Paint(t.getPaint());
-        at.setTextSize(maxPx);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, FolderLook.fitText(maxPx, minPx, at.measureText(s, 0, s.length()), roomPx));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, FolderLook.fitText(maxPx, minPx, size -> {
+            at.setTextSize((float) size);
+            return at.measureText(s, 0, s.length());
+        }, roomPx));
     }
 
     /** The 194 column (SettingsBricks.head) on the picked value: its name, its figure, − and + (a hold repeats), ↻ under them. */
@@ -242,7 +247,7 @@ final class FolderSheet {
                     draw();
                 });
                 tiles[at] = tile;
-                rooms[at] = (width - (n - 1) * gap) / (float) n - tile.getPaddingLeft() - tile.getPaddingRight();
+                rooms[at] = FolderLook.tileRoom(width, n, gap, tile.getPaddingLeft() + tile.getPaddingRight());
                 if (k == knob) {
                     TextView name = (TextView) tile.getChildAt(tile.getChildCount() - 1);
                     oneLine(name);

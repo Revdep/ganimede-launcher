@@ -1,5 +1,6 @@
 package org.ganimede.launcher.core;
 
+import java.util.function.DoubleUnaryOperator;
 import java.util.function.ToDoubleFunction;
 
 /** The resolved background, layout and readable text colour of an open folder. */
@@ -191,12 +192,26 @@ public record FolderLook(int color, int columns, int text) {
     }
 
     /**
-     * The size of a one-line text {@code widthPx} wide at {@code sizePx} that fits {@code roomPx}: {@code sizePx} exactly while
-     * it fits or the room is not laid out (0), else in proportion, never under {@code minPx}. In px: above 12 sp Android's
-     * large font scales are not linear, so a size in sp would not shrink the text in proportion.
+     * The size of a one-line text, {@code widthAt(size)} px wide at {@code size} px, that fits {@code roomPx}: {@code sizePx}
+     * exactly while it fits or the room is not laid out (0), else from the proportional size down in 1 % steps until it
+     * measures within the room, never under {@code minPx}. Measured, not just proportional: Android's text width is not
+     * proportional to its size (whole-px glyph advances, a line rounded up), and a fraction over the room wraps the text.
+     * In px: above 12 sp Android's large font scales are not linear, so a size in sp would not shrink the text in proportion.
      */
-    public static float fitText(float sizePx, float minPx, float widthPx, float roomPx) {
-        return roomPx <= 0 || widthPx <= roomPx ? sizePx : Math.max(minPx, sizePx * roomPx / widthPx);
+    public static float fitText(float sizePx, float minPx, DoubleUnaryOperator widthAt, float roomPx) {
+        double wide = widthAt.applyAsDouble(sizePx);
+        if (roomPx <= 0 || wide <= roomPx) return sizePx;
+        float size = Math.max(minPx, (float) (sizePx * roomPx / wide));
+        while (size > minPx && widthAt.applyAsDouble(size) > roomPx) size = Math.max(minPx, size * .99f);
+        return size;
+    }
+
+    /**
+     * The px a tile's text gets in a {@code rowPx} row of {@code tiles} equal tiles {@code gapPx} apart, inside its sides
+     * {@code padPx}: LinearLayout gives equal weights whole px, the first rounded down, so the narrowest tile's share.
+     */
+    public static int tileRoom(int rowPx, int tiles, int gapPx, int padPx) {
+        return (rowPx - (tiles - 1) * gapPx) / tiles - padPx;
     }
 
     /** Whether the sheet drawn for a {@code drawnPx} wide content is drawn again at {@code widthPx}: laid out (over 0) and changed. */
