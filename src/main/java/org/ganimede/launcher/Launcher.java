@@ -119,15 +119,30 @@ final class Launcher {
     }
 
     /**
-     * Starts something with options that grow its window out of icon: the system scale-up, which Android 16+ keeps for a
-     * launcher only when the override key is set, and that key only when this install may set it (else it throws, issue 207).
+     * Starts something with options that grow its window out of icon (issue 207): Ganimede's own folder animation when this
+     * install may draw it, else the system scale-up, which Android 16+ keeps for a launcher only when the override key is
+     * set, and that key only when this install may set it (else it throws).
      */
     private void start(View icon, Consumer<Bundle> start) {
-        // control-remote false: REMOTE, Ganimede drawing the opening itself, comes with IconOpen
-        LaunchMode mode = LaunchMode.of(Build.VERSION.SDK_INT, false, granted("android.permission.START_TASKS_FROM_RECENTS"), Anim.on());
+        boolean startTasks = granted("android.permission.START_TASKS_FROM_RECENTS");
+        LaunchMode mode = LaunchMode.of(Build.VERSION.SDK_INT, granted("android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"),
+                startTasks, Anim.on());
+        if (mode == LaunchMode.REMOTE) {
+            try {
+                start.accept(IconOpen.options(opts(icon, mode), ui.a, icon));
+                return;
+            } catch (Throwable e) { // the hidden classes missing or refused, or the remote transition refused: spec point 6
+                android.util.Log.w("Ganimede", "icon opening refused, system scale-up instead", e);
+                mode = LaunchMode.of(Build.VERSION.SDK_INT, false, startTasks, Anim.on());
+            }
+        }
+        start.accept(opts(icon, mode));
+    }
+
+    private static Bundle opts(View icon, LaunchMode mode) {
         Bundle opts = ActivityOptions.makeScaleUpAnimation(icon, 0, 0, icon.getWidth(), icon.getHeight()).toBundle();
         if (mode == LaunchMode.OVERRIDE) opts.putBoolean("android:activity.overrideTaskTransition", true);
-        start.accept(opts);
+        return opts;
     }
 
     private boolean granted(String permission) {
