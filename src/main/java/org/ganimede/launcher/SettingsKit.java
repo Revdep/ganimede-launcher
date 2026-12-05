@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
+import java.util.function.IntUnaryOperator;
 
 /** The widgets every settings page is built from, added to the page being built; the look comes from ui, read per page. */
 final class SettingsKit {
@@ -176,25 +177,32 @@ final class SettingsKit {
      * [min, max] (Bricks.step); the preview follows at once.
      */
     void stepper(LinearLayout card, String title, String key, int min, int max, int def, int step) {
+        stepper(card, title, p.getInt(key, def), d -> {
+            int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
+            if (next != now) {
+                p.edit().putInt(key, next).apply();
+                refresh.run();
+            }
+            return next;
+        });
+    }
+
+    /** The same row for a value kept elsewhere: {@code move} gets -1 or +1 and gives back the value to show. Returns the row. */
+    LinearLayout stepper(LinearLayout card, String title, int current, IntUnaryOperator move) {
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(6), ui.dp(12), ui.dp(6));
         r.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = valueView(String.valueOf(p.getInt(key, def)));
+        TextView value = valueView(String.valueOf(current));
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(ui.dp(48));
         value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads the new value; there is no bar to say it
-        FrameLayout[] pair = minusPlus(title, d -> {
-            int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
-            if (next == now) return;
-            p.edit().putInt(key, next).apply();
-            value.setText(String.valueOf(next));
-            refresh.run();
-        }, null);
+        FrameLayout[] pair = minusPlus(title, d -> value.setText(String.valueOf(move.applyAsInt(d))), null);
         r.addView(pair[0]);
         r.addView(value);
         r.addView(pair[1]);
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        return r;
     }
 
     /** The heading of a setting's row. */

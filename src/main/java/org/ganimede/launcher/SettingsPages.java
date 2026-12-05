@@ -39,7 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/** The settings home, and the pages that only list switches and choices: weather, search, wellbeing, backup and the like. */
+/** The settings home, and the pages that only list switches and choices: weather, search, notifications, backup and the like. */
 final class SettingsPages {
     static final String FILE_THREAD = "ganimede-file"; // name of the file jobs' thread, also read by the tests
     private static final int REQ_SAVE = 21, REQ_LOAD = 22, REQ_ICON = 25, REQ_SAVE_ASK = 26; // REQ_SAVE_ASK: a backup a question waits for
@@ -88,6 +88,7 @@ final class SettingsPages {
             if (k == Page.SEARCH) row.setId(R.id.settings_search);
             if (k == Page.WEATHER) row.setId(R.id.settings_weather);
             if (k == Page.GESTURES) row.setId(R.id.settings_gestures);
+            if (k == Page.NOTIFICATIONS) row.setId(R.id.settings_notifications);
             if (k == Page.WELLBEING) row.setId(R.id.settings_wellbeing);
             if (k == Page.PRIVACY) row.setId(R.id.settings_privacy);
             if (k == Page.BACKUP) row.setId(R.id.settings_backup);
@@ -129,7 +130,7 @@ final class SettingsPages {
             }
             case GESTURES -> kit.ui.tr(kit.prefs().getBoolean("quick_lock", false) ? "Quick Lock on" : "Quick Lock off") + " · "
                     + kit.ui.tr(kit.prefs().getBoolean("haptics", true) ? "vibration on" : "vibration off");
-            case WELLBEING -> kit.prefs().getBoolean("summary", false) ? kit.ui.f("Summary on, next around %s", kit.time(nextSummary())) : kit.ui.tr("Summary off");
+            case NOTIFICATIONS -> kit.prefs().getBoolean("summary", false) ? kit.ui.f("Summary on, next around %s", kit.time(nextSummary())) : kit.ui.tr("Summary off");
             case PRIVACY -> perms.missing() == 0 ? kit.ui.tr("Everything you use is allowed") : kit.ui.tr("Something needs your OK");
             case HIDDEN -> {
                 int n = kit.prefs().getStringSet("hidden", Set.of()).size();
@@ -138,7 +139,7 @@ final class SettingsPages {
             case BACKUP -> kit.ui.tr("Save or restore everything with a file");
             case LANGUAGE -> langName();
             case ABOUT -> kit.ui.f("Version %s · free and open source", version());
-            case HOME, SHORTCUTS, THEMES, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
+            case WELLBEING, HOME, SHORTCUTS, THEMES, BADGE_LOOK, BAND, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
         };
     }
 
@@ -478,28 +479,43 @@ final class SettingsPages {
         kit.row(c, "plus", kit.ui.tr("Add a shortcut"), null, () -> editShortcut(-1, null, null)).setId(R.id.settings_shortcut_add);
     }
 
-    void wellbeing() {
+    /** Notifiche (issue 161): the badge's look, then what was on the old notifications and wellbeing page and on Privacy, moved as it was. */
+    void notifications() {
+        SettingsBadge.row(kit, kit.card());
         if (!perms.notifAllowed()) perms.notifRow(kit.card(), "Needed for the summary and the notification dots");
         LinearLayout c = kit.card("Notification summary");
         kit.toggle(c, kit.ui.tr("Notification summary"), kit.ui.tr("Non-urgent notifications arrive together, about every six hours"), "summary", false, perms.needNotif("summary", kit::render));
-        kit.toggle(c, kit.ui.tr("Notification preview under favourites"), kit.ui.tr("Otherwise slide a favourite sideways to see them"), "notif_preview", false, perms.needNotif("notif_preview", null));
         String info = kit.ui.f("Calls, alarms, reminders and other urgent notifications always come through at once. %d notifications batched so far.",
                 kit.prefs().getInt("summary_count", 0));
         if (kit.prefs().getBoolean("summary", false)) info += "\n" + kit.ui.f("Next summary around %s.", kit.time(nextSummary()));
         kit.para(c, info, 14, kit.ui.pal().subText);
         kit.toggle(c, kit.ui.tr("Deliver conversations right away"), null, "summary_skip_chats", true, null);
         kit.toggle(c, kit.ui.tr("Also summarize silent notifications"), null, "summary_silent", false, null);
-        apps(c, "bell", kit.ui.tr("Apps to summarize"), "summary_apps", true);
+        apps(c, "bell", kit.ui.tr("Apps to summarize"), "summary_apps", true).setId(R.id.settings_summary_apps);
 
-        c = kit.card("Break reminders");
+        kit.toggle(kit.card(), kit.ui.tr("Notification preview under favourites"), kit.ui.tr("Otherwise slide a favourite sideways to see them"), "notif_preview", false, perms.needNotif("notif_preview", null));
+        postNotifications(kit::card);
+        c = kit.card();
+        c.setId(R.id.settings_voice_notes);
+        kit.sub(c, kit.ui.tr("Voice notes"));
+        kit.para(c, kit.ui.tr("Voice notes in notifications are played by Ganimede, not by the chat app, so no “listened” receipt is sent. A copy of each note stays on this phone, out of backups, while its notification is shown or held for the summary, then it is deleted."), 15, kit.ui.pal().subText);
+    }
+
+    void wellbeing() {
+        LinearLayout c = kit.card("Break reminders");
         kit.sub(c, kit.ui.tr("Remind me to take a break after"));
         int[] mins = {10, 15, 30, 45, 60};
         kit.tiles(c, mins.length, Choices.index(mins, kit.prefs().getInt("breaker_min", 15)),
                 new String[]{kit.ui.f("%d min", 10), kit.ui.f("%d min", 15), kit.ui.f("%d min", 30), kit.ui.f("%d min", 45), kit.ui.tr("1 hour")},
                 null, i -> kit.put("breaker_min", mins[i]));
-        apps(c, "pause", kit.ui.tr("Apps for break reminders"), "breaker_apps", false);
-        if (Build.VERSION.SDK_INT >= 33 && !kit.prefs().getStringSet("breaker_apps", Set.of()).isEmpty() && !perms.granted(Manifest.permission.POST_NOTIFICATIONS))
-            kit.perm(c, false, kit.ui.tr("Post notifications"), kit.ui.tr("Needed to show break reminders"), () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS));
+        apps(c, "pause", kit.ui.tr("Apps for break reminders"), "breaker_apps", false).setId(R.id.settings_breaker_apps);
+    }
+
+    /** The "Post notifications" row the break reminders need, on Privacy and on Notifiche; from Android 13, its card made only then. */
+    private void postNotifications(java.util.function.Supplier<LinearLayout> card) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        kit.perm(card.get(), perms.granted(Manifest.permission.POST_NOTIFICATIONS), kit.ui.tr("Post notifications"), kit.ui.tr("Break reminders"),
+                () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS)).setId(R.id.settings_post_notifications);
     }
 
     void privacy() {
@@ -510,16 +526,14 @@ final class SettingsPages {
                 () -> perms.ask(Manifest.permission.READ_CALENDAR)).setId(R.id.settings_permission_calendar);
         kit.perm(c, perms.granted(Manifest.permission.READ_CONTACTS), kit.ui.tr("Contacts"), kit.ui.tr("Find contacts in search"),
                 () -> perms.ask(Manifest.permission.READ_CONTACTS)).setId(R.id.settings_permission_contacts);
-        if (Build.VERSION.SDK_INT >= 33)
-            kit.perm(c, perms.granted(Manifest.permission.POST_NOTIFICATIONS), kit.ui.tr("Post notifications"), kit.ui.tr("Break reminders"),
-                    () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS));
+        LinearLayout permissions = c;
+        postNotifications(() -> permissions);
         kit.perm(c, perms.lockAllowed(), kit.ui.tr("Accessibility (Quick Lock and button actions)"), kit.ui.tr("Turns the screen off with a double-tap"), perms::fixLock);
         if (Launcher.privileged(kit.activity())) // spec point 3: a dot, no text; the Magisk/KernelSU module decides it
             kit.dot(c, kit.ui.tr("Ganimede is a system app")).setId(R.id.settings_privileged_dot);
 
         c = kit.card("Privacy");
         kit.para(c, kit.ui.tr("Ganimede never connects to the internet: it doesn't even have permission to. No accounts, no ads, no analytics. The weather comes from Breezy Weather on your phone, and backups stay where you save them."), 15, kit.ui.pal().subText);
-        kit.para(c, kit.ui.tr("Voice notes in notifications are played by Ganimede, not by the chat app, so no “listened” receipt is sent. A copy of each note stays on this phone, out of backups, while its notification is shown or held for the summary, then it is deleted."), 15, kit.ui.pal().subText);
         kit.row(c, "gear", kit.ui.tr("App info"), kit.ui.tr("Android's page for Ganimede: permissions and restricted settings"), () -> Ui.appInfo(kit.activity())).setId(R.id.settings_app_info);
     }
 
@@ -570,9 +584,9 @@ final class SettingsPages {
     }
 
     /** A row that opens a multi-choice of installed apps; stores component keys, or package names when byPackage. */
-    private void apps(LinearLayout card, String glyph, String label, String key, boolean byPackage) {
+    private LinearLayout apps(LinearLayout card, String glyph, String label, String key, boolean byPackage) {
         Set<String> chosen = kit.prefs().getStringSet(key, Set.of());
-        kit.row(card, glyph, label, chosen.isEmpty() ? kit.ui.tr("None chosen") : kit.ui.f("%d chosen", chosen.size()), () -> Apps.named(kit.activity(), l -> {
+        return kit.row(card, glyph, label, chosen.isEmpty() ? kit.ui.tr("None chosen") : kit.ui.f("%d chosen", chosen.size()), () -> Apps.named(kit.activity(), l -> {
             String[] names = new String[l.size()], keys = new String[l.size()];
             boolean[] on = new boolean[l.size()];
             for (int i = 0; i < names.length; i++) {

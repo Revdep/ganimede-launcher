@@ -16,7 +16,7 @@ final class ItSettings {
         it("Customize", "Personalizza");
         it("Calendar & productivity", "Calendario e produttività");
         it("Search & shortcuts", "Ricerca e scorciatoie");
-        it("Notifications & wellbeing", "Notifiche e benessere");
+        it("Wellbeing", "Benessere");
         it("Privacy & permissions", "Privacy e permessi");
         it("Hidden apps", "App nascoste");
         it("Backup & restore", "Backup e ripristino");
@@ -248,7 +248,30 @@ final class ItSettings {
         it("1 hour", "1 ora");
         it("Apps for break reminders", "App per i promemoria pausa");
         it("Post notifications", "Invio notifiche");
-        it("Needed to show break reminders", "Serve per mostrare i promemoria pausa");
+        it("Voice notes", "Note vocali");
+
+        // Badge look (issue 161)
+        it("Badge look", "Aspetto del badge");
+        it("Shape and colours", "Forma e colori");
+        it("Preview", "Anteprima");
+        it("Shape", "Forma");
+        it("Round", "Tonda");
+        it("Square", "Quadrata");
+        it("Bubble colour", "Colore della bolla");
+        it("Colour by count", "Colore secondo il numero");
+        it("Uses the bubble colour", "Usa il colore della bolla");
+        it("Add band", "Aggiungi fascia");
+        it("Edit band", "Modifica fascia");
+        it("Delete band", "Elimina fascia");
+        it("Notification range", "Intervallo di notifiche");
+        it("From", "Da");
+        it("To", "A");
+        it("Follows the band before (%s)", "Segue la fascia prima (%s)");
+        it("The last band has no “To”: it means “and more”.", "L'ultima fascia non ha «A»: vale «e oltre».");
+        it("Band colour", "Colore della fascia");
+        it("Green", "Verde");
+        it("Yellow", "Giallo");
+        it("Orange", "Arancione");
 
         // Privacy & permissions
         it("Permissions", "Permessi");

@@ -272,4 +272,24 @@
     <item type="id" name="menu_sheet_title" />
     <item type="id" name="menu_sheet_grip" />
     <item type="id" name="menu_sheet_scrim" />
+    <item type="id" name="settings_notifications" />
+    <item type="id" name="settings_badge_look" />
+    <item type="id" name="settings_summary_apps" />
+    <item type="id" name="settings_breaker_apps" />
+    <item type="id" name="badge_preview" />
+    <item type="id" name="badge_preview_app" />
+    <item type="id" name="badge_shape" />
+    <item type="id" name="badge_bubble" />
+    <item type="id" name="badge_text" />
+    <item type="id" name="badge_band" />
+    <item type="id" name="badge_band_range" />
+    <item type="id" name="badge_band_delete" />
+    <item type="id" name="badge_band_edit" />
+    <item type="id" name="badge_band_add" />
+    <item type="id" name="badge_band_from" />
+    <item type="id" name="badge_band_to" />
+    <item type="id" name="badge_band_color" />
+    <item type="id" name="badge_band_remove" />
+    <item type="id" name="settings_post_notifications" />
+    <item type="id" name="settings_voice_notes" />
 </resources>

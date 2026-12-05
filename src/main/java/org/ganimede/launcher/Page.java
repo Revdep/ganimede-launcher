@@ -6,11 +6,13 @@ enum Page {
     WIDGETS("widget", "Widget", null, false),
     WEATHER("cloud", "Weather", "What it shows", false),
     CALENDAR("calendar", "Calendar & productivity", null, false), SEARCH("search", "Search & shortcuts", null, false),
-    GESTURES("hand", "Gestures", "How it behaves", false), WELLBEING("bell", "Notifications & wellbeing", null, false),
+    GESTURES("hand", "Gestures", "How it behaves", false), NOTIFICATIONS("bell", "Notifications", null, false),
+    WELLBEING("pause", "Wellbeing", null, false),
     HIDDEN("eyeoff", "Hidden apps", null, false), PRIVACY("shield", "Privacy & permissions", "This phone", false),
     BACKUP("backup", "Backup & restore", null, false), LANGUAGE("globe", "Language", null, false), ABOUT("info", "About", null, false),
     HOME(null, "Settings", null, true), SHORTCUTS(null, "My shortcuts", null, false),
     THEMES(null, "Themes", null, true), // opened from "More for Whole screen"; Back returns to Customize
+    BADGE_LOOK(null, "Badge look", null, false), BAND(null, "Edit band", null, false), // under Notifications, one in the other
     W_LANG("globe", "Welcome", null, false), W_HOME("home", "Make it your home", null, false),
     W_CUSTOM("edit", "Make it yours", null, false),
     W_FAVS("star", "Your favourite apps", null, true), W_ICONS("apps", "Icons", null, true), W_FONT("type", "Font", null, true),

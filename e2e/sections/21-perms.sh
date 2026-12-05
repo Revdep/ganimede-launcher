@@ -11,7 +11,7 @@ NP="Anteprima delle notifiche sotto i preferiti"
 
 # One flow, one step: the dialog opened by the first tap is what the next checks read (a rotation, then Cancel).
 step "Notification preview: asking for access explains the restricted setting first; steps, rotation, Cancel"
-perm_settings "Notifiche e benessere"
+perm_settings "Notifiche"
 see "$NP" && tap "$NP"
 wait_until 5 shows "Consenti impostazioni con restrizioni" && ok "the explanation mentions “Consenti impostazioni con restrizioni”" || ko "no explanation of restricted settings when turning on the preview"
 

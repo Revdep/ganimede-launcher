@@ -92,4 +92,39 @@ public class BadgeLookTest {
         yes(Backup.fits(BadgeLook.BANDS_KEY, BadgeBands.defaults().encode()), "saved bands are restored");
         yes(!Backup.fits(BadgeLook.BANDS_KEY, "rosso"), "text that is no bands is refused");
     }
+
+    // The bubble's corners, in GradientDrawable.setCornerRadii's order: top-left, top-right, bottom-right, bottom-left, x and y each.
+    // From the mock (design/ganimede-notifiche.figcraft, "Sagoma" 24 dp): Tonda 12 = half, Quadrata 4 = a sixth, Goccia 12/0/12/12.
+
+    private static BadgeLook shaped(String shape) {
+        return new BadgeLook(shape, AUTOMATIC, AUTOMATIC, true, BadgeBands.defaults());
+    }
+
+    public static void testARoundBubbleHasEveryCornerHalfItsHeight() {
+        eq(new float[]{14, 14, 14, 14, 14, 14, 14, 14}, shaped("round").corners(28, false), "Tonda, 28 px tall: a pill, every corner 14");
+    }
+
+    public static void testASquareBubbleHasEveryCornerASixthOfItsHeight() {
+        eq(new float[]{4, 4, 4, 4, 4, 4, 4, 4}, shaped("square").corners(24, false), "Quadrata, 24 px tall: corners of 4, as the mock's 4 on 24");
+    }
+
+    public static void testATeardropHasItsOuterTopCornerSharp() {
+        eq(new float[]{14, 14, 0, 0, 14, 14, 14, 14}, shaped("teardrop").corners(28, false),
+                "Goccia, 28 px tall, left to right: the badge sits at the icon's top right, that corner points out, the others 14");
+    }
+
+    public static void testATeardropPointsTheOtherWayRightToLeft() {
+        eq(new float[]{0, 0, 14, 14, 14, 14, 14, 14}, shaped("teardrop").corners(28, true),
+                "Goccia, right to left: the badge sits at the icon's top left, so that corner is the sharp one");
+    }
+
+    public static void testRightToLeftDoesNotChangeTheSymmetricShapes() {
+        eq(shaped("round").corners(28, false), shaped("round").corners(28, true), "Tonda is the same both ways");
+        eq(shaped("square").corners(24, false), shaped("square").corners(24, true), "Quadrata is the same both ways");
+    }
+
+    public static void testABubbleNotLaidOutHasNoCorners() {
+        for (String shape : BadgeLook.SHAPES)
+            eq(new float[8], shaped(shape).corners(0, false), shape + ", 0 px tall (not laid out yet): every corner 0, none negative");
+    }
 }

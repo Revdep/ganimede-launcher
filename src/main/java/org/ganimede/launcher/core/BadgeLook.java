@@ -38,6 +38,21 @@ public record BadgeLook(String shape, int bubble, int text, boolean byCount, Bad
         return Colors.contrast(0xFF000000, fill) >= Colors.contrast(Colors.WHITE, fill) ? 0xFF000000 : Colors.WHITE;
     }
 
+    /**
+     * The bubble's corners for its height, in GradientDrawable.setCornerRadii's order (top-left, top-right, bottom-right,
+     * bottom-left; x and y each): Tonda a pill, Quadrata a sixth of the height, Goccia a pill whose outer top corner (the
+     * icon's top end, where the badge sits: right, or left right to left) is sharp. From the mock's 24 dp "Sagoma".
+     */
+    public float[] corners(float height, boolean rtl) {
+        float[] out = new float[8];
+        Arrays.fill(out, shape.equals("square") ? height / 6 : height / 2);
+        if (shape.equals("teardrop")) {
+            int at = rtl ? 0 : 2;
+            out[at] = out[at + 1] = 0;
+        }
+        return out;
+    }
+
     /** Whether a backup may bring the value back under the key: a listed shape, readable bands; other keys aren't ruled here. */
     static boolean allows(String key, String value) {
         if (key.equals(SHAPE_KEY)) return Arrays.asList(SHAPES).contains(value);

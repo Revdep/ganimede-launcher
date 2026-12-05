@@ -29,8 +29,14 @@ public final class Favourites {
     public static List<String> suggested(List<String> visible, List<String> favs, Set<String> unsuggested, ToIntFunction<String> uses) {
         List<String> often = new ArrayList<>(visible);
         often.removeIf(k -> favs.contains(k) || unsuggested.contains(k) || uses.applyAsInt(k) < 3);
-        often.sort((a, b) -> Integer.compare(uses.applyAsInt(b), uses.applyAsInt(a)));
-        return often.subList(0, Math.min(MOST_SUGGESTED, often.size()));
+        return mostUsed(often, uses, MOST_SUGGESTED);
+    }
+
+    /** The n most used of keys, most used first; equal ones keep their order in keys. */
+    public static List<String> mostUsed(List<String> keys, ToIntFunction<String> uses, int n) {
+        List<String> out = new ArrayList<>(keys);
+        out.sort((a, b) -> Integer.compare(uses.applyAsInt(b), uses.applyAsInt(a)));
+        return out.subList(0, Math.min(n, out.size()));
     }
 
     /** Whether to say how to fill the column: nothing drawn, and the app list loaded (before that every favourite is dropped). */
