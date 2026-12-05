@@ -9,29 +9,18 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Rect;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.UiController;
-import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.ViewInteraction;
-import androidx.test.espresso.action.GeneralLocation;
-import androidx.test.espresso.action.MotionEvents;
-import androidx.test.espresso.action.Press;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.platform.view.inspector.WindowInspectorCompat;
 import androidx.test.uiautomator.Condition;
 import androidx.test.uiautomator.UiDevice;
 
@@ -48,8 +37,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 /** Reordering a pop-up folder through its real entry views and Espresso-owned touch streams. */
 @RunWith(AndroidJUnit4.class)
@@ -93,12 +80,12 @@ public final class FolderReorderFlow {
         assertTrue("the folder pop-up has no visible bounds", popup.getGlobalVisibleRect(card));
         int bottom = WidgetPanelKit.bounds(homeView.getRootView()).bottom;
 
-        inPopup(first).perform(gesture("carry the first entry below the pop-up and hold it there", hand -> {
+        inPopup(first).perform(Hand.gesture("carry the first entry below the pop-up and hold it there", hand -> {
             hand.press();
-            hand.awaitMenu();
+            hand.awaitMenu(popup, R.id.menu_remove_from_folder);
             float[] at = hand.at();
             hand.moveTo(at[0], at[1] + 40 * density(), 0);
-            hand.await("entry menu closed for the drag", hand.menu, view -> !view.isAttachedToWindow());
+            hand.await("entry menu closed for the drag", hand.menu(), view -> !view.isAttachedToWindow());
             hand.moveTo(at[0], bottom - 24 * density(), 300);
             hand.await("long folder scrolled to its end", popup, view -> !view.canScrollVertically(1));
             hand.release();
@@ -173,12 +160,12 @@ public final class FolderReorderFlow {
 
         List<String> stored = order();
         int[] calendar = centre(CALENDAR), clock = centre(CLOCK);
-        inPopup(CALENDAR).perform(gesture("pick Calendar up, then cancel the drag with Back", hand -> {
+        inPopup(CALENDAR).perform(Hand.gesture("pick Calendar up, then cancel the drag with Back", hand -> {
             hand.press();
-            hand.awaitMenu();
+            hand.awaitMenu(popup, R.id.menu_remove_from_folder);
             hand.moveTo(calendar[0], calendar[1] + 16 * density(), 0);
             hand.moveTo(clock[0], clock[1], 0);
-            hand.await("entry menu closed and folder focus returned", hand.menu,
+            hand.await("entry menu closed and folder focus returned", hand.menu(),
                     view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
             hand.backAndRelease();
         }));
@@ -209,12 +196,18 @@ public final class FolderReorderFlow {
     }
 
     private void open() {
+        popup = open(CONTACTS);
+    }
+
+    /** Taps the Home's folder row; its pop-up, focused, with the entry {@code key} shown and every entry at rest. */
+    static View open(String key) {
         WidgetPanelKit.awaitHomeFocus();
         onView(withId(R.id.folder_row)).perform(click());
-        popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
+        View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
         ViewConditionIdlingResource.await("folder opened with its entries at rest", popup, view ->
-                view.hasWindowFocus() && WidgetPanelKit.entryIn(view, R.id.folder_entry, CONTACTS) != null && entriesAtRest(view));
-        inPopup(CONTACTS).check(matches(isDisplayed()));
+                view.hasWindowFocus() && WidgetPanelKit.entryIn(view, R.id.folder_entry, key) != null && entriesAtRest(view));
+        inPopup(key).check(matches(isDisplayed()));
+        return popup;
     }
 
     private void openLong() {
@@ -226,7 +219,7 @@ public final class FolderReorderFlow {
         onView(WidgetPanelKit.nth(R.id.folder_entry, R.id.folder_popup, 0)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check(matches(isDisplayed()));
     }
 
-    private static boolean entriesAtRest(View root) {
+    static boolean entriesAtRest(View root) {
         for (View entry : allEntries(root))
             if (entry.getTranslationX() != 0 || entry.getTranslationY() != 0 || entry.getTranslationZ() != 0)
                 return false;
@@ -247,12 +240,12 @@ public final class FolderReorderFlow {
     }
 
     private void drag(String from, float toX, float toY) {
-        inPopup(from).perform(gesture("drag the entry to its target", hand -> {
+        inPopup(from).perform(Hand.gesture("drag the entry to its target", hand -> {
             hand.press();
-            hand.awaitMenu();
+            hand.awaitMenu(popup, R.id.menu_remove_from_folder);
             hand.moveTo(toX, toY, 1_500);
             hand.release();
-            hand.await("entry menu closed after drag", hand.menu, view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
+            hand.await("entry menu closed after drag", hand.menu(), view -> !view.isAttachedToWindow() && popup.hasWindowFocus());
         }));
     }
 
@@ -283,35 +276,39 @@ public final class FolderReorderFlow {
     }
 
     /** The folder entry in the pop-up's own dialog: a held entry's menu takes the window focus, and Espresso's default root follows it. */
-    private static ViewInteraction inPopup(String key) {
+    static ViewInteraction inPopup(String key) {
         return onView(entry(key)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup));
     }
 
-    private static Matcher<View> entry(String key) {
+    static Matcher<View> entry(String key) {
         return WidgetPanelKit.entry(R.id.folder_entry, key);
     }
 
     /** The package's last word: "calendar" for com.google.android.calendar/... */
-    private static String shortName(String key) {
+    static String shortName(String key) {
         String pkg = key.split("/")[0];
         return pkg.substring(pkg.lastIndexOf('.') + 1);
     }
 
     private List<String> order() {
+        return order(ganimede.prefs());
+    }
+
+    /** folder:ord's stored apps by short name. */
+    static List<String> order(android.content.SharedPreferences prefs) {
         List<String> out = new ArrayList<>();
         try {
-            JSONArray apps = new JSONObject(ganimede.prefs().getString("folder:ord", "{}")).optJSONArray("apps");
+            JSONArray apps = new JSONObject(prefs.getString("folder:ord", "{}")).optJSONArray("apps");
             for (int i = 0; apps != null && i < apps.length(); i++) {
                 out.add(shortName(apps.getString(i)));
             }
         } catch (JSONException e) {
-            throw new AssertionError("folder:ord is not JSON: "
-                    + ganimede.prefs().getString("folder:ord", null), e);
+            throw new AssertionError("folder:ord is not JSON: " + prefs.getString("folder:ord", null), e);
         }
         return out;
     }
 
-    private static int[] centre(String key) {
+    static int[] centre(String key) {
         int[] result = new int[2];
         inPopup(key).check((view, missing) -> {
             if (missing != null) throw missing;
@@ -324,95 +321,5 @@ public final class FolderReorderFlow {
 
     private float density() {
         return app.getResources().getDisplayMetrics().density;
-    }
-
-    /** The whole touch, in one ViewAction: the menu that a long-press opens takes the window focus, and Espresso picks the root once, at the start. */
-    private ViewAction gesture(String description, Consumer<Hand> script) {
-        return new ViewAction() {
-            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-            @Override public String getDescription() { return description; }
-            @Override public void perform(UiController ui, View entry) { script.accept(new Hand(ui, entry)); }
-        };
-    }
-
-    /** One finger on one folder entry, with Espresso's touch injection; its menu is the window the long-press opened. */
-    private final class Hand {
-        private final UiController ui;
-        private final View entry;
-        private MotionEvent down;
-        private float[] at;
-        private View menu;
-
-        Hand(UiController ui, View entry) {
-            this.ui = ui;
-            this.entry = entry;
-        }
-
-        float[] at() { return at.clone(); }
-
-        void press() {
-            at = GeneralLocation.CENTER.calculateCoordinates(entry);
-            down = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
-            assertNotNull("Espresso injected DOWN", down);
-            ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
-        }
-
-        /** Waits for the entry's menu: its window focused, with Rimuovi dalla cartella shown. */
-        void awaitMenu() {
-            await("folder entry menu focused", popup, view -> {
-                menu = menuSheet();
-                return menu != null && menu.hasWindowFocus() && menu.findViewById(R.id.menu_remove_from_folder) != null
-                        && menu.findViewById(R.id.menu_remove_from_folder).isShown();
-            });
-        }
-
-        void await(String what, View anchor, Predicate<View> condition) {
-            ViewConditionIdlingResource.await(ui, what, anchor, condition);
-        }
-
-        void moveTo(float x, float y, long duration) {
-            assertNotNull("there is a held DOWN", down);
-            int steps = duration == 0 ? 1 : 12;
-            float[] from = at.clone();
-            for (int step = 1; step <= steps; step++) {
-                at = new float[]{from[0] + (x - from[0]) * step / steps, from[1] + (y - from[1]) * step / steps};
-                assertTrue("Espresso injected MOVE", MotionEvents.sendMovement(ui, down, at));
-                if (duration > 0) ui.loopMainThreadForAtLeast(duration / steps);
-                else ui.loopMainThreadUntilIdle();
-            }
-        }
-
-        void backAndRelease() {
-            long now = android.os.SystemClock.uptimeMillis();
-            try {
-                assertTrue("Espresso injected Back DOWN", ui.injectKeyEvent(
-                        new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0)));
-                assertTrue("Espresso injected Back UP", ui.injectKeyEvent(
-                        new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0)));
-            } catch (androidx.test.espresso.InjectEventSecurityException e) {
-                throw new AssertionError("Espresso could not inject Back", e);
-            }
-            release();
-        }
-
-        void release() {
-            assertNotNull("there is a held DOWN", down);
-            assertTrue("Espresso injected UP", MotionEvents.sendUp(ui, down, at));
-            down.recycle();
-            down = null;
-        }
-    }
-
-    /** Espresso's window lookup also supports API 26–28 while a ViewAction holds the touch stream. */
-    private static View menuSheet() {
-        try {
-            for (View root : WindowInspectorCompat.getGlobalWindowViews()) {
-                View sheet = root.findViewById(R.id.menu_sheet);
-                if (sheet != null) return sheet;
-            }
-        } catch (WindowInspectorCompat.ViewRetrievalException e) {
-            throw new AssertionError("could not find the entry menu's window", e);
-        }
-        return null;
     }
 }
