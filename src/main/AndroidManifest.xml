@@ -31,12 +31,14 @@
         <package android:name="org.breezyweather.fdroid" />
     </queries>
 
+    <!-- usesNonSdkApi: as a system app (the Magisk module) IconOpen may reach the hidden transition classes (issue 207). -->
     <application
         android:label="Ganimede"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
         android:theme="@style/Home"
         android:supportsRtl="true"
+        android:usesNonSdkApi="true"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false">
