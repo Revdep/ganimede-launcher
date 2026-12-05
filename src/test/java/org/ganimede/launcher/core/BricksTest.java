@@ -202,20 +202,17 @@ public class BricksTest {
     }
 
     /**
-     * lot-1205c point 16a, CI 47555221976 (SettingsPagesFlow.previewButtonCannotLeaveTheWizard): the preview keeps a mark's
-     * whole 48 dp touch target inside, its centre anywhere on the miniature up to its edges (the button's at the bottom),
-     * with room fixed once from the target's size, not from a later layout; never less than its own padding.
+     * lot-1205c point 17, CI 47558782031: the preview keeps main's padding (4 dp above, 8 below the miniature), so its
+     * height and every layout under it are main's; a mark whose 48 dp target pokes out of it (the button's, centred near
+     * the bottom of a small miniature) is reached through its parent (a TouchDelegate on the part outside), never by a
+     * bigger preview. Wizard numbers of the CI screenshot: preview 1080 x 278 px, the button's target 460, 211 to 586, 337.
      */
-    public static void testThePreviewsPaddingHoldsAMarksWholeTarget() {
-        for (int own : new int[]{4, 8}) {
-            int pad = Bricks.previewPad(own);
-            yes(pad >= own, "at least its own " + own + " dp");
-            int miniature = 120; // dp, a small wizard miniature
-            for (int centre : new int[]{0, miniature / 2, miniature}) {
-                yes(centre - Bricks.TARGET / 2 >= -pad, "the target's top inside, centre at " + centre + " (pad " + pad + ")");
-                yes(centre + Bricks.TARGET / 2 <= miniature + pad, "the target's bottom inside, centre at " + centre + " (pad " + pad + ")");
-            }
-        }
+    public static void testThePreviewKeepsMainsHeightAndTheButtonsWholeTargetIsReached() {
+        eq(4, Bricks.PREVIEW_PAD_TOP, "main's padding above the miniature (dp)");
+        eq(8, Bricks.PREVIEW_PAD_BOTTOM, "and below it (dp)");
+        yes(Bricks.pokesOut(460, 211, 586, 337, 1080, 278), "the target ends 59 px under the preview: its parent hands those touches to it");
+        yes(!Bricks.pokesOut(460, 100, 586, 226, 1080, 278), "a target inside the preview needs no help");
+        yes(Bricks.pokesOut(-10, 100, 116, 226, 1080, 278) && Bricks.pokesOut(460, -5, 586, 121, 1080, 278), "past the start or the top too");
     }
 
     /**

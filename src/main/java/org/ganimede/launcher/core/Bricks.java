@@ -54,12 +54,14 @@ public final class Bricks {
      */
     public static int favouritesPreview(int want, int now, int room, int screen) { return previewHeight(want, now, room, screen * 2 / 5); }
 
+    /** dp around Customize's miniature, above and below: the preview is the miniature and this, nothing more (CI 47551479081, 47558782031). */
+    public static final int PREVIEW_PAD_TOP = 4, PREVIEW_PAD_BOTTOM = 8;
+
     /**
-     * dp kept above or below Customize's miniature, at least {@code own}: a mark's whole touch target (the button's, centred
-     * up to the miniature's edge) stays inside the preview and takes the touch. Fixed by the target's size alone, so the
-     * preview's height never waits for its marks' layout (CI 47551479081).
+     * Whether a mark's touch target (l, t, r, b px in the preview, w by h) pokes out of the preview: then the preview's
+     * parent hands the touches there to the mark (a TouchDelegate), and the preview keeps its size.
      */
-    public static int previewPad(int own) { return Math.max(own, TARGET / 2); }
+    public static boolean pokesOut(int l, int t, int r, int b, int w, int h) { return l < 0 || t < 0 || r > w || b > h; }
 
     /** px: the wizard's favourites list is never shorter than the page under its search bar, so the bar can always reach the top (issue 188, spec 2). */
     public static int listLeast(int page, int bar) { return page - bar; }
