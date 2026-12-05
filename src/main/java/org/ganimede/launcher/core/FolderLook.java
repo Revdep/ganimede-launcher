@@ -108,6 +108,17 @@ public record FolderLook(int color, int columns, int text) {
         return Math.max(1, (popupBottom(windowPx, usablePx, margin) - margin - fixedPx) / rowPx);
     }
 
+    /**
+     * A folder's "Rows" last step from its card as measured (issue 212): the first rows of {@code rowPx}, in order, that
+     * folderHeight shows whole under {@code fixedPx} (all but the apps' rows, its widgets too), at least 1.
+     */
+    public static int maxRows(int fixedPx, int[] rowPx, int windowPx, int usablePx, int margin) {
+        if (usablePx <= 0) return 1;
+        int room = popupBottom(windowPx, usablePx, margin) - margin - fixedPx, k = 0;
+        while (k < rowPx.length && (room -= rowPx[k]) >= 0) k++;
+        return Math.max(1, k);
+    }
+
     /** A folder's names in % of LABEL_SP: its own, else the folders' default, else 100; on the slider's steps, 0 = none. */
     public static int labelScale(Integer folder, Integer folders) {
         Integer own = folder != null ? folder : folders;
@@ -121,6 +132,27 @@ public record FolderLook(int color, int columns, int text) {
         Integer own = folder != null ? folder : folders;
         return own == null ? 0 : Math.max(0, own);
     }
+
+    /**
+     * A folder's "Rows" last step (issue 212): the rows its {@code apps} fill in {@code columns}, at most the {@code screenMax}
+     * that fit the screen (maxRows), at least 1.
+     */
+    public static int rowsLimit(int apps, int columns, int screenMax) {
+        int cols = Math.max(1, columns);
+        return Math.max(1, Math.min(screenMax, (apps + cols - 1) / cols));
+    }
+
+    /** Saved rows {@code own} after a step that moved {@code limit}: lowered to it, never raised; null (inherits) and 0 (Auto) stay. */
+    public static Integer clampRows(Integer own, int limit) {
+        if (own == null || own == 0) return own;
+        return Math.min(own, limit);
+    }
+
+    /**
+     * The blank apps of the folders' sheet sample: enough to fill {@code rows} x {@code columns}, no more rows than the
+     * {@code screenMax} that fit the screen (maxRows), at least 7.
+     */
+    public static int sampleApps(int rows, int columns, int screenMax) { return Math.max(7, Math.min(rows, screenMax) * columns); }
 
     /**
      * Size in dp of the icons in a folder: its own ({@code folder}), else the folders' default ({@code folders}), else the
@@ -154,6 +186,9 @@ public record FolderLook(int color, int columns, int text) {
 
         /** The column's reset is on for the icons only, while they have a size of their own ({@code ownIcon} not null). */
         public boolean resettable(Integer ownIcon) { return this == ICON && ownIcon != null; }
+
+        /** Whether a change of it moves the Rows' limit, so that saved rows over it come down (issue 212). */
+        public boolean lowersRows() { return this == COLUMNS || this == ICON || this == LABEL; }
 
         /** {@code v} one step in {@code dir} (+1 or -1) within today's range; rows go up to {@code maxRows}, what fits the screen. */
         public int step(int v, int dir, int maxRows) {
