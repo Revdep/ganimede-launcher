@@ -52,9 +52,13 @@ final class FolderControls {
         }
     }
 
-    /** Rows of apps before the scroll (0: Automatic, today's half height) and the names' size in % (0: none) of a level. */
-    static void rowsAndLabel(SettingsKit kit, LinearLayout card, int rows, int label, IntConsumer setRows, IntConsumer setLabel) {
-        kit.slider(card, kit.ui.tr("Rows"), rows, 1, FolderLook.ROWS_MAX, 1, kit.ui.tr("Automatic"), setRows);
+    /**
+     * Rows of apps before the scroll (0: Automatic, today's half height; up to what fits this screen with the level's
+     * {@code icon} dp and {@code columns}) and the names' size in % (0: none) of a level.
+     */
+    static void rowsAndLabel(SettingsKit kit, LinearLayout card, int rows, int label, int icon, int columns,
+            IntConsumer setRows, IntConsumer setLabel) {
+        kit.slider(card, kit.ui.tr("Rows"), rows, 1, Folders.maxRows(kit.ui, icon, label, columns), 1, kit.ui.tr("Automatic"), setRows);
         card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_rows_control);
         kit.slider(card, kit.ui.tr("Label size (%)"), label, FolderLook.LABEL_MIN, FolderLook.LABEL_MAX, FolderLook.LABEL_STEP,
                 kit.ui.tr("None"), setLabel);

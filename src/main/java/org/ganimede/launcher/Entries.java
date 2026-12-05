@@ -38,6 +38,8 @@ import java.util.function.Function;
 final class Entries {
     /** Marks the exact square Android's launch and return animations target, including a whole folder tile. */
     static final Object LAUNCH_ICON = new Object();
+    /** A pop-up cell's padding above and below; the spacing of a small row (a pop-up's or the drawer's). */
+    private static final int CELL_PAD_DP = 6, SMALL_GAP_DP = 7;
 
     private final Ui ui;
     private final Apps apps;
@@ -186,8 +188,9 @@ final class Entries {
         }
         if (vertical) { // a pop-up cell: icon over its name
             v.setOrientation(LinearLayout.VERTICAL);
-            v.setGravity(Gravity.CENTER_HORIZONTAL);
-            v.setPaddingRelative(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
+            v.setGravity(Gravity.CENTER);
+            v.setMinimumHeight(ui.dp(Bricks.TARGET)); // a touch target, names or not
+            v.setPaddingRelative(ui.dp(2), ui.dp(CELL_PAD_DP), ui.dp(2), ui.dp(CELL_PAD_DP));
             if (nameView != null) {
                 nameView.setTextSize(ui.labelSp(labelBase));
                 nameView.setTextColor(ui.fg);
@@ -199,7 +202,7 @@ final class Entries {
             }
         } else { // a row: icon, then the name, with the newest message under it
             v.setGravity(Gravity.CENTER_VERTICAL);
-            int spaceDp = big ? ui.prefs.getInt("fav_gap", 8) : 7; // favourites: the spacing chosen in Settings
+            int spaceDp = big ? ui.prefs.getInt("fav_gap", 8) : SMALL_GAP_DP; // favourites: the spacing chosen in Settings
             // The row is as tall as the Settings preview's (FavouriteRow); the 48 dp touch target is RowTargets', but a drawer row keeps it as height.
             int rowDp = FavouriteRow.rowHeightDp(iconDpNow, spaceDp);
             v.setMinimumHeight(ui.dp(big ? rowDp : Bricks.target(rowDp)));
@@ -348,6 +351,22 @@ final class Entries {
      */
     View row(String entry, int iconDp, float labelBase) {
         return view(entry, false, false, labelBase > 0, true, iconDp, labelBase, 0);
+    }
+
+    /**
+     * Height in px of a pop-up's entry as view() lays it out, a cell or a one-column row, with an {@code iconDp} icon and a
+     * one-line {@code labelBase} sp name (0: none), no message: the "Rows" slider counts rows where none is drawn.
+     */
+    static int popupHeight(Ui ui, boolean cell, int iconDp, float labelBase, int gapDp) {
+        int name = 0, reach = ui.dp(Badge.OVERHANG_DP);
+        if (labelBase > 0) {
+            TextView t = ui.text(ui.labelSp(labelBase), false);
+            t.setText("Ag");
+            t.measure(0, 0); // unspecified both ways
+            name = t.getMeasuredHeight();
+        }
+        if (!cell) return Math.max(ui.dp(Bricks.target(FavouriteRow.rowHeightDp(iconDp, SMALL_GAP_DP))), reach + name);
+        return Math.max(ui.dp(Bricks.TARGET), 2 * ui.dp(CELL_PAD_DP) + ui.dp(iconDp) + reach + (name > 0 ? ui.dp(gapDp) + name : 0));
     }
 
     /** A small cell (a folder pop-up's): an {@code iconDp} icon, a {@code labelBase} sp name (as row's), {@code gapDp} between. */

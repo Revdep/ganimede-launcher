@@ -5,8 +5,8 @@ public record FolderLook(int color, int columns, int text) {
     public static final String BACKGROUND_KEY = "folder_bg", ALPHA_KEY = "folder_alpha", COLUMNS_KEY = "folder_cols",
             ICON_KEY = "folder_icon", LABEL_KEY = "folder_label", ROWS_KEY = "folder_rows";
     public static final int DEFAULT_BACKGROUND = 0, DEFAULT_COLUMNS = 1;
-    /** The names' size in % of LABEL_SP, as "App name size (%)"; 0 is none. Rows before the scroll; 0 is today's half height. */
-    public static final int LABEL_MIN = 60, LABEL_MAX = 150, LABEL_STEP = 5, DEFAULT_LABEL = 100, ROWS_MAX = 10;
+    /** The names' size in % of LABEL_SP, as "App name size (%)"; 0 is none. */
+    public static final int LABEL_MIN = 60, LABEL_MAX = 150, LABEL_STEP = 5, DEFAULT_LABEL = 100;
 
     /** Size in sp of an app name in a one-column row: a folder's and a drawer's. */
     public static final int LABEL_SP = 19;
@@ -35,18 +35,8 @@ public record FolderLook(int color, int columns, int text) {
         return new FolderLook(Colors.alpha(background, Math.round(opacity * 2.55f)), columns, Colors.on(background));
     }
 
-    /** Width in px of a pop-up at full width: 80 % of the screen (173). */
+    /** Width in px of every pop-up: 80 % of the screen, whatever it holds. */
     public static int cardWidth(int screenPx) { return Math.round(0.8f * screenPx); }
-
-    /** A folder's cells in a row: all its {@code apps} when they fit in one row of {@code columns}, else the columns. */
-    public static int cellsPerRow(int columns, int apps) { return apps >= 1 && apps < columns ? apps : columns; }
-
-    /** Width in px of a folder's pop-up: the 80 % card, narrowed to its cells (paddings kept) when all apps fit in one row. */
-    public static int cardWidth(int screenPx, int columns, int apps, int paddingPx) {
-        int wide = cardWidth(screenPx);
-        if (wide == 0) return 0;
-        return (wide - 2 * paddingPx) * cellsPerRow(columns, apps) / columns + 2 * paddingPx;
-    }
 
     /**
      * Height in px of a pop-up whose content is {@code content} px tall in {@code usable} px between the bars: at most half of
@@ -99,6 +89,15 @@ public record FolderLook(int color, int columns, int text) {
         if (maxRows <= 0) return popupHeight(all, usablePx, false);
         if (usablePx <= 0) return 0;
         return Math.max(0, Math.min(shown, popupBottom(windowPx, usablePx, margin) - margin));
+    }
+
+    /**
+     * The "Rows" slider's last step: the rows of {@code rowPx} that fit under {@code fixedPx} between {@link #popupBottom} and
+     * {@code margin} below the top, at least 1 (the slider's first row).
+     */
+    public static int maxRows(int fixedPx, int rowPx, int windowPx, int usablePx, int margin) {
+        if (rowPx <= 0 || usablePx <= 0) return 1;
+        return Math.max(1, (popupBottom(windowPx, usablePx, margin) - margin - fixedPx) / rowPx);
     }
 
     /** A folder's names in % of LABEL_SP: its own, else the folders' default, else 100; on the slider's steps, 0 = none. */

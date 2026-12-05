@@ -242,6 +242,11 @@ final class SettingsKit {
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
+        IntConsumer show = v -> { // TalkBack says what the row shows, a named step too, not the bar's percent
+            value.setText(shown.apply(v));
+            if (Build.VERSION.SDK_INT >= 30) bar.setStateDescription(value.getText());
+        };
+        show.accept(at);
         bar.setId(R.id.settings_slider);
         bar.setMax(steps);
         bar.setProgress(at);
@@ -250,7 +255,7 @@ final class SettingsKit {
         bar.setContentDescription(title);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
-                value.setText(shown.apply(v));
+                show.accept(v);
                 pick.accept(valueAt.applyAsInt(v));
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}

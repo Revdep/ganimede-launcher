@@ -68,11 +68,6 @@ public final class FolderOrder {
         return out;
     }
 
-    /** The look of a pop-up without widgets. */
-    public static Set<String> looks(List<String> stored, Function<String, String> name, Function<String, String> icon) {
-        return looks(stored, List.of(), name, icon);
-    }
-
     /**
      * What an open pop-up draws, order aside: each widget id, and each stored entry with its name and icon (icon: a
      * stable key of the icon drawn, null for an entry not drawn). Equal looks: nothing to rebuild; a reorder alone keeps

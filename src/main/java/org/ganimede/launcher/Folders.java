@@ -10,12 +10,16 @@ import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.FolderOrder;
 
 import android.app.Dialog;
+import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowMetrics;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -251,7 +255,8 @@ final class Folders {
                     value(f, BG, d[0]), value(f, ALPHA, d[1]), value(f, COLUMNS, d[2]),
                     v -> { saveLook(id, BG, v); draw[0].run(); }, v -> saveLook(id, ALPHA, v), v -> saveLook(id, COLUMNS, v));
             if (!id.equals("button")) // not a folder for the user: its pop-up keeps today's names and height
-                FolderControls.rowsAndLabel(kit, card, rows(f), labelScale(f), v -> saveLook(id, ROWS, v), v -> saveLook(id, LABEL, v));
+                FolderControls.rowsAndLabel(kit, card, rows(f), labelScale(f), icon(f), look(f).columns(),
+                        v -> saveLook(id, ROWS, v), v -> saveLook(id, LABEL, v));
             FolderControls.iconSize(kit, card, number(f, ICON), FolderLook.icon(null, FolderControls.iconDefault(ui.prefs), layout.iconSize()),
                     v -> saveLook(id, ICON, v), () -> {
                         JSONObject folder = layout.folder(id);
@@ -286,6 +291,9 @@ final class Folders {
     /** A folder's rows of apps before the scroll (FolderLook.rows). */
     private int rows(JSONObject f) { return FolderLook.rows(number(f, ROWS), ui.prefs.getInt(FolderLook.ROWS_KEY, 0)); }
 
+    /** A folder's icon size in dp (FolderLook.icon). */
+    private int icon(JSONObject f) { return FolderLook.icon(number(f, ICON), FolderControls.iconDefault(ui.prefs), layout.iconSize()); }
+
     /** A folder's names in % (FolderLook.labelScale). */
     private int labelScale(JSONObject f) {
         return FolderLook.labelScale(number(f, LABEL), ui.prefs.getInt(FolderLook.LABEL_KEY, FolderLook.DEFAULT_LABEL));
@@ -318,8 +326,8 @@ final class Folders {
                 }).setNegativeButton(ui.tr("Cancel"), null).show();
     }
 
-    /** CELL_PAD_DP: the side padding of Entries' small cell, inside which the icon must fit. */
-    private static final int GAP_DP = 3, PAD_DP = 14, CELL_PAD_DP = 2;
+    /** CELL_PAD_DP: the side padding of Entries' small cell, inside which the icon must fit; TOP/BOTTOM: the card's. */
+    private static final int GAP_DP = 3, PAD_DP = 14, CELL_PAD_DP = 2, TOP_DP = 12, BOTTOM_DP = 6;
 
     private static ScrollView scroll(View root) { return root.findViewById(R.id.folder_scroll); }
 
@@ -336,7 +344,7 @@ final class Folders {
         Dialog[] dlg = new Dialog[1];
         boolean button = id.equals("button"); // not a folder for the user: centred and up to 60 %, as before
         int m = ui.dp(24); // Motion.pop's margin, so a tall card stays clear of the bars
-        int window = window();
+        int window = window(ui);
         FrameLayout root = new FrameLayout(ui.a) {
             /** The card's margins once its height is known: lower than the centre, their sum kept (translation is Motion's). */
             @Override protected void onMeasure(int w, int h) {
@@ -350,14 +358,8 @@ final class Folders {
         root.setId(R.id.folder_popup);
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
-        int icon = FolderLook.icon(number(f, ICON), FolderControls.iconDefault(ui.prefs), layout.iconSize());
-        DisplayMetrics screen = ui.a.getResources().getDisplayMetrics();
-        if (look.columns() > 1) // cells squeezed by the width draw a smaller icon, never a clipped one
-            icon = (int) (FolderLook.fitIcon(ui.dp(icon), FolderLook.cardWidth(screen.widthPixels), look.columns(), ui.dp(PAD_DP),
-                    ui.dp(CELL_PAD_DP)) / screen.density);
-        int drawn = 0;
-        for (String k : Layout.strings(f.optJSONArray("apps"))) if (shown(k)) drawn++;
-        int width = FolderLook.cardWidth(screen.widthPixels, look.columns(), oneRow(f, button, drawn), ui.dp(PAD_DP));
+        int icon = popupIcon(ui, icon(f), look.columns());
+        int width = FolderLook.cardWidth(ui.a.getResources().getDisplayMetrics().widthPixels);
         popupIcon = icon;
         root.addView(card(id, icon, dlg, button), new FrameLayout.LayoutParams(-1, -2));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -378,15 +380,66 @@ final class Folders {
                 .addOnWindowFocusChangeListener(has -> { if (has) reshowIfChanged(); });
     }
 
-    /** The Home's window height, already laid out. */
-    private int window() {
+    /** The window's height, already laid out. */
+    private static int window(Ui ui) {
         int home = ui.a.getWindow().getDecorView().getHeight();
         return home > 0 ? home : ui.a.getResources().getDisplayMetrics().heightPixels;
     }
 
-    /** The apps a card narrows to when they fit in one row (FolderLook.cellsPerRow); 0 keeps it wide: widgets, or the button's. */
-    private static int oneRow(JSONObject f, boolean button, int apps) {
-        return button || !Layout.strings(f.optJSONArray("widgets")).isEmpty() ? 0 : apps;
+    /** The icon in dp of a pop-up of {@code columns}: cells squeezed by the width draw a smaller icon, never a clipped one. */
+    private static int popupIcon(Ui ui, int icon, int columns) {
+        if (columns <= 1) return icon;
+        DisplayMetrics screen = ui.a.getResources().getDisplayMetrics();
+        return (int) (FolderLook.fitIcon(ui.dp(icon), FolderLook.cardWidth(screen.widthPixels), columns, ui.dp(PAD_DP),
+                ui.dp(CELL_PAD_DP)) / screen.density);
+    }
+
+    /**
+     * The "Rows" slider's last step (FolderLook.maxRows) for {@code icon} dp icons, names at {@code label} % and {@code
+     * columns}: the card's fixed part and a row as card() lays them out on this screen, as Settings has no card to measure.
+     */
+    static int maxRows(Ui ui, int icon, int label, int columns) {
+        int fixed = ui.dp(TOP_DP + BOTTOM_DP) + measured(title(ui, "Ag")) + measured(edit(ui));
+        int row = Entries.popupHeight(ui, columns > 1, popupIcon(ui, icon, columns), FolderLook.LABEL_SP * label / 100f, GAP_DP);
+        int window, bars; // bars: what the pop-up's window (fitsSystemWindows) keeps its card off
+        if (Build.VERSION.SDK_INT >= 30) { // laid out or not, as Settings' first page is
+            WindowMetrics w = ui.a.getWindowManager().getCurrentWindowMetrics();
+            Insets in = w.getWindowInsets().getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            window = w.getBounds().height();
+            bars = in.top + in.bottom;
+        } else {
+            window = window(ui);
+            WindowInsets in = ui.a.getWindow().getDecorView().getRootWindowInsets();
+            bars = in == null ? 0 : in.getSystemWindowInsetTop() + in.getSystemWindowInsetBottom();
+        }
+        return FolderLook.maxRows(fixed, row, window, window - bars, ui.dp(24));
+    }
+
+    private static int measured(View v) {
+        v.measure(0, 0); // unspecified both ways
+        return v.getMeasuredHeight();
+    }
+
+    /** A card's title, one line. */
+    private static TextView title(Ui ui, String name) {
+        TextView title = ui.text(16, true);
+        title.setId(R.id.folder_title);
+        title.setText(name);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setPaddingRelative(0, 0, 0, ui.dp(6));
+        return title;
+    }
+
+    /** A card's "Edit pop-up", a touch target. */
+    private static TextView edit(Ui ui) {
+        TextView edit = ui.text(13, true);
+        edit.setId(R.id.folder_edit);
+        edit.setText(ui.tr("✎ Edit pop-up"));
+        edit.setTextColor(ui.accent);
+        edit.setMinHeight(ui.dp(48)); // a touch target
+        edit.setGravity(Gravity.CENTER_VERTICAL);
+        return edit;
     }
 
     private FolderLook look(JSONObject f) {
@@ -437,10 +490,10 @@ final class Folders {
         ScrollView scroll = new ScrollView(ui.a);
         scroll.setId(R.id.folder_scroll);
         scroll.addView(list);
-        Card box = new Card(ui.a, scroll, ui.dp(24), window(), button ? 0 : rows(f), button);
+        Card box = new Card(ui.a, scroll, ui.dp(24), window(ui), button ? 0 : rows(f), button);
         box.setId(R.id.folder_card);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPaddingRelative(ui.dp(PAD_DP), ui.dp(12), ui.dp(PAD_DP), ui.dp(6));
+        box.setPaddingRelative(ui.dp(PAD_DP), ui.dp(TOP_DP), ui.dp(PAD_DP), ui.dp(BOTTOM_DP));
         GradientDrawable background = new GradientDrawable();
         background.setColor(look.color());
         background.setCornerRadius(ui.dp(22));
@@ -450,13 +503,7 @@ final class Folders {
         try {
             ui.fg = look.text(); // the title and entries built below read the card's text colour
             ui.accent = Colors.cardAccent(homeAccent, look.color()); // and its accent, readable on the card
-            TextView title = ui.text(16, true);
-            title.setId(R.id.folder_title);
-            title.setText(name(id, f));
-            title.setSingleLine(true);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            title.setPaddingRelative(0, 0, 0, ui.dp(6));
-            box.addView(title);
+            box.addView(title(ui, name(id, f)));
             box.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
             int content = 0;
             for (String w : Layout.strings(f.optJSONArray("widgets"))) {
@@ -485,11 +532,10 @@ final class Folders {
             } else if (!appViews.isEmpty()) {
                 LinearLayout grid = new LinearLayout(ui.a);
                 grid.setOrientation(LinearLayout.VERTICAL);
-                int cells = FolderLook.cellsPerRow(look.columns(), oneRow(f, button, appViews.size())); // as the card's width
-                for (int from = 0; from < appViews.size(); from += cells) {
+                for (int from = 0; from < appViews.size(); from += look.columns()) {
                     LinearLayout row = new LinearLayout(ui.a);
                     row.setBaselineAligned(false);
-                    for (int col = 0; col < cells; col++) {
+                    for (int col = 0; col < look.columns(); col++) {
                         View v = from + col < appViews.size() ? appViews.get(from + col) : new View(ui.a);
                         row.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
                     }
@@ -505,12 +551,7 @@ final class Folders {
                 e.setAlpha(0.8f);
                 list.addView(e);
             }
-            TextView edit = ui.text(13, true);
-            edit.setId(R.id.folder_edit);
-            edit.setText(ui.tr("✎ Edit pop-up"));
-            edit.setTextColor(ui.accent);
-            edit.setMinHeight(ui.dp(48)); // a touch target
-            edit.setGravity(Gravity.CENTER_VERTICAL);
+            TextView edit = edit(ui);
             edit.setOnClickListener(v -> { dlg[0].dismiss(); menu(id); });
             box.addView(edit);
         } finally { // a throw while building must not leave the home with the card's colours
@@ -520,12 +561,9 @@ final class Folders {
         return box;
     }
 
-    /** Whether a folder's entry is drawn: a shortcut, or an app still installed. */
-    private boolean shown(String key) { return key.startsWith("s:") || apps.find(key) != null; }
-
     /** One entry of a pop-up: a tap closes the pop-up and opens it (an app or a shortcut alike). */
     private View folderEntry(String id, String key, int columns, int icon, float labelSp, Dialog[] dlg, FolderDrag drag) {
-        if (!shown(key)) return null;
+        if (!key.startsWith("s:") && apps.find(key) == null) return null;
         View v = columns > 1 ? entries.cell(key, icon, labelSp, GAP_DP) : entries.row(key, icon, labelSp);
         v.setId(R.id.folder_entry);
         v.setOnClickListener(x -> { dlg[0].dismiss(); entries.open(key, x); });

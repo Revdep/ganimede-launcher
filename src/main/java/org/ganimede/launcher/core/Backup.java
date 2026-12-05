@@ -25,7 +25,8 @@ public final class Backup {
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
         RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         RANGES.put(FolderLook.LABEL_KEY, new int[]{0, FolderLook.LABEL_MAX});
-        RANGES.put(FolderLook.ROWS_KEY, new int[]{0, FolderLook.ROWS_MAX});
+        // Rows up to what the saving screen held (48 dp rows: fewer than 100 on any); the restoring one cuts them to its own
+        RANGES.put(FolderLook.ROWS_KEY, new int[]{0, 100});
         // Where Customize puts each part (dp in the Home area, on any phone up to a tablet) and its sizes.
         for (Bricks.Spec s : Bricks.of()) {
             RANGES.put(s.kx(), new int[]{0, 4000});
