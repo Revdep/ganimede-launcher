@@ -28,7 +28,7 @@ public final class Preferences {
 
     /** The settings Customize changes: what its Undo takes back. */
     public static final Set<String> UNDO_KEYS = Set.of(
-            "m_clock_x", "m_clock_y", "clock_dp", "m_line_x", "m_line_y", "line_size", "m_media_x", "m_media_y", "media_size", "music_on_headset", "music_hearing_aids", "music_apps", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
+            "m_clock_x", "m_clock_y", "clock_dp", Bricks.CLOCK_CHOSEN, "m_line_x", "m_line_y", "line_size", "m_media_x", "m_media_y", "media_size", "music_on_headset", "music_hearing_aids", "music_apps", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
             "event_preview", "m_event_x", "m_event_y", "event_size", EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, "media_player",
             "m_apps_x", "m_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
             "alpha_home", "m_alpha_x", "m_alpha_y", "alpha_size", "alpha_tint", "left_handed", "fab",

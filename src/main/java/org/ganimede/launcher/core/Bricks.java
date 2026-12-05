@@ -48,11 +48,28 @@ public final class Bricks {
         return Math.max(0, Math.min(want, now + free - lack));
     }
 
+    /** A preview mark follows its Home part after the miniature's scale; all four dimensions round to pixels. */
+    public static int[] previewMark(float left, float top, float width, float height, float scale) {
+        return new int[]{Math.round(left * scale), Math.round(top * scale), Math.round(width * scale), Math.round(height * scale)};
+    }
+
+    /** A preview tap opens the button settings only outside the wizard (step < 0), unless already on that page. */
+    public static boolean openButtonFromPreview(int step, boolean buttonPage) { return !buttonPage && step < 0; }
+
+    /**
+     * The wizard's favourites step: the preview height (px) now at {@code now}, giving the list, which has {@code room}
+     * px under it, what it lacks of 2/5 of the {@code screen} (issue 188, spec 1).
+     */
+    public static int favouritesPreview(int want, int now, int room, int screen) { return previewHeight(want, now, room, screen * 2 / 5); }
+
     /** ksize: the setting holding its size; the place is {@link #kx}/{@link #ky}, in dp from the Home area's top start corner. */
     public record Spec(String id, String title, String ksize, int smin, int smax, int sdef, int sstep, String unit) {
         public String kx() { return "m_" + id + "_x"; }
         public String ky() { return "m_" + id + "_y"; }
     }
+
+    /** The clock size the user chose, kept while a style draws the clock smaller (spec 187 point 7, Magnets.restyle). */
+    public static final String CLOCK_CHOSEN = "clock_dp_chosen";
 
     /** The parts, as Magnets.IDS, with the prototype's sizes (issue 184). */
     public static Spec[] of() {
@@ -69,6 +86,15 @@ public final class Bricks {
     public static Spec find(String id) {
         for (Spec s : of()) if (s.id().equals(id)) return s;
         throw new IllegalArgumentException("Unknown brick: " + id);
+    }
+
+    /** Short tabs use their own labels; the options sheet keeps the full part title. */
+    public static String tabTitle(String title) {
+        return switch (title) {
+            case "Whole screen" -> "Screen";
+            case "Date and weather" -> "Weather";
+            default -> title;
+        };
     }
 
     /**

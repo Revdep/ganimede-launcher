@@ -72,7 +72,7 @@ public class BackupTest {
     /** Every number the home screen sizes things by: key, lowest and highest value kept. */
     private static final Object[][] LIMITS = {
         {"icon_size", 20, 80},
-        {"alpha_size", 10, 20}, {"label_scale", 25, 300}, {"clock_dp", 40, 160},
+        {"alpha_size", 10, 20}, {"label_scale", 25, 300}, {"clock_dp", 40, 160}, {"clock_dp_chosen", 40, 160},
         {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"blur_home", 0, 100}, {"blur", 0, 100},
         {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
         {"folder_icon", 20, 80}, {"m_clock_x", 0, 4000}, {"m_clock_y", 0, 4000}, {"m_alpha_y", 0, 4000}};

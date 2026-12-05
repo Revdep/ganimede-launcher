@@ -134,7 +134,7 @@ final class SettingsBricks {
         if (home.area.w() == 0) return;
         Magnets.Start start = home.start(home.area, true);
         if (history != null) history.cut(); // Reset is one step of its own: Undo takes back just it
-        SharedPreferences.Editor e = kit.prefs().edit().putBoolean(MagnetFrame.PLACED, true);
+        SharedPreferences.Editor e = kit.prefs().edit().putBoolean(MagnetFrame.PLACED, true).remove(Bricks.CLOCK_CHOSEN);
         for (Bricks.Spec s : Bricks.of()) e.remove(s.kx()).remove(s.ky()).putInt(s.ksize(), s.sdef());
         for (Magnets.Box b : start.boxes()) {
             Bricks.Spec s = Bricks.find(b.id());
@@ -185,9 +185,6 @@ final class SettingsBricks {
         if (more != null && more.isShowing()) options(c -> brickOptions(b, c)); // built again after a choice in the sheet: its rows show it
     }
 
-    /** The tabs' names where the part's full name (the sheet's title) is too long for a tab. */
-    private static final Map<String, String> SHORT = Map.of("Whole screen", "Screen", "Date and weather", "Date");
-
     /** The tabs by name, always in view under the preview: another way to pick a part. */
     private void chips(List<String[]> pills) {
         HorizontalScrollView hs = new HorizontalScrollView(kit.activity());
@@ -198,7 +195,7 @@ final class SettingsBricks {
         for (String[] pill : pills) {
             String id = pill[0];
             boolean on = id.equals(picked);
-            TextView chip = kit.text(kit.ui.tr(SHORT.getOrDefault(pill[1], pill[1])), 16, on ? kit.ui.pal().text : kit.ui.pal().veilText);
+            TextView chip = kit.text(kit.ui.tr(Bricks.tabTitle(pill[1])), 16, on ? kit.ui.pal().text : kit.ui.pal().veilText);
             switch (id) {
                 case "screen" -> chip.setId(R.id.settings_brick_screen);
                 case "clock" -> chip.setId(R.id.settings_brick_clock);

@@ -32,6 +32,8 @@ import org.junit.runner.RunWith;
 public final class MediaBrickFlow {
     /** Where the player is placed: the start column's edge, near the top. */
     private static final int X = 24, Y = 40;
+    /** A place clear of the start's top group, where the clock now starts 16 dp from the top (spec 187; CI 47546924467). */
+    private static final int FREE_Y = 300;
     private static final String DESKCLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
@@ -89,7 +91,7 @@ public final class MediaBrickFlow {
     private void emptyMedia(boolean player, boolean music) {
         Notifications.listenerOff();
         PlaceholderKit.place(ganimede.seed().putBoolean("media_player", player).putBoolean("music_on_headset", true)
-                .putStringSet("music_apps", music ? java.util.Set.of(DESKCLOCK) : java.util.Set.of()), "media", X, Y).commit();
+                .putStringSet("music_apps", music ? java.util.Set.of(DESKCLOCK) : java.util.Set.of()), "media", X, FREE_Y).commit();
         settings = SettingsPress.openCustomize();
         android.graphics.Rect[] before = PlaceholderKit.parts();
         View mark = PlaceholderKit.shown(R.id.preview_media_mark);
@@ -112,7 +114,7 @@ public final class MediaBrickFlow {
         android.graphics.Rect restored = PreviewFrame.bounds(PlaceholderKit.shown(R.id.preview_media_mark));
         assertEquals("reselect keeps the saved x", 4 * dp, restored.left - m.left, 1f);
         assertEquals("reselect keeps the saved y", 4 * dp, restored.top - m.top, 1f);
-        if (player) assertMediaMarkAtHomePosition(at, X, Y, 4); // the music apps alone draw no player on the Home
+        if (player) assertMediaMarkAtHomePosition(at, X, FREE_Y, 4); // the music apps alone draw no player on the Home
     }
 
     @Test public void emptyMediaMarkIsWhereTheHomeWillShowThePlayer() {

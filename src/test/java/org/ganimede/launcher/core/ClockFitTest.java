@@ -6,6 +6,21 @@ import static org.ganimede.launcher.Expect.yes;
 
 /** A requested clock size yields when its complete drawing does not fit the space on the home screen. */
 public class ClockFitTest {
+    public static void testTheFourNarrowStylesStartAsWideAsTheNormalClockAtEveryChosenSize() {
+        for (String style : new String[]{"big3", "ios4", "ios5", "ios6"})
+            for (int chosen : new int[]{40, 72, 108, 160}) {
+                float intrinsic = ClockFit.styleScale(style, 180, 60);
+                near(180 * ClockText.scale(chosen), 60 * ClockText.scale(chosen) * intrinsic,
+                        style + " takes the normal width at the user's " + chosen + " size");
+                float height = 70 * ClockText.timeRows(style) * ClockText.scale(chosen) * intrinsic;
+                float fit = ClockFit.scale(180 * ClockText.scale(chosen), 200, height, 260);
+                yes(height * fit <= 260.001f, style + " still yields to its available height");
+            }
+        near(1, ClockFit.styleScale("basic", 180, 60), "the ordinary style keeps its proportions");
+        near(1, ClockFit.styleScale("electroharmonix", 180, 60), "187 styles retain their chosen proportions");
+        near(1, ClockFit.styleScale("ios4", 180, 240), "a wider font needs no enlargement");
+    }
+
     public static void testDateHitUsesTheDateBoxMeasuredWhileDrawing() {
         for (String style : new String[]{"dayofweek", "vertical", "horizontal"}) {
             yes(ClockFit.dateHit(style, 40, 30, 20, 10, 80, 50), style + ": a point in the drawn date box is the date");

@@ -324,7 +324,7 @@ final class T {
         it("No", "No");
         it("Make a backup", "Fai un backup");
         it("Each one is shown in its own letters.", "Ognuno è mostrato con le sue lettere.");
-        it("Nine styles, from a simple time to words and a flip clock.", "Nove stili, dall'ora semplice alle parole e all'orologio a palette.");
+        it("Sixteen styles, from a simple time to words and a flip clock.", "Sedici stili, dall'ora semplice alle parole e all'orologio a palette.");
         it("A round button that does what you choose: one tap, a double or triple tap, or a long press can open an app or a shortcut, take a screenshot, turn on the flashlight, open the camera, switch light and dark, and more. Drag it anywhere; it snaps to the nearest edge.",
                 "Un pulsante rotondo che fa quello che scegli: un tocco, un doppio o triplo tocco o una pressione lunga possono aprire un'app o una scorciatoia, fare uno screenshot, accendere la torcia, aprire la fotocamera, passare da chiaro a scuro e altro. Trascinalo dove vuoi: si aggancia al bordo più vicino.");
         it("Use the Ganimede button", "Usa il pulsante Ganimede");

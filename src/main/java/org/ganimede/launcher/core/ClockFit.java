@@ -2,6 +2,15 @@ package org.ganimede.launcher.core;
 
 /** How much a clock drawing may keep of its requested size inside an available span. */
 public final class ClockFit {
+    public static boolean wideStart(String style) {
+        return style.equals("big3") || style.equals("ios4") || style.equals("ios5") || style.equals("ios6");
+    }
+
+    /** Issue 219: the condensed styles start as wide as Basic, keeping the user's size as the multiplier. */
+    public static float styleScale(String style, float normalWidth, float styleWidth) {
+        return wideStart(style) && styleWidth > 0 ? Math.max(1, normalWidth / styleWidth) : 1;
+    }
+
     public static boolean drawsDate(String style) {
         return style.equals("dayofweek") || style.equals("vertical") || style.equals("horizontal");
     }

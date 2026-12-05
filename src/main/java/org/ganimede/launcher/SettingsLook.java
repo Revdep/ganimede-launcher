@@ -45,11 +45,14 @@ final class SettingsLook {
     private final SettingsSamples samples;
     private final Runnable pickButtonIcon;
     private final Runnable backup; // the backup's Save picker for the pack question; SettingsPages calls askPack when it ends
+    private final Runnable keepClockPlace; // the preview's MagnetFrame.keepClockPlace, once its clock has the new look
     private String asking; // the pack the open "overwrite your icons?" question is about (issue 095), null if none
     private boolean backingUp; // that question waits for its backup to end
 
-    SettingsLook(SettingsKit kit, SettingsPerms perms, SettingsSamples samples, Runnable pickButtonIcon, Runnable backup) {
+    SettingsLook(SettingsKit kit, SettingsPerms perms, SettingsSamples samples, Runnable pickButtonIcon, Runnable backup,
+                 Runnable keepClockPlace) {
         this.kit = kit;
+        this.keepClockPlace = keepClockPlace;
         this.perms = perms;
         this.samples = samples;
         this.pickButtonIcon = pickButtonIcon;
@@ -105,7 +108,7 @@ final class SettingsLook {
 
     void clockChoices(LinearLayout c) {
         kit.tiles(c, ClockView.STYLES.length, Choices.index(ClockView.STYLES, kit.prefs().getString("clock_style", "overlap")), kit.tr(ClockView.NAMES),
-                i -> samples.clockTile(ClockView.STYLES[i], kit.ui.face, kit.ui.fg, !kit.ui.light()), i -> kit.put("clock_style", ClockView.STYLES[i]));
+                i -> samples.clockTile(ClockView.STYLES[i], kit.ui.face, kit.ui.fg, !kit.ui.light()), i -> restyle("clock_style", ClockView.STYLES[i]));
         kit.toggle(c, kit.ui.tr("24-hour clock"), null, "clock24", DateFormat.is24HourFormat(kit.activity()), kit::render);
     }
 
@@ -329,10 +332,17 @@ final class SettingsLook {
                 .show();
     }
 
-    private void preset(Object[] kv, int from) {
-        put(kv, from);
-        kit.ui.toast(kit.ui.tr("Theme applied. Pick a matching wallpaper to finish the look."));
+    /** Spec 187 point 1: a new clock style (alone or in a theme) keeps the clock's place; the preview takes the new look first. */
+    private void restyle(Object... kv) {
+        put(kv, 0);
+        kit.refresh();
+        keepClockPlace.run();
         kit.render();
+    }
+
+    private void preset(Object[] kv, int from) {
+        restyle(java.util.Arrays.copyOfRange(kv, from, kv.length));
+        kit.ui.toast(kit.ui.tr("Theme applied. Pick a matching wallpaper to finish the look."));
     }
 
     /** Saves setting/value pairs, each as its own type. */

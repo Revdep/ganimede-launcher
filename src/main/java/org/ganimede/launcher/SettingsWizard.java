@@ -116,7 +116,7 @@ final class SettingsWizard {
                 look.fontChoices(kit.card());
                 break;
             case W_CLOCK:
-                hero(page, kit.ui.tr("Clock"), kit.ui.tr("Nine styles, from a simple time to words and a flip clock."));
+                hero(page, kit.ui.tr("Clock"), kit.ui.tr("Sixteen styles, from a simple time to words and a flip clock."));
                 look.clockChoices(kit.card());
                 break;
             case W_BUTTON:
