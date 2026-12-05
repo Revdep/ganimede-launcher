@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
@@ -40,6 +41,8 @@ import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.InjectEventSecurityException;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
@@ -402,19 +405,46 @@ public final class BlurSettingsFlow {
         return at[1];
     }
 
-    /** Opens the sheet and runs {@code check} with the animators ten times slower, then puts animator_duration_scale back. */
+    /**
+     * Opens the sheet and runs {@code check} with the animators ten times slower, then puts animator_duration_scale back.
+     * The process reads the scale once, when it first reaches the window manager; later changes reach it only through
+     * onAnimatorScaleChanged, which the window manager sends to the sessions that have a window. So the sheet opens first,
+     * with the scale the process already agrees on, and the scale changes after, awaited on ValueAnimator's own event.
+     */
     private void slowAnimators(Runnable check) {
+        assumeTrue("waiting for the animator scale needs ValueAnimator's listener, Android 13 (API 33)", Build.VERSION.SDK_INT >= 33);
+        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
+        openScreenSheet();
         String scale = Shell.putSetting("global", "animator_duration_scale", "10");
+        AnimatorsOn running = new AnimatorsOn();
         try {
-            // after the scale: asking the window manager first opens the process's window session, which keeps the scale it found (0)
-            assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
-            openScreenSheet();
-            // the new scale reaches the app's window session asynchronously: wait for it, it times out if it never comes
-            ViewConditionIdlingResource.await("this check needs the animators running", WidgetPanelKit.capture(R.id.menu_sheet),
-                    v -> ValueAnimator.areAnimatorsEnabled());
+            ValueAnimator.registerDurationScaleChangeListener(running);
+            IdlingRegistry.getInstance().register(running); // a change already applied: isIdleNow sees it
+            onIdle();
+            boolean[] on = new boolean[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> on[0] = ValueAnimator.areAnimatorsEnabled());
+            assertTrue("this check needs the animators running", on[0]);
             check.run();
         } finally {
+            IdlingRegistry.getInstance().unregister(running);
+            ValueAnimator.unregisterDurationScaleChangeListener(running);
             Shell.restoreSetting("global", "animator_duration_scale", scale);
+        }
+    }
+
+    /** Idle once the process's animators run; woken by the scale's change event, which comes on a binder thread. */
+    private static final class AnimatorsOn implements IdlingResource, ValueAnimator.DurationScaleChangeListener {
+        private volatile ResourceCallback callback;
+
+        @Override public String getName() { return "the process's animators running (animator_duration_scale applied)"; }
+
+        @Override public boolean isIdleNow() { return ValueAnimator.areAnimatorsEnabled(); }
+
+        @Override public void registerIdleTransitionCallback(ResourceCallback callback) { this.callback = callback; }
+
+        @Override public void onChanged(float scale) {
+            ResourceCallback c = callback;
+            if (scale != 0 && c != null) c.onTransitionToIdle();
         }
     }
 

@@ -276,4 +276,5 @@
     <item name="media_artwork" type="id" />
     <item name="media_title" type="id" />
     <item name="media_artist" type="id" />
+    <item type="id" name="popup_dim" />
 </resources>
