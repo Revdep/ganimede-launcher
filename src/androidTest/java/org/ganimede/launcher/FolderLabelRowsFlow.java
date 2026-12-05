@@ -33,8 +33,8 @@ import java.util.List;
 
 /**
  * Issue 197, Specifica approvata 1-6: "Dimensione etichette" (first step nessuno = no names, the message bubble stays) and
- * "Righe" (apps' rows before the scroll) for every folder and for one folder; every folder's bottom edge on one line; a card
- * whose apps all fit in one row as wide as those apps. Rule 25's configuration, no personal data: "Due", 4 columns and 2 apps;
+ * "Righe" (apps' rows before the scroll, Specifica 8: up to the rows that fit the screen) for every folder and for one folder;
+ * every folder's bottom edge on one line; every card as wide as today (Specifica 4, no narrowing). Rule 25's configuration, no personal data: "Due", 4 columns and 2 apps;
  * "Nove", 2 columns and 9 apps of the emulator; layout values untouched. Stored values: "folder_label" (Specifica 7: a percent
  * of today's name size as "App name size (%)", 60-150 by 5, 100 untouched, 0 = nessuno) and
  * "folder_rows" (0 = today's 50 % cap) in the prefs, "label" and "rows" in a folder's JSON, as "folder_cols"/"cols".
@@ -111,8 +111,11 @@ public final class FolderLabelRowsFlow {
 
     private JSONObject look(String key) throws Exception { return new JSONObject(ganimede.prefs().getString(key, "{}")); }
 
-    /** Specifica 4 (rule 25's first check): 2 apps at 4 columns, a card as wide as 2 of the 80 % card's cells, centred; 5 apps: 80 %. */
-    @Test public void twoAppsShrinkTheCard() {
+    /**
+     * Specifica 4 (rule 25's first check): no narrowing. 2 apps at 4 columns keep today's 80 % card, centred, each app in one
+     * of 4 cells (not stretched over half the card); 5 apps at 4 columns: the same 80 %.
+     */
+    @Test public void everyFolderKeepsTodaysWidth() {
         realConfig().putString("fav", "f:due\nf:nove\nf:cinque")
                 .putString("folder:cinque", withColumns(FolderLookFlow.folder("Cinque", FolderPopupSizeFlow.list(FolderPopupSizeFlow.others(2, 5))), 4)).commit();
         launch();
@@ -120,13 +123,79 @@ public final class FolderLabelRowsFlow {
         int wide = Math.round(0.8f * bars[2]), pad = Math.round(14 * dp);
         open(0, 2);
         Rect two = card();
-        assertEquals("2 apps at 4 columns: 2 of the 4 cells of the 80 % card plus its two 14 dp paddings (px)",
-                (wide - 2 * pad) * 2 / 4 + 2 * pad, two.width(), 2f);
-        assertEquals("the narrower card is centred (px)", bars[2] / 2f, two.exactCenterX(), 1f);
+        assertEquals("2 apps at 4 columns: 80 % of the screen as today, never narrowed (px)", wide, two.width(), 1f);
+        assertEquals("the card is centred (px)", bars[2] / 2f, two.exactCenterX(), 1f);
+        for (View entry : entries())
+            assertEquals("each of the 2 apps takes one of the 4 cells inside the 14 dp paddings (px)", (wide - 2 * pad) / 4f, entry.getWidth(), 2f);
         closePopup();
         open(2, 5);
         assertEquals("5 apps at 4 columns, two rows: 80 % of the screen as today (px)", wide, card().width(), 1f);
         closePopup();
+    }
+
+    /** Platform P0 (Bricks.TARGET): a grid cell without its name, 20 dp icon, is still a 48 dp touch target in height. */
+    @Test public void aCellWithoutANameIsStillATouchTarget() {
+        realConfig().putInt("folder_label", 0).putInt("folder_icon", 20).commit();
+        launch();
+        open(0, 2);
+        for (View entry : entries())
+            assertTrue("Due, 4 columns, no names, 20 dp icons: a cell is at least 48 dp tall, got " + entry.getHeight() + " px",
+                    entry.getHeight() >= 48 * dp - 1);
+        closePopup();
+        open(1, 9);
+        for (View entry : entries())
+            assertTrue("Nove, 2 columns, no names, 20 dp icons: a cell is at least 48 dp tall, got " + entry.getHeight() + " px",
+                    entry.getHeight() >= 48 * dp - 1);
+        closePopup();
+    }
+
+    /**
+     * Specifica 8: the "Righe" slider's last step is the rows that fit between the folders' bottom line and the 24 dp margin
+     * under the status bar. Measured on a real one-column folder of 9 apps at the same defaults (20 dp icons, no names) shown at
+     * 1 row: fixed = card - list; room = card's bottom - (status bar + 24 dp) - fixed; rows = room / row. +-1 row: Settings has
+     * no card to measure its fixed part on.
+     */
+    @Test public void rowsSliderGoesUpToTheScreen() {
+        ganimede.seed().putInt("folder_label", 0).putInt("folder_icon", 20).putInt("folder_rows", 1).putString("fav", "f:una")
+                .putString("folder:una", FolderLookFlow.folder("Una", FolderPopupSizeFlow.list(FolderPopupSizeFlow.others(0, 9)))).commit();
+        launch();
+        int[] bars = FolderLookFlow.bars();
+        open(0, 9);
+        Rect card = card();
+        int fixed = card.height() - WidgetPanelKit.capture(R.id.folder_scroll).getHeight(), row = entries().get(0).getHeight();
+        int fit = (card.bottom - (bars[0] + Math.round(24 * dp)) - fixed) / row;
+        closePopup();
+        assertTrue("fixture: more than one row fits, got " + fit, fit > 1);
+        settings = FolderLookFlow.openFolderSettings();
+        onView(FolderLookFlow.control(R.id.folder_rows_control, R.id.settings_slider)).perform(scrollTo());
+        SeekBar rows = (SeekBar) WidgetPanelKit.capture(FolderLookFlow.control(R.id.folder_rows_control, R.id.settings_slider));
+        // the steps: Automatico, then 1..max rows, so the last step's index is the max
+        assertEquals("the last step is the " + fit + " rows that fit this screen, not a fixed 10", fit, rows.getMax(), 1f);
+    }
+
+    /**
+     * Platform P1: TalkBack says what the slider shows, a named step too ("Nessuno", "Automatico"): the bar's state description
+     * is its value text, on the plain opacity slider and on the two stepped ones, before and after a step.
+     */
+    @Test public void slidersTellTalkBackTheValueTheyShow() {
+        realConfig().commit();
+        launch();
+        settings = FolderLookFlow.openFolderSettings();
+        assertSays(R.id.folder_alpha_control, "opacity");
+        assertSays(R.id.folder_rows_control, "rows at Automatico");
+        assertSays(R.id.folder_label_control, "label size at 100");
+        SeekBar label = (SeekBar) WidgetPanelKit.capture(FolderLookFlow.control(R.id.folder_label_control, R.id.settings_slider));
+        FolderLookFlow.step(R.id.folder_label_control, false, label.getProgress());
+        assertSays(R.id.folder_label_control, "label size at nessuno");
+        FolderLookFlow.step(R.id.folder_rows_control, true, 2);
+        assertSays(R.id.folder_rows_control, "rows at 2");
+    }
+
+    private static void assertSays(int control, String what) {
+        onView(FolderLookFlow.control(control, R.id.settings_slider)).perform(scrollTo());
+        SeekBar bar = (SeekBar) WidgetPanelKit.capture(FolderLookFlow.control(control, R.id.settings_slider));
+        TextView value = (TextView) WidgetPanelKit.capture(FolderLookFlow.control(control, R.id.settings_slider_value));
+        assertEquals(what + ": TalkBack reads the value shown", value.getText().toString(), String.valueOf(bar.getStateDescription()));
     }
 
     /** Specifica 3: a short folder is not centred any more; every folder ends on the line of today's full-height card. */

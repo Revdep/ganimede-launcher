@@ -60,7 +60,7 @@ public final class FolderWidgetRemoveFlow {
         View popup = openFolderWithAWidget();
         onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).perform(longClick());
         WidgetPanelKit.awaitSheet(R.id.menu_sheet);
-        WidgetPanelKit.tapInSheet(removeRow());
+        WidgetPanelKit.tapInSheet(R.id.menu_remove_widget);
         WidgetPanelKit.answerConfirmation(R.id.ask_positive, R.id.ask_positive, popup);
 
         assertRemoved(popup);
@@ -74,7 +74,7 @@ public final class FolderWidgetRemoveFlow {
         View popup = openFolderWithAWidget();
         onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).perform(longClick());
         WidgetPanelKit.awaitSheet(R.id.menu_sheet);
-        WidgetPanelKit.tapInSheet(removeRow());
+        WidgetPanelKit.tapInSheet(R.id.menu_remove_widget);
         WidgetPanelKit.answerConfirmation(R.id.ask_negative, R.id.ask_negative, popup);
 
         assertEquals("Cancel keeps the widget saved in the folder", new JSONArray(List.of(String.valueOf(widget))).toString(),
@@ -132,13 +132,6 @@ public final class FolderWidgetRemoveFlow {
         ViewConditionIdlingResource.await("folder opening", popup, v -> v.hasWindowFocus()
                 && v.isLaidOut() && v.getScaleX() == 1 && v.getScaleY() == 1 && v.getAlpha() == 1);
         return popup;
-    }
-
-    /** The menu row "Remove widget"; its id is declared with the feature, so it is looked up by name. */
-    private static int removeRow() {
-        int id = WidgetPanelKit.idNamed("menu_remove_widget");
-        assertTrue("a long press on a folder's widget offers no 'Remove widget' row (declare menu_remove_widget in res/values/ids.xml)", id != 0);
-        return id;
     }
 
     /** The widget is gone from the pop-up, the folder and the host; the folder and its apps are as they were. */

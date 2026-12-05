@@ -312,20 +312,28 @@ public class FolderLookTest {
     }
 
     /**
-     * Specifica 4: cardWidth(screenPx, columns, apps, paddingPx). When every app fits in one row (1 <= apps < columns) the card
-     * is as wide as the apps' cells of the 80 % card plus its two paddings: (round(0.8 x screen) - 2 x padding) x apps / columns
-     * + 2 x padding; else 80 % (173). Screen 1080, padding 42 (14 dp at 3): 80 % = 864, a cell (864 - 84) / 4 = 195.
+     * Specifica 8: the "Righe" slider goes up to the rows that fit the screen, no fixed 10. maxRows(fixedPx, rowPx, windowPx,
+     * usablePx, marginPx): the rows of rowPx that fit, under fixedPx (title, "Edit pop-up", paddings), between the bottom line
+     * L (popupBottom) and the 24 dp margin under the status bar: (L - margin - fixed) / row, rounded down, at least 1 (the
+     * slider's first row). Window 2400, usable 2200, margin 66: L 1890, room 1824.
      */
-    public static void testWidthShrinksOnlyWhenOneRowFits() {
-        eq(474, FolderLook.cardWidth(1080, 4, 2, 42), "2 apps, 4 columns: 2 cells, 390 + 84 = 474");
-        eq(669, FolderLook.cardWidth(1080, 4, 3, 42), "3 apps, 4 columns: 585 + 84 = 669");
-        eq(279, FolderLook.cardWidth(1080, 4, 1, 42), "1 app, 4 columns: 195 + 84 = 279");
-        eq(604, FolderLook.cardWidth(1080, 3, 2, 42), "2 apps, 3 columns: cells of 260, 520 + 84 = 604");
-        eq(864, FolderLook.cardWidth(1080, 4, 4, 42), "4 apps fill the row: the whole 80 %, never more");
-        eq(864, FolderLook.cardWidth(1080, 4, 5, 42), "5 apps, 4 columns: two rows, 80 % as today");
-        eq(864, FolderLook.cardWidth(1080, 1, 2, 42), "one column: 80 %");
-        eq(864, FolderLook.cardWidth(1080, 1, 1, 42), "one app in one column: 80 %");
-        eq(864, FolderLook.cardWidth(1080, 4, 0, 42), "an empty folder (its message) keeps 80 %");
-        eq(0, FolderLook.cardWidth(0, 4, 2, 42), "a screen not laid out: 0");
+    public static void testRowsMaxIsWhatFitsTheScreen() {
+        eq(13, FolderLook.maxRows(200, 120, 2400, 2200, 66), "1824 - 200 = 1624: 13 rows of 120 (1560), a 14th (1680) does not fit");
+        eq(12, FolderLook.maxRows(200, 132, 2400, 2200, 66), "48 dp rows at 2.75 (132 px): 1624 / 132 = 12.3, 12; more than the old cap of 10");
+        eq(15, FolderLook.maxRows(0, 120, 2400, 2200, 66), "nothing fixed: 1824 / 120 = 15.2, 15");
+        eq(7, FolderLook.maxRows(200, 120, 2400, 1300, 66), "keyboard up: L 1215, 1149 - 200 = 949, 7 rows");
+        eq(4, FolderLook.maxRows(200, 120, 1080, 970, 66), "landscape: L 835, 769 - 200 = 569, 4 rows");
+    }
+
+    public static void testRowsMaxShowsEveryRowItAllows() {
+        eq(1760, FolderLook.folderHeight(200, rows(20, 120), 13, 2400, 2200, 66), "the last step, 13 rows: 200 + 1560, none cut");
+        eq(1824, FolderLook.folderHeight(200, rows(20, 120), 14, 2400, 2200, 66), "one more (1880) would be cut at 1824");
+    }
+
+    public static void testRowsMaxKeepsOneStep() {
+        eq(1, FolderLook.maxRows(200, 2000, 2400, 2200, 66), "a row taller than the room: still 1, the slider keeps a step");
+        eq(1, FolderLook.maxRows(2000, 120, 2400, 2200, 66), "a fixed part taller than the room: 1");
+        eq(1, FolderLook.maxRows(200, 0, 2400, 2200, 66), "rows not measured (0 px): 1, no division by zero");
+        eq(1, FolderLook.maxRows(200, 120, 2400, 0, 66), "a window not laid out: 1");
     }
 }
