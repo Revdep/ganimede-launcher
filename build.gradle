@@ -85,6 +85,22 @@ dependencies {
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0' // the system's document picker
 }
 
+// Hidden Android classes IconOpen draws the privileged opening with (issue 207): hand-written stubs, compiled against
+// android.jar only to compile the app against them; the device has the real ones, so they never go in the APK.
+def hiddenCompile = tasks.register('hiddenCompile', JavaCompile) {
+    source = fileTree('src/hidden/java')
+    classpath = files({ android.bootClasspath })
+    destinationDirectory = layout.buildDirectory.dir('hidden')
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+def hiddenJar = tasks.register('hiddenJar', Jar) { // the app's compile classpath takes jars, not class folders
+    from hiddenCompile
+    archiveFileName = 'hidden.jar'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+}
+dependencies { compileOnly files(hiddenJar) }
+
 // tools/instrument.sh runs without Gradle beside the emulator, so publish Orchestrator's two APKs with the test APK.
 def copyAndroidTestUtilApks = tasks.register('copyAndroidTestUtilApks', Copy) {
     from configurations.androidTestUtil

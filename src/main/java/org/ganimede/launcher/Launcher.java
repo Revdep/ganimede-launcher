@@ -2,12 +2,16 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Entry;
+import org.ganimede.launcher.core.LaunchMode;
 
 import android.app.ActivityOptions;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Process;
@@ -16,6 +20,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Starting apps and pinned shortcuts from their icons, so their windows grow out of (and close back into) them. */
 final class Launcher {
@@ -25,8 +30,12 @@ final class Launcher {
     private final Handler handler;
     private final Runnable showHome;
     private final Landing landing;
+    private static final String CONTROL_REMOTE = "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS",
+            START_TASKS = "android.permission.START_TASKS_FROM_RECENTS";
     /** Set when an app was opened from here: coming back from it, the home doesn't play its own entrance. */
     private boolean launched;
+    /** Set when Android refused Ganimede's own opening once (issue 207): the cause holds for the whole process. */
+    private boolean remoteRefused;
 
     Launcher(Ui ui, Apps apps, LauncherApps launcherApps, Handler handler, Runnable showHome, Landing landing) {
         this.ui = ui;
@@ -77,18 +86,19 @@ final class Launcher {
         Rect bounds = new Rect();
         icon.getGlobalVisibleRect(bounds);
         try {
-            Bundle opts = ActivityOptions.makeScaleUpAnimation(icon, 0, 0, icon.getWidth(), icon.getHeight()).toBundle();
-            if (it.info.getUser().equals(Process.myUserHandle())) {
-                // A plain launcher intent carrying the icon's bounds. Android keeps them with the app's
-                // task, and its swipe-home animation closes the window back into that rectangle.
-                Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                        .setComponent(it.info.getComponentName())
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                i.setSourceBounds(bounds);
-                ui.a.startActivity(i, opts);
-            } else {
-                launcherApps.startMainActivity(it.info.getComponentName(), it.info.getUser(), bounds, opts); // work profile
-            }
+            start(icon, opts -> {
+                if (it.info.getUser().equals(Process.myUserHandle())) {
+                    // A plain launcher intent carrying the icon's bounds. Android keeps them with the app's
+                    // task, and its swipe-home animation closes the window back into that rectangle.
+                    Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            .setComponent(it.info.getComponentName())
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                    i.setSourceBounds(bounds);
+                    ui.a.startActivity(i, opts);
+                } else {
+                    launcherApps.startMainActivity(it.info.getComponentName(), it.info.getUser(), bounds, opts); // work profile
+                }
+            });
             landing.opened(it.key, from);
             launched = true;
             ui.prefs.edit().putInt("use:" + it.key, apps.uses(it) + 1).apply();
@@ -107,11 +117,47 @@ final class Launcher {
             View icon = iconIn(from);
             Rect b = new Rect();
             icon.getGlobalVisibleRect(b);
-            launcherApps.startShortcut(p[0], p[1], b, ActivityOptions.makeScaleUpAnimation(icon, 0, 0,
-                    icon.getWidth(), icon.getHeight()).toBundle(), Process.myUserHandle());
+            start(icon, opts -> launcherApps.startShortcut(p[0], p[1], b, opts, Process.myUserHandle()));
         } catch (Exception e) {
             ui.toast(ui.tr("This shortcut is no longer available"));
         }
+    }
+
+    /**
+     * Starts something with options that grow its window out of icon (issue 207): Ganimede's own folder animation when this
+     * install may draw it, else the system scale-up, which Android 16+ keeps for a launcher only when the override key is
+     * set, and that key only when this install may set it (else it throws).
+     */
+    private void start(View icon, Consumer<Bundle> start) {
+        boolean startTasks = granted(ui.a, START_TASKS);
+        LaunchMode mode = LaunchMode.of(Build.VERSION.SDK_INT, !remoteRefused && granted(ui.a, CONTROL_REMOTE), startTasks, Anim.on());
+        if (mode == LaunchMode.REMOTE) {
+            try {
+                start.accept(IconOpen.options(opts(icon, mode), ui.a, icon));
+                return;
+            } catch (Throwable e) { // the hidden classes missing or refused, or the remote transition refused: spec point 6
+                android.util.Log.w("Ganimede", "icon opening refused, system scale-up instead: " + e.getClass().getSimpleName());
+                start.accept(opts(icon, LaunchMode.of(Build.VERSION.SDK_INT, false, startTasks, Anim.on())));
+                remoteRefused = true; // the fallback opened it, so the refusal was the remote one: it holds for every later launch
+                return;
+            }
+        }
+        start.accept(opts(icon, mode));
+    }
+
+    /** Installed as a privileged system app (the Magisk/KernelSU module): the green dot in Settings → Permissions. */
+    static boolean privileged(Context c) {
+        return LaunchMode.privileged(granted(c, CONTROL_REMOTE), granted(c, START_TASKS));
+    }
+
+    private static Bundle opts(View icon, LaunchMode mode) {
+        Bundle opts = ActivityOptions.makeScaleUpAnimation(icon, 0, 0, icon.getWidth(), icon.getHeight()).toBundle();
+        if (mode == LaunchMode.OVERRIDE) opts.putBoolean("android:activity.overrideTaskTransition", true);
+        return opts;
+    }
+
+    private static boolean granted(Context c, String permission) {
+        return c.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Asks Android to uninstall an app, in the profile it belongs to (a work app from the work profile). */
