@@ -17,7 +17,8 @@ public class FontsTest {
         // Settings pairs each saved value with its label by position: swapping two names would show one and save the other.
         eq(List.of("sans-serif=Default", "sans-serif-light=Light", "sans-serif-thin=Thin", "sans-serif-medium=Medium",
                 "sans-serif-condensed=Condensed", "serif=Serif", "monospace=Monospace", "casual=Casual", "cursive=Handwriting",
-                "sans-serif-smallcaps=Small caps"), pairs(Fonts.FAMILIES, Fonts.NAMES), "each family with its label");
+                "sans-serif-smallcaps=Small caps", "electroharmonix=Electroharmonix", "bebas-neue=Bebas Neue", "blackout=Blackout"),
+                pairs(Fonts.FAMILIES, Fonts.NAMES), "each family with its label");
     }
 
     static List<String> pairs(String[] values, String[] names) {
@@ -46,6 +47,13 @@ public class FontsTest {
         eq(new Fonts.Face("fonts/CarroisGothicSC-Regular.ttf", "sans-serif-smallcaps", 400, 100), Fonts.face("sans-serif-smallcaps"),
                 "Small caps: a true small-caps font, as AOSP's own sans-serif-smallcaps");
         eq("'wght' 400, 'wdth' 75", Fonts.face("sans-serif-condensed").axes(), "the variable font's axes");
+    }
+
+    /** Issue 187 point 5: the free clock fonts (CC0, OFL; LICENSE-FONTS), the phone's Default should one fail to load. */
+    public static void testTheClockFontsDrawWithTheFontsGanimedeCarries() {
+        eq(new Fonts.Face("fonts/Electroharmonix.otf", "sans-serif", 400, 100), Fonts.face("electroharmonix"), "Electroharmonix");
+        eq(new Fonts.Face("fonts/BebasNeue-Regular.ttf", "sans-serif", 400, 100), Fonts.face("bebas-neue"), "Bebas Neue");
+        eq(new Fonts.Face("fonts/BlackoutMidnight.ttf", "sans-serif", 400, 100), Fonts.face("blackout"), "Blackout (Midnight, the solid one)");
     }
 
     public static void testTheDefaultAndAnUnknownChoiceStayTheSystemFont() {

@@ -104,6 +104,9 @@ final class ItSettings {
         it("Casual", "Informale");
         it("Handwriting", "Corsivo");
         it("Small caps", "Maiuscoletto");
+        it("Electroharmonix", "Electroharmonix");
+        it("Bebas Neue", "Bebas Neue");
+        it("Blackout", "Blackout");
         it("Colours", "Colori");
         it("Text colour", "Colore del testo");
         it("Light, for dark wallpapers", "Chiaro, per sfondi scuri");
