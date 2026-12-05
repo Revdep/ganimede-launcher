@@ -138,7 +138,7 @@ final class SettingsPages {
             case BACKUP -> kit.ui.tr("Save or restore everything with a file");
             case LANGUAGE -> langName();
             case ABOUT -> kit.ui.f("Version %s · free and open source", version());
-            case HOME, SHORTCUTS, THEMES, FOLDERS, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
+            case HOME, SHORTCUTS, THEMES, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
         };
     }
 

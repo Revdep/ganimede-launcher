@@ -19,6 +19,19 @@ public final class Expect {
             throw new AssertionError(what + ": expected " + show(expected) + ", got " + show(actual));
     }
 
+    /**
+     * The complete text's width at {@code px}, measured with the Roboto the app carries, without Android or a system font
+     * fallback (a glyph Roboto lacks, as "✓", is measured as its empty box). The tests run from the module's directory.
+     */
+    public static float roboto(String text, float px) {
+        try {
+            java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.File("src/main/assets/fonts/Roboto.ttf"));
+            return (float) font.deriveFont(px).getStringBounds(text, new java.awt.font.FontRenderContext(null, true, true)).getWidth();
+        } catch (java.awt.FontFormatException | java.io.IOException e) {
+            throw new IllegalStateException("the carried Roboto cannot be read", e);
+        }
+    }
+
     /** Runs a body with the default time zone changed, and puts it back even when the body throws. */
     public static void inZone(String zone, Runnable body) {
         java.util.TimeZone was = java.util.TimeZone.getDefault();

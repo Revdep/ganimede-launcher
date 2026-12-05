@@ -1,7 +1,11 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.near;
+import static org.ganimede.launcher.Expect.roboto;
 import static org.ganimede.launcher.Expect.yes;
+
+import java.util.function.DoubleUnaryOperator;
 
 public class FolderLookTest {
     public static void testFolderValuesWinAndMissingValuesUseDefaults() {
@@ -335,5 +339,225 @@ public class FolderLookTest {
         eq(1, FolderLook.maxRows(2000, 120, 2400, 2200, 66), "a fixed part taller than the room: 1");
         eq(1, FolderLook.maxRows(200, 0, 2400, 2200, 66), "rows not measured (0 px): 1, no division by zero");
         eq(1, FolderLook.maxRows(200, 120, 2400, 0, 66), "a window not laid out: 1");
+    }
+
+    // Issue 201, Specifica approvata 3, 4, 7, 11, 12: the "Personalizza cartella" sheet in the Fader style. Five tiles, in this
+    // order, choose what the column's − / + edits: FolderLook.Knob {OPACITY, COLUMNS, ROWS, LABEL, ICON}, each with its English
+    // short name (the screen translates it), the text its tile and the column show, and its step within today's ranges and
+    // steps (opacity 0-100 by 1, columns 1-5 by 1, rows 0 = Automatico then 1 up to what fits the screen, labels 0 = nessuno
+    // then 60-150 by 5, icons 20-80 by 4). Expected values by hand from the rule; rule 25's folder: opacity 79, 3 columns,
+    // rows Automatico, labels 100, icons 44.
+    public static void testFaderTilesInTheSpecsOrderWithTheirShortNames() {
+        String[] titles = new String[FolderLook.Knob.values().length];
+        for (int i = 0; i < titles.length; i++) titles[i] = FolderLook.Knob.values()[i].title;
+        eq(new String[]{"Opacity", "Columns", "Rows", "Labels", "Icons"}, titles,
+                "five tiles: Opacità, Colonne, Righe, Etichette, Icone, in this order");
+    }
+
+    public static void testFaderValueTilesShowTheirValues() {
+        eq("79", FolderLook.Knob.OPACITY.shown(79), "opacity 79 shows 79");
+        eq("0", FolderLook.Knob.OPACITY.shown(0), "opacity 0 is a number, not a named step");
+        eq("3", FolderLook.Knob.COLUMNS.shown(3), "3 columns show 3");
+        eq("Auto", FolderLook.Knob.ROWS.shown(0), "rows 0, Automatico, shows the short Auto");
+        eq("2", FolderLook.Knob.ROWS.shown(2), "2 rows show 2");
+        eq("None", FolderLook.Knob.LABEL.shown(0), "labels 0 keep the named step nessuno");
+        eq("100", FolderLook.Knob.LABEL.shown(100), "labels at 100 % show 100");
+        eq("44", FolderLook.Knob.ICON.shown(44), "icons 44 dp show 44");
+    }
+
+    public static void testResetIsOnlyForIconsOfTheirOwnSize() {
+        yes(FolderLook.Knob.ICON.resettable(44), "Icone with the folder's own 44 dp: the reset key is on");
+        yes(!FolderLook.Knob.ICON.resettable(null), "Icone inherited from the folders' size: the reset key is off");
+        for (FolderLook.Knob k : new FolderLook.Knob[]{FolderLook.Knob.OPACITY, FolderLook.Knob.COLUMNS, FolderLook.Knob.ROWS, FolderLook.Knob.LABEL})
+            yes(!k.resettable(44), k + " has no reset, even when the folder has its own icon size");
+    }
+
+    public static void testOpacityStepsByOneFromZeroToAHundred() {
+        eq(80, FolderLook.Knob.OPACITY.step(79, 1, 6), "79 + 1 = 80");
+        eq(78, FolderLook.Knob.OPACITY.step(79, -1, 6), "79 - 1 = 78");
+        eq(100, FolderLook.Knob.OPACITY.step(100, 1, 6), "100 stays 100 on +");
+        eq(0, FolderLook.Knob.OPACITY.step(0, -1, 6), "0 stays 0 on -");
+    }
+
+    public static void testColumnsStepByOneFromOneToFive() {
+        eq(4, FolderLook.Knob.COLUMNS.step(3, 1, 6), "3 + 1 = 4");
+        eq(5, FolderLook.Knob.COLUMNS.step(5, 1, 6), "5 is the last: a held + stops there");
+        eq(1, FolderLook.Knob.COLUMNS.step(1, -1, 6), "1 is the first: a held - stops there");
+    }
+
+    public static void testRowsStepFromAutoUpToWhatFitsTheScreen() {
+        eq(1, FolderLook.Knob.ROWS.step(0, 1, 6), "Automatico + 1 = 1 row");
+        eq(0, FolderLook.Knob.ROWS.step(1, -1, 6), "1 row - 1 = Automatico");
+        eq(0, FolderLook.Knob.ROWS.step(0, -1, 6), "Automatico stays on -");
+        eq(6, FolderLook.Knob.ROWS.step(6, 1, 6), "6 rows fit this screen: + stays at 6");
+        eq(1, FolderLook.Knob.ROWS.step(1, 1, 1), "a screen with room for 1 row: + stays at 1");
+    }
+
+    public static void testLabelsStepByFiveWithNessunoBeforeSixty() {
+        eq(105, FolderLook.Knob.LABEL.step(100, 1, 6), "100 + 5 = 105");
+        eq(95, FolderLook.Knob.LABEL.step(100, -1, 6), "100 - 5 = 95");
+        eq(0, FolderLook.Knob.LABEL.step(60, -1, 6), "60 - 1 step is nessuno, 0");
+        eq(60, FolderLook.Knob.LABEL.step(0, 1, 6), "nessuno + 1 step is 60, not 5");
+        eq(0, FolderLook.Knob.LABEL.step(0, -1, 6), "nessuno stays on -");
+        eq(150, FolderLook.Knob.LABEL.step(150, 1, 6), "150 stays on +");
+    }
+
+    public static void testIconsStepByFourDpFromTwentyToEighty() {
+        eq(48, FolderLook.Knob.ICON.step(44, 1, 6), "44 + 4 = 48");
+        eq(40, FolderLook.Knob.ICON.step(44, -1, 6), "44 - 4 = 40");
+        eq(80, FolderLook.Knob.ICON.step(80, 1, 6), "80 stays on +");
+        eq(20, FolderLook.Knob.ICON.step(20, -1, 6), "20 stays on -");
+    }
+
+    // Specifica 4 and 12: tileRows(tiles, widthPx, needPx, gapPx) splits equal tiles into rows: all in one row when each gets at
+    // least needPx (its widest label) with gapPx between them, else as many per row as fit, the rows balanced, the longer
+    // first (5 at the largest font: 3 + 2). A strip not laid out yet (width 0) keeps one row.
+    public static void testFiveTilesStayInOneRowWhenTheyFit() {
+        eq(new int[]{5}, FolderLook.tileRows(5, 384, 72, 6), "5 x 72 + 4 x 6 = 384: exactly fits, one row");
+    }
+
+    public static void testFiveTilesWrapThreeAndTwoWhenTheyDoNotFit() {
+        eq(new int[]{3, 2}, FolderLook.tileRows(5, 383, 72, 6), "1 px short: 4 fit in a row, balanced 3 + 2, not 4 + 1");
+        eq(new int[]{3, 2}, FolderLook.tileRows(5, 380, 118, 6), "200 % font: 3 x 118 + 2 x 6 = 366 fits, 4 (490) does not: 3 + 2");
+    }
+
+    public static void testNarrowerStripsKeepEveryTileWhole() {
+        eq(new int[]{2, 2, 1}, FolderLook.tileRows(5, 250, 118, 6), "2 x 118 + 6 = 242 fits, 3 do not: 2 + 2 + 1");
+        eq(new int[]{1, 1, 1, 1, 1}, FolderLook.tileRows(5, 100, 118, 6), "a tile wider than the strip: one per row, never none");
+    }
+
+    public static void testTileRowsEdges() {
+        eq(new int[]{5}, FolderLook.tileRows(5, 0, 72, 6), "a strip not laid out yet (width 0): one row");
+        eq(new int[0], FolderLook.tileRows(0, 384, 72, 6), "no tiles: no rows");
+    }
+
+    // Defect list items 3, 5, 8 and 20 (issue 201, Specifica 4 and 12): the tiles stay 64 dp, their texts on one line, whichever
+    // is picked, and wrap 3 + 2 at the largest font. FolderLook.tileNeed(names, values, nameWidth, valueWidth, padPx) is the
+    // needPx tileRows gets: the widest of every bare name (nameWidth: the 12 sp name) and of every value a tile can show
+    // (valueWidth: at the smallest size the value may shrink to), rounded up, plus the tile's padding. The picked tile's "✓ "
+    // is not counted: it shrinks that tile's name on its line (fitText) instead of widening every tile. Widths by hand: 10 px a
+    // character for a name, 14 for a value.
+    private static final java.util.function.ToDoubleFunction<String> NAME = t -> 10 * t.length(), VALUE = t -> 14 * t.length();
+
+    public static void testATileHasRoomForItsBareNameNotTheTick() {
+        eq(98, FolderLook.tileNeed(new String[]{"Righe", "Etichette"}, new String[]{"3"}, NAME, VALUE, 8),
+                "\"Etichette\", 9 characters = 90 px, + 8 px of padding: \"✓ \" on the picked tile shrinks its name, it does not widen every tile");
+    }
+
+    public static void testATileHasRoomForItsWidestValue() {
+        eq(106, FolderLook.tileNeed(new String[]{"Righe"}, new String[]{"Auto", "Nessuno"}, NAME, VALUE, 8),
+                "\"Nessuno\" = 7 x 14 = 98 px is wider than \"✓ Righe\" = 70 px: 98 + 8");
+    }
+
+    public static void testTileNeedRoundsUpToAWholePixel() {
+        eq(69, FolderLook.tileNeed(new String[]{"Icone"}, new String[]{"44"}, t -> 60.2, t -> 20, 8),
+                "60.2 px of name is 61 whole pixels, + 8");
+    }
+
+    public static void testTileNeedOfNoTextsIsThePadding() {
+        eq(8, FolderLook.tileNeed(new String[0], new String[0], NAME, VALUE, 8), "nothing to show: only the padding");
+    }
+
+    // Defect list item 20 (rule 27: was the rows check of FolderCustomizeFaderFlow.atTheLargestFontTheTilesWrapThreeAndTwo, CI
+    // 47498302624: "Righe on the first row", tiles 2 + 2 + 1 in photo 201-font200). Specifica 12: at Android's 200 % font the
+    // five tiles wrap 3 + 2 on the 412 dp reference sheet, whose content is 412 - 32 = 380 dp. Android's 200 % table is linear up
+    // to 12 sp, so the names (12 sp) and the values at their smallest (12 sp) are 24 dp, measured with the carried Roboto. The
+    // "✓" is drawn by a fallback font Roboto lacks, about 0.8 em on the emulator and different on other phones: charged a whole
+    // em here, it must not change how many tiles a row holds.
+    private static double at24(String text) {
+        return text.startsWith("✓") ? 24 + roboto(text.substring(1), 24) : roboto(text, 24);
+    }
+
+    public static void testAtTheLargestFontTheFiveTilesWrapThreeAndTwo() {
+        String[] names = {"Opacità", "Colonne", "Righe", "Etichette", "Icone"}, values = {"100", "Auto", "Nessuno"};
+        int need = FolderLook.tileNeed(names, values, FolderLookTest::at24, FolderLookTest::at24, 8);
+        eq(new int[]{3, 2}, FolderLook.tileRows(5, 380, need, 6),
+                "at 200 % on a 412 dp phone the tiles go 3 + 2 (3 fit when a tile needs at most (380 - 2 x 6) / 3 = 122.7 dp; it needs " + need + " dp)");
+    }
+
+    // Defect list item 19 (rule 27: was a00_theUsersFolderOpensAsTheFaderSheet's "value at 17 sp", CI 47498302624: "expected 17.0
+    // but was 17.142857"). Android's autosize rounds its sizes to whole pixels: 17 sp on a 2.625 px/dp phone is 44.625 px, drawn
+    // at 45. FolderLook.fitText(sizePx, minPx, widthAt, roomPx) is the size at which a text, widthAt(size) px wide at size px,
+    // fits roomPx: sizePx exactly while it fits (or the room is not laid out, 0), else smaller, never under minPx. In px, not in sp:
+    // above 12 sp Android's large font scales are not linear (at 200 % 19 sp is 32 dp, not 38), so shrinking the sp would not
+    // shrink the text in proportion. wide(w, at) is a text whose width is proportional to its size, w px at size at.
+    private static DoubleUnaryOperator wide(double w, double at) { return s -> w * s / at; }
+
+    public static void testATextThatFitsKeepsItsSizeExactly() {
+        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, wide(40, 44.625), 100), "17 sp at 2.625 px a dp is 44.625 px: a value 40 px wide in 100 px keeps it, not autosize's whole 45 px");
+        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, wide(100, 44.625), 100), "a text exactly as wide as its room fits");
+    }
+
+    public static void testATooWideTextShrinksInProportion() {
+        near(15f, FolderLook.fitText(17, 12, wide(136, 17), 120), "136 px at 17 in 120 px: 17 x 120 / 136 = 15");
+    }
+
+    public static void testATextNeverShrinksUnderItsSmallestSize() {
+        eq(12f, FolderLook.fitText(17, 12, wide(340, 17), 120), "17 x 120 / 340 = 6 is under 12: 12");
+    }
+
+    public static void testATextOfARoomNotLaidOutKeepsItsSize() {
+        eq(17f, FolderLook.fitText(17, 12, wide(40, 17), 0), "room 0, not laid out yet: the designed size");
+        eq(17f, FolderLook.fitText(17, 12, s -> 0, 120), "an empty text fits: the designed size");
+    }
+
+    // CI 47509103343 (rule 27: was FolderCustomizeFaderFlow.withEtichetteAtNessunoTheTilesStay64dpOnOneLineAndAPickMovesNone,
+    // "Colonne picked, Etichette's value ("Nessuno") is on one line expected:<1> but was:<2>"). Shrunk in proportion, the text's
+    // width was meant to be the room exactly, but on Android a text's width is not proportional to its size: each glyph's advance
+    // is a whole px (hinting) and the line is rounded up to a whole px before it is put on one line (BoringLayout); a fraction over
+    // the TextView's width and "Nessuno" breaks in two (maxLines 1 without an ellipsis only hides the second line). So fitText
+    // measures the size it gives: widthAt(size) <= roomPx, the largest such size to within a glyph's rounding. By hand: a font
+    // of 7 glyphs each 0.5625 em, each advance rounded to a whole px.
+    private static final DoubleUnaryOperator HINTED = s -> 7 * Math.round(0.5625 * s);
+
+    public static void testAShrunkTextIsNeverWiderThanItsRoomWhenItsWidthIsNotProportional() {
+        float size = FolderLook.fitText(44.625f, 31.5f, HINTED, 164);
+        yes(HINTED.applyAsDouble(size) <= 164, "at 44.625 px the text is 7 x 25 = 175 px; in proportion 44.625 x 164 / 175 = 41.82 px"
+                + " measures 7 x 24 = 168 px, over the 164 px room: the size given must measure at most 164 px, got " + size + " px = "
+                + HINTED.applyAsDouble(size) + " px");
+        eq(161.0, HINTED.applyAsDouble(size), "and no smaller than it needs: 7 x 23 = 161 px is the widest under 164 (sizes 40 to 41.77 px), got " + size + " px");
+    }
+
+    // The room fitText gets is the px the layout gives a tile's text. FolderLook.tileRoom(rowPx, tiles, gapPx, padPx): LinearLayout
+    // splits a row's width among equal weights in whole px, the first tiles rounded down (share = (int) (excess / weights left)),
+    // so the narrowest tile is (rowPx - (tiles - 1) x gapPx) / tiles rounded down; less its sides padPx. On the 412 dp reference
+    // phone (2.625 px a dp) the sheet is first drawn for the screen less 32 dp, 1080 - 84 = 996 px: 996 - 4 x 16 = 932 px make
+    // tiles of 186, 186, 186, 187, 187; inside 2 x 11 px of sides the narrowest text has 164 px, not the average's 186.4 - 22 = 164.4.
+    public static void testATilesTextRoomIsTheNarrowestWholePxShareLessItsSides() {
+        eq(164, FolderLook.tileRoom(996, 5, 16, 22), "932 px / 5 tiles = 186.4: the first tiles get 186 px, 164 inside their sides");
+        eq(164, FolderLook.tileRoom(994, 5, 16, 22), "laid out, 994 px: 930 / 5 = 186 px each, 164 inside");
+    }
+
+    // Rule 25's folder at the normal font on the 412 dp sheet: five tiles in one row, each (380 - 4 x 6) / 5 - 8 = 63.2 dp inside
+    // its 4 dp sides; at scale 1 17 sp is 17 dp. Roboto measures the values.
+    private static final float TILE_ROOM = (380 - 4 * 6) / 5f - 8;
+
+    public static void testTheUsersTileValuesAreExactly17sp() {
+        for (String v : new String[]{"79", "3", "Auto", "100", "44"})
+            eq(17f, FolderLook.fitText(17, 12, s -> roboto(v, (float) s), TILE_ROOM),
+                    "\"" + v + "\" (" + roboto(v, 17) + " dp at 17 sp) fits its " + TILE_ROOM + " dp tile: drawn at 17 sp exactly");
+    }
+
+    public static void testNessunoShrinksIntoItsTile() {
+        float wide = roboto("Nessuno", 17), size = FolderLook.fitText(17, 12, s -> roboto("Nessuno", (float) s), TILE_ROOM);
+        yes(size < 17 && size >= 12, "\"Nessuno\" is " + wide + " dp at 17 sp, wider than the " + TILE_ROOM + " dp tile: between 12 and 17 sp, got " + size);
+        yes(roboto("Nessuno", size) <= TILE_ROOM, "and at " + size + " sp it fits the tile on one line: " + roboto("Nessuno", size) + " dp");
+    }
+
+    // Defect list item 21 (rule 27: was FolderCustomizeFaderFlow.turningTheHomeLaysTheOpenSheetOutForTheNewWidthOrClosesIt, CI
+    // 47498302624: its landscape fixture failed). The Home turns with the sheet open: FolderLook.redraw(drawnPx, widthPx) says
+    // whether the sheet is drawn again for its content's new width (tiles, preview and column were sized for drawnPx).
+    public static void testTheSheetIsDrawnAgainWhenItsWidthChanges() {
+        yes(FolderLook.redraw(883, 380), "drawn for 883 dp in landscape, now 380 dp in portrait: drawn again");
+        yes(FolderLook.redraw(380, 883), "and turned back");
+    }
+
+    public static void testALayoutAtTheSameWidthDoesNotDrawAgain() {
+        yes(!FolderLook.redraw(380, 380), "every draw lays the sheet out again at its width: drawing again then would never end");
+    }
+
+    public static void testAWidthNotLaidOutDoesNotDrawAgain() {
+        yes(!FolderLook.redraw(380, 0), "width 0: the content is not laid out, or went with the closed sheet");
+        yes(!FolderLook.redraw(380, -8), "under 0: a 0 wide content less its 8 dp of sides");
     }
 }

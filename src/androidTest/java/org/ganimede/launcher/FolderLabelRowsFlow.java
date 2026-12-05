@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -14,7 +13,6 @@ import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.util.TypedValue;
 import android.view.View;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -166,37 +164,19 @@ public final class FolderLabelRowsFlow {
         int fit = (card.bottom - (bars[0] + Math.round(24 * dp)) - fixed) / row;
         closePopup();
         assertTrue("fixture: more than one row fits, got " + fit, fit > 1);
-        settings = FolderLookFlow.openFolderSettings();
-        onView(FolderLookFlow.control(R.id.folder_rows_control, R.id.settings_slider)).perform(scrollTo());
-        SeekBar rows = (SeekBar) WidgetPanelKit.capture(FolderLookFlow.control(R.id.folder_rows_control, R.id.settings_slider));
-        // the steps: Automatico, then 1..max rows, so the last step's index is the max
-        assertEquals("the last step is the " + fit + " rows that fit this screen, not a fixed 10", fit, rows.getMax(), 1f);
+        settings = FolderFaderKit.openGlobal(); // issue 201: the Righe tile of the folders' sheet, + until it stops
+        FolderFaderKit.pick(R.id.folder_fader_rows);
+        for (int taps = 0; taps < 40; taps++) {
+            String before = FolderFaderKit.figure(FolderFaderKit.root());
+            FolderFaderKit.plus();
+            if (before.equals(FolderFaderKit.figure(FolderFaderKit.root()))) break; // a tap's step is applied on the main thread before Espresso returns
+        }
+        assertEquals("+ stops at the " + fit + " rows that fit this screen, not a fixed 10", fit,
+                Integer.parseInt(FolderFaderKit.figure(FolderFaderKit.root())), 1f);
     }
 
-    /**
-     * Platform P1: TalkBack says what the slider shows, a named step too ("Nessuno", "Automatico"): the bar's state description
-     * is its value text, on the plain opacity slider and on the two stepped ones, before and after a step.
-     */
-    @Test public void slidersTellTalkBackTheValueTheyShow() {
-        realConfig().commit();
-        launch();
-        settings = FolderLookFlow.openFolderSettings();
-        assertSays(R.id.folder_alpha_control, "opacity");
-        assertSays(R.id.folder_rows_control, "rows at Automatico");
-        assertSays(R.id.folder_label_control, "label size at 100");
-        SeekBar label = (SeekBar) WidgetPanelKit.capture(FolderLookFlow.control(R.id.folder_label_control, R.id.settings_slider));
-        FolderLookFlow.step(R.id.folder_label_control, false, label.getProgress());
-        assertSays(R.id.folder_label_control, "label size at nessuno");
-        FolderLookFlow.step(R.id.folder_rows_control, true, 2);
-        assertSays(R.id.folder_rows_control, "rows at 2");
-    }
-
-    private static void assertSays(int control, String what) {
-        onView(FolderLookFlow.control(control, R.id.settings_slider)).perform(scrollTo());
-        SeekBar bar = (SeekBar) WidgetPanelKit.capture(FolderLookFlow.control(control, R.id.settings_slider));
-        TextView value = (TextView) WidgetPanelKit.capture(FolderLookFlow.control(control, R.id.settings_slider_value));
-        assertEquals(what + ": TalkBack reads the value shown", value.getText().toString(), String.valueOf(bar.getStateDescription()));
-    }
+    // Platform P1 (TalkBack hears the value shown, a named step too) moved with the sliders to the Fader sheet of issue 201:
+    // FolderCustomizeFaderFlow.tilesAndColumnTellTalkBackTheValueTheyShow.
 
     /** Specifica 3: a short folder is not centred any more; every folder ends on the line of today's full-height card. */
     @Test public void everyFolderEndsOnTheSameLine() {
@@ -283,27 +263,27 @@ public final class FolderLabelRowsFlow {
         closePopup();
     }
 
-    /** Specifica 1 and 2: both controls in Personalizza > Cartelle and in "Customize folder"; one folder's values stay its own. */
+    /**
+     * Specifica 1 and 2: both values in the folders' sheet (Settings › Personalizza › Altro › Cartelle) and in one folder's
+     * "Personalizza cartella" (issue 201's Fader sheet); one folder's values stay its own and win on the Home.
+     */
     @Test public void controlsInSettingsAndPerFolder() throws Exception {
-        realConfig().commit();
+        realConfig().putInt("folder_label", 60).commit();
         launch();
-        settings = FolderLookFlow.openFolderSettings();
-        onView(FolderLookFlow.control(R.id.folder_label_control, R.id.settings_slider)).perform(scrollTo());
-        SeekBar label = (SeekBar) WidgetPanelKit.capture(FolderLookFlow.control(R.id.folder_label_control, R.id.settings_slider));
-        assertTrue("fixture: untouched, the label size is above nessuno", label.getProgress() > 0);
-        FolderLookFlow.step(R.id.folder_label_control, false, label.getProgress());
-        assertEquals("the first step, nessuno, is saved as 0", 0, ganimede.prefs().getInt("folder_label", -1));
-        FolderLookFlow.step(R.id.folder_rows_control, true, 2);
+        settings = FolderFaderKit.openGlobal();
+        FolderFaderKit.step(R.id.folder_fader_label, false, 1);
+        assertEquals("the step before 60, nessuno, is saved as 0", 0, ganimede.prefs().getInt("folder_label", -1));
+        FolderFaderKit.step(R.id.folder_fader_rows, true, 2);
         assertEquals("2 rows for every folder", 2, ganimede.prefs().getInt("folder_rows", -1));
-        FolderLookFlow.leaveSettings(settings);
+        FolderFaderKit.leaveGlobal(settings); // the live Home, not a new launch, picks the folders' values up
         settings = null;
 
-        FolderLookFlow.customize(0);
-        FolderLookFlow.step(R.id.folder_label_control, true, 1);
-        FolderLookFlow.step(R.id.folder_rows_control, true, 1);
+        FolderFaderKit.customize(0);
+        FolderFaderKit.step(R.id.folder_fader_label, true, 1);
+        FolderFaderKit.step(R.id.folder_fader_rows, true, 1);
         assertEquals("Due's own label size: the step after nessuno, 60 %", 60, look("folder:due").getInt("label"));
         assertEquals("Due's own rows: one more than the folders' 2", 3, look("folder:due").getInt("rows"));
-        FolderLookFlow.closeCustomization();
+        FolderFaderKit.close();
         assertFalse("Nove keeps the folders' label size", look("folder:nove").has("label"));
         assertFalse("Nove keeps the folders' rows", look("folder:nove").has("rows"));
         open(0, 2);
@@ -314,10 +294,8 @@ public final class FolderLabelRowsFlow {
         assertNoNames("Nove, under the folders' nessuno");
         closePopup();
 
-        FolderLookFlow.customize(0);
-        View content = WidgetPanelKit.capture(R.id.folder_look_content);
-        onView(withId(R.id.ask_neutral)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_look_content)).perform(click());
-        ViewConditionIdlingResource.await("Customize folder closed by Use the defaults", content, v -> !v.isAttachedToWindow());
+        FolderFaderKit.customize(0);
+        onView(withId(R.id.folder_look_defaults)).perform(click());
         assertFalse("Use the defaults takes Due's label size away", look("folder:due").has("label"));
         assertFalse("Use the defaults takes Due's rows away", look("folder:due").has("rows"));
     }

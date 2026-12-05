@@ -87,13 +87,15 @@ public final class SettingsPagesFlow {
         pressBack(); // the Themes page is under Customize: back to it
 
         SettingsPress.openMore();
-        tap(withId(R.id.settings_folders));
-        for (int control : new int[]{R.id.folder_background_automatic, R.id.folder_alpha_control, R.id.folder_columns_control}) present(withId(control));
+        tap(withId(R.id.settings_folders)); // issue 201: the folders' Fader sheet over Customize
+        FolderFaderKit.ready();
+        for (int control : new int[]{R.id.folder_background_automatic, R.id.folder_rail, R.id.folder_fader_columns}) present(withId(control));
         pressBack();
+        SettingsPress.awaitReady(withId(R.id.personalize_more)); // Back closes the sheet: Customize again
         SettingsPress.openMore();
         tap(withId(R.id.settings_themes));
         present(withId(R.id.settings_themes_title));
-        onView(withId(R.id.folder_columns_control)).check(doesNotExist());
+        onView(withId(R.id.folder_fader_columns)).check(doesNotExist());
         onView(withId(R.id.folder_background_automatic)).check(doesNotExist());
         backHome();
     }

@@ -2,8 +2,10 @@ package org.ganimede.launcher;
 
 import static org.junit.Assert.assertTrue;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.ComponentCallbacks;
@@ -14,6 +16,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.view.accessibility.AccessibilityManager;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.Espresso;
@@ -44,7 +47,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -67,7 +72,7 @@ public final class GanimedeRule extends ExternalResource {
     private final Context app = instrumentation.getTargetContext();
     private final List<Uri> downloads = new ArrayList<>();
     private ActivityScenario<Activity> home;
-    private boolean nightChanged;
+    private boolean nightChanged, densityChanged, touchExplored;
 
     @Override public Statement apply(Statement base, Description description) {
         FailureHandler standard = new DefaultFailureHandler(app);
@@ -128,6 +133,8 @@ public final class GanimedeRule extends ExternalResource {
     protected void after() {
         if (home != null) home.close();
         if (nightChanged) Shell.run("cmd uimode night auto");
+        if (densityChanged) Shell.run("wm density reset");
+        if (touchExplored) touchExploration(false);
         try {
             finishAll();
         } catch (InterruptedException e) {
@@ -140,24 +147,65 @@ public final class GanimedeRule extends ExternalResource {
     /** Sets the system night mode (restored to auto after the test) and returns once the app's configuration says so, before any activity launches. */
     void night(boolean night) {
         nightChanged = true;
-        IdlingResource.ResourceCallback[] waiting = new IdlingResource.ResourceCallback[1];
-        IdlingResource applied = new IdlingResource() {
-            @Override public String getName() { return "night mode " + night; }
-            @Override public boolean isIdleNow() { return app.getResources().getConfiguration().isNightModeActive() == night; }
-            @Override public void registerIdleTransitionCallback(ResourceCallback c) { waiting[0] = c; }
-        };
+        change("night mode " + night, () -> app.getResources().getConfiguration().isNightModeActive() == night, this::onConfiguration,
+                () -> Shell.run("cmd uimode night " + (night ? "yes" : "no")));
+    }
+
+    /**
+     * Sets the display's density (Settings › Display size; reset after the test) and returns once the app's configuration says
+     * so, before any activity launches: {@code dpi} = 160 x the screen's pixels / the dp it should be wide.
+     */
+    void density(int dpi) {
+        densityChanged = true;
+        change("density " + dpi, () -> app.getResources().getConfiguration().densityDpi == dpi, this::onConfiguration,
+                () -> Shell.run("wm density " + dpi));
+    }
+
+    /**
+     * Touch exploration on or off, as TalkBack turns it on (the test's own accessibility connection asks for it; off again
+     * after the test): views can take TalkBack's focus. Touches injected meanwhile are explored, not tapped: act through
+     * accessibility actions (WidgetPanelKit.accessibility) until it is off.
+     */
+    void touchExploration(boolean on) {
+        touchExplored = on;
+        UiAutomation automation = instrumentation.getUiAutomation();
+        AccessibilityServiceInfo info = automation.getServiceInfo();
+        if (on) info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
+        else info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
+        AccessibilityManager manager = app.getSystemService(AccessibilityManager.class);
+        change("touch exploration " + on, () -> manager.isTouchExplorationEnabled() == on, wake -> {
+            AccessibilityManager.TouchExplorationStateChangeListener changed = enabled -> wake.run();
+            manager.addTouchExplorationStateChangeListener(changed);
+            return () -> manager.removeTouchExplorationStateChangeListener(changed);
+        }, () -> automation.setServiceInfo(info));
+    }
+
+    /** Wakes {@code wake} at each configuration change of the app; returns what stops it. */
+    private Runnable onConfiguration(Runnable wake) {
         ComponentCallbacks changed = new ComponentCallbacks() {
-            @Override public void onConfigurationChanged(Configuration config) {
-                if (waiting[0] != null && applied.isIdleNow()) waiting[0].onTransitionToIdle();
-            }
+            @Override public void onConfigurationChanged(Configuration config) { wake.run(); }
             @Override public void onLowMemory() {}
         };
         app.registerComponentCallbacks(changed);
-        Shell.run("cmd uimode night " + (night ? "yes" : "no"));
+        return () -> app.unregisterComponentCallbacks(changed);
+    }
+
+    /** Makes {@code change}, then waits (an IdlingResource woken through {@code listen}, which returns its stop) until {@code done}. */
+    private static void change(String name, BooleanSupplier done, Function<Runnable, Runnable> listen, Runnable change) {
+        IdlingResource.ResourceCallback[] waiting = new IdlingResource.ResourceCallback[1];
+        IdlingResource applied = new IdlingResource() {
+            @Override public String getName() { return name; }
+            @Override public boolean isIdleNow() { return done.getAsBoolean(); }
+            @Override public void registerIdleTransitionCallback(ResourceCallback c) { waiting[0] = c; }
+        };
+        Runnable stop = listen.apply(() -> {
+            if (waiting[0] != null && done.getAsBoolean()) waiting[0].onTransitionToIdle();
+        });
+        change.run();
         IdlingRegistry.getInstance().register(applied);
         try { Espresso.onIdle(); } finally {
             IdlingRegistry.getInstance().unregister(applied);
-            app.unregisterComponentCallbacks(changed);
+            stop.run();
         }
     }
 

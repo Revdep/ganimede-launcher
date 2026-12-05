@@ -20,8 +20,6 @@ import android.text.TextUtils;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.ListView;
-import android.widget.SeekBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -71,37 +69,32 @@ public final class FolderLookFlow {
                 v -> (v.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                         == android.content.res.Configuration.UI_MODE_NIGHT_YES);
         folderSettings();
-        onView(control(R.id.folder_columns_control, R.id.settings_slider_less)).perform(scrollTo()).check(target48());
-        onView(control(R.id.folder_columns_control, R.id.settings_slider_more)).check(target48());
-        onView(control(R.id.folder_columns_control, R.id.settings_slider)).check((v, missing) -> {
-            if (missing != null) throw missing;
-            assertTrue("columns slider has a 48 dp target", v.getHeight() >= 48 * dp - 1);
-        });
-        pick(R.id.folder_background_lavender);
-        step(R.id.folder_alpha_control, false, 1);
-        step(R.id.folder_columns_control, true, 2);
+        onView(FolderFaderKit.rail(R.id.magnet_size_minus)).check(target48());
+        onView(FolderFaderKit.rail(R.id.magnet_size_plus)).check(target48());
+        FolderFaderKit.colour(R.id.folder_background_lavender);
+        FolderFaderKit.step(R.id.folder_fader_opacity, false, 1);
+        FolderFaderKit.step(R.id.folder_fader_columns, true, 2);
         assertEquals(LAVENDER, ganimede.prefs().getInt("folder_bg", 0));
         assertEquals(93, ganimede.prefs().getInt("folder_alpha", -1));
         assertEquals(3, ganimede.prefs().getInt("folder_cols", -1));
         leaveSettings();
         open(0); columns(3); closePopup();
 
-        customize(0);
+        FolderFaderKit.customize(0);
         checked(R.id.folder_background_lavender);
-        pick(R.id.folder_background_sky);
-        checked(R.id.folder_background_sky);
-        step(R.id.folder_alpha_control, false, 1);
-        step(R.id.folder_columns_control, false, 2);
+        FolderFaderKit.colour(R.id.folder_background_sky);
+        FolderFaderKit.step(R.id.folder_fader_opacity, false, 1);
+        FolderFaderKit.step(R.id.folder_fader_columns, false, 2);
         assertLook("folder:look", "bg", SKY);
         assertLook("folder:look", "alpha", 92);
         assertLook("folder:look", "cols", 1);
-        closeCustomization();
+        FolderFaderKit.close();
         open(0); columns(1); background(0xEB8AB4F8); closePopup();
 
         folderSettings();
-        pick(R.id.folder_background_automatic);
-        step(R.id.folder_alpha_control, true, 7);
-        step(R.id.folder_columns_control, false, 1);
+        FolderFaderKit.colour(R.id.folder_background_automatic);
+        FolderFaderKit.step(R.id.folder_fader_opacity, true, 7);
+        FolderFaderKit.step(R.id.folder_fader_columns, false, 1);
         assertEquals(0, ganimede.prefs().getInt("folder_bg", -1));
         assertEquals(100, ganimede.prefs().getInt("folder_alpha", -1));
         assertEquals(2, ganimede.prefs().getInt("folder_cols", -1));
@@ -120,7 +113,7 @@ public final class FolderLookFlow {
             assertEquals("one explicit AMOLED choice", 1,
                     WidgetPanelKit.descendantsWithId((View) tile.getParent(), R.id.folder_background_amoled).size());
         });
-        pick(R.id.folder_background_amoled);
+        FolderFaderKit.colour(R.id.folder_background_amoled);
         assertEquals(0xFF000000, ganimede.prefs().getInt("folder_bg", 0));
         leaveSettings(); open(0); background(0xFF000000); closePopup();
     }
@@ -361,58 +354,51 @@ public final class FolderLookFlow {
                 .putString("folder:one", folder("Uno", APPS)).putString("folder:two", folder("Due", APPS)).commit();
         launchHome(); int u0 = folderRow(0), d0 = drawerRow("");
         folderSettings();
-        onView(control(R.id.folder_icon_control, R.id.settings_slider_less)).perform(scrollTo()).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
-        onView(withId(R.id.settings_slider_reset)).check(matches(not(isDisplayed())));
-        step(R.id.folder_icon_control, false, 4);
+        FolderFaderKit.pick(R.id.folder_fader_icon);
+        assertFalse("folders follow the general size: ↻ off", FolderFaderKit.resetOn(FolderFaderKit.root()));
+        FolderFaderKit.step(R.id.folder_fader_icon, false, 4);
         assertEquals(56, ganimede.prefs().getInt("folder_icon", -1));
-        onView(withId(R.id.settings_slider_reset)).check(matches(isDisplayed())).check(target48());
+        assertTrue("a folders' size of their own: ↻ on", FolderFaderKit.resetOn(FolderFaderKit.root()));
+        onView(FolderFaderKit.rail(R.id.settings_position_reset)).check(target48());
         leaveSettings();
         int u1 = folderRow(0), t1 = folderRow(1), d1 = drawerRow("");
         grew("Uno inherits default", u1, u0, 16); grew("Due inherits default", t1, u0, 16);
         assertEquals("folder default leaves drawer alone", d0, d1);
-        customize(0);
-        onView(withId(R.id.settings_slider_reset)).check(matches(not(isDisplayed())));
-        step(R.id.folder_icon_control, true, 2); assertLook("folder:one", "icon", 64);
-        closeCustomization();
+        FolderFaderKit.customize(0);
+        FolderFaderKit.pick(R.id.folder_fader_icon);
+        assertFalse("Uno inherits: ↻ off", FolderFaderKit.resetOn(FolderFaderKit.root()));
+        FolderFaderKit.step(R.id.folder_fader_icon, true, 2); assertLook("folder:one", "icon", 64);
+        FolderFaderKit.close();
         int u2 = folderRow(0), t2 = folderRow(1);
         grew("Uno overrides default", u1, u2, 8); assertEquals("Due unchanged", t1, t2);
-        customize(0); reset(false);
+        FolderFaderKit.customize(0); FolderFaderKit.pick(R.id.folder_fader_icon); FolderFaderKit.reset(false);
         assertEquals("No keeps own size", 64, look("folder:one").getInt("icon"));
-        reset(true);
+        FolderFaderKit.reset(true);
         assertFalse("Yes removes own size", look("folder:one").has("icon"));
-        onView(withId(R.id.settings_slider_reset)).check(matches(not(isDisplayed())));
-        closeCustomization(); assertEquals("Uno inherits again", u1, folderRow(0));
-        folderSettings(); reset(true);
+        FolderFaderKit.awaitSheet("↻ off once Uno inherits", r -> !FolderFaderKit.resetOn(r));
+        FolderFaderKit.close(); assertEquals("Uno inherits again", u1, folderRow(0));
+        folderSettings(); FolderFaderKit.pick(R.id.folder_fader_icon); FolderFaderKit.reset(true);
         assertFalse("global reset removes folder default", ganimede.prefs().contains("folder_icon"));
         leaveSettings(); assertEquals("Uno inherits general size", u0, folderRow(0));
     }
 
-    @Test public void folderSizeViewportAvoidsSystemGesturesAndConsecutiveTapsSaveBothSteps() {
+    /** Issue 201: the sheet's controls stay clear of the system bars and gesture area; two quick taps on − save both 4 dp steps. */
+    @Test public void folderSheetAvoidsSystemGesturesAndConsecutiveTapsSaveBothSteps() {
         ganimede.seed().putInt("icon_size", 72).commit();
         folderSettings();
-        Matcher<View> less = control(R.id.folder_icon_control, R.id.settings_slider_less);
-        onView(less).perform(scrollTo());
-        SettingsPress.awaitReady(less);
-        onView(less).check((view, missing) -> {
-            if (missing != null) throw missing;
-            View viewport = view;
-            while (!(viewport instanceof ScrollView) && viewport.getParent() instanceof View parent) viewport = parent;
-            assertTrue("folder controls are in the settings scroll viewport", viewport instanceof ScrollView);
-            View window = view.getRootView();
-            Insets safe = Insets.max(window.getRootWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()),
-                    window.getRootWindowInsets().getInsets(WindowInsets.Type.mandatorySystemGestures()));
-            Rect bounds = WidgetPanelKit.bounds(viewport), frame = WidgetPanelKit.bounds(window);
-            assertTrue("viewport stays above the navigation and mandatory gesture area", bounds.bottom <= frame.bottom - safe.bottom);
-            assertTrue("viewport stays below the status bar and cutout", bounds.top >= frame.top + safe.top);
-        });
-        onView(less).perform(SettingsPress.tap(), SettingsPress.tap());
-        View slider = WidgetPanelKit.capture(control(R.id.folder_icon_control, R.id.settings_slider));
-        ViewConditionIdlingResource.await("two consecutive taps save both four-dp steps", slider,
-                view -> ganimede.prefs().getInt("folder_icon", -1) == 64 && ((SeekBar) view).getProgress() == 11 && !view.isLayoutRequested());
-        onView(control(R.id.folder_icon_control, R.id.settings_slider_value)).check((view, missing) -> {
-            if (missing != null) throw missing;
-            assertEquals("shown value matches both saved steps", "64", ((TextView) view).getText().toString());
-        });
+        FolderFaderKit.pick(R.id.folder_fader_icon);
+        View window = FolderFaderKit.root();
+        Insets safe = Insets.max(window.getRootWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()),
+                window.getRootWindowInsets().getInsets(WindowInsets.Type.mandatorySystemGestures()));
+        Rect frame = WidgetPanelKit.bounds(window);
+        for (int id : new int[]{R.id.folder_rail, R.id.folder_fader_icon}) {
+            Rect bounds = WidgetPanelKit.bounds(window.findViewById(id));
+            assertTrue("above the navigation and mandatory gesture area", bounds.bottom <= frame.bottom - safe.bottom);
+            assertTrue("below the status bar and cutout", bounds.top >= frame.top + safe.top);
+        }
+        onView(FolderFaderKit.rail(R.id.magnet_size_minus)).perform(SettingsPress.tap(), SettingsPress.tap());
+        FolderFaderKit.awaitShown(R.id.folder_fader_icon, "64");
+        assertEquals("two consecutive taps save both four-dp steps", 64, ganimede.prefs().getInt("folder_icon", -1));
     }
 
     static String folder(String name, String apps) { return "{\"name\":\"" + name + "\",\"where\":\"fav\",\"apps\":[" + apps + "]}"; }
@@ -431,19 +417,10 @@ public final class FolderLookFlow {
             return false;
         });
     }
-    private void folderSettings() { settings = openFolderSettings(); }
-    /** Settings > Personalizza > Cartelle, opened fresh. */
-    static ActivityScenario<Activity> openFolderSettings() {
-        ActivityScenario<Activity> page = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
-        onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
-        SettingsPress.openMore();
-        onView(withId(R.id.settings_folders)).check(target48()).perform(scrollTo(), click());
-        onView(control(R.id.folder_alpha_control, R.id.settings_slider_title)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
-        return page;
-    }
-    private void leaveSettings() { leaveSettings(settings); settings = null; }
-    /** Back from the Folders page to Customize, then the usual way out of Settings. */
-    static void leaveSettings(ActivityScenario<Activity> page) { pressBack(); WidgetPanelKit.backFromSettingsPage(page); }
+    /** Settings › Personalizza › Altro › Cartelle: the folders' global sheet (issue 201). */
+    private void folderSettings() { settings = FolderFaderKit.openGlobal(); }
+    /** Back out of the sheet and of Settings to the live Home (not a new launch): it shows the saved values by itself. */
+    private void leaveSettings() { FolderFaderKit.leaveGlobal(settings); settings = null; }
     private void open(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(click());
@@ -455,35 +432,6 @@ public final class FolderLookFlow {
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1 && entriesLaidOut(v));
     }
     private void closePopup() { View popup = WidgetPanelKit.capture(R.id.folder_popup); pressBack(); ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow()); }
-    static void customize(int index) {
-        WidgetPanelKit.awaitHomeFocus();
-        onView(at(R.id.folder_row, R.id.home_screen, index)).perform(longClick());
-        WidgetPanelKit.tapInSheet(R.id.menu_customize_folder);
-        View content = WidgetPanelKit.capture(R.id.folder_look_content);
-        ViewConditionIdlingResource.await("folder settings focused", content, View::hasWindowFocus);
-    }
-    static void closeCustomization() { View content = WidgetPanelKit.capture(R.id.folder_look_content); pressBack(); ViewConditionIdlingResource.await("folder settings closed", content, v -> !v.isAttachedToWindow()); }
-    static Matcher<View> control(int parent, int id) { return allOf(withId(id), isDescendantOfA(withId(parent))); }
-    private static void pick(int id) { onView(withId(id)).perform(scrollTo(), click()); }
-    static void step(int parent, boolean more, int count) {
-        for (int i = 0; i < count; i++) {
-            Matcher<View> arrow = control(parent, more ? R.id.settings_slider_more : R.id.settings_slider_less);
-            onView(arrow).perform(scrollTo());
-            SettingsPress.awaitReady(arrow);
-            SeekBar slider = (SeekBar) WidgetPanelKit.capture(control(parent, R.id.settings_slider));
-            int expected = Math.max(0, Math.min(slider.getMax(), slider.getProgress() + (more ? 1 : -1)));
-            onView(arrow).perform(SettingsPress.tap());
-            int[] afterUp = new int[1];
-            onView(control(parent, R.id.settings_slider)).check((view, missing) -> {
-                if (missing != null) throw missing;
-                assertSame("a slider step keeps the real control attached", slider, view);
-                assertTrue(view.isAttachedToWindow());
-                afterUp[0] = slider.getProgress();
-            });
-            ViewConditionIdlingResource.await("one slider tap saves exactly one step: expected=" + expected + ", after UP=" + afterUp[0], slider,
-                    v -> slider.getProgress() == expected && !v.isLayoutRequested());
-        }
-    }
     private static void checked(int id) { onView(withId(id)).check((v, e) -> { if (e != null) throw e; assertTrue("selected colour", v.createAccessibilityNodeInfo().isChecked()); }); }
     private static Matcher<View> entry(int index) { return at(R.id.folder_entry, R.id.folder_card, index); }
     private static Matcher<View> label(int index) { return allOf(withId(R.id.entry_label), isDescendantOfA(entry(index))); }
@@ -546,16 +494,6 @@ public final class FolderLookFlow {
         pressBack();
         ViewConditionIdlingResource.await("Home after search", WidgetPanelKit.capture(R.id.home_screen), v -> v.isShown() && v.hasWindowFocus());
         return height[0];
-    }
-    private static void reset(boolean yes) {
-        View controlsWindow = WidgetPanelKit.capture(R.id.settings_slider_reset).getRootView();
-        onView(withId(R.id.settings_slider_reset)).perform(scrollTo(), click());
-        WidgetPanelKit.inFocusedDialog(android.R.id.message).check((v, e) -> {
-            if (e != null) throw e;
-            assertEquals("the reset asks first", "Vuoi impostare la dimensione di default?", ((TextView) v).getText().toString());
-        });
-        WidgetPanelKit.answerConfirmation(yes ? R.id.ask_positive : R.id.ask_negative,
-                android.R.id.message, controlsWindow);
     }
     private void grew(String what, int before, int after, int dps) { assertTrue(what, Math.abs(after - before - dps * dp) <= 2); }
     private JSONObject look(String key) throws Exception { return new JSONObject(ganimede.prefs().getString(key, "{}")); }

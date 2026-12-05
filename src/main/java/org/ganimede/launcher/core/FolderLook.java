@@ -1,9 +1,14 @@
 package org.ganimede.launcher.core;
 
+import java.util.function.DoubleUnaryOperator;
+import java.util.function.ToDoubleFunction;
+
 /** The resolved background, layout and readable text colour of an open folder. */
 public record FolderLook(int color, int columns, int text) {
     public static final String BACKGROUND_KEY = "folder_bg", ALPHA_KEY = "folder_alpha", COLUMNS_KEY = "folder_cols",
             ICON_KEY = "folder_icon", LABEL_KEY = "folder_label", ROWS_KEY = "folder_rows";
+    /** A folder's own background in its JSON; every folder's is BACKGROUND_KEY, "folder_" + it, as for each Knob's key. */
+    public static final String BG = "bg";
     public static final int DEFAULT_BACKGROUND = 0, DEFAULT_COLUMNS = 1;
     /** The names' size in % of LABEL_SP, as "App name size (%)"; 0 is none. */
     public static final int LABEL_MIN = 60, LABEL_MAX = 150, LABEL_STEP = 5, DEFAULT_LABEL = 100;
@@ -121,6 +126,97 @@ public record FolderLook(int color, int columns, int text) {
     public static int icon(Integer folder, Integer folders, int general) {
         Integer own = folder != null ? folder : folders;
         return IconLook.size(own != null ? own : general);
+    }
+
+    /**
+     * What the "Customize folder" sheet's column edits (issue 201), in the order of its tiles: the English short name the
+     * screen translates, the folder's JSON key (every folder's setting is "folder_" + key) and today's range and step.
+     */
+    public enum Knob {
+        OPACITY("Opacity", "alpha"), COLUMNS("Columns", "cols"), ROWS("Rows", "rows"), LABEL("Labels", "label"), ICON("Icons", "icon");
+
+        public final String title, key;
+
+        Knob(String title, String key) {
+            this.title = title;
+            this.key = key;
+        }
+
+        /** The text of its tile and of the column, in English: rows 0 is Auto, labels 0 None. */
+        public String shown(int v) {
+            if (v == 0 && this == ROWS) return "Auto";
+            if (v == 0 && this == LABEL) return "None";
+            return String.valueOf(v);
+        }
+
+        /** The column's reset is on for the icons only, while they have a size of their own ({@code ownIcon} not null). */
+        public boolean resettable(Integer ownIcon) { return this == ICON && ownIcon != null; }
+
+        /** {@code v} one step in {@code dir} (+1 or -1) within today's range; rows go up to {@code maxRows}, what fits the screen. */
+        public int step(int v, int dir, int maxRows) {
+            return switch (this) {
+                case OPACITY -> Math.max(0, Math.min(100, v + dir));
+                case COLUMNS -> Math.max(1, Math.min(5, v + dir));
+                case ROWS -> dir > 0 ? Math.max(v, Math.min(maxRows, v + 1)) : Math.max(0, v - 1); // + never lowers rows past the screen's
+                case LABEL -> v == 0 ? (dir > 0 ? LABEL_MIN : 0) : v == LABEL_MIN && dir < 0 ? 0
+                        : Math.max(LABEL_MIN, Math.min(LABEL_MAX, v + dir * LABEL_STEP));
+                case ICON -> Bricks.step(v, dir, Bricks.STEP, Bricks.ICON_MIN, Bricks.ICON_MAX);
+            };
+        }
+    }
+
+    /**
+     * {@code tiles} equal tiles split into rows across {@code widthPx}: one row when each gets at least {@code needPx} with
+     * {@code gapPx} between them, else as many per row as fit, the rows balanced and the longer first (5 at the largest font:
+     * 3 + 2); a strip not laid out yet (width 0) keeps one row.
+     */
+    public static int[] tileRows(int tiles, int widthPx, int needPx, int gapPx) {
+        if (tiles <= 0) return new int[0];
+        int perRow = widthPx <= 0 ? tiles : Math.max(1, (widthPx + gapPx) / (needPx + gapPx));
+        int[] out = new int[(tiles + perRow - 1) / perRow];
+        for (int i = 0; i < out.length; i++) out[i] = tiles / out.length + (i < tiles % out.length ? 1 : 0);
+        return out;
+    }
+
+    /**
+     * The width in px each of the sheet's tiles needs ({@code needPx} of tileRows): the widest of every name ({@code nameWidth})
+     * and of every value it may show ({@code valueWidth}, at the smallest size the value shrinks to), rounded up, plus the
+     * tile's padding {@code padPx}: a value never wraps a tile's text. The picked tile's "✓ " shrinks its own name (fitText).
+     */
+    public static int tileNeed(String[] names, String[] values, ToDoubleFunction<String> nameWidth,
+            ToDoubleFunction<String> valueWidth, int padPx) {
+        double need = 0;
+        for (String n : names) need = Math.max(need, nameWidth.applyAsDouble(n));
+        for (String v : values) need = Math.max(need, valueWidth.applyAsDouble(v));
+        return (int) Math.ceil(need) + padPx;
+    }
+
+    /**
+     * The size of a one-line text, {@code widthAt(size)} px wide at {@code size} px, that fits {@code roomPx}: {@code sizePx}
+     * exactly while it fits or the room is not laid out (0), else from the proportional size down in 1 % steps until it
+     * measures within the room, never under {@code minPx}. Measured, not just proportional: Android's text width is not
+     * proportional to its size (whole-px glyph advances, a line rounded up), and a fraction over the room wraps the text.
+     * In px: above 12 sp Android's large font scales are not linear, so a size in sp would not shrink the text in proportion.
+     */
+    public static float fitText(float sizePx, float minPx, DoubleUnaryOperator widthAt, float roomPx) {
+        double wide = widthAt.applyAsDouble(sizePx);
+        if (roomPx <= 0 || wide <= roomPx) return sizePx;
+        float size = Math.max(minPx, (float) (sizePx * roomPx / wide));
+        while (size > minPx && widthAt.applyAsDouble(size) > roomPx) size = Math.max(minPx, size * .99f);
+        return size;
+    }
+
+    /**
+     * The px a tile's text gets in a {@code rowPx} row of {@code tiles} equal tiles {@code gapPx} apart, inside its sides
+     * {@code padPx}: LinearLayout gives equal weights whole px, the first rounded down, so the narrowest tile's share.
+     */
+    public static int tileRoom(int rowPx, int tiles, int gapPx, int padPx) {
+        return (rowPx - (tiles - 1) * gapPx) / tiles - padPx;
+    }
+
+    /** Whether the sheet drawn for a {@code drawnPx} wide content is drawn again at {@code widthPx}: laid out (over 0) and changed. */
+    public static boolean redraw(int drawnPx, int widthPx) {
+        return widthPx > 0 && widthPx != drawnPx;
     }
 
     /** The icon, at most what a cell of a {@code width} card of {@code columns} leaves inside its paddings (all in px). */
