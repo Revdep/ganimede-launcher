@@ -48,6 +48,12 @@ public final class Bricks {
         return Math.max(0, Math.min(want, now + free - lack));
     }
 
+    /**
+     * The wizard's favourites step: the preview height (px) now at {@code now}, giving the list, which has {@code room}
+     * px under it, what it lacks of 2/5 of the {@code screen} (issue 188, spec 1).
+     */
+    public static int favouritesPreview(int want, int now, int room, int screen) { return previewHeight(want, now, room, screen * 2 / 5); }
+
     /** ksize: the setting holding its size; the place is {@link #kx}/{@link #ky}, in dp from the Home area's top start corner. */
     public record Spec(String id, String title, String ksize, int smin, int smax, int sdef, int sstep, String unit) {
         public String kx() { return "m_" + id + "_x"; }

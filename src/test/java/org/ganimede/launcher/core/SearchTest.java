@@ -164,6 +164,23 @@ public class SearchTest {
         eq(List.of(), Search.rank(List.of("Camera"), s -> s, s -> 0, ""), "nothing is found for an empty query");
     }
 
+    /**
+     * Issue 188, spec 3: the wizard's favourites search finds the typed text anywhere in the name, ignoring case and
+     * accents; nothing typed lists every app; a ticked app stays listed whatever is typed.
+     */
+    public static void testFavouritesFilterMatchesNameIgnoringCaseAndAccents() {
+        yes(Search.listed("Abbanoa", "ab", false), "«ab» begins Abbanoa");
+        yes(Search.listed("Grab Food", "AB", false), "«AB» is inside Grab, case ignored");
+        yes(!Search.listed("Firefox", "ab", false), "Firefox has no «ab»");
+        yes(Search.listed("Città Metro", "citta", false), "accents ignored in the name");
+        yes(Search.listed("Citta Metro", "città", false), "accents ignored in what is typed");
+        yes(Search.listed("Calendar", "lend", false), "a substring mid-word counts");
+        yes(Search.listed("Firefox", "", false), "nothing typed: every app");
+        yes(Search.listed("Firefox", "  ", false), "only spaces: every app");
+        yes(Search.listed("Firefox", " fox ", false), "spaces around what is typed are ignored");
+        yes(Search.listed("Firefox", "ab", true), "a ticked app stays listed although it does not match");
+    }
+
     public static void testAccentsAndCaseAreIgnored() {
         eq(Search.score("Calculator", "calc"), Search.score("CALCULATOR", "CALC"), "case on both sides");
         eq(Search.score("Meteo", "meteo"), Search.score("Météo", "meteo"), "accent in the name");

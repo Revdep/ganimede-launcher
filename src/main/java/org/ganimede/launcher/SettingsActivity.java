@@ -19,6 +19,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -117,6 +118,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         kit.box.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kit.box);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        sv.getViewTreeObserver().addOnPreDrawListener(this::fitFavourites);
 
         // Setup wizard: a fixed bar with Back and a big Next.
         wizBar = new LinearLayout(this);
@@ -283,6 +285,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         int y = view.equals(shown) ? sv.getScrollY() : scrolls.getInt(view, 0);
         shown = view;
         kit.ui.read();
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(sv.getWindowToken(), 0); // the favourites search goes
         kit.box.removeAllViews();
         int step = page.step();
         boolean wiz = step >= 0;
@@ -320,7 +323,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             preview.edit.mode = page == Page.BUTTON ? BrickOverlay.BUTTON : page == Page.HOMESCREEN ? BrickOverlay.EDIT : wiz ? BrickOverlay.OFF : BrickOverlay.PICK;
             preview.refresh();
             if (preview.getParent() != null) ((android.view.ViewGroup) preview.getParent()).removeView(preview);
-            if (page == Page.HOME) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
+            if (page == Page.HOME || page == Page.W_FAVS) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2)); // scrolls away
             else if (editor) { // on the left, in a row: the controls' column (SettingsBricks) joins it on the right
                 LinearLayout row = new LinearLayout(this);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -353,6 +356,25 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         kit.pinned.setVisibility(kit.pinned.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         sv.scrollTo(0, y);
         SettingsKit.afterLayout(sv, () -> sv.scrollTo(0, y));
+    }
+
+    /**
+     * The wizard's favourites step (issue 188), before each frame: the list gets 2/5 of the screen from the preview above
+     * it (spec 1), its search bar stays on top while it scrolls, and the list is never shorter than the screen under the
+     * bar, so the bar can always reach the top (spec 2). False, and laid out again first, when a height changed.
+     */
+    private boolean fitFavourites() {
+        View list = stack.peek() == Page.W_FAVS ? kit.box.findViewById(R.id.wizard_fav_list) : null;
+        if (list == null) return true;
+        View bar = (View) kit.box.findViewById(R.id.wizard_fav_search).getParent();
+        int stuck = Math.max(0, sv.getScrollY() - bar.getTop());
+        bar.setTranslationY(stuck);
+        bar.setTranslationZ(stuck > 0 ? kit.ui.dp(2) : 0); // drawn and touched over the rows passing under it
+        int min = sv.getHeight() - bar.getHeight();
+        boolean grown = list.getMinimumHeight() != min;
+        list.setMinimumHeight(min);
+        boolean resized = preview.makeRoomForList(sv.getHeight() - list.getTop());
+        return !grown && !resized;
     }
 
     /** Customize's preview height (px): 268 dp wide, less where the 96 dp column and the 16 dp margins need the width of this window. */
