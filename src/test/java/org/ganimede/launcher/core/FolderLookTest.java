@@ -560,4 +560,70 @@ public class FolderLookTest {
         yes(!FolderLook.redraw(380, 0), "width 0: the content is not laid out, or went with the closed sheet");
         yes(!FolderLook.redraw(380, -8), "under 0: a 0 wide content less its 8 dp of sides");
     }
+
+    // Issue 205 (Specifica approvata 1-2): a folder cell's name never breaks inside a word. FolderLook.nameSize(names, widthAt,
+    // sizePx, roomPx) is the one size, in px, of every name of a folder whose cells give a name roomPx: sizePx while each name's
+    // widest word fits, else the size the hardest name needs for its widest word to fit (measured down, as fitText), never under
+    // 60 % of sizePx. FolderLook.wordsFit(name, widthAt, sizePx, roomPx): whether the name's widest word fits at that size; when
+    // it does not (below the floor) the name is one line ending in "…". widthAt(text, px) is the text's width in px.
+    // The real numbers (issue 205, Pixel 9: 1080 px, 2.625 px a dp): the card is 80 % = 864 px, 14 dp = 37 px of sides each,
+    // 790 px for the cells; LinearLayout's whole-px shares make the narrowest of 3 cells 263 px, of 5 cells 158 px, and inside
+    // the cell's 2 dp = 5 px sides a name has 253 px (3 columns) or 148 px (5 columns). The name is 19 sp: 84 px at Android's
+    // 200 % font (32 dp, the non-linear scale), 49.875 px at 100 %. Widths with the carried Roboto, at 84 px: "Camera" 292.73,
+    // "Chrome" 295.52, "Settings" 306.71, "TMoble" 283.50, "Play" 158.85, "Store" 198.27, "Drive" 189.25, "Play Store" 377.96;
+    // at 50.4 px (60 % of 84): "Camera" 175.60, "Chrome" 177.28, "Settings" 183.99, "TMoble" 170.07, "Store" 118.94, "Drive"
+    // 113.53; at 49.875 px "Settings" is 182.11.
+    private static final java.util.function.ToDoubleBiFunction<String, Double> ROBOTO = (t, s) -> roboto(t, s.floatValue());
+    private static final String[] PHOTO205 = {"Camera", "Chrome", "Settings", "TMoble", "Play Store", "Drive"};
+
+    public static void testAt200PercentAndThreeColumnsTheFolderShrinksToTheSizeSettingsNeeds() {
+        float size = FolderLook.nameSize(PHOTO205, ROBOTO, 84, 253);
+        yes(roboto("Settings", size) <= 253, "\"Settings\", 306.71 px at 84 px, must fit its 253 px cell as one word: got "
+                + size + " px, where it is " + roboto("Settings", size) + " px");
+        yes(size >= 0.99f * 84 * 253 / 306.71f, "and no smaller than it needs: 84 x 253 / 306.71 = 69.29 px, to within a 1 % step, got " + size);
+    }
+
+    public static void testEveryNameOfTheFolderSharesTheHardestNamesSize() {
+        float folder = FolderLook.nameSize(PHOTO205, ROBOTO, 84, 253);
+        yes(folder < 84, "\"Drive\" (189.25 px) fits at 84 px, but the folder's \"Settings\" does not: Drive is drawn at the folder's one size, got " + folder);
+        eq(84f, FolderLook.nameSize(new String[]{"Play Store", "Drive"}, ROBOTO, 84, 253),
+                "a folder of only \"Play Store\" and \"Drive\" keeps 84 px: \"Play Store\" is 377.96 px but wraps between its words, and its widest, \"Store\", is 198.27");
+    }
+
+    public static void testAt200PercentAndThreeColumnsNoNameEndsInAnEllipsis() {
+        float size = FolderLook.nameSize(PHOTO205, ROBOTO, 84, 253);
+        for (String n : PHOTO205)
+            yes(FolderLook.wordsFit(n, ROBOTO, size, 253), "at the folder's " + size + " px every word of \"" + n + "\" fits 253 px: no \"…\"");
+    }
+
+    public static void testAt200PercentAndFiveColumnsTheFolderStopsAt60Percent() {
+        near(50.4f, FolderLook.nameSize(PHOTO205, ROBOTO, 84, 148),
+                "\"Settings\" needs 84 x 148 / 306.71 = 40.53 px in a 148 px cell, under 60 % of 84 = 50.4 px: the floor");
+    }
+
+    public static void testAtTheFloorAWordStillTooWideMakesItsNameOneLineWithAnEllipsis() {
+        for (String n : new String[]{"Camera", "Chrome", "Settings", "TMoble"})
+            yes(!FolderLook.wordsFit(n, ROBOTO, 50.4f, 148), "\"" + n + "\" is wider than 148 px even at 50.4 px (e.g. \"Settings\" 183.99): one line with \"…\"");
+        yes(FolderLook.wordsFit("Play Store", ROBOTO, 50.4f, 148), "\"Store\" is 118.94 px at 50.4 px: \"Play Store\" keeps its two whole words");
+        yes(FolderLook.wordsFit("Drive", ROBOTO, 50.4f, 148), "\"Drive\" is 113.53 px at 50.4 px: whole");
+    }
+
+    public static void testAtTheNormalFontTheNamesKeepTheirSizeExactly() {
+        eq(49.875f, FolderLook.nameSize(PHOTO205, ROBOTO, 49.875f, 253),
+                "at 100 % 19 sp is 49.875 px and \"Settings\" is 182.11 px, within 253 px: today's size exactly, every name as today");
+    }
+
+    public static void testANameSizeIsMeasuredNotOnlyProportional() {
+        java.util.function.ToDoubleBiFunction<String, Double> hinted = (t, s) -> t.length() * Math.round(0.5625 * s);
+        float size = FolderLook.nameSize(new String[]{"Nessuno"}, hinted, 44.625f, 164);
+        eq(161.0, hinted.applyAsDouble("Nessuno", (double) size), "glyphs of whole px (as HINTED above): in proportion 41.82 px"
+                + " measures 168 px, over 164; the size must measure the widest under the room, 7 x 23 = 161 px, got " + size + " px");
+    }
+
+    public static void testNameSizeEdges() {
+        eq(84f, FolderLook.nameSize(PHOTO205, ROBOTO, 84, 0), "cells not laid out yet (room 0): the designed size");
+        eq(84f, FolderLook.nameSize(new String[0], ROBOTO, 84, 253), "a folder without apps: the designed size");
+        eq(84f, FolderLook.nameSize(new String[]{""}, ROBOTO, 84, 253), "an empty name fits");
+        yes(FolderLook.wordsFit("Settings", ROBOTO, 84, 0), "room 0, not laid out: no \"…\" decided yet");
+    }
 }
