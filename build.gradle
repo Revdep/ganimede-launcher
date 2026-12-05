@@ -75,8 +75,12 @@ tasks.configureEach { t ->
 }
 
 // Baseline profile (issue 219): Android compiles the cold start ahead of time at install instead of interpreting it.
-// Apache 2.0, offline, no Google services.
-dependencies { implementation 'androidx.profileinstaller:profileinstaller:1.4.1' }
+// Apache 2.0, offline, no Google services. Its androidx.annotation drags in kotlin-stdlib 1.7.10, unused by the app (R8
+// drops it) yet pinning the test APK to it, where AndroidX Test needs a newer one (minifyDebugAndroidTestWithR8: missing
+// kotlin.jvm.internal.SourceDebugExtension): the annotations need no Kotlin at run time, so it stays out of the app.
+dependencies {
+    implementation('androidx.profileinstaller:profileinstaller:1.4.1') { exclude group: 'org.jetbrains.kotlin' }
+}
 
 // Instrumented tests (src/androidTest): black-box flows on a device, AndroidX Test only in the test APK, never in the app.
 dependencies {
