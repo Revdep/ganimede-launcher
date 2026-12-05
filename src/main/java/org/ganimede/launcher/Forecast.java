@@ -195,22 +195,22 @@ final class Forecast {
         cell.addView(curve, new LinearLayout.LayoutParams(-1, -2)); // the whole cell wide, so the halves meet...
         cell.setMinimumWidth(curve.getMinimumWidth()); // ...but a match-parent child does not widen its column: its value does here
         cell(cell, ui.plain(18, false, pal.text), Wx.sym(k), 0);
-        ImageView drop = new ImageView(ui.a); // the rain chance: a drop filled from the bottom, empty when missing (issue 206)
-        drop.setId(R.id.forecast_hour_rain);
-        drop.setImageDrawable(new LayerDrawable(new Drawable[] {drop(pal.line), new ClipDrawable(drop(rain), Gravity.BOTTOM, ClipDrawable.VERTICAL)}));
-        drop.setImageLevel(Math.max(pp, 0) * 100);
+        ImageView gauge = new ImageView(ui.a); // the rain chance: a drop filled from the bottom, empty when missing (issue 206)
+        gauge.setId(R.id.forecast_hour_rain);
+        gauge.setImageDrawable(new LayerDrawable(new Drawable[] {tinted(pal.line), new ClipDrawable(tinted(rain), Gravity.BOTTOM, ClipDrawable.VERTICAL)}));
+        gauge.setImageLevel(Math.max(pp, 0) * 100);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.topMargin = ui.dp(6);
         lp.setMarginStart(ui.dp(8)); // room between the drops of two hours
         lp.setMarginEnd(ui.dp(8));
-        cell.addView(drop, lp);
+        cell.addView(gauge, lp);
         cell(cell, ui.plain(10, false, rainText), pp < 0 ? "" : pp + "%", 0).setId(R.id.forecast_hour_rain_pct);
         describe(cell, name + ", " + t + ", " + ui.tr(Wx.txt(k)) + (pp < 0 ? "" : ", " + ui.f("rain %d%%", pp)));
         return cell;
     }
 
     /** The rain drop in one colour: its own copy, so a tint does not reach the other drops. */
-    private Drawable drop(int colour) {
+    private Drawable tinted(int colour) {
         Drawable d = ui.a.getDrawable(R.drawable.rain_drop).mutate();
         d.setTint(colour);
         return d;
