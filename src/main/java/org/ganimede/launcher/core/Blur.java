@@ -1,8 +1,9 @@
 package org.ganimede.launcher.core;
 
 /**
- * The radius given to Window.setBackgroundBlurRadius (issue 200): a percentage, linear up to 150 px at 100 % (the cap the
- * AOSP "Window blurs" guide advises), and which percentage each state uses. Android 12 (API 31) or later only: 0 below.
+ * The blur radius (issue 200): behind the Home, app list and Settings windows (blur behind), through the pop-ups' own
+ * background (background blur). A percentage, linear up to 150 px at 100 % (the cap the AOSP "Window blurs" guide
+ * advises), and which percentage each state uses. Android 12 (API 31) or later only: 0 below.
  */
 public final class Blur {
     public static final int API = 31, MAX_PX = 150;

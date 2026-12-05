@@ -237,6 +237,11 @@ final class Motion extends Dialog {
         for (Motion m : new ArrayList<>(OPEN)) if (m.themed) m.dismiss();
     }
 
+    /** A setting changed: every pop-up on screen takes it where it stands (its blur, live under Customize's sheet). */
+    static void refreshAll() {
+        for (Motion m : OPEN) m.at(m.p);
+    }
+
     /** HOME closes every pop-up; screen-off closes only the receiving Activity's windows, immediately. */
     static void dismissAll(boolean animate, Activity owner) {
         for (Motion m : new ArrayList<>(OPEN)) {

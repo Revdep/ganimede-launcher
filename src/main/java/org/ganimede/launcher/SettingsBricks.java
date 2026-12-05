@@ -382,7 +382,7 @@ final class SettingsBricks {
         kit.sub(c, kit.ui.tr("Darken the wallpaper on the home screen"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim_home", 0)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim_home", dims[i]));
-        boolean blur = Build.VERSION.SDK_INT >= Blur.API; // Window.setBackgroundBlurRadius is Android 12's
+        boolean blur = Build.VERSION.SDK_INT >= Blur.API; // window blurs are Android 12's
         if (blur) slider(c, R.id.blur_home_control, "Blur the wallpaper", "blur_home", 0);
         kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
