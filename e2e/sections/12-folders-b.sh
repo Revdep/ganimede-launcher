@@ -1,12 +1,11 @@
-# Folders, second half: the pop-up's order (screen reader, menu; the drag is src/androidTest FolderReorderFlow), another app's
-# update, Choose apps. Starts from its own seeds.
+# Folders, second half: the pop-up's order (screen reader; the drag is src/androidTest FolderReorderFlow), Choose apps.
+# An entry's menu in the pop-up and another app's update are src/androidTest FolderPopupFlow. Starts from its own seeds.
 order() { pref "folder:ord" | grep -o '\(calendar\|deskclock\|contacts\)[\\/]' | tr -d '\\/' | paste -sd, -; } # the stored order, short names
 card_text() { screen | awk -v RS='class="android.widget.ScrollView"' 'END { printf "%s", $0 }'; } # what follows the card's ScrollView
 shown() { # the pop-up's icons in view-tree order (the dump's, TalkBack's), same short names
   card_text | grep -o 'text="\(Calendar\|Clock\|Contacts\)"' \
     | cut -d'"' -f2 | sed 's/Clock/deskclock/' | tr 'A-Z' 'a-z' | paste -sd, -
 }
-reordered() { [ "$(order)" = "deskclock,contacts,calendar" ]; }
 step "Folders: a screen reader's Sposta su/giù reorders the icons in the pop-up (FolderDrag actions)"
 fixture_install && ok "fixture installed" || ko "fixture not built or installed (./gradlew -Pe2e :fixture:assembleDebug)"
 defer "A uninstall $FIX >/dev/null 2>&1"
@@ -32,43 +31,7 @@ a11y_off; A shell input keyevent KEYCODE_BACK
 # An icon's menu in the pop-up (Rimuovi dalla cartella for a shortcut and an app, a new icon, a new name, all shown by the
 # open pop-up) is src/androidTest FolderPopupFlow.
 
-step "Folders: another app's update doesn't rebuild the open pop-up; one of its apps removed mid-drag waits for the finger (082)"
-FIXAPK="$HERE/fixture/build/outputs/apk/debug/fixture-debug.apk" # e2e/fixture: an app with a launcher activity, ours to reinstall
-fixture_install && ok "fixture app installed" || ko "fixture app not built or installed (./gradlew -Pe2e :fixture:assembleDebug): the checks below can't pass"
-update_other() { A logcat -b main -c; A install -r "$FIXAPK" >/dev/null; } # a package event (added/changed): Ganimede reloads its app list
-# The reload (250 ms debounce, then the load thread) logs "apps loaded N" (Apps.load) when it lands on the main thread:
-# the log is cleared before the event, so any such line is the reload that event caused.
-reloaded() { A logcat -d -b main -s Ganimede:I | grep -q 'apps loaded'; }
-reload_ko() { ko "Ganimede never logged \"apps loaded\" after $1"; }
-popwin() { A shell dumpsys window windows | grep -o "Window{[0-9a-f]* u0 \(Ordine\|[^}]*$PK[^}]*\)}" | sort | paste -sd' ' -; } # its windows
-seed string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity"]}' string fav 'f:ord'
-tap Ordine; expect "Contacts"; wait_until 5 settled
-wins=$(popwin) # (not "before": run.sh counts checks in that name)
-update_other
-wait_until 10 reloaded || reload_ko "the update"
-indexed() { A logcat -d -b main -s Ganimede:I | grep -q 'shortcuts indexed in'; }
-wait_until 10 indexed && ok "the reload logs its timings and indexes shortcuts after the app list" || ko "no \"shortcuts indexed in\" line after the update"
-[ -n "$wins" ] && [ "$(popwin)" = "$wins" ] && ok "the pop-up is the same window after another app's update" || ko "the pop-up was rebuilt: windows $(popwin), were $wins"
-has "Contacts" && ok "the pop-up is still open" || ko "the pop-up closed"
-A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Contacts"
-# An app IN the folder goes away while a finger drags an icon: the pop-up waits for the finger (FolderDrag.busy), the
-# drop is saved, and only then is it built again without that app. Rebuilt under the finger, the drag would be lost.
-setp string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock","com.google.android.contacts/com.android.contacts.activities.PeopleActivity","org.ganimede.fixture/org.ganimede.fixture.Open"]}'
-tap Ordine; expect "Fixture"; wait_until 5 settled
-read -r ax ay <<<"$(cx Calendar)"; read -r tx ty <<<"$(cx Contacts)"
-A shell input motionevent DOWN "$ax" "$ay"; sleep 0.9 # a gesture hold, not a wait: past the long-press timeout the menu opens and the icon is held
-A shell input motionevent MOVE "$ax" $((ay + $(dp 16))) # past the touch slop: the menu closes, the drag starts
-A logcat -b main -c; A uninstall org.ganimede.fixture >/dev/null
-fixture_gone() { ! A shell pm path org.ganimede.fixture >/dev/null 2>&1; }
-wait_until 10 fixture_gone || ko "the fixture app is still installed"
-wait_until 10 reloaded || reload_ko "the uninstall" # then: under the finger nothing may change
-dump | grep -q 'text="Fixture' && ok "while the finger is down the pop-up is not rebuilt (the removed app still shows)" || ko "the pop-up was rebuilt under the finger"
-A shell input motionevent MOVE "$tx" "$ty"; A shell input motionevent UP "$tx" "$ty"
-wait_until 5 reordered && ok "the drag held across the uninstall saved its order" || ko "the drag was lost: order $(order)"
-wait_until 5 hasnt "Fixture" && ok "after the lift the pop-up is built again without the removed app" || ko "the pop-up still shows the removed app"
-has "Contacts" && ok "the pop-up is open" || ko "the pop-up closed"
-A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Contacts"
-A install -r "$FIXAPK" >/dev/null || ko "the fixture app could not be reinstalled" # other sections use it
+# Another app's update with a pop-up open, and one of its apps removed mid-drag, are src/androidTest FolderPopupFlow.
 
 step "Folders: Choose apps lists the folder's pinned shortcuts; unchecking one takes it out, the order stays (082)"
 seed string folder:sc '{"name":"Scorciatoie","where":"fav","apps":["com.google.android.deskclock/com.android.deskclock.DeskClock","s:org.ganimede.e2e|zz1|Zz Posta","com.google.android.calendar/com.android.calendar.AllInOneActivity"]}' string fav 'f:sc'

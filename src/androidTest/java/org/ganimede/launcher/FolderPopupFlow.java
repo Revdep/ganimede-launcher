@@ -9,7 +9,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.ganimede.launcher.FolderReorderFlow.inPopup;
 import static org.hamcrest.Matchers.anything;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
@@ -19,10 +21,15 @@ import android.widget.AdapterView;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.platform.view.inspector.WindowInspectorCompat;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * What changes an open folder pop-up, and what closes it (were steps of e2e/sections/12-folders-b.sh). Each check, and the
@@ -38,16 +45,33 @@ import org.junit.runner.RunWith;
  *   the open pop-up draws the new icon                           the picker gone, the same pop-up's card built again, Calendar's icon drawn differently
  *   renamed from the in-folder menu: the open pop-up shows it    aRenameFromTheEntryMenuShowsInTheOpenPopUp: until rn:Calendar is
  *                                                                AgendaZz and the open pop-up's Calendar label says it
+ * Folders: another app's update doesn't rebuild the open pop-up; one of its apps removed mid-drag waits for the finger (082)
+ *   fixture app installed                                        tools/instrument.sh installs it; its APK path read with pm path
+ *   (a ko) Ganimede never logged "apps loaded" after the update  anotherAppsUpdateLeavesTheOpenPopUpAlone: logcat -m 1 waits for the line
+ *   the reload logs its timings and indexes shortcuts after it   logcat -m 1 waits for "shortcuts indexed in"
+ *   the pop-up is the same window after another app's update     the one folder_popup on screen is the one opened, its card the same
+ *   the pop-up is still open                                     Contacts' entry displayed
+ *   (a ko) the fixture app is still installed                    anAppRemovedMidDragWaitsForTheFinger: pm uninstall says Success
+ *   (a ko) "apps loaded" after the uninstall                     until the Home's favourites (rebuilt by the reload) lose the fixture
+ *   while the finger is down the pop-up is not rebuilt           its card the same, the fixture's entry still in it
+ *   the drag held across the uninstall saved its order           until folder:ord is deskclock, contacts, calendar
+ *   after the lift the pop-up is built again without the app     until the open pop-up has no fixture entry
+ *   the pop-up is open                                           Contacts' entry displayed
+ *   (a ko) the fixture app could not be reinstalled              pm install -r of the APK kept before says Success
  * </pre>
  */
 @RunWith(AndroidJUnit4.class)
 public final class FolderPopupFlow {
     private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
     private static final String CLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
+    private static final String CONTACTS = "com.google.android.contacts/com.android.contacts.activities.PeopleActivity";
+    private static final String FIXTURE_PKG = "org.ganimede.fixture", FIXTURE = FIXTURE_PKG + "/" + FIXTURE_PKG + ".Open";
     private static final String SHORTCUT = "s:org.ganimede.e2e|zz1|Zz Posta";
     /** Clock, a pinned shortcut and Calendar, the folder Scorciatoie on the favourites. */
     private static final String SC = "{\"name\":\"Scorciatoie\",\"where\":\"fav\",\"apps\":[\"" + CLOCK + "\",\"" + SHORTCUT
             + "\",\"" + CALENDAR + "\"]}";
+    /** The folder Ordine: Calendar, Clock, Contacts, and the apps after them. */
+    private static final String ORD = "{\"name\":\"Ordine\",\"where\":\"fav\",\"apps\":[\"" + CALENDAR + "\",\"" + CLOCK + "\",\"" + CONTACTS + "\"";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
@@ -110,11 +134,119 @@ public final class FolderPopupFlow {
         });
     }
 
+    @Test
+    public void anotherAppsUpdateLeavesTheOpenPopUpAlone() throws Exception {
+        View popup = start("folder:ord", ORD + "]}", "f:ord", CONTACTS);
+        View card = popup.findViewById(R.id.folder_card);
+        String apk = keepFixtureApk();
+        try {
+            Shell.run("logcat -c"); // what follows is the update's reload
+            String update = Shell.run("pm install -r " + apk);
+            assertTrue("the fixture app could not be updated: " + update, update.contains("Success"));
+            assertTrue("Ganimede never logged \"apps loaded\" after the update", logged("apps.loaded"));
+            assertTrue("no \"shortcuts indexed in\" line after the update", logged("shortcuts.indexed.in"));
+        } finally {
+            Shell.run("rm -f " + apk);
+        }
+        inPopup(CONTACTS).check(matches(isDisplayed()));
+        assertEquals("the pop-up was rebuilt: the pop-ups on screen", List.of(popup), popups());
+        assertTrue("the pop-up's card was built again", card.isAttachedToWindow());
+    }
+
+    /** An app IN the folder goes while a finger drags an icon: the pop-up waits for the finger (FolderDrag.busy), then is built again without it. */
+    @Test
+    public void anAppRemovedMidDragWaitsForTheFinger() throws Exception {
+        assertTrue(ganimede.seed().putString("folder:ord", ORD + ",\"" + FIXTURE + "\"]}").putString("fav", "f:ord\n" + FIXTURE).commit());
+        ganimede.launchHome();
+        View favourites = WidgetPanelKit.capture(R.id.home_favourites); // the fixture there too: its row goes when the reload lands
+        assertNotNull("the fixture app is not on the favourites", WidgetPanelKit.entryIn(favourites, R.id.favourite_row, FIXTURE));
+        View popup = FolderReorderFlow.open(FIXTURE);
+        View card = popup.findViewById(R.id.folder_card);
+        int[] contacts = FolderReorderFlow.centre(CONTACTS);
+        float dp = popup.getResources().getDisplayMetrics().density;
+        String apk = keepFixtureApk(), back;
+        String[] uninstall = new String[1];
+        try {
+            inPopup(CALENDAR).perform(Hand.gesture("hold Calendar while the fixture app goes, then drop it on Contacts", hand -> {
+                hand.press();
+                hand.awaitMenu(popup, R.id.menu_remove_from_folder);
+                float[] at = hand.at();
+                hand.moveTo(at[0], at[1] + 16 * dp, 0); // past the touch slop: the menu closes, the drag starts
+                hand.await("the menu closed for the drag", hand.menu(), v -> !v.isAttachedToWindow() && popup.hasWindowFocus());
+                Thread gone = new Thread(() -> uninstall[0] = Shell.run("pm uninstall " + FIXTURE_PKG));
+                gone.start();
+                hand.await("Ganimede reloaded its apps without the fixture", favourites,
+                        v -> WidgetPanelKit.entryIn(v, R.id.favourite_row, FIXTURE) == null);
+                assertTrue("the pop-up was rebuilt under the finger", card.isAttachedToWindow() && entry(popup, FIXTURE) != null);
+                hand.moveTo(contacts[0], contacts[1], 0);
+                hand.release();
+                try {
+                    gone.join();
+                } catch (InterruptedException e) {
+                    throw new AssertionError("interrupted while uninstalling the fixture app", e);
+                }
+            }));
+            assertTrue("the fixture app is still installed: " + uninstall[0], uninstall[0].contains("Success"));
+            List<String> moved = List.of("deskclock", "contacts", "calendar");
+            ganimede.awaitPref("folder:ord", "the drag held across the uninstall: " + moved, v -> ours().equals(moved));
+            ViewConditionIdlingResource.await("after the lift the pop-up is built again without the removed app", popup,
+                    p -> p.hasWindowFocus() && entry(p, FIXTURE) == null && entry(p, CONTACTS) != null);
+            inPopup(CONTACTS).check(matches(isDisplayed()));
+        } finally {
+            back = Shell.run("pm install -r " + apk); // other tests use it
+            Shell.run("pm grant " + FIXTURE_PKG + " android.permission.POST_NOTIFICATIONS");
+            Shell.run("rm -f " + apk);
+        }
+        assertTrue("the fixture app could not be reinstalled: " + back, back.contains("Success"));
+    }
+
     /** The Home with folder Scorciatoie on the favourites, its pop-up open with {@code key} shown. */
     private View start(String key) throws InterruptedException {
-        assertTrue(ganimede.seed().putString("folder:sc", SC).putString("fav", "f:sc").commit());
+        return start("folder:sc", SC, "f:sc", key);
+    }
+
+    /** The Home with {@code folder} stored as {@code name} and these favourites, the folder's pop-up open with {@code key} shown. */
+    private View start(String name, String folder, String fav, String key) throws InterruptedException {
+        assertTrue(ganimede.seed().putString(name, folder).putString("fav", fav).commit());
         ganimede.launchHome();
         return FolderReorderFlow.open(key);
+    }
+
+    /** folder:ord's order of Calendar, Clock and Contacts. */
+    private List<String> ours() {
+        List<String> out = new ArrayList<>(FolderReorderFlow.order(ganimede.prefs()));
+        out.retainAll(List.of("calendar", "deskclock", "contacts"));
+        return out;
+    }
+
+    /** A copy of the fixture app's installed APK, to update or reinstall it from. */
+    private static String keepFixtureApk() {
+        String path = Shell.run("pm path " + FIXTURE_PKG).trim().replaceFirst("^package:", "");
+        assertTrue("the fixture app is not installed (tools/instrument.sh installs it): " + path, path.endsWith(".apk"));
+        String copy = "/data/local/tmp/ganimede-fixture.apk";
+        Shell.run("cp " + path + " " + copy);
+        return copy;
+    }
+
+    /** Ganimede logged a line matching {@code regex} since the log was cleared, or does within 10 s (logcat waits for it). */
+    private static boolean logged(String regex) {
+        return Shell.run("timeout 10 logcat -m 1 -e " + regex + " -s Ganimede:I").matches("(?s).*" + regex + ".*");
+    }
+
+    /** The folder pop-ups attached in every window of the app. */
+    private static List<View> popups() {
+        List<View> out = new ArrayList<>();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            try {
+                for (View root : WindowInspectorCompat.getGlobalWindowViews()) {
+                    View popup = root.findViewById(R.id.folder_popup);
+                    if (popup != null && popup.isAttachedToWindow()) out.add(popup);
+                }
+            } catch (WindowInspectorCompat.ViewRetrievalException e) {
+                throw new AssertionError("could not list the app's windows", e);
+            }
+        });
+        return out;
     }
 
     private static View entry(View popup, String key) {
