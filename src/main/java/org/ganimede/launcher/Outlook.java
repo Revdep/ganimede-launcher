@@ -93,6 +93,8 @@ final class Outlook {
             return;
         }
         ScrollView sv = new ScrollView(ui.a);
+        sv.setId(R.id.forecast_scroll);
+        sv.setVerticalScrollBarEnabled(false); // no flash on open, as AppList and the Home favourites (issue 216)
         sv.addView(new Forecast(ui, w, fahrenheit()).view());
         Ask d = ui.ask()
                 .setTitle(w.optString("place", ui.tr("Weather")))
