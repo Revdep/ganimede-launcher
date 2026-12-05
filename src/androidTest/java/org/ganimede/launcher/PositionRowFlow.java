@@ -1,6 +1,5 @@
 package org.ganimede.launcher;
 
-import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
@@ -10,9 +9,6 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 
 import android.app.Activity;
-import android.content.ComponentCallbacks;
-import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.text.Layout;
 import android.view.View;
@@ -20,13 +16,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.IdlingRegistry;
-import androidx.test.espresso.IdlingResource;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -44,18 +36,9 @@ import java.util.Locale;
 public final class PositionRowFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> settings;
-    private String previousFontScale;
 
-    @Before public void saveFontScale() {
-        previousFontScale = Shell.run("settings get system font_scale").trim();
-    }
-
-    @After public void restore() {
-        try {
-            if (settings != null) settings.close();
-        } finally {
-            if (previousFontScale != null) fontScale(previousFontScale);
-        }
+    @After public void close() {
+        if (settings != null) settings.close();
     }
 
     @Test public void italianAtDefaultFont() { position("it", 1.0f); }
@@ -64,7 +47,7 @@ public final class PositionRowFlow {
     @Test public void englishAtLargestFont() { position("en", 2.0f); }
 
     private void position(String language, float scale) {
-        fontScale(Float.toString(scale));
+        ganimede.fontScale(scale);
         assertTrue(ganimede.seed().putString("lang", language).commit());
         settings = SettingsPress.openCustomize();
         // Resize the actual window, so a wide CI device cannot mask the phone regression.
@@ -141,36 +124,5 @@ public final class PositionRowFlow {
         assertEquals("the whole view is visible", new Rect(0, 0, view.getWidth(), view.getHeight()), visible);
         assertTrue("inside the real window", WidgetPanelKit.bounds(view.getRootView()).contains(bounds));
         return bounds;
-    }
-
-    private void fontScale(String value) {
-        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        FontScaleIdle idle = new FontScaleIdle(app, value.equals("null") ? 1f : Float.parseFloat(value));
-        app.registerComponentCallbacks(idle);
-        IdlingRegistry.getInstance().register(idle);
-        try {
-            Shell.run(value.equals("null") ? "settings delete system font_scale" : "settings put system font_scale " + value);
-            onIdle();
-        } finally {
-            IdlingRegistry.getInstance().unregister(idle);
-            app.unregisterComponentCallbacks(idle);
-        }
-    }
-
-    /** Wait for Android's configuration event, without polling or sleeps. */
-    private static final class FontScaleIdle implements IdlingResource, ComponentCallbacks {
-        private final Context app;
-        private final float scale;
-        private ResourceCallback callback;
-        FontScaleIdle(Context app, float scale) { this.app = app; this.scale = scale; }
-        @Override public String getName() { return "font scale " + scale; }
-        @Override public boolean isIdleNow() {
-            return Math.abs(app.getResources().getConfiguration().fontScale - scale) < 0.001f;
-        }
-        @Override public void registerIdleTransitionCallback(ResourceCallback callback) { this.callback = callback; }
-        @Override public void onConfigurationChanged(Configuration config) {
-            if (callback != null && isIdleNow()) callback.onTransitionToIdle();
-        }
-        @Override public void onLowMemory() {}
     }
 }
