@@ -409,9 +409,9 @@ public final class BlurSettingsFlow {
             // after the scale: asking the window manager first opens the process's window session, which keeps the scale it found (0)
             assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
             openScreenSheet();
-            boolean[] on = new boolean[1];
-            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> on[0] = ValueAnimator.areAnimatorsEnabled());
-            assertTrue("this check needs the animators running", on[0]);
+            // the new scale reaches the app's window session asynchronously: wait for it, it times out if it never comes
+            ViewConditionIdlingResource.await("this check needs the animators running", WidgetPanelKit.capture(R.id.menu_sheet),
+                    v -> ValueAnimator.areAnimatorsEnabled());
             check.run();
         } finally {
             Shell.restoreSetting("global", "animator_duration_scale", scale);
