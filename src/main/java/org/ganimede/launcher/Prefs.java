@@ -9,12 +9,21 @@ import android.content.SharedPreferences;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Every setting of the app lives in this one file. */
 final class Prefs {
+    /** Whether this process has brought the file up to date ({@link #prepare}): once per process (issue 222). */
+    private static final AtomicBoolean PREPARED = new AtomicBoolean();
+
     static SharedPreferences of(Context c) {
         SharedPreferences p = c.getSharedPreferences("ganimede", Context.MODE_PRIVATE);
-        prepare(p);
+        if (!PREPARED.get()) synchronized (PREPARED) { // a second thread waits: nothing reads the file before it is ready
+            if (!PREPARED.get()) {
+                prepare(p);
+                PREPARED.set(true);
+            }
+        }
         return p;
     }
 
