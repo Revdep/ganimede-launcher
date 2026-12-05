@@ -184,6 +184,16 @@ public class MorphTest {
         eq(null, Morph.atCreate(true), "recreated with the process's list ready: no rise, told at onResume (spec 1 and 9)");
     }
 
+    /**
+     * Lot-perf1 (rule 27, from LockResetFlow.screenOffInBackgroundDoesNotSuppressNextEntrance, spec 1): the screen going off
+     * resets the Home with no source (MainActivity's screenOff receiver → resetHome(null)), behind an app or on the Home,
+     * and that reset never rises the rows; it leaves nothing pending, so the return from the app after the wake is the
+     * HOME_KEY_FROM_APP of testRowsStayStillOnReturnFromAnyApp: the rows stay still.
+     */
+    public static void testAScreenOffResetNeverRisesTheRows() {
+        eq(false, Morph.rowsEnter(null), "the screen-off reset (no source): nothing moves, behind an app or on the Home");
+    }
+
     public static void testRowsEnterOnlyWhenHomePressedInHome() {
         eq(true, Morph.rowsEnter(Morph.ReturnSource.HOME_IN_HOME), "spec 1: Home pressed while already on the Home, the rise stays");
         eq(true, Morph.rowsEnter(Morph.ReturnSource.LIST_TO_HOME), "spec 1: closing the A-Z list back to the Home, the rise stays");
