@@ -51,4 +51,29 @@ public class BlurTest {
             last = r;
         }
     }
+
+    // Specifica 9: while the finger holds a blur slider of Customize's "More for Whole screen" sheet, the sheet (a Motion
+    // pop-up at progress p) scales its veil and blur by Blur.veil(held, p): 0 for the wallpaper's slider, p for any other.
+
+    public static void testHoldingTheWallpaperSliderTakesTheSheetsVeilAndBlurAway() {
+        eq(0f, Blur.veil("blur_home", 1f), "holding blur_home, the open sheet adds no veil: the preview shows the Home's own");
+        eq(0f, Blur.veil("blur_home", 0.5f), "holding blur_home halfway through the opening: still no veil");
+        eq(0, Blur.popup(ANDROID_12, true, 100, Blur.veil("blur_home", 1f)),
+                "holding blur_home with blur_on at 100 %: the sheet adds no blur, 0 px, not the 150 px of a pop-up");
+    }
+
+    public static void testHoldingTheStrengthSliderKeepsThePopupsVeilAndBlur() {
+        eq(1f, Blur.veil("blur", 1f), "holding blur, the open sheet keeps a pop-up's full veil");
+        eq(0.5f, Blur.veil("blur", 0.5f), "holding blur halfway through the opening: the veil follows the opening, half");
+        eq(90, Blur.popup(ANDROID_12, true, 60, Blur.veil("blur", 1f)),
+                "holding blur at 60 %: the preview is blurred as behind a pop-up, 60 % of 150 px = 90 px");
+    }
+
+    public static void testLiftingTheFingerBringsTheSheetBack() {
+        eq(0f, Blur.veil(null, 0f), "no slider held, folded: no veil, as a pop-up");
+        eq(0.5f, Blur.veil(null, 0.5f), "no slider held, halfway: half the veil, as a pop-up");
+        eq(1f, Blur.veil(null, 1f), "finger lifted from blur_home, open: the sheet's full veil is back");
+        eq(1f, Blur.veil(IconLook.SIZE_KEY, 1f), "holding a slider that is not a blur one (icon size): the sheet stays a pop-up");
+        eq(75, Blur.popup(ANDROID_12, true, 50, Blur.veil(null, 1f)), "finger lifted, blur 50 %: the sheet's 75 px are back");
+    }
 }
