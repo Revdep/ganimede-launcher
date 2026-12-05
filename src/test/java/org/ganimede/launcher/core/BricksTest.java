@@ -129,6 +129,20 @@ public class BricksTest {
         eq(0, Bricks.previewHeight(969, 100, 0, 500), "never below nothing");
     }
 
+    /** Rule 27: SettingsPagesFlow.previewButtonCannotLeaveTheWizard, without a tap on the small preview. */
+    public static void testPreviewButtonCannotLeaveTheWizard() {
+        eq(false, Bricks.openButtonFromPreview(3, false), "W_FAVS keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(4, false), "W_ICONS keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(5, false), "W_FONT keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(6, false), "W_CLOCK keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(7, false), "W_BUTTON is still a wizard step, not the button settings page");
+    }
+
+    public static void testPreviewButtonOpensItsSettingsPageOnlyOnceOutsideTheWizard() {
+        eq(true, Bricks.openButtonFromPreview(-1, false), "a settings preview opens the button page");
+        eq(false, Bricks.openButtonFromPreview(-1, true), "the button page cannot stack itself");
+    }
+
     /**
      * Issue 188, spec 1: on the wizard's favourites step the list has at least 2/5 of the screen. A 2400 px screen: the
      * preview asks for 960 px (2/5, as the other steps) and gives up what the list lacks of its 960 px.

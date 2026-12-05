@@ -48,6 +48,9 @@ public final class Bricks {
         return Math.max(0, Math.min(want, now + free - lack));
     }
 
+    /** A preview tap opens the button settings only outside the wizard (step < 0), unless already on that page. */
+    public static boolean openButtonFromPreview(int step, boolean buttonPage) { return !buttonPage && step < 0; }
+
     /**
      * The wizard's favourites step: the preview height (px) now at {@code now}, giving the list, which has {@code room}
      * px under it, what it lacks of 2/5 of the {@code screen} (issue 188, spec 1).

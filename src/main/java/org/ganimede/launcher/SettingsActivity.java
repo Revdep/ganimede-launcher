@@ -162,7 +162,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         preview = new SettingsPreview(this);
         preview.edit.onPicked = this::pick;
         preview.onButton = () -> {
-            if (stack.peek() != Page.BUTTON && stack.peek().step() < 0) open(Page.BUTTON);
+            if (Bricks.openButtonFromPreview(stack.peek().step(), stack.peek() == Page.BUTTON)) open(Page.BUTTON);
         };
         bricks = new SettingsBricks(kit, pages, look, samples, preview, undo, reset);
         if (kept != null) bricks.adopt(kept.undo);
