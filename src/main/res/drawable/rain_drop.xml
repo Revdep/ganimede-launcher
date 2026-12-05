@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An hour's rain chance in the forecast (issue 206): Material's water_drop, white so the code tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp" android:height="22dp"
+    android:viewportWidth="16" android:viewportHeight="20">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M8,0c-5.33,4.55 -8,8.48 -8,11.8c0,4.98 3.8,8.2 8,8.2s8,-3.22 8,-8.2c0,-3.32 -2.67,-7.25 -8,-11.8z" />
+</vector>

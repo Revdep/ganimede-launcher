@@ -79,6 +79,17 @@ public class ButtonPlaceTest {
         close(740, ButtonPlace.anchor(Map.of("fab_y", 1f), 400, 800, 60)[1], "bottom clamp");
     }
 
+    /** Was FabFlow's drag to the left edge (rule 27): the drop saves fab_left and the button lands 16 dp from the left. */
+    public static void testADropAtTheLeftEdgeSavesFabLeftAndAnchorsSixteenDpFromIt() {
+        // Room 400 x 800, button 60: centre 0 + 30 < 200 is the left half; y 370 of a free 740 is .5.
+        Map<String, Object> dropped = ButtonPlace.drop(0, 370, 400, 800, 60);
+        eq(true, dropped.get("fab_left"), "a drop at the left edge saves fab_left = true");
+        close(.5f, (Float) dropped.get("fab_y"), "the drop keeps its height as a fraction of the free height");
+        float[] at = ButtonPlace.anchor(dropped, 400, 800, 60);
+        close(16, at[0], "after the drop the button sits 16 dp from the left edge");
+        close(370, at[1], "after the drop the button keeps its height");
+    }
+
     public static void testResetRemovesOnlyPositionAndReturnsToTheFirstBottomRight() {
         Map<String, Object> p = new HashMap<>(Map.of("fab_left", true, "fab_y", .2f, "fab_size", 76,
                 "fab_icon", "colour", "fab_tap", "popup"));

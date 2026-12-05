@@ -163,6 +163,24 @@
     <item type="id" name="ask_input" />
     <item type="id" name="ask_list" />
     <item type="id" name="forecast_day" />
+    <item type="id" name="forecast_updated" />
+    <item type="id" name="forecast_feels" />
+    <item type="id" name="forecast_range" />
+    <item type="id" name="forecast_hours" />
+    <item type="id" name="forecast_hour" />
+    <item type="id" name="forecast_days" />
+    <item type="id" name="forecast_humidity" />
+    <item type="id" name="forecast_wind" />
+    <item type="id" name="forecast_uv" />
+    <item type="id" name="forecast_sun" />
+    <item type="id" name="forecast_condition" />
+    <item type="id" name="forecast_hours_strip" />
+    <item type="id" name="forecast_hour_name" />
+    <item type="id" name="forecast_hour_rain" />
+    <item type="id" name="forecast_hour_rain_pct" />
+    <item type="id" name="forecast_day_bar" />
+    <item type="id" name="forecast_day_max" />
+    <item type="id" name="forecast_scroll" />
     <item type="id" name="home_weather" />
     <item type="id" name="settings_toggle" />
     <item type="id" name="settings_choice" />

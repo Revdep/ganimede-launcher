@@ -41,7 +41,6 @@ final class SettingsKit {
     private final SharedPreferences p;
     final Ui ui;
     final LinearLayout box, pinned;
-    private final float dp;
     private final Runnable render, refresh;
     private final Consumer<Page> open;
 
@@ -53,7 +52,6 @@ final class SettingsKit {
         this.refresh = refresh;
         ui = new Ui(a, p);
         ui.read();
-        dp = a.getResources().getDisplayMetrics().density;
         box = new LinearLayout(a);
         pinned = new LinearLayout(a);
         pinned.setOrientation(LinearLayout.VERTICAL); // the controls under the preview (184: horizontal, the sheet got 0 px and laid out forever)
@@ -273,13 +271,6 @@ final class SettingsKit {
         return t;
     }
 
-    GradientDrawable round(int color, float radiusDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(radiusDp * dp);
-        return g;
-    }
-
     static GradientDrawable oval(int color) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
@@ -306,7 +297,7 @@ final class SettingsKit {
     LinearLayout card() {
         LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(round(ui.pal().card, 24));
+        c.setBackground(ui.round(ui.pal().card, 24));
         c.setClipToOutline(true);
         c.setPadding(0, ui.dp(6), 0, ui.dp(6));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -465,7 +456,7 @@ final class SettingsKit {
             if (!fitted) tile.setMinimumWidth(ui.dp(84));
             tile.setMinimumHeight(ui.dp(48));
             tile.setId(R.id.settings_tile);
-            GradientDrawable g = round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
+            GradientDrawable g = ui.round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
             if (i == sel) g.setStroke(ui.dp(2), ui.accent);
             tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
             View v = content == null ? null : content.apply(i);
@@ -531,7 +522,7 @@ final class SettingsKit {
         b.setIncludeFontPadding(false);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(ui.dp(48));
-        GradientDrawable tonal = round(Colors.alpha(ui.accent, 0x33), 17);
+        GradientDrawable tonal = ui.round(Colors.alpha(ui.accent, 0x33), 17);
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(ui.accent, 0x44)),
                 new InsetDrawable(tonal, 0, ui.dp(7), 0, ui.dp(7)), null));
         b.setPadding(ui.dp(18), 0, ui.dp(18), 0); // after the background, which would reset it to the inset's padding

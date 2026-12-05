@@ -6,6 +6,9 @@ public final class Wx {
     public static final String[] TXT = {"Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Snow", "Thunderstorm"};
     /** Breezy Weather's two builds, the only apps whose weather is taken. */
     public static final java.util.List<String> BREEZY_PACKAGES = java.util.List.of("org.breezyweather", "org.breezyweather.fdroid");
+    private static final long HOUR = 3_600_000L;
+    /** The rain chance (%) from which an hour is "rain at …" in the forecast (issue 202, decision a). */
+    private static final int RAIN_PCT = 50;
 
     public static boolean isBreezy(String pkg) {
         return pkg != null && BREEZY_PACKAGES.contains(pkg);
@@ -43,21 +46,67 @@ public final class Wx {
         return k >= 150 && k <= 350;
     }
 
-    /** An hourly entry (ms) is kept unless it is more than an hour old. */
+    /** Whether the hourly entry starting at ts (ms) is not over yet: the one rule for the stored reading and the pop-up. */
     public static boolean hourStillAhead(long ts, long now) {
-        return ts >= now - 3_600_000L;
+        return now < ts + HOUR;
     }
 
-    /** The positions of the hourly entries (ms) worth showing now. */
-    public static java.util.List<Integer> hoursAhead(long[] ts, long now) {
-        java.util.List<Integer> ahead = new java.util.ArrayList<>();
-        for (int i = 0; i < ts.length; i++) if (hourStillAhead(ts[i], now)) ahead.add(i);
-        return ahead;
+    /** Whether the hourly entry starting at ts (ms) is the hour we are in: the strip's «Now». */
+    public static boolean isNow(long ts, long now) {
+        return ts <= now && hourStillAhead(ts, now);
+    }
+
+    /** The positions of the hourly entries (ms) for the forecast's strip: the hour we are in and the next, twelve at most. */
+    public static java.util.List<Integer> nextHours(long[] ts, long now) {
+        java.util.List<Integer> next = new java.util.ArrayList<>();
+        for (int i = 0; i < ts.length && next.size() < 12; i++) if (hourStillAhead(ts[i], now)) next.add(i);
+        return next;
+    }
+
+    /** The position of the first hour not over whose rain chance (%) is 50 or more, or -1 when there is none. */
+    public static int rainHour(long[] ts, int[] pp, long now) {
+        for (int i = 0; i < ts.length; i++) if (hourStillAhead(ts[i], now) && pp[i] >= RAIN_PCT) return i;
+        return -1;
+    }
+
+    /** The UV index's level on the WHO scale, for the value as shown (rounded). */
+    public static String uvTxt(double uv) {
+        long r = Math.round(uv);
+        return r <= 2 ? "Low" : r <= 5 ? "Moderate" : r <= 7 ? "High" : r <= 10 ? "Very high" : "Extreme";
+    }
+
+    /**
+     * A fixed forecast colour (decision c) as drawn on the pop-up's card (decision e): as chosen at night; by day the same
+     * tint darkened until it reads, text at 4.5:1 on the card, a curve, bar or fill at 3:1 on its track (darker than the card).
+     */
+    public static int ink(int fixed, UiPalette pal, boolean text) {
+        if (Colors.luminance(pal.text) > 0.5f) return fixed;
+        // under the dialog's sheet, the backdrop worst for dark text: black
+        int card = Colors.over(pal.faint, Colors.over(pal.sheet, 0xFF000000));
+        return text ? Colors.readableOn(fixed, card) : Colors.readableOn(fixed, Colors.over(pal.line, card), 3);
+    }
+
+    /** The pop-up's detail tiles, in order. */
+    public enum Tile { HUMIDITY, WIND, UV, SUN }
+
+    /** The tiles with their data, as the shell reads it stored: hum and wind -1, uv NaN, rise and set 0 when missing; 0 is a value. */
+    public static java.util.List<Tile> tiles(int hum, double wind, double uv, long rise, long set) {
+        java.util.List<Tile> t = new java.util.ArrayList<>();
+        if (hum >= 0) t.add(Tile.HUMIDITY);
+        if (wind >= 0) t.add(Tile.WIND);
+        if (uv >= 0) t.add(Tile.UV);
+        if (rise > 0 && set > 0) t.add(Tile.SUN);
+        return t;
+    }
+
+    /** Where v sits on a bar from lo to hi that is `width` long, kept on the bar; a bar with no span puts it in the middle. */
+    public static float barX(double v, double lo, double hi, float width) {
+        return hi > lo ? (float) (Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * width) : width / 2;
     }
 
     /** A reading received (ms) more than three hours ago is old. */
     public static boolean stale(long received, long now) {
-        return now - received > 3 * 3_600_000L;
+        return now - received > 3 * HOUR;
     }
 
     /** Celsius in, rounded display text out. */

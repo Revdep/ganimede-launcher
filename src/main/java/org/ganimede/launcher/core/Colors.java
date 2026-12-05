@@ -43,8 +43,13 @@ public final class Colors {
 
     /** A colour as text on an opaque ground: mixed toward black (light ground) or white (dark ground) until it reads at 4.6:1. */
     public static int readableOn(int c, int ground) {
+        return readableOn(c, ground, 4.6);
+    }
+
+    /** A colour on an opaque ground, mixed toward black (light ground) or white (dark ground) until it reads at min:1. */
+    public static int readableOn(int c, int ground, double min) {
         boolean darken = contrast(0xFF000000, ground) > contrast(WHITE, ground);
-        while (contrast(c, ground) < 4.6 && (c & 0xFFFFFF) != (darken ? 0 : 0xFFFFFF)) {
+        while (contrast(c, ground) < min && (c & 0xFFFFFF) != (darken ? 0 : 0xFFFFFF)) {
             int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
             c = darken ? 0xFF000000 | r * 3 / 4 << 16 | g * 3 / 4 << 8 | b * 3 / 4
                     : 0xFF000000 | Math.min(255, r + (255 - r) / 4 + 1) << 16 | Math.min(255, g + (255 - g) / 4 + 1) << 8 | Math.min(255, b + (255 - b) / 4 + 1);

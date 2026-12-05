@@ -65,7 +65,7 @@ final class SettingsPages {
     void home() {
         if (!perms.isHome()) {
             LinearLayout c = kit.card();
-            GradientDrawable warn = kit.round(kit.ui.pal().card, 24);
+            GradientDrawable warn = kit.ui.round(kit.ui.pal().card, 24);
             warn.setStroke(kit.ui.dp(2), SettingsKit.BAD);
             c.setBackground(warn);
             kit.para(c, "⚠  " + kit.ui.tr("Finish setting up"), 18, kit.ui.pal().text).setTypeface(Typeface.DEFAULT_BOLD);

@@ -1,16 +1,23 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Backup;
-import org.ganimede.launcher.core.Safe;
+import org.ganimede.launcher.core.WeatherRead;
 import org.ganimede.launcher.core.Wx;
 
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.util.JsonReader;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -20,7 +27,6 @@ import org.json.JSONObject;
  */
 final class WeatherStore {
     static final String KEY = Backup.WEATHER;
-    static final String BREEZY = "Breezy Weather";
 
     static JSONObject current(SharedPreferences p) {
         try {
@@ -39,58 +45,57 @@ final class WeatherStore {
         return null;
     }
 
-    /** Gadgetbridge WeatherSpec JSON: temperatures in Kelvin, OpenWeatherMap condition codes. */
-    static void saveBreezy(Context c, String json) throws JSONException {
-        JSONObject in = new JSONObject(json);
-        JSONObject o = new JSONObject();
-        o.put("src", BREEZY);
-        // Shown on screen: short, printable text only. Temperatures outside 150–350 K are not weather.
-        o.put("place", Safe.printable(in.optString("location", ""), 48));
-        double now = in.getDouble("currentTemp");
-        if (!Wx.plausibleKelvin(now)) throw new JSONException("temperature out of range");
-        o.put("t", Wx.kelvinToC(now));
-        o.put("k", Wx.owmKind(in.optInt("currentConditionCode", 800)));
-        o.put("hum", in.optInt("currentHumidity", -1));
-        o.put("wind", in.optDouble("windSpeed", -1));
-        JSONArray days = new JSONArray();
-        days.put(day(kelvin(in.optDouble("todayMaxTemp", now)), kelvin(in.optDouble("todayMinTemp", now)), o.getInt("k")));
-        JSONArray f = in.optJSONArray("forecasts");
-        for (int i = 0; f != null && i < f.length() && i < 10; i++) {
-            JSONObject d = f.optJSONObject(i);
-            try { // one broken day is left out; the rest of the forecast stays
-                days.put(day(kelvin(d.getDouble("maxTemp")), kelvin(d.getDouble("minTemp")), Wx.owmKind(d.optInt("conditionCode", 800))));
-            } catch (Exception skip) {
-                days.put(JSONObject.NULL);
-            }
+    /**
+     * Gadgetbridge WeatherSpec JSON, read as plain maps and lists for core to make the stored reading. Numbers are read as
+     * written: one too big for a double (1e999) becomes Infinity, which core drops as missing, where org.json would refuse
+     * the whole payload.
+     */
+    static void saveBreezy(Context c, String json) throws IOException {
+        Object in;
+        try (JsonReader r = new JsonReader(new StringReader(json))) {
+            in = plain(r);
         }
-        o.put("days", days);
-        // Newer Breezy/Gadgetbridge payloads also carry an hourly list (timestamp in seconds, temp in Kelvin).
-        JSONArray hIn = in.optJSONArray("hourly"), hours = new JSONArray();
-        for (int i = 0; hIn != null && i < hIn.length() && hours.length() < 24; i++) {
-            JSONObject h = hIn.optJSONObject(i);
-            if (h == null || !h.has("temp")) continue;
-            long ts = h.optLong("timestamp") * 1000L;
-            if (!Wx.hourStillAhead(ts, System.currentTimeMillis())) continue;
-            try { // one broken hour is left out
-                hours.put(new JSONObject().put("ts", ts).put("t", kelvin(h.getDouble("temp")))
-                        .put("k", Wx.owmKind(h.optInt("conditionCode", 800))).put("pp", h.optInt("precipProbability", -1)));
-            } catch (Exception skip) {
-                // left out
-            }
-        }
-        o.put("hours", hours);
-        o.put("time", System.currentTimeMillis());
-        Prefs.of(c).edit().putString(KEY, o.toString()).apply();
+        if (!(in instanceof Map<?, ?> m)) throw new IOException("not an object");
+        @SuppressWarnings("unchecked") Map<String, ?> fields = (Map<String, ?>) m; // JSON names are strings
+        Map<String, Object> w = WeatherRead.breezy(fields, System.currentTimeMillis())
+                .orElseThrow(() -> new IOException("not weather: no plausible temperature"));
+        String out = new JSONObject(w).toString(); // null when it holds what JSON can't write: never stored, it would erase the weather
+        if (out == null) throw new IOException("not writable as JSON");
+        Prefs.of(c).edit().putString(KEY, out).apply();
     }
 
-    /** Kelvin to °C, refusing what can't be weather (the same 150–350 K as the current temperature). */
-    private static double kelvin(double k) throws JSONException {
-        if (!Wx.plausibleKelvin(k)) throw new JSONException("temperature out of range");
-        return Wx.kelvinToC(k);
-    }
-
-    private static JSONObject day(double max, double min, int kind) throws JSONException {
-        return new JSONObject().put("max", max).put("min", min).put("k", kind);
+    /** The next JSON value as core reads it: objects as maps, arrays as lists, numbers as doubles, null as null. */
+    private static Object plain(JsonReader r) throws IOException {
+        switch (r.peek()) {
+            case BEGIN_OBJECT -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                r.beginObject();
+                while (r.hasNext()) m.put(r.nextName(), plain(r));
+                r.endObject();
+                return m;
+            }
+            case BEGIN_ARRAY -> {
+                List<Object> l = new ArrayList<>();
+                r.beginArray();
+                while (r.hasNext()) l.add(plain(r));
+                r.endArray();
+                return l;
+            }
+            case NUMBER -> {
+                return Double.parseDouble(r.nextString());
+            }
+            case STRING -> {
+                return r.nextString();
+            }
+            case BOOLEAN -> {
+                return r.nextBoolean();
+            }
+            case NULL -> {
+                r.nextNull();
+                return null;
+            }
+            default -> throw new IOException("unexpected " + r.peek());
+        }
     }
 
     private WeatherStore() {}

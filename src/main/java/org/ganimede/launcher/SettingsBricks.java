@@ -539,7 +539,7 @@ final class SettingsBricks {
     private LinearLayout capsule(LinearLayout col, int h, float weight) {
         LinearLayout c = new LinearLayout(kit.activity());
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(kit.round(kit.ui.pal().faint, 28));
+        c.setBackground(kit.ui.round(kit.ui.pal().faint, 28));
         col.addView(c, new LinearLayout.LayoutParams(-1, h, weight));
         return c;
     }
