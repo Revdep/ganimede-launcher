@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
@@ -37,7 +38,10 @@ final class Picker {
         tap("the picker did not offer " + name, By.text(name), By.desc(Pattern.compile(Pattern.quote(name) + ", .*")));
     }
 
-    /** Waits for the first of these targets to show, then for the screen to be idle, then taps it, found afresh. */
+    /**
+     * Waits for the first of these targets to show, then for the screen to be idle, then taps it, found afresh. The picker can
+     * still rebuild the node after idle (Downloads loading, sorting): a stale node is found again, as StaleObjectException asks.
+     */
     private static void tap(String failure, BySelector... targets) {
         UiDevice device = device();
         BySelector shown = device.wait(d -> {
@@ -46,9 +50,17 @@ final class Picker {
         }, PICKER_MS);
         assertNotNull(failure + ", the screen was:\n" + screen(), shown);
         device.waitForIdle();
-        UiObject2 target = device.findObject(shown);
-        assertNotNull(failure + " once idle, the screen was:\n" + screen(), target);
-        target.click();
+        Boolean tapped = device.wait(d -> {
+            UiObject2 target = d.findObject(shown);
+            if (target == null) return null;
+            try {
+                target.click();
+                return true;
+            } catch (StaleObjectException rebuilt) {
+                return null;
+            }
+        }, PICKER_MS);
+        assertNotNull(failure + " once idle, the screen was:\n" + screen(), tapped);
     }
 
     /** What a failed wait saw: the windows on screen, as UI Automator reads them. */

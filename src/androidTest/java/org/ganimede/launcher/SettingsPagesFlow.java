@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
@@ -26,6 +27,8 @@ import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.widget.TextView;
 
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -384,15 +387,46 @@ public final class SettingsPagesFlow {
         back();
     }
 
+    /**
+     * Issue 204 (was e2e/sections/16-backup.sh, "a bad file leaves the first step in place" and "onboarded still absent
+     * after a bad file"): a file that is not JSON, chosen and confirmed on the wizard's first step, goes through the real
+     * restore and fails there; the wizard stays on its first step and no setting is written, onboarded included.
+     */
+    @Test
+    public void aBrokenBackupFromTheWizardsFirstStepChangesNothing() throws Exception {
+        ganimede.download("ganimede-bad.json", "application/json", out -> out.write("{broken".getBytes(StandardCharsets.UTF_8)));
+        assertTrue(ganimede.prefs().edit().clear().putString("lang", "it").commit()); // a fresh install, Italiano chosen
+        ganimede.startAndAwait(new android.content.Intent().setClassName(GanimedeRule.PKG, ganimede.settingsClass())
+                .putExtra("wizard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        firstWizardStep("fixture: the wizard opens on its first step");
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> {
+            tap(withId(R.id.settings_backup_restore));
+            Picker.pick("ganimede-bad.json");
+        });
+        restoreAsked();
+        java.util.Map<String, ?> before = new java.util.HashMap<>(ganimede.prefs().getAll());
+        View question = WidgetPanelKit.captureInDialog(android.R.id.message);
+        Shell.run("logcat -c");
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // starts the restore on its own thread
+        awaitFileJobEnded();
+        ViewConditionIdlingResource.await("the restore confirmation closed", question, v -> !v.isAttachedToWindow());
+        onView(withId(android.R.id.message)).check(doesNotExist());
+        // the restore did run and failed on the file: without this the checks below would pass with no restore at all
+        Shell.run("log -t RestoreBarrier done"); // the log is in arrival order: once this line is read, the job's line is before it
+        Notifications.awaitSystem(() -> "the log never showed the barrier", () -> Shell.run("logcat -d -s RestoreBarrier:I").contains("done"));
+        String log = Shell.run("logcat -d -s Ganimede:W");
+        assertTrue("the restore did not fail on the broken file: " + log, log.contains("File job failed: org.json.JSONException"));
+        firstWizardStep("a broken file leaves the wizard on its first step");
+        assertEquals("a broken file writes no setting", before, ganimede.prefs().getAll());
+        assertTrue("a broken file does not mark the wizard done", !ganimede.prefs().contains("onboarded"));
+    }
+
     @Test
     public void aboutRedoesTheGuidedSetup() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_about), withId(R.id.settings_wizard_restart));
         tap(withId(R.id.settings_wizard_restart));
-        onView(withId(R.id.wizard_title)).check((title, missing) -> {
-            if (missing != null) throw missing;
-            assertTrue("the wizard opens on its first step: " + ((TextView) title).getText(), ((TextView) title).getText().toString().startsWith("Benvenuto"));
-        });
+        firstWizardStep("the wizard opens on its first step");
         onView(withId(R.id.settings_hint)).check(doesNotExist());
     }
 
@@ -460,6 +494,38 @@ public final class SettingsPagesFlow {
     private static void formShown() {
         ViewConditionIdlingResource.await("the shortcut form never got the focus", WidgetPanelKit.captureInDialog(R.id.shortcut_name),
                 View::hasWindowFocus);
+    }
+
+    /** The wizard shows its first step, "Benvenuto in Ganimede". */
+    private static void firstWizardStep(String what) {
+        onView(withId(R.id.wizard_title)).check((title, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue(what + ": " + ((TextView) title).getText(), ((TextView) title).getText().toString().startsWith("Benvenuto"));
+        });
+    }
+
+    /** Espresso waits until no file job thread is alive; the job's end, posted to the main thread, Espresso runs before it goes on. */
+    private static void awaitFileJobEnded() {
+        IdlingResource ended = new IdlingResource() {
+            @Override public String getName() { return "the file job thread " + SettingsPages.FILE_THREAD + " ended"; }
+            @Override public boolean isIdleNow() { return fileJobs().isEmpty(); }
+            @Override public void registerIdleTransitionCallback(ResourceCallback idle) {
+                new Thread(() -> {
+                    try {
+                        for (Thread t : fileJobs()) t.join();
+                    } catch (InterruptedException e) {
+                        return; // Espresso gave up and names this resource in its timeout
+                    }
+                    idle.onTransitionToIdle();
+                }, "file-job-watch").start();
+            }
+        };
+        IdlingRegistry.getInstance().register(ended);
+        try { onIdle(); } finally { IdlingRegistry.getInstance().unregister(ended); }
+    }
+
+    private static java.util.List<Thread> fileJobs() {
+        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.isAlive() && t.getName().equals(SettingsPages.FILE_THREAD)).toList();
     }
 
     /** The restore question, shown in a focused window. */
