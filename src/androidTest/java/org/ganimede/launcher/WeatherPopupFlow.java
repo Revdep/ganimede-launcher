@@ -15,10 +15,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.text.Layout;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.test.espresso.ViewInteraction;
@@ -44,7 +48,8 @@ import java.util.function.Consumer;
  * Views: forecast_updated (header line), forecast_condition, forecast_feels and forecast_range (main block), forecast_hours
  * with forecast_hours_strip and its forecast_hour cells (forecast_hour_name), forecast_days and its forecast_day rows
  * (forecast_day_bar, forecast_day_max), forecast_humidity, forecast_wind, forecast_uv, forecast_sun (tiles), ask_positive
- * («Chiudi»); home_weather opens it. Every view is read on the main thread, inside an Espresso check.
+ * («Chiudi»); home_weather opens it. Issue 206: each hour's rain drop forecast_hour_rain and its chance forecast_hour_rain_pct.
+ * Every view is read on the main thread, inside an Espresso check.
  */
 @RunWith(AndroidJUnit4.class)
 public final class WeatherPopupFlow {
@@ -248,6 +253,80 @@ public final class WeatherPopupFlow {
                 }
                 assertTrue("TalkBack still names the card «" + title + "»", spoken);
             }
+        });
+    }
+
+    /** Issue 206: three hours, all ahead, with Breezy's rain chance 20%, 0% and none (the field left out). */
+    private void openRainHours() throws Exception {
+        JSONObject w = new JSONObject(payload((System.currentTimeMillis() / HOUR + 1) * HOUR, 3, WEEK));
+        JSONArray hourly = w.getJSONArray("hourly");
+        hourly.getJSONObject(0).put("precipProbability", 20);
+        hourly.getJSONObject(1).put("precipProbability", 0);
+        hourly.getJSONObject(2).remove("precipProbability");
+        open(ganimede.seed(), w.toString());
+    }
+
+    /** The drop's fill: the ClipDrawable in the drop view's drawable (an ImageView's image, else its background). */
+    private static ClipDrawable fill(View drop) {
+        ClipDrawable c = clip(drop instanceof ImageView i ? i.getDrawable() : drop.getBackground());
+        assertNotNull("issue 206: the drop is filled by a ClipDrawable, alone or a layer of a LayerDrawable", c);
+        return c;
+    }
+
+    private static ClipDrawable clip(Drawable d) {
+        if (d instanceof ClipDrawable c) return c;
+        if (d instanceof LayerDrawable l)
+            for (int i = 0; i < l.getNumberOfLayers(); i++) {
+                ClipDrawable c = clip(l.getDrawable(i));
+                if (c != null) return c;
+            }
+        return null;
+    }
+
+    /** Spec 1-3: under every hour a drop, filled from the bottom by the rain chance (level = % × 100), empty at 0% and without data. */
+    @Test
+    public void hourRainIsADropFilledByTheChance() throws Exception {
+        openRainHours();
+        inPopup(root -> {
+            List<View> hours = all(root, R.id.forecast_hour);
+            assertEquals("three hours sent, three shown", 3, hours.size());
+            int[] level = {2000, 0, 0};
+            String[] what = {"20%", "0%", "no rain chance"};
+            for (int i = 0; i < 3; i++) {
+                View drop = one(hours.get(i), R.id.forecast_hour_rain);
+                assertTrue("hour " + i + " (" + what[i] + "): the drop is there even when empty", drop.isShown() && drop.getWidth() > 0 && drop.getHeight() > 0);
+                assertEquals("hour " + i + " (" + what[i] + "): the drop's fill level is the chance × 100", level[i], fill(drop).getLevel());
+            }
+        });
+    }
+
+    /** Spec 2-3: the chance under the drop always, «0%» too; nothing under it when Breezy did not send it. */
+    @Test
+    public void hourRainChanceUnderTheDropAlsoAtZero() throws Exception {
+        openRainHours();
+        inPopup(root -> {
+            List<View> hours = all(root, R.id.forecast_hour);
+            assertEquals("three hours sent, three shown", 3, hours.size());
+            assertEquals("20% under the first hour's drop", "20%", text(one(hours.get(0), R.id.forecast_hour_rain_pct)));
+            assertEquals("spec 2: 0% is written under the empty drop", "0%", text(one(hours.get(1), R.id.forecast_hour_rain_pct)));
+            List<View> none = all(hours.get(2), R.id.forecast_hour_rain_pct);
+            assertTrue("spec 3: no number under the drop of an hour without rain chance, got «" + (none.isEmpty() ? "" : text(none.get(0))) + "»",
+                    none.isEmpty() || text(none.get(0)).isEmpty());
+        });
+    }
+
+    /** Spec 6: TalkBack says «pioggia 20%», «pioggia 0%», and nothing about rain for an hour without the chance. */
+    @Test
+    public void hourRainTalkBackSaysZeroButNotMissing() throws Exception {
+        openRainHours();
+        inPopup(root -> {
+            List<View> hours = all(root, R.id.forecast_hour);
+            assertEquals("three hours sent, three shown", 3, hours.size());
+            String[] said = new String[3];
+            for (int i = 0; i < 3; i++) said[i] = String.valueOf(hours.get(i).getContentDescription());
+            assertTrue("the 20% hour says «pioggia 20%», got «" + said[0] + "»", said[0].contains("pioggia 20%"));
+            assertTrue("spec 6: the 0% hour says «pioggia 0%», got «" + said[1] + "»", said[1].contains("pioggia 0%"));
+            assertFalse("spec 6: an hour without the chance says nothing about rain, got «" + said[2] + "»", said[2].contains("pioggia"));
         });
     }
 
