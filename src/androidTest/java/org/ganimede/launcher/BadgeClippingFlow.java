@@ -44,12 +44,10 @@ public final class BadgeClippingFlow {
     private ActivityScenario<Activity> home;
     private boolean rtl;
     private int iconDp;
-    private String fontScale; // the device's, put back after the test (null: it was unset)
 
     @After public void clean() {
         Notifications.fixture("--ez cancelAll true");
         Shell.run("cmd notification disallow_listener " + QUOTA_LISTENER);
-        Shell.run(fontScale == null ? "settings delete system font_scale" : "settings put system font_scale " + fontScale);
         if (home != null) home.close();
     }
 
@@ -95,15 +93,13 @@ public final class BadgeClippingFlow {
     @Test public void rtlPreviewAt20() { rtl = true; previewBadges(Bricks.ICON_MIN); }
 
     /** 100 real notifications (the fixture is a listener, so Android's 50-notification quota does not apply): "99+" on one line, inside its pill. */
-    @Test public void ninetyNinePlusAt20WithLargeFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(1.3); }
+    @Test public void ninetyNinePlusAt20WithLargeFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(1.3f); }
 
     /** Text follows the badge in dp: the largest system font scale still leaves "99+" inside the pill. */
-    @Test public void ninetyNinePlusAt20WithTheLargestFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(2.0); }
+    @Test public void ninetyNinePlusAt20WithTheLargestFontIsOneLineInsideTheBadge() { ninetyNinePlusAt20(2f); }
 
-    private void ninetyNinePlusAt20(double scale) {
-        fontScale = Shell.run("settings get system font_scale").trim();
-        if (fontScale.equals("null")) fontScale = null;
-        Shell.run("settings put system font_scale " + scale);
+    private void ninetyNinePlusAt20(float scale) {
+        ganimede.fontScale(scale);
         Shell.run("cmd notification allow_listener " + QUOTA_LISTENER);
         start(Bricks.ICON_MIN, false, 8, 1);
         postAndCheck(R.id.home_favourites, 3, 100);

@@ -296,24 +296,18 @@ public final class SettingsPagesFlow {
         changes("engine", "Brave Search", () -> tap(choice("Brave Search")));
         tap(withId(R.id.settings_shortcuts));
         present(withId(R.id.settings_shortcut_add));
-        String scale = Shell.run("settings get system font_scale").trim();
-        Activity page;
-        try {
-            // a configuration change makes Android build the settings again: they reopen where they were
-            rebuilt("settings put system font_scale 1.15");
-            present(withId(R.id.settings_shortcut_add));
-            rebuilt(restore(scale));
-            present(withId(R.id.settings_shortcut_add));
-            // the add form, and what is typed in it, outlive a rebuild of the screen (issue 063)
-            tap(withId(R.id.settings_shortcut_add));
-            WidgetPanelKit.inFocusedDialog(R.id.shortcut_name).perform(typeText("Rotta"));
-            rebuilt("settings put system font_scale 1.15");
-            page = rebuilt(restore(scale));
-            formShown();
-            onView(withId(R.id.shortcut_name)).check(text("Rotta"));
-        } finally {
-            Shell.run(restore(scale));
-        }
+        // a configuration change makes Android build the settings again: they reopen where they were
+        rebuilt(1.15f);
+        present(withId(R.id.settings_shortcut_add));
+        rebuilt(1f);
+        present(withId(R.id.settings_shortcut_add));
+        // the add form, and what is typed in it, outlive a rebuild of the screen (issue 063)
+        tap(withId(R.id.settings_shortcut_add));
+        WidgetPanelKit.inFocusedDialog(R.id.shortcut_name).perform(typeText("Rotta"));
+        rebuilt(1.15f);
+        Activity page = rebuilt(1f);
+        formShown();
+        onView(withId(R.id.shortcut_name)).check(text("Rotta"));
         // The keyboard comes back on its own after a rebuild, at a moment nothing in the form tells: a Back sent before it was up
         // closed the form, one sent as it came up only hid it and left the form open. So the keyboard is closed first, by
         // Espresso, which waits for it to be gone; the Back after that can only be the form's.
@@ -603,13 +597,9 @@ public final class SettingsPagesFlow {
         assertEquals(want, ganimede.prefs().getAll().get(key));
     }
 
-    /** Runs the shell command that changes the configuration and waits for the Settings Android builds again for it. */
-    private Activity rebuilt(String command) throws InterruptedException {
-        return ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.run(command));
-    }
-
-    private static String restore(String scale) {
-        return scale.equals("null") ? "settings put system font_scale 1.0" : "settings put system font_scale " + scale;
+    /** Changes the font size (a configuration change) and waits for the Settings Android builds again for it. */
+    private Activity rebuilt(float scale) throws InterruptedException {
+        return ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.fontScale(scale));
     }
 
     private static String put(String key, String was, String otherwise) {

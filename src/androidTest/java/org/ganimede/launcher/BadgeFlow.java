@@ -84,20 +84,14 @@ public final class BadgeFlow {
 
     @Test
     public void badgeStaysOnOneLineAtFontScale13() {
-        String scale = Shell.run("settings get system font_scale").trim();
-        try {
-            Shell.run("settings put system font_scale 1.3");
-            start(ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open")
-                    .putInt("icon_size", 20));
-            for (int id = 1; id <= 12; id++) Notifications.fixture("--ei id " + id);
-            TextView badge = awaitBadge("12");
-            assertEquals("the badge breaks into " + badge.getLineCount() + " lines", 1, badge.getLineCount());
-            assertTrue("the text is " + badge.getLayout().getHeight() + " px tall in a pill of " + badge.getHeight(),
-                    badge.getLayout().getHeight() <= badge.getHeight());
-        } finally {
-            Shell.run(scale.equals("null") ? "settings delete system font_scale"
-                    : "settings put system font_scale " + scale);
-        }
+        ganimede.fontScale(1.3f);
+        start(ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open")
+                .putInt("icon_size", 20));
+        for (int id = 1; id <= 12; id++) Notifications.fixture("--ei id " + id);
+        TextView badge = awaitBadge("12");
+        assertEquals("the badge breaks into " + badge.getLineCount() + " lines", 1, badge.getLineCount());
+        assertTrue("the text is " + badge.getLayout().getHeight() + " px tall in a pill of " + badge.getHeight(),
+                badge.getLayout().getHeight() <= badge.getHeight());
     }
 
     @Test
