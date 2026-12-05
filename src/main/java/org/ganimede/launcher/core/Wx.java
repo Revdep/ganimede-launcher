@@ -6,6 +6,9 @@ public final class Wx {
     public static final String[] TXT = {"Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Snow", "Thunderstorm"};
     /** Breezy Weather's two builds, the only apps whose weather is taken. */
     public static final java.util.List<String> BREEZY_PACKAGES = java.util.List.of("org.breezyweather", "org.breezyweather.fdroid");
+    private static final long HOUR = 3_600_000L;
+    /** The rain chance (%) from which an hour is "rain at …" in the forecast (issue 202, decision a). */
+    private static final int RAIN_PCT = 50;
 
     public static boolean isBreezy(String pkg) {
         return pkg != null && BREEZY_PACKAGES.contains(pkg);
@@ -45,7 +48,7 @@ public final class Wx {
 
     /** An hourly entry (ms) is kept unless it is more than an hour old. */
     public static boolean hourStillAhead(long ts, long now) {
-        return ts >= now - 3_600_000L;
+        return ts >= now - HOUR;
     }
 
     /** The positions of the hourly entries (ms) worth showing now. */
@@ -55,9 +58,43 @@ public final class Wx {
         return ahead;
     }
 
+    /** Whether the hourly entry starting at ts (ms) is not over yet. */
+    private static boolean notOver(long ts, long now) {
+        return now < ts + HOUR;
+    }
+
+    /** Whether the hourly entry starting at ts (ms) is the hour we are in: the strip's «Now». */
+    public static boolean isNow(long ts, long now) {
+        return ts <= now && notOver(ts, now);
+    }
+
+    /** The positions of the hourly entries (ms) for the forecast's strip: the hour we are in and the next, twelve at most. */
+    public static java.util.List<Integer> nextHours(long[] ts, long now) {
+        java.util.List<Integer> next = new java.util.ArrayList<>();
+        for (int i = 0; i < ts.length && next.size() < 12; i++) if (notOver(ts[i], now)) next.add(i);
+        return next;
+    }
+
+    /** The position of the first hour not over whose rain chance (%) is 50 or more, or -1 when there is none. */
+    public static int rainHour(long[] ts, int[] pp, long now) {
+        for (int i = 0; i < ts.length; i++) if (notOver(ts[i], now) && pp[i] >= RAIN_PCT) return i;
+        return -1;
+    }
+
+    /** The UV index's level on the WHO scale, for the value as shown (rounded). */
+    public static String uvTxt(double uv) {
+        long r = Math.round(uv);
+        return r <= 2 ? "Low" : r <= 5 ? "Moderate" : r <= 7 ? "High" : r <= 10 ? "Very high" : "Extreme";
+    }
+
+    /** Where v sits on a bar from lo to hi that is `width` long, kept on the bar; a bar with no span puts it in the middle. */
+    public static float barX(double v, double lo, double hi, float width) {
+        return hi > lo ? (float) (Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * width) : width / 2;
+    }
+
     /** A reading received (ms) more than three hours ago is old. */
     public static boolean stale(long received, long now) {
-        return now - received > 3 * 3_600_000L;
+        return now - received > 3 * HOUR;
     }
 
     /** Celsius in, rounded display text out. */
