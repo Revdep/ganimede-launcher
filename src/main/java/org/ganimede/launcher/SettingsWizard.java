@@ -47,7 +47,7 @@ final class SettingsWizard {
         bar.setPadding(kit.ui.dp(8), kit.ui.dp(8), kit.ui.dp(8), kit.ui.dp(28));
         for (int k = 0; k < Page.STEPS.size(); k++) {
             View seg = new View(kit.activity());
-            seg.setBackground(kit.round(k <= i ? kit.ui.accent : kit.ui.pal().line, 3));
+            seg.setBackground(kit.ui.round(k <= i ? kit.ui.accent : kit.ui.pal().line, 3));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, kit.ui.dp(5), 1);
             lp.setMarginEnd(kit.ui.dp(4));
             bar.addView(seg, lp);
@@ -175,7 +175,7 @@ final class SettingsWizard {
     /** Shows a row as ticked or not: its check mark, and its state for TalkBack (the row holds the check). */
     private void tick(TextView check, boolean on) {
         check.setText(on ? "✓" : "");
-        check.setBackground(kit.round(on ? Colors.alpha(kit.ui.accent, 0x33) : kit.ui.pal().faint, 8));
+        check.setBackground(kit.ui.round(on ? Colors.alpha(kit.ui.accent, 0x33) : kit.ui.pal().faint, 8));
         SettingsKit.selectable((View) check.getParent(), on);
     }
 }

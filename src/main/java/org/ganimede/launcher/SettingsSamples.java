@@ -90,7 +90,7 @@ final class SettingsSamples {
 
     View clockTile(String style, Typeface face, int fg, boolean dark) {
         FrameLayout f = new FrameLayout(kit.activity());
-        f.setBackground(kit.round(dark ? 0xFFEDE9F5 : 0x33000000, 14));
+        f.setBackground(kit.ui.round(dark ? 0xFFEDE9F5 : 0x33000000, 14));
         f.setPadding(kit.ui.dp(6), kit.ui.dp(4), kit.ui.dp(6), kit.ui.dp(4));
         f.addView(miniClock(style, face, fg, kit.ui.accent, 0.3f), new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         f.setLayoutParams(new LinearLayout.LayoutParams(kit.ui.dp(108), kit.ui.dp(80)));
@@ -101,7 +101,7 @@ final class SettingsSamples {
         TextView t = kit.text("Aa", 22, dark ? Colors.INK : Colors.WHITE);
         t.setTypeface(Typeface.create(face, Typeface.BOLD));
         t.setGravity(Gravity.CENTER);
-        t.setBackground(kit.round(dark ? 0xFFEDE9F5 : 0xFF15121F, 14));
+        t.setBackground(kit.ui.round(dark ? 0xFFEDE9F5 : 0xFF15121F, 14));
         t.setLayoutParams(new LinearLayout.LayoutParams(kit.ui.dp(72), kit.ui.dp(48)));
         return t;
     }
@@ -117,7 +117,7 @@ final class SettingsSamples {
 
     View dimTile(int dim) {
         View v = new View(kit.activity());
-        v.setBackground(kit.round(Colors.veil(dim, false), 10));
+        v.setBackground(kit.ui.round(Colors.veil(dim, false), 10));
         v.setLayoutParams(new LinearLayout.LayoutParams(kit.ui.dp(52), kit.ui.dp(44)));
         return v;
     }

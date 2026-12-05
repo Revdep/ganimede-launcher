@@ -294,7 +294,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         wizPrev.setVisibility(canBack ? View.VISIBLE : View.INVISIBLE); // keeps its place, not reachable by focus
         wizNext.setText(kit.ui.tr(page == Page.W_DONE ? "Start" : "Next"));
         wizNext.setTextColor(Colors.on(kit.ui.accent));
-        wizNext.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.round(kit.ui.accent, 26), null));
+        wizNext.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.ui.round(kit.ui.accent, 26), null));
         // The wizard is a full-screen flow of its own: no settings header, a deep scrim so text reads on any wallpaper.
         topBar.setVisibility(wiz ? View.GONE : View.VISIBLE);
         // Both editors stand on the sheet's solid ground; the other pages on the veil over the wallpaper.
