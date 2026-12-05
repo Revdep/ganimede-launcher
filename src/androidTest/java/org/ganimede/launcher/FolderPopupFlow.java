@@ -4,6 +4,7 @@ import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -132,7 +133,7 @@ public final class FolderPopupFlow {
 
         inPopup(CALENDAR).perform(longClick());
         WidgetPanelKit.tapInSheet(R.id.menu_rename);
-        WidgetPanelKit.inFocusedDialog(R.id.ask_input).perform(replaceText("AgendaZz"));
+        type("AgendaZz");
         WidgetPanelKit.tapInSheet(R.id.ask_positive);
 
         ganimede.awaitPref("rn:" + CALENDAR, "AgendaZz");
@@ -217,7 +218,7 @@ public final class FolderPopupFlow {
         WidgetPanelKit.tapInSheet(R.id.menu_add_to_folder);
         WidgetPanelKit.tapInSheet(R.id.menu_new_folder);
         View name = WidgetPanelKit.captureInDialog(R.id.ask_input);
-        WidgetPanelKit.inFocusedDialog(R.id.ask_input).perform(replaceText("Altra"));
+        type("Altra");
         WidgetPanelKit.tapInSheet(R.id.ask_positive); // Crea
         ViewConditionIdlingResource.await("the folder name's dialog closed", name, v -> !v.isAttachedToWindow());
         WidgetPanelKit.tapInSheet(R.id.ask_negative); // Più tardi: the new folder's pop-up opens
@@ -244,6 +245,14 @@ public final class FolderPopupFlow {
         View menu = WidgetPanelKit.captureInDialog(R.id.menu_rename);
         ganimede.pressHome();
         ViewConditionIdlingResource.await("Home closed the folder's menu", menu, v -> !v.isAttachedToWindow());
+    }
+
+    /**
+     * Types in the dialog's field as a person does, a tap first, then puts the keyboard away: shown by itself late, it moved
+     * the dialog under the next tap (CI 47556008706, the tap on Crea fell beside it and closed the dialog).
+     */
+    private static void type(String text) {
+        WidgetPanelKit.inFocusedDialog(R.id.ask_input).perform(click(), replaceText(text), closeSoftKeyboard());
     }
 
     /** The Home with folder Scorciatoie on the favourites, its pop-up open with {@code key} shown. */
