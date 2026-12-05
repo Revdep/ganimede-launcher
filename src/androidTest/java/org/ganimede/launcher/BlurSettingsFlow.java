@@ -319,7 +319,6 @@ public final class BlurSettingsFlow {
      */
     @Test public void theSheetShrinksAndGrowsBackOverFrames() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
-        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().commit();
         slowAnimators(() -> {
             View box = WidgetPanelKit.capture(R.id.menu_sheet);
@@ -358,7 +357,6 @@ public final class BlurSettingsFlow {
      */
     @Test public void onAScrolledSheetTheHeldRowStaysByTheFingerAndTheScrollComesBack() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
-        assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putBoolean("blur_on", true).commit();
         slowAnimators(() -> {
             Matcher<View> bar = SettingsPress.control(R.id.blur_control, R.id.settings_slider);
@@ -408,10 +406,9 @@ public final class BlurSettingsFlow {
     private void slowAnimators(Runnable check) {
         String scale = Shell.putSetting("global", "animator_duration_scale", "10");
         try {
-            // drawn() cached CI's scale 0; a window session must exist to receive Android's scale updates.
+            // after the scale: asking the window manager first opens the process's window session, which keeps the scale it found (0)
+            assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
             openScreenSheet();
-            ViewConditionIdlingResource.await("this check needs the animators running", WidgetPanelKit.capture(R.id.menu_sheet),
-                    v -> ValueAnimator.areAnimatorsEnabled());
             boolean[] on = new boolean[1];
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> on[0] = ValueAnimator.areAnimatorsEnabled());
             assertTrue("this check needs the animators running", on[0]);
