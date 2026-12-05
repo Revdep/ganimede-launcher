@@ -59,7 +59,11 @@ final class HomeScreen {
         this.drag = drag;
         this.root = root;
         emptyTaps = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDoubleTap(MotionEvent e) { activity.quickLock(); return true; }
+            // down holds where this second touch went down (emptySpace), on screen as the events given here
+            @Override public boolean onDoubleTapEvent(MotionEvent e) {
+                if (Gestures.doubleTapped(e.getActionMasked() == MotionEvent.ACTION_UP, e.getX() - down[0], e.getY() - down[1], ui.slop())) activity.quickLock();
+                return true;
+            }
         });
     }
 
