@@ -139,7 +139,11 @@ final class Ui {
 
     /** The typeface a font choice names (the one place a font preference becomes a Typeface). */
     static Typeface font(Context c, String name) {
-        Fonts.Face f = Fonts.face(name);
+        return font(c, Fonts.face(name));
+    }
+
+    /** The typeface of a face: the system family, or the asset font Ganimede carries with the family as its fallback. */
+    static Typeface font(Context c, Fonts.Face f) {
         if (f.asset() == null) return Typeface.create(f.family(), Typeface.NORMAL);
         // Builder caches by asset, axes and weight: refreshing the home does not read the file again
         return new Typeface.Builder(c.getAssets(), f.asset()).setFontVariationSettings(f.axes()).setWeight(f.weight())

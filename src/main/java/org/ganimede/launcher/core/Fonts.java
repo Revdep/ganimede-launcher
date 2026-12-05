@@ -4,20 +4,19 @@ import java.util.Arrays;
 
 /**
  * The font choices the settings offer. The saved value is a system font family name (kept for old prefs and backups);
- * the weights, the width, small caps, monospace and the clock fonts draw with fonts Ganimede carries in assets/fonts
- * (OFL and CC0, see LICENSE-FONTS), because a phone whose maker or theme replaces the system font maps all those aliases to that one font
+ * the weights, the width, small caps and monospace draw with fonts Ganimede carries in assets/fonts (OFL, see
+ * LICENSE-FONTS), because a phone whose maker or theme replaces the system font maps all those aliases to that one font
  * (issue 092). Default, Serif, Casual and Handwriting stay the phone's own families.
  */
 public final class Fonts {
     public static final String DEFAULT = "sans-serif";
     public static final String[] FAMILIES = {DEFAULT, "sans-serif-light", "sans-serif-thin", "sans-serif-medium",
-            "sans-serif-condensed", "serif", "monospace", "casual", "cursive", "sans-serif-smallcaps", "electroharmonix",
-            "bebas-neue", "blackout"};
+            "sans-serif-condensed", "serif", "monospace", "casual", "cursive", "sans-serif-smallcaps"};
     /** What the settings call each choice, in the same order. */
     public static final String[] NAMES = {"Default", "Light", "Thin", "Medium", "Condensed", "Serif", "Monospace",
-            "Casual", "Handwriting", "Small caps", "Electroharmonix", "Bebas Neue", "Blackout"};
+            "Casual", "Handwriting", "Small caps"};
     private static final String ROBOTO = "fonts/Roboto.ttf", MONO = "fonts/RobotoMono.ttf", SMALL_CAPS = "fonts/CarroisGothicSC-Regular.ttf";
-    /** The clock fonts of issue 187: free ones only (CC0, OFL). */
+    /** The clock styles' fonts of issue 187: free ones only (CC0, OFL). */
     private static final String ELECTRO = "fonts/Electroharmonix.otf", BEBAS = "fonts/BebasNeue-Regular.ttf", BLACKOUT = "fonts/BlackoutMidnight.ttf";
 
     /**
@@ -36,6 +35,19 @@ public final class Fonts {
         return Arrays.asList(FAMILIES).contains(choice) ? choice : DEFAULT; // asList: contains(null) is false, not a throw
     }
 
+    /**
+     * The face of a clock style that draws the time alone in a font Ganimede carries (spec 187 point 8), whatever the
+     * Home's font; null for the styles drawn in the Home's font.
+     */
+    public static Face clock(String style) {
+        return switch (style) {
+            case "electroharmonix" -> new Face(ELECTRO, DEFAULT, 400, 100);
+            case "bebas-neue" -> new Face(BEBAS, DEFAULT, 400, 100);
+            case "blackout" -> new Face(BLACKOUT, DEFAULT, 400, 100);
+            default -> null;
+        };
+    }
+
     /** The face a saved choice draws with. */
     public static Face face(String choice) {
         String f = family(choice);
@@ -46,9 +58,6 @@ public final class Fonts {
             case "sans-serif-condensed" -> new Face(ROBOTO, f, 400, 75);
             case "monospace" -> new Face(MONO, f, 400, 100);
             case "sans-serif-smallcaps" -> new Face(SMALL_CAPS, f, 400, 100);
-            case "electroharmonix" -> new Face(ELECTRO, DEFAULT, 400, 100);
-            case "bebas-neue" -> new Face(BEBAS, DEFAULT, 400, 100);
-            case "blackout" -> new Face(BLACKOUT, DEFAULT, 400, 100);
             default -> new Face(null, f, 400, 100);
         };
     }
