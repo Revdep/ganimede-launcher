@@ -219,7 +219,7 @@ public final class FolderReorderFlow {
         onView(WidgetPanelKit.nth(R.id.folder_entry, R.id.folder_popup, 0)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check(matches(isDisplayed()));
     }
 
-    static boolean entriesAtRest(View root) {
+    private static boolean entriesAtRest(View root) {
         for (View entry : allEntries(root))
             if (entry.getTranslationX() != 0 || entry.getTranslationY() != 0 || entry.getTranslationZ() != 0)
                 return false;
@@ -280,12 +280,12 @@ public final class FolderReorderFlow {
         return onView(entry(key)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup));
     }
 
-    static Matcher<View> entry(String key) {
+    private static Matcher<View> entry(String key) {
         return WidgetPanelKit.entry(R.id.folder_entry, key);
     }
 
     /** The package's last word: "calendar" for com.google.android.calendar/... */
-    static String shortName(String key) {
+    private static String shortName(String key) {
         String pkg = key.split("/")[0];
         return pkg.substring(pkg.lastIndexOf('.') + 1);
     }
