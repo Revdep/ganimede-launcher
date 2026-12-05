@@ -133,4 +133,19 @@ public class MorphTest {
         eq(0x99, Morph.dim(1), "0x99 when open");
         eq(77, Morph.dim(0.5f), "half way: 76.5 rounded");
     }
+
+    /** Issue 108: a dialog card takes the room it is laid out in now, so a rotation gives it the width of one opened there. */
+    public static void testADialogCardTakesTheRoomItIsLaidOutIn() {
+        eq(954, Morph.dialogWidth(1080, 2.625f), "portrait 1080 px at 2.625: the room less 24 dp each side (63 px)");
+        eq(1103, Morph.dialogWidth(2400, 2.625f), "landscape 2400 px: held at 420 dp");
+        yes(Morph.dialogWidth(2400, 2.625f) != Morph.dialogWidth(1080, 2.625f), "the same card in a rotated room changes width");
+    }
+
+    /** Issue 108: an origin no view backs any more, kept at its share of the screen when the screen turns. */
+    public static void testARememberedOriginFollowsTheScreenAcrossARotation() {
+        near(1800, Morph.resized(810, 1080, 2400), "three quarters across a 1080 px portrait: three quarters of a 2400 px landscape");
+        near(810, Morph.resized(1800, 2400, 1080), "and back");
+        near(500, Morph.resized(500, 1080, 1080), "an unchanged screen keeps it");
+        near(500, Morph.resized(500, 0, 2400), "a screen not measured yet keeps it");
+    }
 }
