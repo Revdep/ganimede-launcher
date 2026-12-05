@@ -230,6 +230,8 @@
     <item type="id" name="settings_app_info" />
     <item type="id" name="settings_privileged_dot" /> <!-- issue 207: green dot in Permissions, privileged install only -->
     <item type="id" name="wizard_title" />
+    <item type="id" name="wizard_fav_search" /> <!-- issue 188: the favourites step search, and its list -->
+    <item type="id" name="wizard_fav_list" />
     <item type="id" name="media_previous" />
     <item type="id" name="media_play_pause" />
     <item type="id" name="media_next" />

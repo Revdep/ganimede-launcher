@@ -1,14 +1,20 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Search;
 
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -101,7 +107,7 @@ final class SettingsWizard {
                 break;
             case W_FAVS:
                 hero(page, kit.ui.tr("Your favourite apps"), kit.ui.tr("Tick the apps you use most. They go on the home screen; the rest are one swipe away."));
-                favouriteChoices(kit.card());
+                favouriteChoices();
                 break;
             case W_ICONS:
                 hero(page, kit.ui.tr("Icons"), kit.ui.tr("How app icons look. The preview above changes as you choose."));
@@ -116,7 +122,7 @@ final class SettingsWizard {
                 look.fontChoices(kit.card());
                 break;
             case W_CLOCK:
-                hero(page, kit.ui.tr("Clock"), kit.ui.tr("Nine styles, from a simple time to words and a flip clock."));
+                hero(page, kit.ui.tr("Clock"), kit.ui.tr("Twelve styles, from a simple time to words and a flip clock."));
                 look.clockChoices(kit.card());
                 break;
             case W_BUTTON:
@@ -135,15 +141,39 @@ final class SettingsWizard {
         }
     }
 
-    /** Every app with a check box; ticked ones become favourites. A tick changes its own row and the preview, not the page. */
-    private void favouriteChoices(LinearLayout c) {
+    /**
+     * Every app with a check box under a search bar; ticked ones become favourites. A tick changes its own row and the
+     * preview, not the page. The bar stays on top of the list as it scrolls (SettingsActivity), over an opaque ground.
+     */
+    private void favouriteChoices() {
+        FrameLayout bar = new FrameLayout(kit.activity());
+        bar.setBackgroundColor(kit.ui.pal().sheet);
+        bar.setPadding(0, kit.ui.dp(8), 0, kit.ui.dp(8));
+        bar.setFocusableInTouchMode(true); // takes the first focus (Android 8), so the keyboard opens on a tap only
+        EditText search = new EditText(kit.activity());
+        search.setId(R.id.wizard_fav_search);
+        search.setHint(kit.ui.tr("Search"));
+        search.setSingleLine(true);
+        search.setTextColor(kit.ui.pal().text);
+        search.setHintTextColor(kit.ui.pal().subText);
+        search.setBackground(kit.ui.round(kit.ui.pal().card, 24));
+        search.setPaddingRelative(kit.ui.dp(18), kit.ui.dp(12), kit.ui.dp(18), kit.ui.dp(12));
+        // Typing: the preview scrolls away so the list has the page above the keyboard, whose room SettingsActivity keeps off the page's bottom (spec 2).
+        search.setOnFocusChangeListener((v, focused) -> {
+            ScrollView page = (ScrollView) kit.box.getParent();
+            if (focused) page.smoothScrollTo(0, Math.max(page.getScrollY(), bar.getTop()));
+        });
+        bar.addView(search, new FrameLayout.LayoutParams(-1, -2));
+        kit.box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout c = kit.card();
+        c.setId(R.id.wizard_fav_list);
         Layout layout = new Layout(kit.activity(), kit.prefs());
         List<String> fav = layout.favourites();
-        Apps.named(kit.activity(), apps -> fillFavourites(c, layout, fav, apps));
+        Apps.named(kit.activity(), apps -> fillFavourites(c, layout, fav, apps, search));
     }
 
-    /** The rows, as soon as the apps are read; their icons come after, one by one, off the main thread. */
-    private void fillFavourites(LinearLayout c, Layout layout, List<String> fav, List<Apps.Item> apps) {
+    /** The rows, as soon as the apps are read, filtered by the search; their icons come after, one by one, off the main thread. */
+    private void fillFavourites(LinearLayout c, Layout layout, List<String> fav, List<Apps.Item> apps, EditText search) {
         List<ImageView> icons = new ArrayList<>();
         for (Apps.Item app : apps) {
             String key = app.key;
@@ -163,6 +193,18 @@ final class SettingsWizard {
             r.addView(check, new LinearLayout.LayoutParams(kit.ui.dp(28), kit.ui.dp(28)));
             tick(check, fav.contains(key));
         }
+        // Spec 3: the name holds what is typed (case and accents aside); a ticked app stays, so no tick is lost from view.
+        Runnable filter = () -> {
+            String q = search.getText().toString();
+            for (int i = 0; i < apps.size(); i++)
+                c.getChildAt(i).setVisibility(Search.listed(apps.get(i).label, q, fav.contains(apps.get(i).key)) ? View.VISIBLE : View.GONE);
+        };
+        filter.run(); // what was typed while the apps were read
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int n) {}
+            public void onTextChanged(CharSequence s, int a, int b, int n) {}
+            public void afterTextChanged(Editable s) { filter.run(); }
+        });
         new Thread(() -> {
             for (int i = 0; i < icons.size(); i++) {
                 Drawable d = apps.get(i).info.getBadgedIcon(0);

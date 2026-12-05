@@ -226,4 +226,29 @@ public final class PreviewParityFlow {
         }
     }
 
+    /**
+     * lot-1205c point 1, spec 187 point 8: each clock font is a clock style drawing the time alone, as tall as Basic (its
+     * clock_dp in sp), at the same place and size on the Home and in the preview.
+     */
+    @Test public void eachClockFontStyleDrawsTheTimeAloneLikeTheHome() {
+        for (String style : new String[]{"electroharmonix", "bebas-neue", "blackout"}) {
+            ganimede.seed().putString("clock_style", style).commit();
+            home = WidgetPanelKit.launchHome();
+            View homeClock = WidgetPanelKit.capture(R.id.home_clock);
+            ViewConditionIdlingResource.await("the Home's clock laid out", homeClock, v -> v.getHeight() > 0 && !v.getRootView().isLayoutRequested());
+            float sp = homeClock.getResources().getDisplayMetrics().scaledDensity;
+            assertEquals(style + ": as tall as Basic, clock_dp in sp (px)", ganimede.prefs().getInt("clock_dp", -1) * sp, homeClock.getHeight(), 1.5f);
+            float[] clockAt = PreviewFrame.onHome(homeClock);
+            WidgetPanelKit.destroyForRelaunch(home);
+            home = null;
+
+            settings = SettingsPress.openCustomize();
+            float[] clockShown = PreviewFrame.inPreview(WidgetPanelKit.capture(R.id.settings_preview), WidgetPanelKit.capture(R.id.preview_clock_mark));
+            assertEquals(style + ": clock left", clockAt[0], clockShown[0], TOLERANCE);
+            assertEquals(style + ": clock top", clockAt[1], clockShown[1], TOLERANCE);
+            assertEquals(style + ": clock bottom", 2 * clockAt[3] - clockAt[1], 2 * clockShown[3] - clockShown[1], TOLERANCE);
+            WidgetPanelKit.destroyForRelaunch(settings);
+            settings = null;
+        }
+    }
 }

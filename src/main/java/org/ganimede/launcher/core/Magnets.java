@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
 
@@ -19,8 +20,8 @@ public final class Magnets {
     public static final int BAND = Gestures.ALPHABET_ZONE_DP;
     /** dp kept free under the favourites at the start, for the Home's long-press. */
     public static final int FREE_BELOW = 87;
-    /** The start column's distance from the start edge, as the prototype's. */
-    public static final int START_X = 24;
+    /** The start's distance from the start and top edges (spec 187 point 4). */
+    public static final int START_X = 16;
     /** What a guide or a blocker is when it is not a part. */
     public static final String CENTRE = "centre", BORDER = "edge";
     /** The parts, top to bottom as they start. */
@@ -64,16 +65,21 @@ public final class Magnets {
         return id.equals("alpha") ? a.w() : a.w() - (keepsOut(id) ? BAND : EDGE);
     }
 
-    /** Where a part starts in the start column: 24 dp in, or less where it would pass its end limit, never before its start limit. */
+    /** Where a part starts in the start column: {@link #START_X} dp in, or less where it would pass its end limit, never before its start limit. */
     private static int columnX(String id, int w, Area a) {
         return Math.max(begin(id, a), Math.min(START_X, down(end(id, a) - w)));
     }
 
     /** How much two boxes touch: the area they share once each is grown by the contact margin; 0 when apart. */
     public static long contact(Box a, Box b) {
+        return contact(a, b, CONTACT);
+    }
+
+    /** The same with each box grown by {@code margin}: 0 when they are at least that far apart. */
+    private static long contact(Box a, Box b, int margin) {
         if (!solid(a.id(), b.id())) return 0;
-        long ox = Math.min(a.right(), b.right()) - Math.max(a.x(), b.x()) + CONTACT;
-        long oy = Math.min(a.bottom(), b.bottom()) - Math.max(a.y(), b.y()) + CONTACT;
+        long ox = Math.min(a.right(), b.right()) - Math.max(a.x(), b.x()) + margin;
+        long oy = Math.min(a.bottom(), b.bottom()) - Math.max(a.y(), b.y()) + margin;
         return ox > 0 && oy > 0 ? ox * oy : 0;
     }
 
@@ -211,10 +217,39 @@ public final class Magnets {
     }
 
     /**
-     * The start arrangement (spec 10): the clock, the date and weather line beside the events, the player and the
+     * A part whose drawing changed (the clock in a new style, spec 187 point 1) keeps its top start corner {@code at} at
+     * the largest size from {@code size} down to {@code min}, in {@code step}s, whose box is {@link #BESIDE} dp or more
+     * from every part (spec 187 point 4) and inside its limits; -1 when none is. foot gives the box's {w, h} at a size.
+     */
+    public static int fit(List<Box> parts, Box at, int size, int min, int step, IntFunction<int[]> foot, Area a) {
+        for (int s = size; s >= min; s -= step) {
+            int[] f = foot.apply(s);
+            Box b = at.sized(f[0], f[1]);
+            if (outside(b, a) == 0 && parts.stream().noneMatch(o -> !o.id().equals(b.id()) && contact(b, o, BESIDE) > 0)) return s;
+        }
+        return -1;
+    }
+
+    /** The clock's size in a new style, and the size the user chose, to remember while a style keeps it smaller. */
+    public record Restyled(int size, int chosen) {}
+
+    /**
+     * The clock drawn in a new style (spec 187 points 1 and 7): it {@link #fit}s from the size the user chose
+     * ({@code chosen}, 0 when none is remembered: then the size it has), not from the one an earlier style shrank it to;
+     * when no size fits, it takes the chosen one and {@link #settle} makes room.
+     */
+    public static Restyled restyle(List<Box> parts, Box at, int size, int chosen, int min, int step, IntFunction<int[]> foot, Area a) {
+        int want = chosen > 0 ? chosen : size, s = fit(parts, at, want, min, step, foot, a);
+        return new Restyled(s < 0 ? want : s, want);
+    }
+
+    /**
+     * The start arrangement (spec 187, in place of 184's point 10): the clock and the date and weather line side by side
+     * at the top, {@link #START_X} dp from the edges and {@link #BESIDE} apart, the events under them; the player and the
      * favourites from the start edge, 8 dp apart, ending {@link #FREE_BELOW} dp above the bottom; the alphabet in the
-     * middle of its band. Absent parts take no room (null footprint). While the column is too tall, the tallest part
-     * but the favourites and the alphabet goes one step smaller. Returns the boxes and the sizes.
+     * middle of its band. Absent parts take no room (null footprint). While the line does not fit beside the clock, the
+     * clock goes one step smaller, back to its size with the line under it when not even the smallest leaves room; while
+     * the top and the bottom meet, the tallest part but the favourites and the alphabet does. Returns the boxes and the sizes.
      *
      * @param sizes current size of each part of {@link #IDS} (same order); mins and steps its limits
      * @param foot  footprint {w, h} of a part at a size, or null when the part is off
@@ -222,10 +257,17 @@ public final class Magnets {
     public static Start start(Area a, int[] sizes, int[] mins, int[] steps, Foot foot) {
         int[] s = sizes.clone();
         int cut = 0;
+        boolean beside = true; // the line may still come beside the clock
         while (true) {
             List<Box> boxes = column(a, s, foot, cut);
-            int top = boxes.stream().filter(b -> !b.id().equals("alpha")).mapToInt(Box::y).min().orElse(EDGE);
-            if (top >= EDGE) return new Start(boxes, s);
+            Optional<Box> clock = find(boxes, "clock"), line = find(boxes, "line");
+            if (beside && clock.isPresent() && line.isPresent() && line.get().y() != clock.get().y()) {
+                if (s[0] - steps[0] >= mins[0]) s[0] -= steps[0];
+                else { s[0] = sizes[0]; beside = false; }
+                continue;
+            }
+            int over = over(boxes, a);
+            if (over <= 0) return new Start(boxes, s);
             int tallest = -1, th = 0;
             for (Box b : boxes) {
                 int i = IDS.indexOf(b.id());
@@ -234,9 +276,8 @@ public final class Magnets {
             }
             if (tallest >= 0) { s[tallest] -= steps[tallest]; continue; }
             // Nothing left to shrink: the favourites' box gives the room; its rows scroll (review 184 D8).
-            Box apps = boxes.stream().filter(b -> b.id().equals("apps")).findFirst().orElse(null);
-            int more = up(EDGE - top);
-            if (apps == null || apps.h() - more < TARGET) return new Start(boxes, s);
+            int more = up(over);
+            if (find(boxes, "apps").filter(apps -> apps.h() - more >= TARGET).isEmpty()) return new Start(boxes, s);
             cut += more;
         }
     }
@@ -265,20 +306,36 @@ public final class Magnets {
         int bottom = a.h() - FREE_BELOW;
         int[] apps = f[4] == null ? null : new int[]{f[4][0], f[4][1] - cut}, media = f[3], line = f[1], event = f[2], clock = f[0];
         if (apps != null) { out.add(new Box("apps", columnX("apps", apps[0], a), down(bottom - apps[1]), apps[0], apps[1])); bottom = down(bottom - apps[1]) - BESIDE; }
-        if (media != null) { out.add(new Box("media", columnX("media", media[0], a), down(bottom - media[1]), media[0], media[1])); bottom = down(bottom - media[1]) - BESIDE; }
-        boolean beside = line != null && event != null && START_X + line[0] + BESIDE + event[0] <= end("event", a);
-        if (beside) {
-            int h = Math.max(line[1], event[1]), y = down(bottom - h);
-            out.add(new Box("line", START_X, y, line[0], line[1]));
-            out.add(new Box("event", up(START_X + line[0] + BESIDE), y, event[0], event[1]));
-            bottom = y - BESIDE;
-        } else {
-            if (event != null) { out.add(new Box("event", columnX("event", event[0], a), down(bottom - event[1]), event[0], event[1])); bottom = down(bottom - event[1]) - BESIDE; }
-            if (line != null) { out.add(new Box("line", columnX("line", line[0], a), down(bottom - line[1]), line[0], line[1])); bottom = down(bottom - line[1]) - BESIDE; }
+        if (media != null) out.add(new Box("media", columnX("media", media[0], a), down(bottom - media[1]), media[0], media[1]));
+        int under = START_X; // the top of the next row of the top group
+        Box c = null;
+        if (clock != null) { out.add(c = new Box("clock", columnX("clock", clock[0], a), START_X, clock[0], clock[1])); under = up(c.bottom() + BESIDE); }
+        if (line != null) {
+            Box l = new Box("line", columnX("line", line[0], a), under, line[0], line[1]); // under the clock where it does not fit beside
+            if (c != null && up(c.right() + BESIDE) + line[0] <= a.w() - START_X) l = l.at(up(c.right() + BESIDE), START_X);
+            out.add(l);
+            under = Math.max(under, up(l.bottom() + BESIDE));
         }
-        if (clock != null) out.add(new Box("clock", columnX("clock", clock[0], a), down(bottom - clock[1]), clock[0], clock[1]));
+        if (event != null) out.add(new Box("event", columnX("event", event[0], a), under, event[0], event[1]));
         if (f[5] != null) out.add(new Box("alpha", a.w() - BAND, down(Math.round(Wave.top(a.h(), f[5][1], 1))), f[5][0], f[5][1])); // the letters' own place
         return out;
+    }
+
+    /** dp the start's top group (clock, line, events) reaches into the bottom one, the 8 dp between them included, or past the area's limits; 0 or less when all fit. */
+    private static int over(List<Box> boxes, Area a) {
+        int topEnd = Integer.MIN_VALUE, bottomTop = a.h() - EDGE + BESIDE, highest = Integer.MAX_VALUE;
+        for (Box b : boxes) {
+            if (b.id().equals("alpha")) continue;
+            highest = Math.min(highest, b.y());
+            if (b.id().equals("media") || b.id().equals("apps")) bottomTop = Math.min(bottomTop, b.y());
+            else topEnd = Math.max(topEnd, b.bottom());
+        }
+        return Math.max(topEnd == Integer.MIN_VALUE ? 0 : topEnd + BESIDE - bottomTop, highest == Integer.MAX_VALUE ? 0 : EDGE - highest);
+    }
+
+    /** The box of a part, empty when it has none. */
+    public static Optional<Box> find(List<Box> boxes, String id) {
+        return boxes.stream().filter(b -> b.id().equals(id)).findFirst();
     }
 
     /**

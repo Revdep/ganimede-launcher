@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.Morph;
 
 import android.app.Dialog;
 import android.content.DialogInterface;
@@ -29,12 +30,17 @@ final class Ask {
 
     Ask(Ui ui) {
         this.ui = ui;
-        card = new LinearLayout(ui.a);
+        card = new LinearLayout(ui.a) { // sized at every layout: a rotation while it shows gives it the new room's width
+            @Override
+            protected void onMeasure(int w, int h) {
+                int width = Morph.dialogWidth(MeasureSpec.getSize(w), getResources().getDisplayMetrics().density);
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), h);
+            }
+        };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(0, ui.dp(22), 0, ui.dp(8));
         card.setBackground(ui.round(ui.pal().sheet, 28));
-        int w = Math.min(ui.a.getResources().getDisplayMetrics().widthPixels - ui.dp(48), ui.dp(420));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, -2, Gravity.CENTER);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
         lp.topMargin = lp.bottomMargin = ui.dp(24);
         card.setLayoutParams(lp);
         dlg = Motion.pop(ui, card, null).themed();

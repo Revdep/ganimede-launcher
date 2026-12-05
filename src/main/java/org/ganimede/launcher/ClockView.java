@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.ClockFit;
+import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.Words;
 
 import android.content.Context;
@@ -33,8 +34,10 @@ import java.util.TimeZone;
  */
 public class ClockView extends View {
     private static final int EDGE_DP = 4;
-    static final String[] STYLES = {"overlap", "basic", "dayofweek", "vertical", "horizontal", "words", "flip", "analog", "none"};
-    static final String[] NAMES = {"Overlap", "Basic", "Day of week", "Vertical", "Horizontal", "Words", "Flip", "Analog", "No clock"};
+    static final String[] STYLES = {"overlap", "basic", "dayofweek", "vertical", "horizontal", "electroharmonix", "bebas-neue",
+            "blackout", "words", "flip", "analog", "none"};
+    static final String[] NAMES = {"Overlap", "Basic", "Day of week", "Vertical", "Horizontal", "Electroharmonix", "Bebas Neue",
+            "Blackout", "Words", "Flip", "Analog", "No clock"};
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dateBox = new RectF();
@@ -62,7 +65,8 @@ public class ClockView extends View {
         this.h24 = h24;
         this.color = color;
         this.accent = accent;
-        this.face = face;
+        // a clock font's style draws in it, whatever the Home's font (spec 187 point 8)
+        this.face = Fonts.clock(style).map(f -> Ui.font(getContext(), f)).orElse(face);
     }
 
     /** Styles that already show the date, so the line under the clock leaves it out. */
@@ -118,7 +122,7 @@ public class ClockView extends View {
         float sp = getResources().getDisplayMetrics().scaledDensity;
         switch (style) {
             case "none": return 0;
-            case "basic": return 70 * sp;
+            case "basic": case "electroharmonix": case "bebas-neue": case "blackout": return 70 * sp;
             case "horizontal": return 60 * sp;
             case "words": return 110 * sp;
             case "dayofweek": return 140 * sp;
@@ -323,8 +327,8 @@ public class ClockView extends View {
     private void drawStyle(Canvas c, RectF bounds, RectF dateBounds, Calendar now, int hour, int min, int hh,
                            String hs, String ms, float w, float h) {
         switch (style) {
-            case "basic": {
-                text(64, true);
+            case "basic": case "electroharmonix": case "bebas-neue": case "blackout": { // the time alone
+                text(64, style.equals("basic")); // a clock font in its own weight, never a faked bold
                 clockText(c, bounds, hs + ":" + ms, 0, h - p.descent() / 2);
                 break;
             }

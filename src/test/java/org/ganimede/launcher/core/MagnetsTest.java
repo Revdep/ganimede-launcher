@@ -91,7 +91,8 @@ public class MagnetsTest {
 
     private static final int[] MINS = {40, 12, 12, 12, 20, 10}, STEPS = {4, 1, 1, 1, 4, 1};
 
-    public static void testTheStartPutsLineAndEventsSideBySideAndKeepsRoomUnderTheFavourites() {
+    /** Spec 187 (in place of 184's point 10): the clock and the line side by side at the top, the events under them. */
+    public static void testTheStartPutsClockAndLineSideBySideAtTheTopAndKeepsRoomUnderTheFavourites() {
         Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS,
                 (id, size) -> switch (id) {
                     case "clock" -> new int[]{179, 72};
@@ -101,9 +102,10 @@ public class MagnetsTest {
                     case "apps" -> new int[]{44, 324};
                     default -> new int[]{58, 330};
                 });
-        eq(List.of(box("apps", 60, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
-                box("event", 144, 320, 189, 67), box("clock", 24, 240, 179, 72), box("alpha", 353, 388, 58, 330)), s.boxes(),
-                "favourites end 90 dp above the bottom (779 on the grid), 8 dp between parts; the letters at Wave's place, 0.64 of the height");
+        eq(List.of(box("apps", 60, 452, 44, 324), box("media", 16, 396, 297, 48), box("clock", 16, 16, 179, 72),
+                box("line", 204, 16, 110, 22), box("event", 16, 96, 189, 67), box("alpha", 353, 388, 58, 330)), s.boxes(),
+                "favourites end 90 dp above the bottom (779 on the grid), the player 8 dp above them; the clock at 16, 16, the line"
+                        + " 8 dp after it (195 + 8 on the grid), the events 8 dp under the clock; the letters at Wave's place, 0.64 of the height");
     }
 
     public static void testTheTallestPartButTheFavouritesShrinksUntilAllFit() {
@@ -116,8 +118,9 @@ public class MagnetsTest {
                     case "apps" -> new int[]{44, 100};
                     default -> null; // the alphabet is off
                 });
-        eq(148, s.sizes()[0], "the clock: 160, 156, 152 start above the area; 148 starts at 4");
-        eq(box("clock", 24, 4, 179, 148), s.boxes().get(s.boxes().size() - 1), "at the top limit");
+        eq(136, s.sizes()[0], "the player is at 236 (favourites 292-392, 8 dp above them): the events under a clock of 140"
+                + " start at 164 and end at 231, 5 dp above it; 136 leaves 8");
+        eq(box("clock", 16, 16, 179, 136), s.boxes().get(2), "at the top, 16 dp in");
         eq(44, s.sizes()[4], "the favourites keep their size");
     }
 
@@ -296,5 +299,133 @@ public class MagnetsTest {
         eq(true, Magnets.grips(349 - cx, 45 - cy, half, dot, true), "on the line where the dot is drawn: the handle");
         eq(true, Magnets.grips(380 - cx, 100 - cy, half, dot, false), "under the line, on no part: the handle's 48 dp");
         eq(false, Magnets.grips(200 - cx, 31 - cy, half, dot, false), "outside the touch area: not the handle");
+    }
+
+    /**
+     * Issue 187, rule 25: the user's Home (img/187-1.png, 187-2.png), in the wizard's Clock step. A 1080 x 2424 px phone at
+     * 2.625: 411 dp wide, about 860 dp of Home area inside the bars. Default font, size 72: the Overlap clock is 104 x 72 / 70
+     * = 107 dp tall and about 152 wide (01:38 draws 129 dp in 187-2, the widest minute of the week a little more); Day of
+     * week is 140 x 72 / 70 = 144 tall and about 240 wide (FRI draws 199 dp in 187-1). The line at 16 sp is 110 x 28, the
+     * events 189 x 82 (three rows), the empty player 297 x 46, five favourites with names 291 x 315 (rows of 63 dp).
+     * Spec 187: the clock and the line side by side at the top, 16 dp from the edges, 8 dp apart; the events under the pair;
+     * the player and the favourites as before, 87 dp free under them. Choosing Day of week, the clock keeps its place at the
+     * largest size whose box touches nothing: its end must stay 8 dp short of the line at 176, so 240 x s / 72 <= 152, s =
+     * 44 on the 4 dp steps (147 x 88). Nothing else moves; before, the clock stayed 72 and the parts it hit were pushed
+     * away (the favourites ended above the clock).
+     */
+    public static void testTheUsersHomeKeepsItsPlacesWhenTheClockBecomesDayOfWeek() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        java.util.function.IntFunction<int[]> overlap = s -> new int[]{Math.round(152 * s / 72f), (int) Math.ceil(104 * s / 70f)},
+                dayOfWeek = s -> new int[]{Math.round(240 * s / 72f), (int) Math.ceil(140 * s / 70f)};
+        Magnets.Start s = Magnets.start(phone, new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> overlap.apply(size);
+            case "line" -> new int[]{110, 28};
+            case "event" -> new int[]{189, 82};
+            case "media" -> new int[]{297, 46};
+            case "apps" -> new int[]{291, 315};
+            default -> new int[]{58, 342};
+        });
+        List<Magnets.Box> start = s.boxes().stream().filter(b -> !b.id().equals("alpha")).toList();
+        eq(List.of(box("apps", 60, 456, 291, 315), box("media", 16, 400, 297, 46), box("clock", 16, 16, 152, 107),
+                box("line", 176, 16, 110, 28), box("event", 16, 132, 189, 82)), start,
+                "the clock at 16, 16; the line 8 dp after it (168 + 8); the events 8 dp under the clock (123 + 8 on the grid); the player and the favourites at the bottom, 89 dp free");
+
+        Magnets.Box clock = start.get(2);
+        List<Magnets.Box> others = start.stream().filter(b -> !b.id().equals("clock")).toList();
+        int size = Magnets.fit(others, clock, 72, 40, 4, dayOfWeek, phone);
+        eq(44, size, "Day of week shrinks to 44: 147 wide ends at 163, 13 dp short of the line; 48 (160 wide) would touch it");
+        int[] f = dayOfWeek.apply(size == -1 ? 72 : size);
+        List<Magnets.Box> after = new java.util.ArrayList<>(others);
+        after.add(0, clock.sized(f[0], f[1]));
+        List<Magnets.Box> drawn = Magnets.settle(after, phone);
+        eq(box("clock", 16, 16, 147, 88), drawn.get(0), "the clock keeps its place");
+        eq(others, drawn.subList(1, drawn.size()), "and no other part moves");
+    }
+
+    /** Spec 187 point 1: when even the smallest size touches a part, the size stays and the others make room (settle). */
+    public static void testAClockStyleThatFitsNowhereKeepsItsSizeAndTheOthersMakeRoom() {
+        Magnets.Box clock = box("clock", 16, 16, 100, 100), line = box("line", 56, 16, 110, 28);
+        eq(-1, Magnets.fit(List.of(line), clock, 72, 40, 4, s -> new int[]{s, s}, PHONE), "40 wide ends at 56: no gap to the line");
+        List<Magnets.Box> drawn = Magnets.settle(List.of(box("clock", 16, 16, 72, 72), line), PHONE);
+        eq(box("clock", 16, 16, 72, 72), drawn.get(0), "the clock stays");
+        yes(Magnets.blockers(drawn, drawn.get(0)).isEmpty(), "the line made room: " + drawn);
+        eq(72, Magnets.fit(List.of(box("line", 200, 16, 110, 28)), clock, 72, 40, 4, s -> new int[]{s, s}, PHONE),
+                "a style that fits keeps its size: the clock only shrinks");
+    }
+
+    /** Spec 187 point 2: a clock too wide for the line beside it starts one step smaller at a time until the line fits. */
+    public static void testTheStartShrinksAWideClockUntilTheLineFitsBesideIt() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{Math.round(380 * size / 72f), size};
+            case "line" -> new int[]{110, 22};
+            default -> null;
+        });
+        eq(48, s.sizes()[0], "52 is 274 wide: the line at 300 (298 on the grid) would end at 410, past 411 - 16 = 395");
+        eq(List.of(box("clock", 16, 16, 253, 48), box("line", 280, 16, 110, 22)), s.boxes(), "48 is 253 wide: the line at 277 on the grid 280, side by side");
+    }
+
+    /** lot-1205c point 2, spec 187 point 7: Overlap 72, Day of week shrinks it to 44 to keep its place, back to Overlap it is 72 again. */
+    public static void testTheClockTakesBackTheChosenSizeWhenTheStyleAllowsIt() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        java.util.function.IntFunction<int[]> overlap = s -> new int[]{Math.round(152 * s / 72f), (int) Math.ceil(104 * s / 70f)},
+                dayOfWeek = s -> new int[]{Math.round(240 * s / 72f), (int) Math.ceil(140 * s / 70f)};
+        List<Magnets.Box> others = List.of(box("apps", 60, 456, 291, 315), box("media", 16, 400, 297, 46),
+                box("line", 176, 16, 110, 28), box("event", 16, 132, 189, 82)); // the user's start (test above)
+        Magnets.Box clock = box("clock", 16, 16, 0, 0);
+        Magnets.Restyled day = Magnets.restyle(others, clock, 72, 0, 40, 4, dayOfWeek, phone);
+        eq(new Magnets.Restyled(44, 72), day, "Day of week at 44 keeps the place; the 72 chosen is remembered");
+        eq(new Magnets.Restyled(72, 72), Magnets.restyle(others, clock, day.size(), day.chosen(), 40, 4, overlap, phone),
+                "back to Overlap: from the chosen 72, which fits again (152 wide ends at 168, 8 dp before the line)");
+        eq(new Magnets.Restyled(72, 72), Magnets.restyle(List.of(box("line", 56, 16, 110, 28)), clock, 44, 72, 40, 4,
+                s -> new int[]{s, s}, PHONE), "a style that fits nowhere takes the chosen size, and the others make room (settle)");
+    }
+
+    /** lot-1205c point 12, spec 187 point 4: the clock shrunk to keep its place stays 8 dp from its neighbours, not 4. */
+    public static void testAClockThatKeepsItsPlaceStaysEightDpFromItsNeighbours() {
+        eq(68, Magnets.fit(List.of(box("line", 92, 16, 110, 28)), box("clock", 16, 16, 0, 0), 72, 40, 4, s -> new int[]{s, s}, PHONE),
+                "72 ends at 88, 4 dp before the line; 68 ends at 84, 8 dp before it");
+    }
+
+    /** lot-1205c point 11, spec 187 point 4: the line beside the clock ends 16 dp from the end edge, not 4. */
+    public static void testTheLineBesideTheClockEndsSixteenDpFromTheEdge() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{Math.round(268 * size / 72f), size};
+            case "line" -> new int[]{110, 22};
+            default -> null;
+        });
+        eq(68, s.sizes()[0], "72 is 268 wide: the line at 292 would end at 402, past 411 - 16 = 395");
+        eq(List.of(box("clock", 16, 16, 253, 68), box("line", 280, 16, 110, 22)), s.boxes(), "68 is 253 wide: the line at 277, 280 on the grid, ends at 390");
+    }
+
+    /** lot-1205c point 10: when the line fits beside not even the smallest clock, the clock keeps its start size and the line goes under it. */
+    public static void testALineThatFitsBesideNoClockLeavesTheClockItsSize() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{Math.round(380 * size / 72f), size};
+            case "line" -> new int[]{300, 22};
+            default -> null;
+        });
+        eq(72, s.sizes()[0], "at 40 the clock is 211 wide: the line at 236 would end at 536; no size helps, so none is lost");
+        eq(List.of(box("clock", 16, 16, 380, 72), box("line", 16, 96, 300, 22)), s.boxes(), "the line 8 dp under the clock (88 + 8)");
+    }
+
+    /**
+     * CI 47546924467, SettingsArrowsFlow.clockArrowsClickRepeatAndDisplayTheMemoryValue (rule 27): from its start place 16
+     * dp from the top (spec 187 point 4) the clock's up arrow takes three 4 dp steps, to the 4 dp edge, and no more (the
+     * test held it for at least three more from 8); down it steps freely. Its sheet's value = memory stays UI in the
+     * line's, the favourites' and the alphabet's tests.
+     */
+    public static void testTheClocksUpArrowStepsFourDpFromItsStartPlaceToTheEdge() {
+        Magnets.Area a = new Magnets.Area(411, 866);
+        Magnets.Box clock = box("clock", 16, 16, 179, 72);
+        List<Magnets.Box> parts = List.of(clock, box("line", 204, 16, 110, 22), box("apps", 60, 452, 44, 324), box("alpha", 353, 388, 58, 330));
+        Magnets.Box at = clock;
+        for (int y : new int[]{12, 8, 4}) {
+            Magnets.Box up = at.at(at.x(), at.y() - Magnets.GRID);
+            eq(null, Magnets.refuses(parts, at, up, a), "up to y " + y);
+            eq(y, up.y(), "one 4 dp step");
+            at = up;
+        }
+        eq(Magnets.BORDER, Magnets.refuses(parts, at, at.at(at.x(), 0), a), "past the 4 dp edge: refused");
+        eq(null, Magnets.refuses(parts, clock, clock.at(16, 20), a), "down from the start: free");
     }
 }

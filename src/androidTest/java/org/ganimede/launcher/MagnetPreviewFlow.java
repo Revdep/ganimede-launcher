@@ -50,8 +50,8 @@ import java.util.TreeMap;
 
 /**
  * Issue 184 "Magneti", the editor in Customize's preview (spec 1-5, 8, 11, 13), on the start arrangement a fresh install
- * gets (the clock on top, 8 to 11 dp above the date and weather line and the events side by side, then the player and the
- * favourites). Geometry is read from the device: the parts' boxes on screen and their saved places m_<part>_x/y in dp.
+ * gets (spec 187: the clock and the date and weather line side by side at the top, the events 8 to 11 dp under the
+ * clock, then, at the bottom, the player and the favourites). Geometry is read from the device: the parts' boxes on screen and their saved places m_<part>_x/y in dp.
  * Ids: preview_clock_mark, preview_line, preview_event, preview_event_mark, preview_media_mark,
  * settings_preview_favourite_rows (the preview's parts and their boxes); magnet_outline (its parent is the editing layer,
  * over the Home area), magnet_handle, magnet_guide_x, magnet_hint, magnet_title, magnet_size_minus/plus/value, settings_position_*
@@ -95,10 +95,11 @@ public final class MagnetPreviewFlow {
         onView(withId(R.id.settings_position_value)).check(matches(withText(xy("clock"))));
         for (int id : sheetButtons()) onView(withId(id)).check(matches(isEnabled()));
 
-        Rect area = area();
+        Rect area = area(), events = box(R.id.preview_event_mark), player = box(R.id.preview_media_mark);
         float dp = dpOnScreen();
-        assertTrue("fixture: free room above the clock to touch nothing: " + area + ", clock " + clock, clock.top - area.top >= 24 * dp);
-        onView(withId(R.id.settings_preview)).perform(WidgetPanelKit.clickAt(area.exactCenterX(), (area.top + clock.top) / 2f));
+        assertTrue("fixture: free room between the events and the player to touch nothing: " + events + ", " + player,
+                player.top - events.bottom >= 24 * dp);
+        onView(withId(R.id.settings_preview)).perform(WidgetPanelKit.clickAt(area.exactCenterX(), (events.bottom + player.top) / 2f));
         settle();
         onView(withId(R.id.magnet_outline)).check(matches(withEffectiveVisibility(Visibility.GONE)));
         onView(withId(R.id.magnet_handle)).check(matches(withEffectiveVisibility(Visibility.GONE)));
@@ -122,17 +123,17 @@ public final class MagnetPreviewFlow {
         ganimede.seed().commit();
         open();
         Map<String, Object> before = places();
-        int y0 = (Integer) before.get("m_clock_y");
-        assertTrue("fixture: room above the clock to drag it up 40 dp: y " + y0, y0 >= 48);
-        Rect clock = box(R.id.preview_clock_mark);
-        drag(clock, clock.exactCenterX(), clock.exactCenterY() - 40 * dpOnScreen());
+        int y0 = (Integer) before.get("m_media_y");
+        Rect player = box(R.id.preview_media_mark);
+        assertTrue("fixture: room above the player to drag it up 40 dp", player.top - box(R.id.preview_event_mark).bottom >= 56 * dpOnScreen());
+        drag(player, player.exactCenterX(), player.exactCenterY() - 40 * dpOnScreen());
         SharedPreferences p = ganimede.prefs();
-        int x = p.getInt("m_clock_x", -1), y = p.getInt("m_clock_y", -1);
-        assertTrue("the clock went up: y " + y0 + " → " + y, y < y0);
+        int x = p.getInt("m_media_x", -1), y = p.getInt("m_media_y", -1);
+        assertTrue("the player went up: y " + y0 + " → " + y, y < y0);
         assertEquals("x on the 4 dp grid: " + x, 0, x % 4);
         assertEquals("y on the 4 dp grid: " + y, 0, y % 4);
-        assertEquals("the other parts did not move, no size changed", without(before, "clock"), without(places(), "clock"));
-        onView(withId(R.id.settings_position_value)).check(matches(withText(xy("clock"))));
+        assertEquals("the other parts did not move, no size changed", without(before, "media"), without(places(), "media"));
+        onView(withId(R.id.settings_position_value)).check(matches(withText(xy("media"))));
         noOverlap(boxes());
     }
 
@@ -155,7 +156,7 @@ public final class MagnetPreviewFlow {
         open();
         onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
         settle();
-        justAboveTheLine();
+        justAboveTheEvents();
         SharedPreferences p = ganimede.prefs();
         int start = p.getInt("clock_dp", 0);
         for (int i = 0; i <= (160 - start) / 4 && !text(R.id.magnet_hint).startsWith(BLOCKED); i++)
@@ -182,7 +183,7 @@ public final class MagnetPreviewFlow {
         open();
         onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
         settle();
-        justAboveTheLine();
+        justAboveTheEvents();
         SharedPreferences p = ganimede.prefs();
         int x0 = p.getInt("m_clock_x", -1), y0 = p.getInt("m_clock_y", -1);
         Rect before = box(R.id.preview_clock_mark);
@@ -283,7 +284,7 @@ public final class MagnetPreviewFlow {
         open();
         onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
         settle();
-        justAboveTheLine();
+        justAboveTheEvents();
         SharedPreferences p = ganimede.prefs();
         int start = p.getInt("clock_dp", 0);
         float dp = dpOnScreen();
@@ -295,7 +296,7 @@ public final class MagnetPreviewFlow {
         onView(withId(R.id.magnet_size_value)).check(matches(withText(smaller + " dp")));
 
         handle = box(R.id.magnet_handle);
-        drag(handle, handle.exactCenterX() + 100 * dp, handle.exactCenterY() + 100 * dp); // far out: the line is in the way
+        drag(handle, handle.exactCenterX() + 100 * dp, handle.exactCenterY() + 100 * dp); // far out: the line and the events are in the way
         int stopped = p.getInt("clock_dp", 0);
         assertTrue("the handle pulled out made it bigger again: " + smaller + " → " + stopped, stopped > smaller);
         assertEquals("by whole steps of 4", 0, (stopped - smaller) % 4);
@@ -313,21 +314,21 @@ public final class MagnetPreviewFlow {
         ganimede.seed().putBoolean("left_handed", true).commit();
         open();
         SharedPreferences p = ganimede.prefs();
-        int x = p.getInt("m_clock_x", -1), lineX = p.getInt("m_line_x", -2);
-        assertEquals("fixture: the clock and the line start on one column", lineX, x);
-        assertTrue("fixture: room above the clock to drag it up 20 dp: y " + p.getInt("m_clock_y", 0), p.getInt("m_clock_y", 0) >= 32);
-        Rect area = area(), clock = box(R.id.preview_clock_mark);
-        float dp = dpOnScreen(), centredX = (area.width() - clock.width()) / 2f / dp;
-        assertTrue("fixture: the clock's column is not the centre: " + centredX + " dp", Math.abs(centredX - x) > 2);
+        int x = p.getInt("m_event_x", -1), clockX = p.getInt("m_clock_x", -2);
+        assertEquals("fixture: the events and the clock start on one column", clockX, x);
+        Rect area = area(), events = box(R.id.preview_event_mark);
+        float dp = dpOnScreen(), centredX = (area.width() - events.width()) / 2f / dp;
+        assertTrue("fixture: room under the events to drag them down 20 dp", box(R.id.preview_media_mark).top - events.bottom >= 32 * dp);
+        assertTrue("fixture: the events' column is not the centre: " + centredX + " dp", Math.abs(centredX - x) > 2);
 
-        // straight up: x stays on the line's edge, 0 dp from it, which wins the snap
-        onView(withId(R.id.settings_preview)).perform(press(clock.exactCenterX(), clock.exactCenterY()));
-        onView(withId(R.id.settings_preview)).perform(moveTo(clock.exactCenterX(), clock.exactCenterY() - 20 * dp));
+        // straight down: x stays on the clock's edge, 0 dp from it, which wins the snap
+        onView(withId(R.id.settings_preview)).perform(press(events.exactCenterX(), events.exactCenterY()));
+        onView(withId(R.id.settings_preview)).perform(moveTo(events.exactCenterX(), events.exactCenterY() + 20 * dp));
         settle();
         onView(withId(R.id.magnet_guide_x)).check(matches(isDisplayed()));
         Rect guide = box(R.id.magnet_guide_x);
-        assertEquals("the guide is on the edge it snaps to, " + lineX + " dp from the right edge: " + guide + " in " + area,
-                area.right - lineX * dp, guide.exactCenterX(), 3);
+        assertEquals("the guide is on the edge it snaps to, " + clockX + " dp from the right edge: " + guide + " in " + area,
+                area.right - clockX * dp, guide.exactCenterX(), 3);
         onView(withId(R.id.magnet_hint)).check(matches(withText(containsString("agganciato a «"))));
         onView(withId(R.id.settings_preview)).perform(lift());
         settle();
@@ -336,14 +337,15 @@ public final class MagnetPreviewFlow {
 
     /** "Allinea" Left and Right are the screen's: left-handed, Left still puts the clock at the left edge. */
     @Test public void lineItUpLeftAndRightAreTheScreensInLeftHandUse() {
-        ganimede.seed().putBoolean("left_handed", true).commit();
+        // the date and weather line off: it starts beside the clock (spec 187) and would stop the clock short of the edge
+        ganimede.seed().putBoolean("left_handed", true).putBoolean("show_date", false).putBoolean("show_weather", false).commit();
         open();
         onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
         settle();
         float dp = dpOnScreen();
         SettingsPress.openMore();
 
-        onView(alignTile(0)).perform(scrollTo(), click()); // Sinistra
+        onView(clockTile(0)).perform(scrollTo(), click()); // Sinistra
         SettingsPress.closeMore(); // the sheet's window has the focus: the preview is read once it is closed
         settle();
         Rect area = area(), clock = box(R.id.preview_clock_mark);
@@ -351,12 +353,39 @@ public final class MagnetPreviewFlow {
                 clock.left - area.left <= 8 * dp + 2);
 
         SettingsPress.openMore();
-        onView(alignTile(2)).perform(scrollTo(), click()); // Destra
+        onView(clockTile(2)).perform(scrollTo(), click()); // Destra
         SettingsPress.closeMore();
         settle();
         clock = box(R.id.preview_clock_mark);
         assertTrue("Right: the clock at the right edge on screen, within 8 dp: " + clock + " in " + area,
                 area.right - clock.right <= 8 * dp + 2);
+    }
+
+    /**
+     * Issue 187, spec point 1 (img/187-1.png): Day of week chosen on the start arrangement, the clock keeps its place at
+     * the largest size that fits there (its 144 dp at 72 would reach the events 8 to 11 dp under the 107 dp Overlap), and
+     * no other part moves; before, the parts it hit were pushed away and the favourites ended above the clock.
+     */
+    @Test public void aNewClockStyleKeepsEveryPlaceAndShrinksTheClockToFit() {
+        ganimede.seed().commit();
+        open();
+        Map<String, Object> before = places();
+        onView(withId(R.id.settings_brick_clock)).perform(scrollTo(), click());
+        settle();
+        SettingsPress.openMore();
+        onView(clockTile(3 + 2)).perform(scrollTo(), click()); // after Allinea's three: Overlap, Basic, Day of week
+        SettingsPress.closeMore();
+        settle();
+        assertEquals("fixture: the style taken", "dayofweek", ganimede.prefs().getString("clock_style", null));
+        Map<String, Object> after = places();
+        assertTrue("the clock got smaller to keep its place: " + before + " → " + after,
+                (Integer) after.get("clock_dp") < (Integer) before.get("clock_dp"));
+        before.remove("clock_dp");
+        after.remove("clock_dp");
+        assertEquals("no place and no other size changed", before, after);
+        noOverlap(boxes());
+        assertTrue("the favourites stay under the clock",
+                box(R.id.settings_preview_favourite_rows).top > box(R.id.preview_clock_mark).bottom);
     }
 
     /** A part at the end limit, picked: its handle's 48 dp touch area stays inside the preview's frame. */
@@ -400,8 +429,8 @@ public final class MagnetPreviewFlow {
 
     // ---- helpers
 
-    /** The tile of "Allinea" (Left, Centre, Right): the first tiles of the clock's page. */
-    private static Matcher<View> alignTile(int index) {
+    /** The clock page's tiles: "Allinea" (Left, Centre, Right), then the styles in ClockView.STYLES's order. */
+    private static Matcher<View> clockTile(int index) {
         return allOf(withId(R.id.settings_tile), new TypeSafeMatcher<View>() {
             @Override protected boolean matchesSafely(View v) {
                 return WidgetPanelKit.descendantsWithId(v.getRootView(), R.id.settings_tile).indexOf(v) == index;
@@ -476,12 +505,12 @@ public final class MagnetPreviewFlow {
         settle();
     }
 
-    /** The start arrangement puts the clock 8 to 11 dp above the line (Magnets.start): what the next steps rely on. */
-    private static void justAboveTheLine() {
-        Rect clock = box(R.id.preview_clock_mark), line = box(R.id.preview_line);
-        float gap = (line.top - clock.bottom) / dpOnScreen();
-        assertTrue("fixture: the clock 8 to 11 dp above the line, it is " + gap, gap > 7 && gap < 12);
-        assertTrue("fixture: the clock is over the line", clock.left < line.right && line.left < clock.right);
+    /** The start arrangement puts the clock 8 to 11 dp above the events (Magnets.start): what the next steps rely on. */
+    private static void justAboveTheEvents() {
+        Rect clock = box(R.id.preview_clock_mark), events = box(R.id.preview_event_mark);
+        float gap = (events.top - clock.bottom) / dpOnScreen();
+        assertTrue("fixture: the clock 8 to 11 dp above the events, it is " + gap, gap > 7 && gap < 12);
+        assertTrue("fixture: the clock is over the events", clock.left < events.right && events.left < clock.right);
     }
 
     private static Rect box(int id) {

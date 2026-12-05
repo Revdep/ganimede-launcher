@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.History;
 
@@ -19,6 +20,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -63,7 +65,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         SettingsSamples samples = new SettingsSamples(kit);
         pages = new SettingsPages(kit, perms, () -> { start(Page.W_LANG); render(); },
                 this::restored, () -> look.askPack());
-        look = new SettingsLook(kit, perms, samples, pages::pickButtonIcon, pages::backupThenAsk);
+        look = new SettingsLook(kit, perms, samples, pages::pickButtonIcon, pages::backupThenAsk, () -> preview.home.keepClockPlace());
         wizard = new SettingsWizard(kit, perms, look, pages);
         Kept kept = (Kept) getLastNonConfigurationInstance();
         if (kept != null) pages.adopt(kept.job); // a file job the screen before this one started
@@ -117,6 +119,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         kit.box.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kit.box);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        sv.getViewTreeObserver().addOnPreDrawListener(this::fitFavourites);
+        sv.getViewTreeObserver().addOnGlobalLayoutListener(this::stickSearch);
+        sv.setOnScrollChangeListener((v, x, y, oldX, oldY) -> stickSearch()); // in the scroll itself: a fling moves the bar in the same frame
 
         // Setup wizard: a fixed bar with Back and a big Next.
         wizBar = new LinearLayout(this);
@@ -141,10 +146,11 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         root.addView(wizBar, new LinearLayout.LayoutParams(-1, -2));
 
         root.setOnApplyWindowInsetsListener((v, in) -> {
-            // Reserve a real viewport: ScrollView can scroll controls into its padding, under system gestures.
+            // Reserve a real viewport: ScrollView can scroll controls into its padding, under system gestures; edge to edge
+            // the window is not resized for the keyboard, so its room comes off the bottom too.
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets safe = Insets.max(in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()),
-                        in.getInsets(WindowInsets.Type.mandatorySystemGestures()));
+                        Insets.max(in.getInsets(WindowInsets.Type.mandatorySystemGestures()), in.getInsets(WindowInsets.Type.ime())));
                 root.setPadding(safe.left, safe.top, safe.right, safe.bottom);
             } else root.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
             top.setPadding(kit.ui.dp(8), kit.ui.dp(8), kit.ui.dp(16), kit.ui.dp(8));
@@ -156,7 +162,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         preview = new SettingsPreview(this);
         preview.edit.onPicked = this::pick;
         preview.onButton = () -> {
-            if (stack.peek() != Page.BUTTON && stack.peek().step() < 0) open(Page.BUTTON);
+            if (Bricks.openButtonFromPreview(stack.peek().step(), stack.peek() == Page.BUTTON)) open(Page.BUTTON);
         };
         bricks = new SettingsBricks(kit, pages, look, samples, preview, undo, reset);
         if (kept != null) bricks.adopt(kept.undo);
@@ -283,6 +289,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         int y = view.equals(shown) ? sv.getScrollY() : scrolls.getInt(view, 0);
         shown = view;
         kit.ui.read();
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(sv.getWindowToken(), 0); // the favourites search goes
         kit.box.removeAllViews();
         int step = page.step();
         boolean wiz = step >= 0;
@@ -320,7 +327,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             preview.edit.mode = page == Page.BUTTON ? BrickOverlay.BUTTON : page == Page.HOMESCREEN ? BrickOverlay.EDIT : wiz ? BrickOverlay.OFF : BrickOverlay.PICK;
             preview.refresh();
             if (preview.getParent() != null) ((android.view.ViewGroup) preview.getParent()).removeView(preview);
-            if (page == Page.HOME) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
+            if (page == Page.HOME || page == Page.W_FAVS) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2)); // scrolls away
             else if (editor) { // on the left, in a row: the controls' column (SettingsBricks) joins it on the right
                 LinearLayout row = new LinearLayout(this);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -353,6 +360,31 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         kit.pinned.setVisibility(kit.pinned.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         sv.scrollTo(0, y);
         SettingsKit.afterLayout(sv, () -> sv.scrollTo(0, y));
+    }
+
+    /**
+     * The wizard's favourites step (issue 188), before each frame: the list gets 2/5 of the screen from the preview above
+     * it (spec 1) and is never shorter than the screen under its search bar, so the bar can always reach the top (spec 2).
+     * False, and laid out again first, when a height changed.
+     */
+    private boolean fitFavourites() {
+        View list = stack.peek() == Page.W_FAVS ? kit.box.findViewById(R.id.wizard_fav_list) : null;
+        if (list == null) return true;
+        int min = Bricks.listLeast(sv.getHeight(), ((View) kit.box.findViewById(R.id.wizard_fav_search).getParent()).getHeight());
+        boolean grown = list.getMinimumHeight() != min;
+        if (grown) list.setMinimumHeight(min); // it lays out again: only on a change, not at every frame
+        boolean resized = preview.makeRoomForList(sv.getHeight() - list.getTop());
+        return !grown && !resized;
+    }
+
+    /** The favourites step's search bar stays on top of the page while it scrolls (spec 2), after each scroll and layout. */
+    private void stickSearch() {
+        View search = stack.peek() == Page.W_FAVS ? kit.box.findViewById(R.id.wizard_fav_search) : null;
+        if (search == null) return;
+        View bar = (View) search.getParent();
+        int stuck = Bricks.searchShift(sv.getScrollY(), bar.getTop());
+        bar.setTranslationY(stuck);
+        bar.setTranslationZ(stuck > 0 ? kit.ui.dp(2) : 0); // drawn and touched over the rows passing under it
     }
 
     /** Customize's preview height (px): 268 dp wide, less where the 96 dp column and the 16 dp margins need the width of this window. */

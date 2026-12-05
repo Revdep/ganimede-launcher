@@ -129,6 +129,32 @@ public class BricksTest {
         eq(0, Bricks.previewHeight(969, 100, 0, 500), "never below nothing");
     }
 
+    /** Rule 27: SettingsPagesFlow.previewButtonCannotLeaveTheWizard, without a tap on the small preview. */
+    public static void testPreviewButtonCannotLeaveTheWizard() {
+        eq(false, Bricks.openButtonFromPreview(3, false), "W_FAVS keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(4, false), "W_ICONS keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(5, false), "W_FONT keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(6, false), "W_CLOCK keeps the wizard");
+        eq(false, Bricks.openButtonFromPreview(7, false), "W_BUTTON is still a wizard step, not the button settings page");
+    }
+
+    public static void testPreviewButtonOpensItsSettingsPageOnlyOnceOutsideTheWizard() {
+        eq(true, Bricks.openButtonFromPreview(-1, false), "a settings preview opens the button page");
+        eq(false, Bricks.openButtonFromPreview(-1, true), "the button page cannot stack itself");
+    }
+
+    /**
+     * Issue 188, spec 1: on the wizard's favourites step the list has at least 2/5 of the screen. A 2400 px screen: the
+     * preview asks for 960 px (2/5, as the other steps) and gives up what the list lacks of its 960 px.
+     */
+    public static void testPreviewHeightFavouritesStep() {
+        eq(960, Bricks.favouritesPreview(960, 960, 1000, 2400), "the list has 1000 px, more than 960: the preview keeps 960");
+        eq(400, Bricks.favouritesPreview(960, 960, 400, 2400), "the list has 400 px: the preview gives it 560 and keeps 400");
+        eq(400, Bricks.favouritesPreview(960, 400, 960, 2400), "once the list has its 960 px the preview stays at 400");
+        eq(100, Bricks.favouritesPreview(960, 960, 100, 2400), "the list has 100 px: the preview gives it 860 and keeps 100");
+        eq(0, Bricks.favouritesPreview(960, 900, 0, 2400), "the list starts at the bottom edge: the whole preview is not enough, never below nothing");
+    }
+
 
     /**
      * Spec 14: the player's box is as tall as the Home's real row, whose buttons have no 48 dp touch area: 6 + 6 dp of the
@@ -164,5 +190,61 @@ public class BricksTest {
                 }
         eq(java.util.List.of(), cramped, "boxes shorter than their rows");
         eq(java.util.List.of(), loose, "boxes with more than one dp spare");
+    }
+
+    /**
+     * CI 47551479081, the wizard's favourites step never idle. Pixel 9 numbers of its screenshot: screen 2424 px, the list
+     * needs 969 (2/5), 738 px between the preview and the list, a 1975 px page. When the list's top follows the height the
+     * preview was given, the step settles at once (268 px, and 268 again). When the preview also counts a mark placed one
+     * layout late (the button's 48 dp target hanging 63 px past a small miniature), the list's top lags and the height
+     * keeps changing frame after frame; hence SettingsPreview takes the miniature's height alone.
+     */
+    public static void testTheFavouritesStepSettlesWhenTheListFollowsThePreviewsHeight() {
+        int screen = 2424, want = screen * 2 / 5, above = 738, page = 1975;
+        int p = Bricks.favouritesPreview(want, want, page - (above + want), screen);
+        eq(268, p, "one step: the list gets its 969 px");
+        eq(268, Bricks.favouritesPreview(want, p, page - (above + p), screen), "and the next frame changes nothing");
+        int now = want, before = want;
+        java.util.Set<Integer> late = new java.util.TreeSet<>();
+        for (int frame = 0; frame < 200; frame++) {
+            int top = above + Math.max(now, before + 63 - Math.round(0.067f * before)); // the mark of the layout before
+            before = now;
+            now = Bricks.favouritesPreview(want, now, page - top, screen);
+            if (frame >= 150) late.add(now);
+        }
+        yes(late.size() > 1, "with the late mark it still changes after 150 frames: " + late);
+    }
+
+    /**
+     * lot-1205c point 17, CI 47558782031: the preview keeps main's padding (4 dp above, 8 below the miniature), so its
+     * height and every layout under it are main's; a mark whose 48 dp target pokes out of it (the button's, centred near
+     * the bottom of a small miniature) is reached through its parent (a TouchDelegate on the part outside), never by a
+     * bigger preview. Wizard numbers of the CI screenshot: preview 1080 x 278 px, the button's target 460, 211 to 586, 337.
+     */
+    public static void testThePreviewKeepsMainsHeightAndTheButtonsWholeTargetIsReached() {
+        eq(4, Bricks.PREVIEW_PAD_TOP, "main's padding above the miniature (dp)");
+        eq(8, Bricks.PREVIEW_PAD_BOTTOM, "and below it (dp)");
+        yes(Bricks.pokesOut(460, 211, 586, 337, 1080, 278), "the target ends 59 px under the preview: its parent hands those touches to it");
+        yes(!Bricks.pokesOut(460, 100, 586, 226, 1080, 278), "a target inside the preview needs no help");
+        yes(Bricks.pokesOut(-10, 100, 116, 226, 1080, 278) && Bricks.pokesOut(460, -5, 586, 121, 1080, 278), "past the start or the top too");
+    }
+
+    /**
+     * lot-1205c point 16b, rule 27 (WizardFavouritesFlow.scrolledTheListTakesTheScreenUnderTheSearch, CI 47555221976:
+     * swipeUp refused, the list is taller than the screen): spec 188 point 2 on the page's numbers. The list is never
+     * shorter than the page under the bar, so the page scrolls far enough for the bar to reach the top; scrolled past its
+     * place the bar moves down with the page and stays at its top, and the list fills the page under it.
+     */
+    public static void testScrolledTheFavouritesListTakesThePageUnderTheSearch() {
+        int page = 1975, barTop = 900, bar = 150;
+        for (int rows : new int[]{700, 3000}) { // a short list (or a search that keeps few rows) and a long one
+            int list = Math.max(rows, Bricks.listLeast(page, bar)), maxScroll = barTop + bar + list - page;
+            yes(maxScroll >= barTop, rows + " px of rows: the page scrolls the bar to the top: " + maxScroll + " >= " + barTop);
+            for (int scroll : new int[]{barTop, (barTop + maxScroll) / 2, maxScroll}) {
+                eq(0, barTop - scroll + Bricks.searchShift(scroll, barTop), rows + " px, scrolled " + scroll + ": the bar at the page's top");
+                yes(barTop + bar - scroll + list >= page, rows + " px, scrolled " + scroll + ": the list reaches the page's bottom");
+            }
+        }
+        eq(0, Bricks.searchShift(100, barTop), "not scrolled to it yet: the bar stays in its place");
     }
 }

@@ -82,6 +82,16 @@ public class TranslationsTest {
             yes(line.contains(part), file + ": the Arcticons credit lacks \"" + part + "\"");
     }
 
+    /** lot-1205c point 6: About credits every font the APK carries, with its licence, in English and in Italian. */
+    public static void testAboutCreditsEveryBuiltInFontInBothLanguages() throws IOException {
+        for (String[] where : new String[][]{{"SettingsPages.java", "Built-in fonts:"}, {"ItSettings.java", "Caratteri integrati:"}}) {
+            String line = read(MAIN.resolve(where[0])).lines().filter(l -> l.contains(where[1])).findFirst().orElse("");
+            for (String part : new String[]{"Roboto", "Roboto Mono", "Carrois Gothic SC", "Bebas Neue", "Blackout",
+                    "SIL Open Font License 1.1", "Electroharmonix", "CC0"})
+                yes(line.contains(part), where[0] + ": the fonts' credit lacks \"" + part + "\": " + line);
+        }
+    }
+
     /** Names Android shows in its own screens (Accessibility, Recents): the product name, or a translated string. */
     public static void testManifestLabelsAreTranslated() throws IOException {
         String manifest = read(Path.of("src/main/AndroidManifest.xml"));

@@ -205,6 +205,21 @@ final class MagnetFrame extends FrameLayout {
         return e;
     }
 
+    /**
+     * Once the clock's look changed (a style chosen, spec 187 points 1 and 7) and before this frame lays out again: the
+     * clock keeps its saved place at the largest size, up to the one the user chose, 8 dp from every part drawn now; when
+     * none is, it takes the chosen size and the next layout makes room (Magnets.settle). Saves the size and the chosen one.
+     */
+    void keepClockPlace() {
+        Bricks.Spec s = Bricks.find("clock");
+        if (!p.getBoolean(PLACED, false) || !p.contains(s.kx()) || !on("clock") || area.w() == 0) return;
+        List<Magnets.Box> others = new ArrayList<>(boxes);
+        others.removeIf(b -> b.id().equals("clock"));
+        Magnets.Box at = new Magnets.Box("clock", p.getInt(s.kx(), 0), p.getInt(s.ky(), 0), 0, 0);
+        Magnets.Restyled r = Magnets.restyle(others, at, size(s), p.getInt(Bricks.CLOCK_CHOSEN, 0), s.smin(), s.sstep(), v -> foot("clock", v), area);
+        p.edit().putInt(s.ksize(), r.size()).putInt(Bricks.CLOCK_CHOSEN, r.chosen()).apply();
+    }
+
     /** The start arrangement in this area, at the start sizes (Reset) or at today's (the first placing). */
     Magnets.Start start(Magnets.Area a, boolean startSizes) {
         Bricks.Spec[] specs = Bricks.of();
@@ -270,7 +285,6 @@ final class MagnetFrame extends FrameLayout {
     }
 
     Magnets.Box find(String id) {
-        for (Magnets.Box b : boxes) if (b.id().equals(id)) return b;
-        return null;
+        return Magnets.find(boxes, id).orElse(null);
     }
 }

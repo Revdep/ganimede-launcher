@@ -36,6 +36,14 @@ public final class Gestures {
         return Math.hypot(dx, dy) >= slop;
     }
 
+    /**
+     * The second touch of a double tap, (dx, dy) from where it went down: it counts once lifted, and only if it stayed
+     * within the slop, so a tap and a quick swipe are no double tap (issue 182).
+     */
+    public static boolean doubleTapped(boolean lifted, float dx, float dy, float slop) {
+        return lifted && Math.hypot(dx, dy) < slop;
+    }
+
     /** A tap answers at once unless a double or triple tap is set and fewer than three taps came. */
     public static boolean firesNow(int taps, boolean multi) {
         return !multi || taps >= 3;
