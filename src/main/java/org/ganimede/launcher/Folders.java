@@ -7,6 +7,7 @@ import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.FolderLook.Knob;
 import org.ganimede.launcher.core.FolderOrder;
 
 import android.app.Dialog;
@@ -36,11 +37,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Pop-up folders: creating one, putting things in, its menu, and the pop-up itself (its widgets, then its apps). */
 final class Folders {
-    private static final String BG = "bg", ALPHA = "alpha", COLUMNS = "cols", ICON = "icon", LABEL = "label", ROWS = "rows";
+    private static final String BG = FolderLook.BG, ALPHA = Knob.OPACITY.key, COLUMNS = Knob.COLUMNS.key, ICON = Knob.ICON.key;
 
     private final Ui ui;
     private final Sheets sheets;
@@ -245,55 +247,40 @@ final class Folders {
     private void customize(String id) {
         Runnable[] draw = new Runnable[1];
         SettingsKit kit = new SettingsKit(ui.a, ui.prefs, () -> draw[0].run(), page -> {}, () -> {});
-        if (!id.equals("button")) {
-            FolderSheet.show(kit, ui.tr("Customize folder"), new FolderSheet.Level() {
-                @Override public Integer own(String key) { return number(layout.folder(id), key); }
+        FolderSheet.Level own = new FolderSheet.Level() {
+            @Override public Integer own(String key) { return number(layout.folder(id), key); }
 
-                @Override public void put(Integer value, String... keys) {
-                    JSONObject f = layout.folder(id);
-                    for (String key : keys) {
-                        if (value == null) f.remove(key);
-                        else try { f.put(key, value); } catch (JSONException ignored) { }
-                    }
-                    layout.saveFolder(id, f);
+            @Override public void put(Integer value, String... keys) {
+                JSONObject f = layout.folder(id);
+                for (String key : keys) {
+                    if (value == null) f.remove(key);
+                    else try { f.put(key, value); } catch (JSONException ignored) { }
                 }
-            }, () -> preview(id));
+                layout.saveFolder(id, f);
+            }
+        };
+        if (!id.equals("button")) {
+            FolderSheet.show(kit, ui.tr("Customize folder"), own, () -> preview(id));
             return;
         }
         kit.box.setOrientation(LinearLayout.VERTICAL);
         draw[0] = () -> { // a picked colour redraws the card so its tick moves; the sliders keep their own value
             kit.box.removeAllViews();
-            JSONObject f = layout.folder(id);
-            int[] d = FolderControls.defaults(ui.prefs, ui.light());
+            Integer bg = own.own(BG);
             LinearLayout card = kit.card();
             card.setId(R.id.folder_look_content);
-            FolderControls.add(kit, card,
-                    value(f, BG, d[0]), value(f, ALPHA, d[1]), value(f, COLUMNS, d[2]),
-                    v -> { saveLook(id, BG, v); draw[0].run(); }, v -> saveLook(id, ALPHA, v), v -> saveLook(id, COLUMNS, v));
-            FolderControls.iconSize(kit, card, number(f, ICON), FolderLook.icon(null, FolderControls.iconDefault(ui.prefs), layout.iconSize()),
-                    v -> saveLook(id, ICON, v), () -> {
-                        JSONObject folder = layout.folder(id);
-                        folder.remove(ICON);
-                        layout.saveFolder(id, folder);
-                        draw[0].run();
-                    });
+            FolderControls.add(kit, card, bg != null ? bg : FolderControls.defaults(ui.prefs, ui.light())[0],
+                    value(ui, Knob.OPACITY, own::own, 0), value(ui, Knob.COLUMNS, own::own, 0),
+                    v -> { own.put(v, BG); draw[0].run(); }, v -> own.put(v, ALPHA), v -> own.put(v, COLUMNS));
+            FolderControls.iconSize(kit, card, own.own(ICON), value(ui, Knob.ICON, key -> null, layout.iconSize()),
+                    v -> own.put(v, ICON), () -> { own.put(null, ICON); draw[0].run(); });
         };
         draw[0].run();
         ScrollView scroll = new ScrollView(ui.a);
         scroll.addView(kit.box);
         ui.ask().setTitle(ui.tr("Customize folder")).setView(scroll)
-                .setNeutralButton(ui.tr("Use the defaults"), (d, w) -> {
-                    JSONObject folder = layout.folder(id);
-                    for (String key : new String[]{BG, ALPHA, COLUMNS, ICON, LABEL, ROWS}) folder.remove(key);
-                    layout.saveFolder(id, folder);
-                })
+                .setNeutralButton(ui.tr("Use the defaults"), (d, w) -> own.put(null, FolderSheet.ALL))
                 .setNegativeButton(ui.tr("Close"), null).show();
-    }
-
-    private void saveLook(String id, String key, int value) {
-        JSONObject f = layout.folder(id);
-        try { f.put(key, value); } catch (JSONException ignored) { }
-        layout.saveFolder(id, f);
     }
 
     private static Integer number(JSONObject f, String key) {
@@ -301,21 +288,33 @@ final class Folders {
         return value instanceof Number ? ((Number) value).intValue() : null;
     }
 
-    /** A folder's rows of apps before the scroll (FolderLook.rows). */
-    private int rows(JSONObject f) { return FolderLook.rows(number(f, ROWS), ui.prefs.getInt(FolderLook.ROWS_KEY, 0)); }
-
-    /** A folder's icon size in dp (FolderLook.icon). */
-    private int icon(JSONObject f) { return FolderLook.icon(number(f, ICON), FolderControls.iconDefault(ui.prefs), layout.iconSize()); }
-
-    /** A folder's names in % (FolderLook.labelScale). */
-    private int labelScale(JSONObject f) {
-        return FolderLook.labelScale(number(f, LABEL), ui.prefs.getInt(FolderLook.LABEL_KEY, FolderLook.DEFAULT_LABEL));
+    /**
+     * The value of {@code k} for a folder whose own values {@code own} gives (by JSON key; null: it inherits): its own, else
+     * every folder's, else Ganimede's; {@code general} is the general icon size. The Home, the sheet's tiles and its preview
+     * all read it here.
+     */
+    static int value(Ui ui, Knob k, Function<String, Integer> own, int general) {
+        Integer mine = own.apply(k.key), every = FolderControls.every(ui.prefs, k.key);
+        int[] d = FolderControls.defaults(ui.prefs, ui.light());
+        return switch (k) {
+            case OPACITY -> mine != null ? mine : d[1];
+            case COLUMNS -> mine != null ? mine : d[2];
+            case ROWS -> FolderLook.rows(mine, every);
+            case LABEL -> FolderLook.labelScale(mine, every);
+            case ICON -> FolderLook.icon(mine, every, general);
+        };
     }
 
-    private static int value(JSONObject f, String key, int fallback) {
-        Integer value = number(f, key);
-        return value == null ? fallback : value;
+    /** The folder {@code f}'s value of {@code k}. */
+    private int value(Knob k, JSONObject f) { return value(ui, k, key -> number(f, key), layout.iconSize()); }
+
+    /** A folder's background, opacity and columns resolved as value() resolves them, with a text colour readable on them. */
+    private static FolderLook look(Ui ui, Function<String, Integer> own) {
+        int[] d = FolderControls.defaults(ui.prefs, ui.light());
+        return FolderLook.resolve(own.apply(BG), own.apply(ALPHA), own.apply(COLUMNS), d[0], d[1], d[2], ui.systemDark());
     }
+
+    private FolderLook look(JSONObject f) { return look(ui, key -> number(f, key)); }
 
     /** The folder's pinned shortcuts, then every app, with check boxes: unchecking takes an entry out of the folder. */
     private void chooseApps(String id) {
@@ -371,7 +370,7 @@ final class Folders {
         root.setId(R.id.folder_popup);
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
-        int icon = popupIcon(ui, icon(f), look.columns());
+        int icon = popupIcon(ui, value(Knob.ICON, f), look.columns());
         int width = FolderLook.cardWidth(ui.a.getResources().getDisplayMetrics().widthPixels);
         popupIcon = icon;
         root.addView(card(id, icon, dlg, button), new FrameLayout.LayoutParams(-1, -2));
@@ -463,11 +462,6 @@ final class Folders {
         return edit;
     }
 
-    private FolderLook look(JSONObject f) {
-        int[] d = FolderControls.defaults(ui.prefs, ui.light());
-        return FolderLook.resolve(number(f, BG), number(f, ALPHA), number(f, COLUMNS), d[0], d[1], d[2], ui.systemDark());
-    }
-
     /**
      * The card: the title and "Edit pop-up" fixed and the widgets and apps between them scrolling past its height, the
      * folder's rows of apps (FolderLook.folderHeight; 60 % of the usable height for the button's).
@@ -515,8 +509,8 @@ final class Folders {
                 shown.add(v);
             }
         }
-        float labelSp = FolderLook.LABEL_SP * (button ? FolderLook.DEFAULT_LABEL : labelScale(f)) / 100f;
-        return card(ui, name(id, f), look, button ? 0 : rows(f), button, shown, () -> {
+        float labelSp = FolderLook.LABEL_SP * (button ? FolderLook.DEFAULT_LABEL : value(Knob.LABEL, f)) / 100f;
+        return card(ui, name(id, f), look, button ? 0 : value(Knob.ROWS, f), button, shown, () -> {
             FolderDrag drag = popupDrag = new FolderDrag(ui, entry -> entryMenu.accept(entry, id), sheets::dismissLast,
                     this::reshowIfChanged, order -> {
                 layout.editFolder(id, "apps", a -> FolderOrder.reorderShown(a, order));
@@ -529,36 +523,46 @@ final class Folders {
         }, () -> { dlg[0].dismiss(); menu(id); });
     }
 
-    /** The "Customize folder" sheet's live preview (issue 201): the folder's card as its pop-up draws it, without its widgets. */
+    /** A preview's entries: cells when {@code columns} > 1, else rows, with {@code icon} dp icons and names at {@code labelSp}. */
+    private interface Fill {
+        List<View> apps(int columns, int icon, float labelSp);
+    }
+
+    /**
+     * The "Customize folder" sheet's live preview (issue 201): the card that a folder named {@code name}, with the own values
+     * {@code own} gives (value()), draws in its pop-up, without widgets; {@code fill} makes its entries.
+     */
+    private static View preview(Ui ui, String name, Function<String, Integer> own, int general, Fill fill) {
+        FolderLook look = look(ui, own);
+        int icon = popupIcon(ui, value(ui, Knob.ICON, own, general), look.columns());
+        float labelSp = FolderLook.LABEL_SP * value(ui, Knob.LABEL, own, general) / 100f;
+        return card(ui, name, look, value(ui, Knob.ROWS, own, general), false, List.of(), () -> fill.apps(look.columns(), icon, labelSp), null);
+    }
+
+    /** One folder's preview: its apps, as its pop-up draws them. */
     View preview(String id) {
         JSONObject f = layout.folder(id);
-        FolderLook look = look(f);
-        int icon = popupIcon(ui, icon(f), look.columns());
-        float labelSp = FolderLook.LABEL_SP * labelScale(f) / 100f;
-        return card(ui, name(id, f), look, rows(f), false, List.of(), () -> appViews(f, look.columns(), icon, labelSp, (k, v) -> {}), null);
+        return preview(ui, name(id, f), key -> number(f, key), layout.iconSize(),
+                (columns, icon, labelSp) -> appViews(f, columns, icon, labelSp, (k, v) -> {}));
     }
 
     /** The folders' sheet preview: a sample folder of seven blank apps, drawn as a folder without values of its own. */
     static View sample(Ui ui, int generalIcon) {
-        int[] d = FolderControls.defaults(ui.prefs, ui.light());
-        FolderLook look = FolderLook.resolve(null, null, null, d[0], d[1], d[2], ui.systemDark());
-        int icon = popupIcon(ui, FolderLook.icon(null, FolderControls.iconDefault(ui.prefs), generalIcon), look.columns());
-        float labelSp = FolderLook.LABEL_SP * FolderLook.labelScale(null, ui.prefs.getInt(FolderLook.LABEL_KEY, FolderLook.DEFAULT_LABEL)) / 100f;
-        return card(ui, ui.tr("Folder"), look, FolderLook.rows(null, ui.prefs.getInt(FolderLook.ROWS_KEY, 0)), false, List.of(), () -> {
+        return preview(ui, ui.tr("Folder"), key -> null, generalIcon, (columns, icon, labelSp) -> {
             List<View> appViews = new ArrayList<>();
             for (int i = 0; i < 7; i++) {
-                View v = Entries.sample(ui, look.columns() > 1, icon, labelSp, GAP_DP);
+                View v = Entries.sample(ui, columns > 1, icon, labelSp, GAP_DP);
                 v.setId(R.id.folder_entry);
                 appViews.add(v);
             }
             return appViews;
-        }, null);
+        });
     }
 
     /**
      * A pop-up's card, the Home's and the customize sheet's preview alike: {@code name}, then {@code widgets} and the apps
      * {@code apps} makes (in the card's colours) in look.columns(), the first {@code maxRows} before the scroll, and "Edit
-     * pop-up", which runs {@code edit} (null: a preview's, which does nothing).
+     * pop-up", which runs {@code edit} (null: a preview's, which does nothing and, drawing no widgets, never says it is empty).
      */
     private static View card(Ui ui, String name, FolderLook look, int maxRows, boolean button, List<View> widgets,
             Supplier<List<View>> apps, Runnable edit) {
@@ -602,7 +606,7 @@ final class Folders {
                 }
                 list.addView(grid);
             }
-            if (widgets.isEmpty() && appViews.isEmpty()) {
+            if (edit != null && widgets.isEmpty() && appViews.isEmpty()) {
                 TextView e = ui.text(15, false);
                 e.setText(ui.tr("This pop-up is empty. Add apps or a widget below."));
                 e.setAlpha(0.8f);

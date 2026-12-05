@@ -150,12 +150,7 @@ final class SettingsKit {
 
     /** The same control in steps of {@code step} from {@code min} (− and + move one step), e.g. 4 dp for a size. */
     void slider(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
-        sliderLine(card, title, current, min, max, step, null, pick);
-    }
-
-    /** The same with one more step before {@code min}, shown as {@code none} and picked as 0 (e.g. no names at all). */
-    void slider(LinearLayout card, String title, int current, int min, int max, int step, String none, IntConsumer pick) {
-        sliderLine(card, title, current, min, max, step, none, pick);
+        sliderLine(card, title, current, min, max, step, pick);
     }
 
     /**
@@ -215,7 +210,7 @@ final class SettingsKit {
     void inheritingSlider(LinearLayout card, String title, Integer own, int inherited, int min, int max, int step,
             IntConsumer pick, Runnable reset) {
         FrameLayout[] button = new FrameLayout[1]; // made after the slider, shown by its first move
-        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, null, v -> {
+        LinearLayout line = sliderLine(card, title, own != null ? own : inherited, min, max, step, v -> {
             pick.accept(v);
             button[0].setVisibility(View.VISIBLE);
         });
@@ -234,12 +229,11 @@ final class SettingsKit {
         dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);
     }
 
-    /** The slider's row, with a step 0 named {@code none} before min unless null; returns its line (−, bar, +) for a button beside it. */
-    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, String none, IntConsumer pick) {
-        int lead = none == null ? 0 : 1;
-        int steps = (max - min) / step + lead, at = Math.max(0, Math.min(steps, lead + Math.round((float) (current - min) / step)));
-        IntUnaryOperator valueAt = v -> v < lead ? 0 : min + (v - lead) * step;
-        IntFunction<String> shown = v -> v < lead ? none : String.valueOf(valueAt.applyAsInt(v));
+    /** The slider's row; returns its line (−, bar, +) for a button beside it. */
+    private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, IntConsumer pick) {
+        int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
+        IntUnaryOperator valueAt = v -> min + v * step;
+        IntFunction<String> shown = v -> String.valueOf(valueAt.applyAsInt(v));
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));

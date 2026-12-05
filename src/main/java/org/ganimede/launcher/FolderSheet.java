@@ -6,16 +6,20 @@ import org.ganimede.launcher.core.FolderLook.Knob;
 import org.ganimede.launcher.core.MoreRow;
 
 import android.content.SharedPreferences;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -35,9 +39,7 @@ final class FolderSheet {
 
     /** Every folder's values: FolderLook's "folder_" + key settings. */
     private record Every(SharedPreferences prefs) implements Level {
-        @Override public Integer own(String key) {
-            return prefs.contains("folder_" + key) ? prefs.getInt("folder_" + key, 0) : null;
-        }
+        @Override public Integer own(String key) { return FolderControls.every(prefs, key); }
 
         @Override public void put(Integer value, String... keys) {
             SharedPreferences.Editor e = prefs.edit();
@@ -46,10 +48,12 @@ final class FolderSheet {
         }
     }
 
-    private static final String BACKGROUND = "bg";
-    private static final String[] ALL = {BACKGROUND, Knob.OPACITY.key, Knob.COLUMNS.key, Knob.ROWS.key, Knob.LABEL.key, Knob.ICON.key};
+    /** Every value a level can set: "Use the defaults" takes them all away. */
+    static final String[] ALL = {FolderLook.BG, Knob.OPACITY.key, Knob.COLUMNS.key, Knob.ROWS.key, Knob.LABEL.key, Knob.ICON.key};
     private static final int[] TILES = {R.id.folder_fader_opacity, R.id.folder_fader_columns, R.id.folder_fader_rows,
             R.id.folder_fader_label, R.id.folder_fader_icon};
+    /** sp: a tile's value shrinks down to its name's size, no smaller. */
+    private static final int VALUE_MIN = 12;
 
     private final SettingsKit kit;
     private final Level folder; // one folder's own values; null on the folders' sheet
@@ -58,6 +62,7 @@ final class FolderSheet {
     private final int general; // the general icon size, the icons' size when no folder sets it
     private final LinearLayout content;
     private final Motion sheet;
+    private int drawnWidth; // the content's width the sheet was last drawn for
     private Knob knob = Knob.COLUMNS;
     private FrameLayout preview;
     private TextView figure;
@@ -88,8 +93,11 @@ final class FolderSheet {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(kit.ui.dp(4), 0, kit.ui.dp(4), 0); // 16 dp from the sheet's sides, as in the design
         box.addView(content);
-        draw(View.NO_ID);
-        sheet = Motion.sheet(kit.ui, box);
+        draw();
+        content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { // the Home turned with the sheet open
+            if (width() != drawnWidth) v.post(() -> { if (width() != drawnWidth) draw(); });
+        });
+        sheet = Motion.sheet(kit.ui, box).themed(); // drawn in one theme's palette: a day/night switch closes it
         if (kit.activity() instanceof Ui.Owner owner) owner.own(sheet); // it goes with the screen (rotation)
         sheet.show();
     }
@@ -100,43 +108,64 @@ final class FolderSheet {
     /** The folder's own value under {@code key}; none on the folders' sheet, whose values are every folder's. */
     private Integer own(String key) { return folder == null ? null : folder.own(key); }
 
-    /** What the tile of {@code k} shows: the folder's own value, else every folder's, else Ganimede's. */
-    private int value(Knob k) {
-        Integer own = own(k.key), all = every.own(k.key);
-        int[] d = FolderControls.defaults(kit.prefs(), kit.ui.light());
-        return switch (k) {
-            case OPACITY -> own != null ? own : d[1];
-            case COLUMNS -> own != null ? own : d[2];
-            case ROWS -> FolderLook.rows(own, all);
-            case LABEL -> FolderLook.labelScale(own, all);
-            case ICON -> FolderLook.icon(own, all, general);
-        };
+    /** What the tile of {@code k} shows: the folder's own value, else every folder's, else Ganimede's (Folders.value). */
+    private int value(Knob k) { return Folders.value(kit.ui, k, this::own, general); }
+
+    /** The room inside the content's sides: as laid out, or before that the screen's width less the sheet's sides. */
+    private int width() {
+        return content.getWidth() > 0 ? content.getWidth() - content.getPaddingLeft() - content.getPaddingRight()
+                : kit.activity().getResources().getDisplayMetrics().widthPixels - kit.ui.dp(32);
     }
 
     /**
-     * The whole sheet again: at the start and after a tap that changes what it shows (a tile, a colour, the defaults);
-     * TalkBack's focus goes to the new view {@code focus} (an id; NO_ID: none).
+     * The whole sheet again: at the start, after a tap that changes what it shows (a tile, a colour, the defaults) and when
+     * its width changes. TalkBack's focus, if on one of its views, goes to the view drawn in the same place.
      */
-    private void draw(int focus) {
+    private void draw() {
+        List<Integer> focus = focusPath(content);
         content.removeAllViews();
-        int width = kit.activity().getResources().getDisplayMetrics().widthPixels - kit.ui.dp(32); // inside the sheet's sides
+        int width = drawnWidth = width();
         LinearLayout top = new LinearLayout(kit.activity());
         preview = new Preview(kit);
         top.addView(preview, new LinearLayout.LayoutParams(Math.min(kit.ui.dp(268), width - kit.ui.dp(112)), -1));
         rail(top);
         content.addView(top, new LinearLayout.LayoutParams(-1, -2));
         tiles(width);
-        Integer bg = own(BACKGROUND);
+        Integer bg = own(FolderLook.BG);
         FolderControls.colours(kit, content, bg != null ? bg : FolderControls.defaults(kit.prefs(), kit.ui.light())[0], v -> {
-            level().put(v, BACKGROUND);
-            draw(View.NO_ID);
+            level().put(v, FolderLook.BG);
+            draw();
         });
         if (folder == null) kit.para(content, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."),
                 14, kit.ui.pal().subText).setId(R.id.folder_hint);
         pills(width);
         show();
-        View focused = content.findViewById(focus);
-        if (focused != null) focused.post(() -> focused.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+        if (focus == null) return;
+        View at = content;
+        for (int i : focus) if (at instanceof ViewGroup g && i < g.getChildCount()) at = g.getChildAt(i);
+        View focused = at;
+        focused.post(() -> focused.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+    }
+
+    /** The child indexes from {@code v} down to the view TalkBack's focus is on, or null when it is on none of them. */
+    private static List<Integer> focusPath(View v) {
+        if (v.isAccessibilityFocused()) return new ArrayList<>();
+        if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) {
+            List<Integer> path = focusPath(g.getChildAt(i));
+            if (path != null) {
+                path.add(0, i);
+                return path;
+            }
+        }
+        return null;
+    }
+
+    /** {@code t} on one line, as big as fits from {@code max} sp down to {@code min}, a line of max high: a shorter text grows back. */
+    private static void fit(TextView t, int min, int max) {
+        t.setMaxLines(1);
+        t.measure(0, 0); // one line at max: autosize has not shrunk it yet
+        t.setHeight(t.getMeasuredHeight());
+        t.setAutoSizeTextTypeUniformWithConfiguration(min, max, 1, TypedValue.COMPLEX_UNIT_SP);
     }
 
     /** The 194 column (SettingsBricks.head) on the picked value: its name, its figure, − and + (a hold repeats), ↻ under them. */
@@ -154,6 +183,7 @@ final class FolderSheet {
         figure = (TextView) head[1];
         title.setIncludeFontPadding(false); // name, figure, keys and ↻ within the preview's 248 dp, as designed
         figure.setIncludeFontPadding(false);
+        fit(figure, 8, 40); // as SettingsBricks.head, but smaller still: "Nessuno" whole in 96 dp at the largest font
         figure.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads each step
         kit.repeating(head[2], () -> step(1));
         kit.repeating(head[3], () -> step(-1));
@@ -168,25 +198,30 @@ final class FolderSheet {
         top.addView(col, lp);
     }
 
-    /** The five tiles, equal and 6 dp apart, in one row or, when their names do not fit (a large font), in more (tileRows). */
+    /**
+     * The five tiles, equal and 6 dp apart, in one row or, when their texts do not fit (a large font, a narrow screen), in
+     * more (tileRows): each with room for "✓ " and its name and for its widest value (tileNeed), so nothing wraps.
+     */
     private void tiles(int width) {
         Knob[] all = Knob.values();
-        TextView probe = kit.text("", 12, 0); // the tiles' names, as SettingsKit.tile draws them fitted
-        float need = 0;
-        for (Knob k : all) need = Math.max(need, probe.getPaint().measureText(kit.ui.tr(k.title)));
+        String[] names = new String[all.length];
+        for (Knob k : all) names[k.ordinal()] = kit.ui.tr(k.title);
+        Paint small = kit.text("", VALUE_MIN, 0).getPaint(); // the names as SettingsKit.tile draws them fitted, the values at their smallest
+        String[] widest = {"100", kit.ui.tr("Auto"), kit.ui.tr("None")}; // of each tile's values
+        int need = FolderLook.tileNeed(names, widest, small::measureText, small::measureText, kit.ui.dp(8));
         int gap = kit.ui.dp(6), at = 0;
-        for (int n : FolderLook.tileRows(all.length, width, (int) Math.ceil(need) + kit.ui.dp(8), gap)) {
+        for (int n : FolderLook.tileRows(all.length, width, need, gap)) {
             LinearLayout row = new LinearLayout(kit.activity());
             for (int i = 0; i < n; i++, at++) {
                 Knob k = all[at];
                 values[at] = kit.text("", 17, kit.ui.accentText());
                 values[at].setGravity(Gravity.CENTER);
-                int id = TILES[at];
-                View tile = tiles[at] = kit.tile(values[at], kit.ui.tr(k.title), null, k == knob, true, () -> {
+                fit(values[at], VALUE_MIN, 17);
+                View tile = tiles[at] = kit.tile(values[at], names[at], null, k == knob, true, () -> {
                     knob = k;
-                    draw(id);
+                    draw();
                 });
-                tile.setId(id);
+                tile.setId(TILES[at]);
                 tile.setMinimumHeight(kit.ui.dp(64));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
                 if (i > 0) lp.setMarginStart(gap);
@@ -202,7 +237,7 @@ final class FolderSheet {
     private void pills(int width) {
         TextView defaults = kit.pill(kit.ui.tr("Use the defaults"), () -> {
             level().put(null, ALL);
-            draw(R.id.folder_look_defaults);
+            draw();
         });
         defaults.setId(R.id.folder_look_defaults);
         TextView close = kit.pill(kit.ui.tr("Close"), () -> sheet.dismiss());

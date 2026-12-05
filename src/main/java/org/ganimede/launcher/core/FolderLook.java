@@ -1,9 +1,13 @@
 package org.ganimede.launcher.core;
 
+import java.util.function.ToDoubleFunction;
+
 /** The resolved background, layout and readable text colour of an open folder. */
 public record FolderLook(int color, int columns, int text) {
     public static final String BACKGROUND_KEY = "folder_bg", ALPHA_KEY = "folder_alpha", COLUMNS_KEY = "folder_cols",
             ICON_KEY = "folder_icon", LABEL_KEY = "folder_label", ROWS_KEY = "folder_rows";
+    /** A folder's own background in its JSON; every folder's is BACKGROUND_KEY, "folder_" + it, as for each Knob's key. */
+    public static final String BG = "bg";
     public static final int DEFAULT_BACKGROUND = 0, DEFAULT_COLUMNS = 1;
     /** The names' size in % of LABEL_SP, as "App name size (%)"; 0 is none. */
     public static final int LABEL_MIN = 60, LABEL_MAX = 150, LABEL_STEP = 5, DEFAULT_LABEL = 100;
@@ -171,6 +175,19 @@ public record FolderLook(int color, int columns, int text) {
         int[] out = new int[(tiles + perRow - 1) / perRow];
         for (int i = 0; i < out.length; i++) out[i] = tiles / out.length + (i < tiles % out.length ? 1 : 0);
         return out;
+    }
+
+    /**
+     * The width in px each of the sheet's tiles needs ({@code needPx} of tileRows): the widest of every name as the picked tile
+     * shows it, "✓ " + name ({@code nameWidth}), and of every value it may show ({@code valueWidth}, at the smallest size the
+     * value shrinks to), rounded up, plus the tile's padding {@code padPx}: a pick or a value never wraps a tile's text.
+     */
+    public static int tileNeed(String[] names, String[] values, ToDoubleFunction<String> nameWidth,
+            ToDoubleFunction<String> valueWidth, int padPx) {
+        double need = 0;
+        for (String n : names) need = Math.max(need, nameWidth.applyAsDouble("✓ " + n));
+        for (String v : values) need = Math.max(need, valueWidth.applyAsDouble(v));
+        return (int) Math.ceil(need) + padPx;
     }
 
     /** The icon, at most what a cell of a {@code width} card of {@code columns} leaves inside its paddings (all in px). */

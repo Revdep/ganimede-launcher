@@ -69,9 +69,9 @@ final class FolderControls {
                 v -> { kit.save(alphaKey, v); changed.run(); }, null);
     }
 
-    /** The folders' default icon size, or null while folders follow the general icon size. */
-    static Integer iconDefault(SharedPreferences prefs) {
-        return prefs.contains(FolderLook.ICON_KEY) ? prefs.getInt(FolderLook.ICON_KEY, 0) : null;
+    /** Every folder's value under a folder's JSON {@code key} (the setting "folder_" + key), or null while folders follow Ganimede's. */
+    static Integer every(SharedPreferences prefs, String key) {
+        return prefs.contains("folder_" + key) ? prefs.getInt("folder_" + key, 0) : null;
     }
 
     /** The icon size of a level ({@code own}, null when it inherits {@code inherited}); reset makes it inherit again. */
