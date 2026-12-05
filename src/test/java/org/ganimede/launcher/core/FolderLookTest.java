@@ -5,6 +5,8 @@ import static org.ganimede.launcher.Expect.near;
 import static org.ganimede.launcher.Expect.roboto;
 import static org.ganimede.launcher.Expect.yes;
 
+import java.util.function.DoubleUnaryOperator;
+
 public class FolderLookTest {
     public static void testFolderValuesWinAndMissingValuesUseDefaults() {
         eq(new FolderLook(0xCC112233, 4, Colors.on(0xFF112233)), FolderLook.resolve(0xFF112233, null, 4, 0xFF445566, 80, 2, true),
@@ -475,26 +477,55 @@ public class FolderLookTest {
 
     // Defect list item 19 (rule 27: was a00_theUsersFolderOpensAsTheFaderSheet's "value at 17 sp", CI 47498302624: "expected 17.0
     // but was 17.142857"). Android's autosize rounds its sizes to whole pixels: 17 sp on a 2.625 px/dp phone is 44.625 px, drawn
-    // at 45. FolderLook.fitText(sizePx, minPx, widthPx, roomPx) is the size at which a text widthPx wide at sizePx fits roomPx:
-    // sizePx exactly while it fits (or the room is not laid out, 0), else in proportion, never under minPx. In px, not in sp:
+    // at 45. FolderLook.fitText(sizePx, minPx, widthAt, roomPx) is the size at which a text, widthAt(size) px wide at size px,
+    // fits roomPx: sizePx exactly while it fits (or the room is not laid out, 0), else smaller, never under minPx. In px, not in sp:
     // above 12 sp Android's large font scales are not linear (at 200 % 19 sp is 32 dp, not 38), so shrinking the sp would not
-    // shrink the text in proportion.
+    // shrink the text in proportion. wide(w, at) is a text whose width is proportional to its size, w px at size at.
+    private static DoubleUnaryOperator wide(double w, double at) { return s -> w * s / at; }
+
     public static void testATextThatFitsKeepsItsSizeExactly() {
-        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, 40, 100), "17 sp at 2.625 px a dp is 44.625 px: a value 40 px wide in 100 px keeps it, not autosize's whole 45 px");
-        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, 100, 100), "a text exactly as wide as its room fits");
+        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, wide(40, 44.625), 100), "17 sp at 2.625 px a dp is 44.625 px: a value 40 px wide in 100 px keeps it, not autosize's whole 45 px");
+        eq(44.625f, FolderLook.fitText(44.625f, 31.5f, wide(100, 44.625), 100), "a text exactly as wide as its room fits");
     }
 
     public static void testATooWideTextShrinksInProportion() {
-        near(15f, FolderLook.fitText(17, 12, 136, 120), "136 px at 17 in 120 px: 17 x 120 / 136 = 15");
+        near(15f, FolderLook.fitText(17, 12, wide(136, 17), 120), "136 px at 17 in 120 px: 17 x 120 / 136 = 15");
     }
 
     public static void testATextNeverShrinksUnderItsSmallestSize() {
-        eq(12f, FolderLook.fitText(17, 12, 340, 120), "17 x 120 / 340 = 6 is under 12: 12");
+        eq(12f, FolderLook.fitText(17, 12, wide(340, 17), 120), "17 x 120 / 340 = 6 is under 12: 12");
     }
 
     public static void testATextOfARoomNotLaidOutKeepsItsSize() {
-        eq(17f, FolderLook.fitText(17, 12, 40, 0), "room 0, not laid out yet: the designed size");
-        eq(17f, FolderLook.fitText(17, 12, 0, 120), "an empty text fits: the designed size");
+        eq(17f, FolderLook.fitText(17, 12, wide(40, 17), 0), "room 0, not laid out yet: the designed size");
+        eq(17f, FolderLook.fitText(17, 12, s -> 0, 120), "an empty text fits: the designed size");
+    }
+
+    // CI 47509103343 (rule 27: was FolderCustomizeFaderFlow.withEtichetteAtNessunoTheTilesStay64dpOnOneLineAndAPickMovesNone,
+    // "Colonne picked, Etichette's value ("Nessuno") is on one line expected:<1> but was:<2>"). Shrunk in proportion, the text's
+    // width was meant to be the room exactly, but on Android a text's width is not proportional to its size: each glyph's advance
+    // is a whole px (hinting) and the line is rounded up to a whole px before it is put on one line (BoringLayout); a fraction over
+    // the TextView's width and "Nessuno" breaks in two (maxLines 1 without an ellipsis only hides the second line). So fitText
+    // measures the size it gives: widthAt(size) <= roomPx, the largest such size to within a glyph's rounding. By hand: a font
+    // of 7 glyphs each 0.5625 em, each advance rounded to a whole px.
+    private static final DoubleUnaryOperator HINTED = s -> 7 * Math.round(0.5625 * s);
+
+    public static void testAShrunkTextIsNeverWiderThanItsRoomWhenItsWidthIsNotProportional() {
+        float size = FolderLook.fitText(44.625f, 31.5f, HINTED, 164);
+        yes(HINTED.applyAsDouble(size) <= 164, "at 44.625 px the text is 7 x 25 = 175 px; in proportion 44.625 x 164 / 175 = 41.82 px"
+                + " measures 7 x 24 = 168 px, over the 164 px room: the size given must measure at most 164 px, got " + size + " px = "
+                + HINTED.applyAsDouble(size) + " px");
+        eq(161.0, HINTED.applyAsDouble(size), "and no smaller than it needs: 7 x 23 = 161 px is the widest under 164 (sizes 40 to 41.77 px), got " + size + " px");
+    }
+
+    // The room fitText gets is the px the layout gives a tile's text. FolderLook.tileRoom(rowPx, tiles, gapPx, padPx): LinearLayout
+    // splits a row's width among equal weights in whole px, the first tiles rounded down (share = (int) (excess / weights left)),
+    // so the narrowest tile is (rowPx - (tiles - 1) x gapPx) / tiles rounded down; less its sides padPx. On the 412 dp reference
+    // phone (2.625 px a dp) the sheet is first drawn for the screen less 32 dp, 1080 - 84 = 996 px: 996 - 4 x 16 = 932 px make
+    // tiles of 186, 186, 186, 187, 187; inside 2 x 11 px of sides the narrowest text has 164 px, not the average's 186.4 - 22 = 164.4.
+    public static void testATilesTextRoomIsTheNarrowestWholePxShareLessItsSides() {
+        eq(164, FolderLook.tileRoom(996, 5, 16, 22), "932 px / 5 tiles = 186.4: the first tiles get 186 px, 164 inside their sides");
+        eq(164, FolderLook.tileRoom(994, 5, 16, 22), "laid out, 994 px: 930 / 5 = 186 px each, 164 inside");
     }
 
     // Rule 25's folder at the normal font on the 412 dp sheet: five tiles in one row, each (380 - 4 x 6) / 5 - 8 = 63.2 dp inside
@@ -503,14 +534,14 @@ public class FolderLookTest {
 
     public static void testTheUsersTileValuesAreExactly17sp() {
         for (String v : new String[]{"79", "3", "Auto", "100", "44"})
-            eq(17f, FolderLook.fitText(17, 12, roboto(v, 17), TILE_ROOM),
+            eq(17f, FolderLook.fitText(17, 12, s -> roboto(v, (float) s), TILE_ROOM),
                     "\"" + v + "\" (" + roboto(v, 17) + " dp at 17 sp) fits its " + TILE_ROOM + " dp tile: drawn at 17 sp exactly");
     }
 
     public static void testNessunoShrinksIntoItsTile() {
-        float wide = roboto("Nessuno", 17), size = FolderLook.fitText(17, 12, wide, TILE_ROOM);
+        float wide = roboto("Nessuno", 17), size = FolderLook.fitText(17, 12, s -> roboto("Nessuno", (float) s), TILE_ROOM);
         yes(size < 17 && size >= 12, "\"Nessuno\" is " + wide + " dp at 17 sp, wider than the " + TILE_ROOM + " dp tile: between 12 and 17 sp, got " + size);
-        yes(roboto("Nessuno", size) <= TILE_ROOM + .5f, "and at " + size + " sp it fits the tile on one line: " + roboto("Nessuno", size) + " dp");
+        yes(roboto("Nessuno", size) <= TILE_ROOM, "and at " + size + " sp it fits the tile on one line: " + roboto("Nessuno", size) + " dp");
     }
 
     // Defect list item 21 (rule 27: was FolderCustomizeFaderFlow.turningTheHomeLaysTheOpenSheetOutForTheNewWidthOrClosesIt, CI
