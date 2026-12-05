@@ -18,7 +18,9 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -164,7 +166,7 @@ public final class UiThemeFlow {
             List<String> texts = new ArrayList<>(); // the row (issue 202): name, symbol, rain, min, the week's bar, max
             for (TextView t : WidgetPanelKit.descendants(day, TextView.class)) if (t.getText().length() > 0) texts.add(t.getText().toString());
             assertEquals("the forecast's day row ends with its min and max: " + texts, List.of("12°", "22°"), texts.subList(Math.max(0, texts.size() - 2), texts.size()));
-        }).check(everyTextReadable("day: a text of the forecast's day row (name, rain chance, min, max) is under 4.5:1 on its card", 2));
+        }).check(everyTextReadsOnItsFills("day: a text of the forecast's day row (name, rain chance, min, max) is under 4.5:1 on its card"));
     }
 
     @Test
@@ -263,24 +265,51 @@ public final class UiThemeFlow {
     private static ViewAssertion readable(String what, int inset) {
         return (view, missing) -> {
             if (missing != null) throw missing;
-            assertReadable(what, text(view, false), inset);
+            TextView t = text(view, false);
+            int ink = t.getCurrentTextColor() | 0xFF000000;
+            int ground = ground(t, ink, inset);
+            assertTrue(what + String.format(" (text #%06X, ground #%06X, contrast %.1f)", ink & 0xFFFFFF, ground & 0xFFFFFF, Colors.contrast(ink, ground)),
+                    Colors.contrast(ink, ground) >= 4.5);
         };
     }
 
-    /** As readable, for every text the view holds (a row of several labels in different colours). */
-    private static ViewAssertion everyTextReadable(String what, int inset) {
+    /**
+     * Every text the view holds reads 4.5:1 on what is filled under it, all from view state (rule 23, no pixels): the text's
+     * colour as it shows (its alpha over the ground) against the fills of its ancestors' backgrounds.
+     */
+    private static ViewAssertion everyTextReadsOnItsFills(String what) {
         return (view, missing) -> {
             if (missing != null) throw missing;
-            for (TextView t : WidgetPanelKit.descendants(view, TextView.class))
-                if (t.getText().length() > 0) assertReadable(what + ": “" + t.getText() + "”", t, inset);
+            for (TextView t : WidgetPanelKit.descendants(view, TextView.class)) {
+                if (t.getText().length() == 0) continue;
+                int ground = filledUnder(t), ink = Colors.over(t.getCurrentTextColor(), ground);
+                assertTrue(what + String.format(": “%s” (text #%08X shows #%06X on #%06X, contrast %.2f)", t.getText(), t.getCurrentTextColor(),
+                        ink & 0xFFFFFF, ground & 0xFFFFFF, Colors.contrast(ink, ground)), Colors.contrast(ink, ground) >= 4.5);
+            }
         };
     }
 
-    private static void assertReadable(String what, TextView t, int inset) {
-        int ink = t.getCurrentTextColor() | 0xFF000000;
-        int ground = ground(t, ink, inset);
-        assertTrue(what + String.format(" (text #%06X, ground #%06X, contrast %.1f)", ink & 0xFFFFFF, ground & 0xFFFFFF, Colors.contrast(ink, ground)),
-                Colors.contrast(ink, ground) >= 4.5);
+    /**
+     * The opaque colour under a text: its ancestors' background colours (ColorDrawable, GradientDrawable), from the nearest
+     * opaque one inwards, over the backdrop worst for the text when none is opaque (what lies under a translucent window is not
+     * view state: black under dark text, white under light text). A background whose colour the view does not expose fails.
+     */
+    private static int filledUnder(TextView t) {
+        List<Integer> fills = new ArrayList<>(); // outermost first
+        for (Object p = t.getParent(); p instanceof View v; p = v.getParent()) {
+            Drawable bg = v.getBackground();
+            if (bg == null) continue;
+            int c;
+            if (bg instanceof ColorDrawable d) c = d.getColor();
+            else if (bg instanceof GradientDrawable g && g.getColor() != null) c = g.getColor().getDefaultColor();
+            else throw new AssertionError("the colour under “" + t.getText() + "” is not readable from the view state: "
+                    + bg.getClass().getName() + " on " + v.getClass().getName());
+            fills.add(0, c);
+            if (c >>> 24 == 255) break;
+        }
+        int ground = Colors.luminance(t.getCurrentTextColor() | 0xFF000000) > 0.5f ? Colors.WHITE : 0xFF000000;
+        for (int c : fills) ground = Colors.over(c, ground);
+        return ground;
     }
 
     /** The icon (picked from the view) reads at 3:1 (non-text contrast): its strongest pixel against the ground at its top-left corner. */
