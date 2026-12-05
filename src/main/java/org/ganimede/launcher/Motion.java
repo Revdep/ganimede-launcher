@@ -73,7 +73,7 @@ final class Motion extends Dialog {
     }
 
     private Motion(Ui ui, View content, boolean sheet, View header) {
-        super(ui.a, android.R.style.Theme_DeviceDefault_NoActionBar);
+        super(ui.a, R.style.Popup);
         this.ui = ui;
         this.sheet = sheet;
         this.side = header != null;
@@ -201,7 +201,7 @@ final class Motion extends Dialog {
         else if (side) card.setTranslationY(0);
         else card.setAlpha(Morph.alpha(p));
         dim.setAlpha(Math.round(DIM * p));
-        WindowBlur.set(getWindow(), Blur.popup(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50), p));
+        WindowBlur.background(getWindow(), Blur.popup(Build.VERSION.SDK_INT, ui.prefs.getBoolean("blur_on", false), ui.prefs.getInt("blur", 50), p));
     }
 
     /** Back first asks this: when it answers true it handled the Back and the pop-up stays. */

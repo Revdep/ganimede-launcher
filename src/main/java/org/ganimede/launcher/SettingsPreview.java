@@ -334,7 +334,7 @@ final class SettingsPreview extends FrameLayout {
         // Left-hand use mirrors the whole preview, like the home screen.
         stage.setLayoutDirection(Ui.handDirection(p, getContext()));
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
-        WindowBlur.set(((Activity) c).getWindow(), Blur.home(Build.VERSION.SDK_INT, p.getInt("blur_home", 0))); // and blurred
+        WindowBlur.behind(((Activity) c).getWindow(), Blur.home(Build.VERSION.SDK_INT, p.getInt("blur_home", 0))); // and blurred
         QuickButton.size(fab, p);
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);

@@ -86,7 +86,7 @@ final class HomeLook {
     /** The wallpaper's blur behind this window: the Home's, or in the app list the blur strength when the blur is on. */
     void blur() {
         int sdk = Build.VERSION.SDK_INT, wallpaper = prefs.getInt("blur_home", 0);
-        WindowBlur.set(activity.getWindow(), listMode.getAsBoolean()
+        WindowBlur.behind(activity.getWindow(), listMode.getAsBoolean()
                 ? Blur.list(sdk, wallpaper, prefs.getBoolean("blur_on", false), prefs.getInt("blur", 50)) : Blur.home(sdk, wallpaper));
     }
 
