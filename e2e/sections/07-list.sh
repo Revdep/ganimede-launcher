@@ -8,21 +8,7 @@ expect "Calendar"
 # AlphabetZonesFlow). The old offsets and the bottom edge are gone (spec 0 and 11).
 shot 27-list
 
-step "List mode: drag a favourite to reorder"
-seed
-read -r a1x a1y <<<"$(cx Calendar)"
-favs=$(dump | grep -o 'text="Calendar"\|text="Clock"\|text="Contacts"\|text="Cartella"' | tr '\n' ' ')
-echo "  favourites now: $favs"
-last=$(dump | grep -o 'text="[^"]*"[^>]*bounds' | grep -E 'text="(Calendar|Clock|Contacts)"' | tail -1 | cut -d'"' -f2)
-read -r b1x b1y <<<"$(cx "$last")"
-if [ -n "$b1y" ] && [ "$last" != "Calendar" ]; then
-  A shell input draganddrop "$b1x" "$b1y" "$a1x" "$a1y" 1500
-  above() { read -r _ y1 <<<"$(cx Calendar)"; read -r _ y2 <<<"$(cx "$last")"; [ -n "$y1" ] && [ -n "$y2" ] && [ "$y2" -lt "$y1" ]; }
-  wait_until 5 above
-  read -r _ n1y <<<"$(cx Calendar)"; read -r _ n2y <<<"$(cx "$last")"
-  [ "$n2y" -lt "$n1y" ] && ok "$last dragged above Calendar" || ko "reorder failed ($last y $n2y, Calendar y $n1y)"
-else ko "not enough favourites to reorder"; fi
-shot 28-reordered
+# The drag of a favourite onto another's place is src/androidTest FavouriteDragFlow.
 
 # SearchDefectFlow.moveRowsBelongOnlyToTheFavouritesMenu preserves both menu contexts and the actual move.
 # SearchDefectFlow.aLaunchIsCountedAndContactsRisesAboveCalendarInSearchResults preserves history ordering,
