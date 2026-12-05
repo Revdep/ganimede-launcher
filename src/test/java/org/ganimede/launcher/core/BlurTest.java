@@ -4,9 +4,10 @@ import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
 /**
- * Issue 200, Specifica 2, 5, 6: a blur percentage becomes the radius given to Window.setBackgroundBlurRadius, linear with
- * 100 % = 150 px (the cap the AOSP "Window blurs" guide advises); which percentage applies in which state; Android 12
- * (API 31) or later only. Expected radii by hand: percent x 150 / 100, times the pop-up's progress.
+ * Issue 200, Specifica 2, 5, 6: a blur percentage becomes a radius, linear with 100 % = 150 px (the cap the AOSP "Window
+ * blurs" guide advises): the blur behind the Home's, app list's and Settings' windows (FLAG_BLUR_BEHIND with
+ * setBlurBehindRadius), and the pop-ups' own background blur (Window.setBackgroundBlurRadius); which percentage applies in
+ * which state; Android 12 (API 31) or later only. Expected radii by hand: percent x 150 / 100, times the pop-up's progress.
  */
 public class BlurTest {
     private static final int ANDROID_12 = 31, ANDROID_11 = 30;
@@ -32,7 +33,7 @@ public class BlurTest {
         eq(90, Blur.list(ANDROID_12, 20, true, 60), "app list with blur_on: the strength, blur 60 % = 90 px, not the wallpaper's");
         eq(30, Blur.list(ANDROID_12, 20, false, 60), "app list with blur_on off: the Home's blur_home 20 % = 30 px stays");
         eq(0, Blur.popup(ANDROID_12, false, 60, 1f), "an open pop-up with blur_on off: no blur of its own");
-        eq(0, Blur.home(ANDROID_11, 100), "Android 11: the Home is never blurred (no setBackgroundBlurRadius below API 31)");
+        eq(0, Blur.home(ANDROID_11, 100), "Android 11: the Home is never blurred (no blur behind below API 31)");
         eq(0, Blur.list(ANDROID_11, 100, true, 100), "Android 11: the app list is never blurred");
         eq(0, Blur.popup(ANDROID_11, true, 100, 1f), "Android 11: a pop-up is never blurred");
     }
@@ -52,28 +53,49 @@ public class BlurTest {
         }
     }
 
-    // Specifica 9: while the finger holds a blur slider of Customize's "More for Whole screen" sheet, the sheet (a Motion
-    // pop-up at progress p) scales its veil and blur by Blur.veil(held, p): 0 for the wallpaper's slider, p for any other.
+    // Specifica 9, 10: while the finger holds a blur slider of Customize's "More for Whole screen" sheet (a Motion pop-up at
+    // progress p), the sheet scales its veil and blur by Blur.veil(held, p, hold). hold is how far the sheet's see-through
+    // fade has gone (0: the sheet as a pop-up, 1: fully see-through; about 150 ms out on the press, back on the lift, the key
+    // still held until the fade back ends): p x (1 - hold) for the wallpaper's slider, p for any other or none.
 
     public static void testHoldingTheWallpaperSliderTakesTheSheetsVeilAndBlurAway() {
-        eq(0f, Blur.veil("blur_home", 1f), "holding blur_home, the open sheet adds no veil: the preview shows the Home's own");
-        eq(0f, Blur.veil("blur_home", 0.5f), "holding blur_home halfway through the opening: still no veil");
-        eq(0, Blur.popup(ANDROID_12, true, 100, Blur.veil("blur_home", 1f)),
-                "holding blur_home with blur_on at 100 %: the sheet adds no blur, 0 px, not the 150 px of a pop-up");
+        eq(0f, Blur.veil("blur_home", 1f, 1f), "holding blur_home, faded out: the open sheet adds no veil, the preview shows the Home's own");
+        eq(0f, Blur.veil("blur_home", 0.5f, 1f), "holding blur_home halfway through the opening, faded out: still no veil");
+        eq(0, Blur.popup(ANDROID_12, true, 100, Blur.veil("blur_home", 1f, 1f)),
+                "holding blur_home with blur_on at 100 %, faded out: the sheet adds no blur, 0 px, not the 150 px of a pop-up");
     }
 
     public static void testHoldingTheStrengthSliderKeepsThePopupsVeilAndBlur() {
-        eq(1f, Blur.veil("blur", 1f), "holding blur, the open sheet keeps a pop-up's full veil");
-        eq(0.5f, Blur.veil("blur", 0.5f), "holding blur halfway through the opening: the veil follows the opening, half");
-        eq(90, Blur.popup(ANDROID_12, true, 60, Blur.veil("blur", 1f)),
+        eq(1f, Blur.veil("blur", 1f, 1f), "holding blur, faded out: the open sheet keeps a pop-up's full veil");
+        eq(0.5f, Blur.veil("blur", 0.5f, 1f), "holding blur halfway through the opening: the veil follows the opening, half");
+        eq(1f, Blur.veil("blur", 1f, 0.5f), "holding blur halfway through the fade: the veil does not fade, it stays full");
+        eq(90, Blur.popup(ANDROID_12, true, 60, Blur.veil("blur", 1f, 1f)),
                 "holding blur at 60 %: the preview is blurred as behind a pop-up, 60 % of 150 px = 90 px");
     }
 
     public static void testLiftingTheFingerBringsTheSheetBack() {
-        eq(0f, Blur.veil(null, 0f), "no slider held, folded: no veil, as a pop-up");
-        eq(0.5f, Blur.veil(null, 0.5f), "no slider held, halfway: half the veil, as a pop-up");
-        eq(1f, Blur.veil(null, 1f), "finger lifted from blur_home, open: the sheet's full veil is back");
-        eq(1f, Blur.veil(IconLook.SIZE_KEY, 1f), "holding a slider that is not a blur one (icon size): the sheet stays a pop-up");
-        eq(75, Blur.popup(ANDROID_12, true, 50, Blur.veil(null, 1f)), "finger lifted, blur 50 %: the sheet's 75 px are back");
+        eq(0f, Blur.veil(null, 0f, 0f), "no slider held, folded: no veil, as a pop-up");
+        eq(0.5f, Blur.veil(null, 0.5f, 0f), "no slider held, halfway: half the veil, as a pop-up");
+        eq(1f, Blur.veil(null, 1f, 0f), "finger lifted from blur_home and faded back, open: the sheet's full veil is back");
+        eq(1f, Blur.veil("blur_home", 1f, 0f), "blur_home's fade back at its end (hold 0): the sheet's full veil, as before the press");
+        eq(1f, Blur.veil(IconLook.SIZE_KEY, 1f, 1f), "holding a slider that is not a blur one (icon size): the sheet stays a pop-up");
+        eq(75, Blur.popup(ANDROID_12, true, 50, Blur.veil(null, 1f, 0f)), "finger lifted, blur 50 %: the sheet's 75 px are back");
+    }
+
+    public static void testTheWallpaperSlidersVeilFadesWithTheHold() {
+        eq(1f, Blur.veil("blur_home", 1f, 0f), "blur_home just pressed (hold 0): the fade starts from the sheet's full veil");
+        eq(0.5f, Blur.veil("blur_home", 1f, 0.5f), "blur_home halfway through the fade out: half the veil");
+        eq(0.75f, Blur.veil("blur_home", 1f, 0.25f), "a quarter of the fade back left (hold 0.25): three quarters of the veil");
+        eq(0.25f, Blur.veil("blur_home", 0.5f, 0.5f), "sheet half open, halfway through the fade: half of half the veil");
+        eq(0f, Blur.veil("blur_home", 1f, 1.3f), "a fade past its end never gives a negative veil");
+        eq(1f, Blur.veil("blur_home", 1f, -0.2f), "a fade before its start never gives more than the sheet's veil");
+        eq(75, Blur.popup(ANDROID_12, true, 100, Blur.veil("blur_home", 1f, 0.5f)),
+                "blur 100 % halfway through blur_home's fade: the sheet's blur fades with its veil, half of 150 px");
+        float last = 1f;
+        for (int i = 0; i <= 10; i++) {
+            float v = Blur.veil("blur_home", 1f, i / 10f);
+            yes(v <= last, "fading out never brings the veil back: hold " + i / 10f + " gives " + v + " after " + last);
+            last = v;
+        }
     }
 }

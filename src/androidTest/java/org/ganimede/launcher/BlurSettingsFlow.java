@@ -14,13 +14,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -31,6 +34,7 @@ import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.Press;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.Matcher;
 import org.junit.After;
@@ -49,8 +53,9 @@ import java.util.List;
  * folder_alpha_control): blur_home_control, blur_control; the switch is SettingsKit.toggle's settings_toggle tagged "blur_on".
  * Motion's pop-ups blur through Window.setBackgroundBlurRadius, which has no public getter: their radius is Blur.popup's
  * (core BlurTest), checked on an emulator that draws blurs. Android 12 (API 31) only: below it the controls are absent
- * (Specifica 5). Specifica 9: while a finger holds a blur slider the sheet goes see-through and shows only that slider; the
- * veil and blur the sheet adds meanwhile are Blur.veil's (core BlurTest).
+ * (Specifica 5). Specifica 9, 10: while a finger holds a blur slider, on its bar or on its − or +, the sheet goes see-through
+ * with a short fade and shows only that slider, on a rounded card in the sheet's colour; the other views are INVISIBLE, so
+ * they take no touch. The veil and blur the sheet adds meanwhile, and their fade, are Blur.veil's (core BlurTest).
  */
 @RunWith(AndroidJUnit4.class)
 public final class BlurSettingsFlow {
@@ -83,7 +88,7 @@ public final class BlurSettingsFlow {
 
     private static int radius(Window w) {
         int[] r = new int[1];
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> r[0] = behind(w));
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> r[0] = behind(w));
         return r[0];
     }
 
@@ -159,35 +164,110 @@ public final class BlurSettingsFlow {
         onView(withId(R.id.blur_control)).check(doesNotExist());
     }
 
-    /** Specifica 9: while the finger holds "Blur the wallpaper" only that slider shows on the sheet; lifted, the sheet is back. */
+    /** Specifica 9, 10: while the finger holds "Blur the wallpaper" only that slider shows on the sheet; lifted, the sheet is back. */
     @Test public void holdingTheWallpaperSliderLeavesOnlyItOnTheSheet() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
         ganimede.seed().commit();
         openScreenSheet();
-        holdThenLift(R.id.blur_home_control);
+        holdThenLift(R.id.blur_home_control, R.id.settings_slider, true);
     }
 
-    /** Specifica 9: while the finger holds "Blur strength" only that slider shows on the sheet; lifted, the sheet is back. */
+    /** Specifica 9, 10: while the finger holds "Blur strength" only that slider shows on the sheet; lifted, the sheet is back. */
     @Test public void holdingTheStrengthSliderLeavesOnlyItOnTheSheet() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
         ganimede.seed().putBoolean("blur_on", true).commit();
         openScreenSheet();
-        holdThenLift(R.id.blur_control);
+        holdThenLift(R.id.blur_control, R.id.settings_slider, true);
+    }
+
+    /** Specifica 10: holding − of "Blur the wallpaper" (it repeats) leaves only its row on the sheet, as dragging does. */
+    @Test public void holdingTheWallpaperSlidersMinusLeavesOnlyItOnTheSheet() {
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        ganimede.seed().putInt("blur_home", 50).commit();
+        openScreenSheet();
+        holdThenLift(R.id.blur_home_control, R.id.settings_slider_less, false);
+    }
+
+    /** Specifica 10: holding + of "Blur strength" (it repeats) leaves only its row on the sheet, as dragging does. */
+    @Test public void holdingTheStrengthSlidersPlusLeavesOnlyItOnTheSheet() {
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        ganimede.seed().putBoolean("blur_on", true).commit();
+        openScreenSheet();
+        holdThenLift(R.id.blur_control, R.id.settings_slider_more, false);
     }
 
     /**
-     * Puts a finger on the bar of the slider row {@code row}, drags it sideways past the touch slop (a bar inside a scroll box
-     * starts tracking only then) and keeps it down: the sheet's panel goes see-through and every other row, grip and title
-     * included, stops showing, while the held row stays fully visible. Lifted: everything that showed before shows again and
-     * the panel is drawn as before. One gesture in one action, so the finger is always lifted, even on a failure.
+     * Specifica 10: the sheet goes see-through and comes back with a short fade, not in one jump. With the animators running
+     * (CI turns them off; this test turns them on and back), every frame the sheet draws while the slider is held and lifted
+     * is recorded: its panel and its title pass through alphas between full and none on the way out and on the way back.
+     * The fade's length (about 150 ms) is not checked: it is a time, seen on the emulator. The veil has no getter: its fade
+     * is Blur.veil's hold (core BlurTest).
      */
-    private static void holdThenLift(int row) {
-        Matcher<View> bar = FolderLookFlow.control(row, R.id.settings_slider);
-        onView(bar).perform(scrollTo());
-        SettingsPress.awaitReady(bar);
-        onView(bar).perform(new ViewAction() {
+    @Test public void theSheetFadesOutAndBackAroundTheHold() {
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        ganimede.seed().commit();
+        String scale = Shell.run("settings get global animator_duration_scale").trim();
+        Shell.run("settings put global animator_duration_scale 1");
+        try {
+            openScreenSheet();
+            View box = WidgetPanelKit.capture(R.id.menu_sheet), title = WidgetPanelKit.capture(R.id.menu_sheet_title);
+            List<Float> panel = new ArrayList<>(), heading = new ArrayList<>();
+            float[] full = new float[2];
+            boolean[] animating = new boolean[1];
+            ViewTreeObserver.OnPreDrawListener frame = () -> {
+                panel.add(box.getBackground() == null ? 0f : box.getBackground().getAlpha() / full[0]);
+                heading.add(title.isShown() ? alpha(title, box) / full[1] : 0f);
+                return true;
+            };
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                animating[0] = ValueAnimator.areAnimatorsEnabled();
+                full[0] = box.getBackground().getAlpha();
+                full[1] = alpha(title, box);
+                box.getViewTreeObserver().addOnPreDrawListener(frame);
+            });
+            try {
+                assertTrue("this check needs the animators running", animating[0]);
+                holdThenLift(R.id.blur_home_control, R.id.settings_slider, true);
+            } finally {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> box.getViewTreeObserver().removeOnPreDrawListener(frame));
+            }
+            fades("the sheet's panel", panel);
+            fades("the sheet's title", heading);
+        } finally {
+            Shell.run("null".equals(scale) ? "settings delete global animator_duration_scale"
+                    : "settings put global animator_duration_scale " + scale);
+        }
+    }
+
+    /** {@code frames} (1 full, 0 gone) reach 0 and come back, through at least one frame in between each way. */
+    private static void fades(String what, List<Float> frames) {
+        int first = frames.indexOf(0f), last = frames.lastIndexOf(0f);
+        assertTrue(what + " goes see-through while held, frames " + frames, first >= 0);
+        assertTrue(what + " fades out over frames, not in one jump: frames " + frames, between(frames.subList(0, first)));
+        assertTrue(what + " fades back over frames, not in one jump: frames " + frames, between(frames.subList(last + 1, frames.size())));
+    }
+
+    private static boolean between(List<Float> frames) {
+        for (float f : frames) if (f > 0f && f < 1f) return true;
+        return false;
+    }
+
+    /**
+     * Puts a finger on {@code control} of the slider row {@code row} and keeps it down: on the bar ({@code drag}) it moves
+     * sideways past the touch slop (a bar inside a scroll box starts tracking only then); − and + are held still (they repeat).
+     * Meanwhile the sheet's panel is see-through, the held row lies on a rounded card of its own in the panel's colour (title
+     * and value stay readable), every other view of the sheet on the way up (rows, grip, title) is INVISIBLE, so it takes no
+     * touch and keeps its place (a GONE one stays GONE), and the held row stays fully visible where it was. Lifted: the panel
+     * is drawn as before, the row has its own background of before, every view has its visibility of before and what showed
+     * shows again. One gesture in one action, so the finger is always lifted, even on a failure.
+     */
+    private static void holdThenLift(int row, int control, boolean drag) {
+        Matcher<View> target = FolderLookFlow.control(row, control);
+        onView(target).perform(scrollTo());
+        SettingsPress.awaitReady(target);
+        onView(target).perform(new ViewAction() {
             @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-            @Override public String getDescription() { return "finger held on the blur slider, then lifted"; }
+            @Override public String getDescription() { return "finger held on a blur slider's control, then lifted"; }
             @Override public void perform(UiController ui, View view) {
                 View held = ancestor(view, row), box = ancestor(view, R.id.menu_sheet);
                 List<View> others = new ArrayList<>(), before = new ArrayList<>();
@@ -195,33 +275,54 @@ public final class BlurSettingsFlow {
                     ViewGroup parent = (ViewGroup) at.getParent();
                     for (int i = 0; i < parent.getChildCount(); i++) if (parent.getChildAt(i) != at) others.add(parent.getChildAt(i));
                 }
+                int[] visibility = new int[others.size()];
+                for (int i = 0; i < others.size(); i++) visibility[i] = others.get(i).getVisibility();
                 for (View v : others) if (shows(v, box)) before.add(v);
                 assertTrue("before the press the sheet shows rows besides the slider", !before.isEmpty());
-                assertTrue("before the press the sheet's panel is drawn", box.getBackground() != null && box.getBackground().getAlpha() > 0);
-                int panel = box.getBackground().getAlpha();
+                assertTrue("the sheet's panel is a drawn colour", box.getBackground() instanceof GradientDrawable && box.getBackground().getAlpha() > 0);
+                GradientDrawable panel = (GradientDrawable) box.getBackground();
+                int panelAlpha = panel.getAlpha(), panelColour = panel.getColor().getDefaultColor();
+                Drawable rowBackground = held.getBackground();
+                int[] place = new int[2];
+                held.getLocationInWindow(place);
                 float[] from = GeneralLocation.CENTER.calculateCoordinates(view), to = from;
                 MotionEvent down = MotionEvents.sendDown(ui, from, Press.FINGER.describePrecision()).down;
                 try {
-                    int slop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
-                    for (int i = 1; i <= 4; i++) {
-                        to = new float[]{from[0] + slop * i, from[1]};
-                        assertTrue("Espresso injected MOVE", MotionEvents.sendMovement(ui, down, to));
-                        ui.loopMainThreadUntilIdle();
+                    if (drag) {
+                        int slop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
+                        for (int i = 1; i <= 4; i++) {
+                            to = new float[]{from[0] + slop * i, from[1]};
+                            assertTrue("Espresso injected MOVE", MotionEvents.sendMovement(ui, down, to));
+                            ui.loopMainThreadUntilIdle();
+                        }
                     }
                     ViewConditionIdlingResource.await(ui, "while the finger holds the blur slider only it shows: panel see-through, "
-                            + others.size() + " other views of the sheet hidden, the slider row fully visible", box, b -> {
+                            + "the slider row fully visible where it was on a rounded card in the panel's colour, "
+                            + others.size() + " other views of the sheet INVISIBLE (a GONE one GONE)", box, b -> {
                         Drawable bg = b.getBackground();
                         if (bg != null && bg.getAlpha() != 0 || !held.isShown() || alpha(held, null) != 1f) return false;
-                        for (View v : others) if (shows(v, b)) return false;
+                        if (!(held.getBackground() instanceof GradientDrawable card) || card.getAlpha() != 255
+                                || card.getColor() == null || card.getColor().getDefaultColor() != panelColour
+                                || card.getCornerRadius() <= 0 && card.getCornerRadii() == null) return false;
+                        int[] now = new int[2];
+                        held.getLocationInWindow(now);
+                        if (now[0] != place[0] || now[1] != place[1]) return false;
+                        for (int i = 0; i < others.size(); i++) {
+                            int expected = visibility[i] == View.VISIBLE ? View.INVISIBLE : visibility[i];
+                            if (others.get(i).getVisibility() != expected) return false;
+                        }
                         return true;
                     });
                 } finally {
                     MotionEvents.sendUp(ui, down, to);
                     down.recycle();
                 }
-                ViewConditionIdlingResource.await(ui, "the finger lifted, the sheet is back: its panel drawn at alpha " + panel
-                        + " and the " + before.size() + " views that showed before showing again", box, b -> {
-                    if (b.getBackground() == null || b.getBackground().getAlpha() != panel || !held.isShown()) return false;
+                ViewConditionIdlingResource.await(ui, "the finger lifted, the sheet is back: its panel drawn at alpha " + panelAlpha
+                        + ", the slider row on its background of before, the " + others.size() + " other views with their visibility"
+                        + " of before and the " + before.size() + " that showed before showing again", box, b -> {
+                    if (b.getBackground() != panel || panel.getAlpha() != panelAlpha || !held.isShown()) return false;
+                    if (held.getBackground() != rowBackground) return false;
+                    for (int i = 0; i < others.size(); i++) if (others.get(i).getVisibility() != visibility[i]) return false;
                     for (View v : before) if (!shows(v, b)) return false;
                     return true;
                 });
