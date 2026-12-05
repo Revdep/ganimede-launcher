@@ -109,6 +109,7 @@ final class Motion extends Dialog {
         w.setFormat(PixelFormat.TRANSLUCENT);
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         w.setWindowAnimations(0); // the card moves, not the window
+        WindowBlur.follow(w, () -> at(p)); // the saved blur back when the system allows it again (issue 203)
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);

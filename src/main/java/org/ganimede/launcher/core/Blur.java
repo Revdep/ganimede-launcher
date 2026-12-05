@@ -38,4 +38,14 @@ public final class Blur {
     public static float veil(String held, float progress, float hold) {
         return "blur_home".equals(held) ? progress * (1 - Math.max(0f, Math.min(1f, hold))) : progress;
     }
+
+    /**
+     * Why the system draws no window blurs (issue 203, Specifica 3), the line over the greyed blur controls: battery saver
+     * ({@code powerSave}), blurs turned off in Developer options ({@code blursOff}), else a phone without blur.
+     */
+    public static String reason(boolean powerSave, boolean blursOff) {
+        return powerSave ? "Blur turned off by the system: battery saver is on"
+                : blursOff ? "Blur turned off by the system: blurs are off in Developer options"
+                : "Blur turned off by the system: this phone does not support blur";
+    }
 }
