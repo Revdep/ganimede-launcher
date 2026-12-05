@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.os.Build;
 
 import androidx.test.espresso.IdlingPolicies;
 import androidx.test.espresso.IdlingPolicy;
@@ -35,8 +34,7 @@ final class VoiceFixtureEvents implements AutoCloseable {
 
     VoiceFixtureEvents() {
         IntentFilter filter = new IntentFilter("org.ganimede.fixture.NOTE_EVENT");
-        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-        else app.registerReceiver(receiver, filter);
+        app.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED); // the fixture app sends it; Android before 13 ignores the flag
     }
 
     boolean received(String event) { return received.contains(event); }
