@@ -50,8 +50,9 @@ import java.util.List;
  *                                                                AgendaZz and the open pop-up's Calendar label says it
  * Folders: another app's update doesn't rebuild the open pop-up; one of its apps removed mid-drag waits for the finger (082)
  *   fixture app installed                                        tools/instrument.sh installs it; its APK path read with pm path
- *   (a ko) Ganimede never logged "apps loaded" after the update  anotherAppsUpdateLeavesTheOpenPopUpAlone: logcat -m 1 waits for the line
- *   the reload logs its timings and indexes shortcuts after it   logcat -m 1 waits for "shortcuts indexed in"
+ *   (a ko) Ganimede never logged "apps loaded" after the update  anotherAppsUpdateLeavesTheOpenPopUpAlone: until the fixture's row on
+ *                                                                the favourites is built again by the reload
+ *   the reload logs its timings and indexes shortcuts after it   no view shows it: timeout 10 logcat -m 1 for "shortcuts indexed in"
  *   the pop-up is the same window after another app's update     the one folder_popup on screen is the one opened, its card the same
  *   the pop-up is still open                                     Contacts' entry displayed
  *   (a ko) the fixture app is still installed                    anAppRemovedMidDragWaitsForTheFinger: pm uninstall says Success
@@ -146,14 +147,21 @@ public final class FolderPopupFlow {
 
     @Test
     public void anotherAppsUpdateLeavesTheOpenPopUpAlone() throws Exception {
-        View popup = start("folder:ord", ORD + "]}", "f:ord", CONTACTS);
-        View card = popup.findViewById(R.id.folder_card);
         String apk = keepFixtureApk();
+        assertTrue(ganimede.seed().putString("folder:ord", ORD + "]}").putString("fav", "f:ord\n" + FIXTURE).commit());
+        ganimede.launchHome();
+        View favourites = WidgetPanelKit.capture(R.id.home_favourites); // the fixture there too: its row is built again when the reload lands
+        View popup = FolderReorderFlow.open(CONTACTS);
+        View card = popup.findViewById(R.id.folder_card);
+        View row = WidgetPanelKit.entryIn(favourites, R.id.favourite_row, FIXTURE);
+        assertNotNull("the fixture app is not on the favourites", row);
         try {
             Shell.run("logcat -c"); // what follows is the update's reload
             String update = Shell.run("pm install -r " + apk);
             assertTrue("the fixture app could not be updated: " + update, update.contains("Success"));
-            assertTrue("Ganimede never logged \"apps loaded\" after the update", logged("apps.loaded"));
+            ViewConditionIdlingResource.await("Ganimede never reloaded its apps after the update: the fixture's favourite row was not built again",
+                    favourites, v -> !row.isAttachedToWindow() && WidgetPanelKit.entryIn(v, R.id.favourite_row, FIXTURE) != null);
+            // no view shows the shortcut index: its log line, read with a timeout (issue 113, for the user to decide)
             assertTrue("no \"shortcuts indexed in\" line after the update", logged("shortcuts.indexed.in"));
         } finally {
             Shell.run("rm -f " + apk);

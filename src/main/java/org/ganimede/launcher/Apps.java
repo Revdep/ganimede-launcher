@@ -206,7 +206,6 @@ final class Apps {
                 byPkg = pkgs;
                 byGroup = groups;
                 shortcutIcons.clear();
-                // the e2e suite waits on "apps loaded" (12-folders-b)
                 Log.i("Ganimede", "apps loaded " + out.size() + " in " + (t2 - t0) + " ms (pack " + (t1 - t0) + ", apps " + (t2 - t1) + ")");
                 done.run();
             });
