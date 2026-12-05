@@ -178,16 +178,30 @@ public record FolderLook(int color, int columns, int text) {
     }
 
     /**
-     * The width in px each of the sheet's tiles needs ({@code needPx} of tileRows): the widest of every name as the picked tile
-     * shows it, "✓ " + name ({@code nameWidth}), and of every value it may show ({@code valueWidth}, at the smallest size the
-     * value shrinks to), rounded up, plus the tile's padding {@code padPx}: a pick or a value never wraps a tile's text.
+     * The width in px each of the sheet's tiles needs ({@code needPx} of tileRows): the widest of every name ({@code nameWidth})
+     * and of every value it may show ({@code valueWidth}, at the smallest size the value shrinks to), rounded up, plus the
+     * tile's padding {@code padPx}: a value never wraps a tile's text. The picked tile's "✓ " shrinks its own name (fitText).
      */
     public static int tileNeed(String[] names, String[] values, ToDoubleFunction<String> nameWidth,
             ToDoubleFunction<String> valueWidth, int padPx) {
         double need = 0;
-        for (String n : names) need = Math.max(need, nameWidth.applyAsDouble("✓ " + n));
+        for (String n : names) need = Math.max(need, nameWidth.applyAsDouble(n));
         for (String v : values) need = Math.max(need, valueWidth.applyAsDouble(v));
         return (int) Math.ceil(need) + padPx;
+    }
+
+    /**
+     * The size of a one-line text {@code widthPx} wide at {@code sizePx} that fits {@code roomPx}: {@code sizePx} exactly while
+     * it fits or the room is not laid out (0), else in proportion, never under {@code minPx}. In px: above 12 sp Android's
+     * large font scales are not linear, so a size in sp would not shrink the text in proportion.
+     */
+    public static float fitText(float sizePx, float minPx, float widthPx, float roomPx) {
+        return roomPx <= 0 || widthPx <= roomPx ? sizePx : Math.max(minPx, sizePx * roomPx / widthPx);
+    }
+
+    /** Whether the sheet drawn for a {@code drawnPx} wide content is drawn again at {@code widthPx}: laid out (over 0) and changed. */
+    public static boolean redraw(int drawnPx, int widthPx) {
+        return widthPx > 0 && widthPx != drawnPx;
     }
 
     /** The icon, at most what a cell of a {@code width} card of {@code columns} leaves inside its paddings (all in px). */

@@ -52,8 +52,10 @@ final class FolderSheet {
     static final String[] ALL = {FolderLook.BG, Knob.OPACITY.key, Knob.COLUMNS.key, Knob.ROWS.key, Knob.LABEL.key, Knob.ICON.key};
     private static final int[] TILES = {R.id.folder_fader_opacity, R.id.folder_fader_columns, R.id.folder_fader_rows,
             R.id.folder_fader_label, R.id.folder_fader_icon};
-    /** sp: a tile's value shrinks down to its name's size, no smaller. */
-    private static final int VALUE_MIN = 12;
+    /** sp: a tile's value, shrinking down to its name's size, no smaller; the picked tile's "✓ " + name down to PICKED_MIN. */
+    private static final int VALUE = 17, VALUE_MIN = 12, PICKED_MIN = 9;
+    /** The column's figure in sp, down to FIGURE_MIN; the column's width in dp. */
+    private static final int FIGURE = 40, FIGURE_MIN = 8, RAIL = 96;
 
     private final SettingsKit kit;
     private final Level folder; // one folder's own values; null on the folders' sheet
@@ -68,6 +70,7 @@ final class FolderSheet {
     private TextView figure;
     private View reset;
     private final TextView[] values = new TextView[TILES.length];
+    private final float[] rooms = new float[TILES.length]; // px inside each tile's sides, its texts' room
     private final View[] tiles = new View[TILES.length];
 
     /** One folder's sheet: {@code folder} is its JSON, {@code card} its pop-up's card as the Home draws it. */
@@ -95,7 +98,7 @@ final class FolderSheet {
         box.addView(content);
         draw();
         content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { // the Home turned with the sheet open
-            if (width() != drawnWidth) v.post(() -> { if (width() != drawnWidth) draw(); });
+            if (FolderLook.redraw(drawnWidth, inner())) v.post(() -> { if (FolderLook.redraw(drawnWidth, inner())) draw(); });
         });
         sheet = Motion.sheet(kit.ui, box).themed(); // drawn in one theme's palette: a day/night switch closes it
         if (kit.activity() instanceof Ui.Owner owner) owner.own(sheet); // it goes with the screen (rotation)
@@ -111,11 +114,15 @@ final class FolderSheet {
     /** What the tile of {@code k} shows: the folder's own value, else every folder's, else Ganimede's (Folders.value). */
     private int value(Knob k) { return Folders.value(kit.ui, k, this::own, general); }
 
+    /** The room inside the content's sides as laid out: 0 or less before that. */
+    private int inner() { return content.getWidth() - content.getPaddingLeft() - content.getPaddingRight(); }
+
     /** The room inside the content's sides: as laid out, or before that the screen's width less the sheet's sides. */
     private int width() {
-        return content.getWidth() > 0 ? content.getWidth() - content.getPaddingLeft() - content.getPaddingRight()
-                : kit.activity().getResources().getDisplayMetrics().widthPixels - kit.ui.dp(32);
+        return content.getWidth() > 0 ? inner() : kit.activity().getResources().getDisplayMetrics().widthPixels - kit.ui.dp(32);
     }
+
+    private float sp(float sp) { return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, kit.activity().getResources().getDisplayMetrics()); }
 
     /**
      * The whole sheet again: at the start, after a tap that changes what it shows (a tile, a colour, the defaults) and when
@@ -160,12 +167,22 @@ final class FolderSheet {
         return null;
     }
 
-    /** {@code t} on one line, as big as fits from {@code max} sp down to {@code min}, a line of max high: a shorter text grows back. */
-    private static void fit(TextView t, int min, int max) {
+    /** {@code t} on one line, as high as at its size now, its biggest: a smaller text set by fit keeps the line. */
+    private static void oneLine(TextView t) {
         t.setMaxLines(1);
-        t.measure(0, 0); // one line at max: autosize has not shrunk it yet
+        t.measure(0, 0);
         t.setHeight(t.getMeasuredHeight());
-        t.setAutoSizeTextTypeUniformWithConfiguration(min, max, 1, TypedValue.COMPLEX_UNIT_SP);
+    }
+
+    /**
+     * {@code t} shows {@code s} at {@code maxPx} exactly, or smaller down to {@code minPx} as it needs to fit {@code roomPx}
+     * (FolderLook.fitText): not Android's autosize, which rounds its sizes to whole px (17 sp drawn at 17.14).
+     */
+    private static void fit(TextView t, CharSequence s, float maxPx, float minPx, float roomPx) {
+        Paint at = new Paint(t.getPaint());
+        at.setTextSize(maxPx);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, FolderLook.fitText(maxPx, minPx, at.measureText(s, 0, s.length()), roomPx));
     }
 
     /** The 194 column (SettingsBricks.head) on the picked value: its name, its figure, − and + (a hold repeats), ↻ under them. */
@@ -183,7 +200,9 @@ final class FolderSheet {
         figure = (TextView) head[1];
         title.setIncludeFontPadding(false); // name, figure, keys and ↻ within the preview's 248 dp, as designed
         figure.setIncludeFontPadding(false);
-        fit(figure, 8, 40); // as SettingsBricks.head, but smaller still: "Nessuno" whole in 96 dp at the largest font
+        figure.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE); // show() fits it, under head's 13 sp:
+        figure.setTextSize(FIGURE); // "Nessuno" whole in the column at the largest font
+        oneLine(figure);
         figure.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads each step
         kit.repeating(head[2], () -> step(1));
         kit.repeating(head[3], () -> step(-1));
@@ -193,14 +212,15 @@ final class FolderSheet {
             level().put(null, Knob.ICON.key);
             show();
         }));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kit.ui.dp(96), -1);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(kit.ui.dp(RAIL), -1);
         lp.setMarginStart(kit.ui.dp(16));
         top.addView(col, lp);
     }
 
     /**
      * The five tiles, equal and 6 dp apart, in one row or, when their texts do not fit (a large font, a narrow screen), in
-     * more (tileRows): each with room for "✓ " and its name and for its widest value (tileNeed), so nothing wraps.
+     * more (tileRows): each with room for its name and its widest value (tileNeed), so nothing wraps; the picked tile's
+     * "✓ " + name shrinks into it.
      */
     private void tiles(int width) {
         Knob[] all = Knob.values();
@@ -214,13 +234,20 @@ final class FolderSheet {
             LinearLayout row = new LinearLayout(kit.activity());
             for (int i = 0; i < n; i++, at++) {
                 Knob k = all[at];
-                values[at] = kit.text("", 17, kit.ui.accentText());
+                values[at] = kit.text("", VALUE, kit.ui.accentText());
                 values[at].setGravity(Gravity.CENTER);
-                fit(values[at], VALUE_MIN, 17);
-                View tile = tiles[at] = kit.tile(values[at], names[at], null, k == knob, true, () -> {
+                oneLine(values[at]);
+                LinearLayout tile = kit.tile(values[at], names[at], null, k == knob, true, () -> {
                     knob = k;
                     draw();
                 });
+                tiles[at] = tile;
+                rooms[at] = (width - (n - 1) * gap) / (float) n - tile.getPaddingLeft() - tile.getPaddingRight();
+                if (k == knob) {
+                    TextView name = (TextView) tile.getChildAt(tile.getChildCount() - 1);
+                    oneLine(name);
+                    fit(name, name.getText(), name.getTextSize(), sp(PICKED_MIN), rooms[at]);
+                }
                 tile.setId(TILES[at]);
                 tile.setMinimumHeight(kit.ui.dp(64));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
@@ -267,9 +294,9 @@ final class FolderSheet {
     private void show() {
         for (Knob k : Knob.values()) {
             String shown = kit.ui.tr(k.shown(value(k)));
-            values[k.ordinal()].setText(shown);
+            fit(values[k.ordinal()], shown, sp(VALUE), sp(VALUE_MIN), rooms[k.ordinal()]);
             tiles[k.ordinal()].setContentDescription(kit.ui.tr(k.title) + ", " + shown);
-            if (k == knob) figure.setText(shown);
+            if (k == knob) fit(figure, shown, sp(FIGURE), sp(FIGURE_MIN), kit.ui.dp(RAIL));
         }
         boolean on = knob.resettable(level().own(Knob.ICON.key));
         reset.setEnabled(on);
