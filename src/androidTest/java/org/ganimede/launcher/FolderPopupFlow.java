@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onData;
+import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
@@ -63,6 +64,9 @@ import java.util.List;
  *   one pop-up card on screen after the new folder opened        aNewFolderFromAnOpenPopUpReplacesIt: Aggiungi a una cartella,
  *                                                                Nuova cartella, Crea, Più tardi by id; the old pop-up gone, one on screen
  *   Back closes the only pop-up, none is left under it           the new pop-up gone, none on screen
+ * Folders: Home closes an open pop-up (c3 M1)
+ *   Home closed the pop-up                                       homeClosesAnOpenPopUpAndAFoldersMenu: the HOME intent, the pop-up gone
+ *   Home closed the folder's menu                                the folder row's menu (Rinomina shown) gone after the HOME intent
  * </pre>
  */
 @RunWith(AndroidJUnit4.class)
@@ -226,6 +230,20 @@ public final class FolderPopupFlow {
         pressBack();
         ViewConditionIdlingResource.await("Back closed the new pop-up", fresh, v -> !v.isAttachedToWindow());
         assertEquals("an older pop-up was left open under the new one", List.of(), popups());
+    }
+
+    @Test
+    public void homeClosesAnOpenPopUpAndAFoldersMenu() throws Exception {
+        View popup = start("folder:ord", ORD + "]}", "f:ord", CLOCK);
+        ganimede.pressHome();
+        ViewConditionIdlingResource.await("Home closed the pop-up", popup, v -> !v.isAttachedToWindow());
+
+        WidgetPanelKit.awaitHomeFocus();
+        onView(withId(R.id.folder_row)).perform(longClick());
+        WidgetPanelKit.inFocusedDialog(R.id.menu_rename).check(matches(isDisplayed()));
+        View menu = WidgetPanelKit.captureInDialog(R.id.menu_rename);
+        ganimede.pressHome();
+        ViewConditionIdlingResource.await("Home closed the folder's menu", menu, v -> !v.isAttachedToWindow());
     }
 
     /** The Home with folder Scorciatoie on the favourites, its pop-up open with {@code key} shown. */

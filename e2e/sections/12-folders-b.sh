@@ -1,5 +1,6 @@
 # Folders, second half: the pop-up's order (screen reader; the drag is src/androidTest FolderReorderFlow), Choose apps.
-# An entry's menu in the pop-up and another app's update are src/androidTest FolderPopupFlow. Starts from its own seeds.
+# An entry's menu in the pop-up, another app's update, New folder and Home are src/androidTest FolderPopupFlow. Starts from
+# its own seeds.
 order() { pref "folder:ord" | grep -o '\(calendar\|deskclock\|contacts\)[\\/]' | tr -d '\\/' | paste -sd, -; } # the stored order, short names
 card_text() { screen | awk -v RS='class="android.widget.ScrollView"' 'END { printf "%s", $0 }'; } # what follows the card's ScrollView
 shown() { # the pop-up's icons in view-tree order (the dump's, TalkBack's), same short names
@@ -53,12 +54,4 @@ tap Scorciatoie; expect "Zz Posta"; wait_until 5 settled
 tap "Zz Posta"
 wait_until 8 hasnt "Zz Posta" && ok "the pop-up closed on the shortcut's tap" || ko "the pop-up stayed open after tapping the shortcut"
 
-step "Folders: Home closes an open pop-up (c3 M1)"
-seed string folder:ord '{"name":"Ordine","where":"fav","apps":["com.google.android.calendar/com.android.calendar.AllInOneActivity","com.google.android.deskclock/com.android.deskclock.DeskClock"]}' string fav 'f:ord'
-tap Ordine; expect "Clock"; wait_until 5 settled
-A shell input keyevent KEYCODE_HOME
-wait_until 5 hasnt "Clock" && ok "Home closed the pop-up" || ko "the pop-up stayed open after Home"
-read -r ax ay <<<"$(cx Ordine)"; hold "$ax" "$ay"
-wait_until 5 has "Rinomina"
-A shell input keyevent KEYCODE_HOME
-wait_until 5 hasnt "Rinomina" && ok "Home closed the folder's menu" || ko "the menu stayed open after Home"
+# Home closing an open pop-up and a folder's menu is src/androidTest FolderPopupFlow.
