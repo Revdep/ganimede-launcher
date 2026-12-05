@@ -9,8 +9,8 @@ import java.util.Map;
 /** "Aspetto del badge" (issue 161): shape, bubble and text colour, colour by count, and their trip through the backup. */
 public class BadgeLookTest {
     private static final int GREEN = 0xFF8AD5A3, YELLOW = 0xFFF3D779, ORANGE = 0xFFF5AD70, RED = 0xFFF28F98;
-    /** The mock's lavender and blue swatches, a theme accent, and Automatic (no alpha, as FolderLook.automatic). */
-    private static final int LAVENDER = 0xFFB9A6F2, BLUE = 0xFF7FB3FF, ACCENT = Colors.ACCENT, AUTOMATIC = 0;
+    /** The mock's lavender and blue swatches, and Automatic (no alpha, as FolderLook.automatic). */
+    private static final int LAVENDER = 0xFFB9A6F2, BLUE = 0xFF7FB3FF, AUTOMATIC = 0;
 
     public static void testTheShapesAreRoundSquareAndTeardrop() {
         eq(new String[]{"round", "square", "teardrop"}, BadgeLook.SHAPES, "Tonda, Quadrata, Goccia, in the order of the page");
@@ -30,26 +30,27 @@ public class BadgeLookTest {
 
     public static void testOnTheBubbleTakesTheColourOfTheCountsBand() {
         BadgeLook on = new BadgeLook("round", LAVENDER, AUTOMATIC, true, BadgeBands.defaults());
-        eq(GREEN, on.fill(2, ACCENT), "2 notifications: green");
-        eq(YELLOW, on.fill(6, ACCENT), "6: yellow");
-        eq(ORANGE, on.fill(11, ACCENT), "11: orange");
-        eq(RED, on.fill(15, ACCENT), "15: red");
+        eq(GREEN, on.fill(2), "2 notifications: green");
+        eq(YELLOW, on.fill(6), "6: yellow");
+        eq(ORANGE, on.fill(11), "11: orange");
+        eq(RED, on.fill(15), "15: red");
     }
 
     public static void testOffEveryBadgeTakesTheBubbleColour() {
         BadgeLook off = new BadgeLook("round", LAVENDER, AUTOMATIC, false, BadgeBands.defaults());
         for (int n : new int[]{1, 3, 4, 8, 9, 12, 13, 99, 150})
-            eq(LAVENDER, off.fill(n, ACCENT), "switch off, " + n + " notifications: the bubble colour, bands ignored");
+            eq(LAVENDER, off.fill(n), "switch off, " + n + " notifications: the bubble colour, bands ignored");
     }
 
-    public static void testAnAutomaticBubbleKeepsTodaysThemeAccent() {
+    public static void testAnAutomaticBubbleIsTheBandsRed() {
         BadgeLook off = new BadgeLook("round", AUTOMATIC, AUTOMATIC, false, BadgeBands.defaults());
-        eq(ACCENT, off.fill(5, ACCENT), "Automatico, switch off: the accent today's badge is filled with (Entries.addBadge)");
+        for (int n : new int[]{1, 5, 13, 150})
+            eq(RED, off.fill(n), "Automatico, switch off, " + n + " notifications: the fixed red of the bands, 0xFFF28F98, not the accent");
     }
 
     public static void testAutomaticTextReadsAtFourAndAHalfToOneOnAnyBubble() {
         BadgeLook auto = new BadgeLook("round", LAVENDER, AUTOMATIC, true, BadgeBands.defaults());
-        int[] fills = {GREEN, YELLOW, ORANGE, RED, LAVENDER, BLUE, 0xFF493961, 0xFF161322, Colors.WHITE, 0xFF000000, ACCENT};
+        int[] fills = {GREEN, YELLOW, ORANGE, RED, LAVENDER, BLUE, 0xFF493961, 0xFF161322, Colors.WHITE, 0xFF000000, Colors.ACCENT};
         for (int f : fills) {
             double c = Colors.contrast(auto.textOn(f), f);
             yes(c >= 4.5, String.format("Automatic text on %08X reads at %.2f:1, at least 4.5:1", f, c));

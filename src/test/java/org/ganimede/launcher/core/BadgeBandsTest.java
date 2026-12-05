@@ -49,21 +49,23 @@ public class BadgeBandsTest {
         eq(RED, d.colorFor(100_000), "far above: still the last band");
     }
 
-    public static void testANewBandIsBornAfterTheLast() {
-        List<Band> after = BadgeBands.defaults().add().list();
-        eq(5, after.size(), "four bands plus the new one");
-        eq(List.of(new Band(1, 3, GREEN), new Band(4, 8, YELLOW), new Band(9, 12, ORANGE)), after.subList(0, 3),
-                "the bands before the last are untouched");
-        eq(13, after.get(3).from(), "the old last band keeps its start");
-        eq(RED, after.get(3).color(), "the old last band keeps its colour");
-        noGaps(after, "after adding a band");
+    public static void testANewBandIsBornAfterTheLastClosedFourNumbersLater() {
+        eq(List.of(new Band(1, 3, GREEN), new Band(4, 8, YELLOW), new Band(9, 12, ORANGE), new Band(13, 16, RED), new Band(17, OPEN, RED)),
+                BadgeBands.defaults().add().list(), "+ Aggiungi fascia: 13+ closes at 13-16, the new 17+ takes the last band's red");
     }
 
-    public static void testABandCanBeAddedToASingleBand() {
+    public static void testABandAddedToASingleBandStartsAtFive() {
         BadgeBands one = BadgeBands.defaults().remove(3).remove(2).remove(1);
-        List<Band> two = one.add().list();
-        eq(2, two.size(), "one band plus the new one");
-        noGaps(two, "after adding to a single band");
+        eq(List.of(new Band(1, 4, GREEN), new Band(5, OPEN, GREEN)), one.add().list(), "1+ becomes 1-4, the new 5+ takes its green");
+    }
+
+    public static void testEveryAddKeepsTheBandsWithoutGaps() {
+        BadgeBands b = BadgeBands.defaults();
+        for (int i = 0; i < 5; i++) {
+            b = b.add();
+            noGaps(b.list(), "after " + (i + 1) + " additions");
+        }
+        eq(new Band(33, OPEN, RED), b.list().get(8), "five additions: 13-16, 17-20, 21-24, 25-28, 29-32, then 33+");
     }
 
     public static void testRemovingABandLengthensTheOneBefore() {
