@@ -4,6 +4,7 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.KeyRepeat;
+import org.ganimede.launcher.core.SliderSteps;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -34,7 +35,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
-import java.util.function.IntUnaryOperator;
 
 /** The widgets every settings page is built from, added to the page being built; the look comes from ui, read per page. */
 final class SettingsKit {
@@ -251,9 +251,8 @@ final class SettingsKit {
      * sheet. Returns its line (−, bar, +) for a button beside it.
      */
     private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, String held, IntConsumer pick) {
-        int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
-        IntUnaryOperator valueAt = v -> min + v * step;
-        IntFunction<String> shown = v -> String.valueOf(valueAt.applyAsInt(v));
+        int steps = SliderSteps.count(min, max, step), at = SliderSteps.index(current, min, max, step);
+        IntFunction<String> shown = v -> String.valueOf(SliderSteps.value(min, step, v));
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
@@ -279,7 +278,7 @@ final class SettingsKit {
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
                 show.accept(v);
-                pick.accept(valueAt.applyAsInt(v));
+                pick.accept(SliderSteps.value(min, step, v));
             }
             @Override public void onStartTrackingTouch(SeekBar s) {
                 if (only != null) only.hold();
