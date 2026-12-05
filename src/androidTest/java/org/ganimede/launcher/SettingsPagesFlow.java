@@ -384,15 +384,38 @@ public final class SettingsPagesFlow {
         back();
     }
 
+    /**
+     * Issue 204 (was e2e/sections/16-backup.sh, "a bad file leaves the first step in place" and "onboarded still absent
+     * after a bad file"): a file that is not JSON, chosen and confirmed on the wizard's first step, goes through the real
+     * restore and fails there; the wizard stays on its first step and no setting is written, onboarded included.
+     */
+    @Test
+    public void aBrokenBackupFromTheWizardsFirstStepChangesNothing() throws Exception {
+        ganimede.download("ganimede-bad.json", "application/json", out -> out.write("{broken".getBytes(StandardCharsets.UTF_8)));
+        assertTrue(ganimede.prefs().edit().clear().putString("lang", "it").commit()); // a fresh install, Italiano chosen
+        ganimede.startAndAwait(new android.content.Intent().setClassName(GanimedeRule.PKG, ganimede.settingsClass())
+                .putExtra("wizard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        firstWizardStep("fixture: the wizard opens on its first step");
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> {
+            tap(withId(R.id.settings_backup_restore));
+            Picker.pick("ganimede-bad.json");
+        });
+        restoreAsked();
+        java.util.Map<String, ?> before = new java.util.HashMap<>(ganimede.prefs().getAll());
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // starts the restore on its own thread
+        for (Thread t : Thread.getAllStackTraces().keySet()) if (t.getName().equals("ganimede-file")) t.join(); // its end is posted to the main thread, which Espresso waits for
+        onView(withId(android.R.id.message)).check(doesNotExist());
+        firstWizardStep("a broken file leaves the wizard on its first step");
+        assertEquals("a broken file writes no setting", before, ganimede.prefs().getAll());
+        assertTrue("a broken file does not mark the wizard done", !ganimede.prefs().contains("onboarded"));
+    }
+
     @Test
     public void aboutRedoesTheGuidedSetup() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_about), withId(R.id.settings_wizard_restart));
         tap(withId(R.id.settings_wizard_restart));
-        onView(withId(R.id.wizard_title)).check((title, missing) -> {
-            if (missing != null) throw missing;
-            assertTrue("the wizard opens on its first step: " + ((TextView) title).getText(), ((TextView) title).getText().toString().startsWith("Benvenuto"));
-        });
+        firstWizardStep("the wizard opens on its first step");
         onView(withId(R.id.settings_hint)).check(doesNotExist());
     }
 
@@ -460,6 +483,14 @@ public final class SettingsPagesFlow {
     private static void formShown() {
         ViewConditionIdlingResource.await("the shortcut form never got the focus", WidgetPanelKit.captureInDialog(R.id.shortcut_name),
                 View::hasWindowFocus);
+    }
+
+    /** The wizard shows its first step, "Benvenuto in Ganimede". */
+    private static void firstWizardStep(String what) {
+        onView(withId(R.id.wizard_title)).check((title, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue(what + ": " + ((TextView) title).getText(), ((TextView) title).getText().toString().startsWith("Benvenuto"));
+        });
     }
 
     /** The restore question, shown in a focused window. */

@@ -1,8 +1,8 @@
 emu_only "backup: uninstalls the launcher and turns the screen" || return 0
 # Backup & restore through the system file picker (DocumentsUI): the file is written to Downloads, restoring it brings a
-# changed setting back, this phone's own state (stack, wx) survives, and a file that is not a backup changes nothing.
+# changed setting back, this phone's own state (stack, wx) survives. A file that is not a backup changes nothing:
+# SettingsPagesFlow#aBrokenBackupFromTheWizardsFirstStepChangesNothing (issue 204).
 BK=/sdcard/Download/ganimede-backup.json
-BAD=/sdcard/Download/ganimede-bad.json
 backup_page() { # home screen → Settings → Backup & restore
   A shell input keyevent KEYCODE_HOME; wait_until 5 focus
   home_menu; tap "Impostazioni Ganimede" # not pg_settings: Settings may come back on a sub-page
@@ -25,7 +25,7 @@ filed() { A shell "test -s $BK"; }
 export_backup() { # the phone's state, then the Save picker writes the file to Downloads
   seed int fav_gap 12 string stack "101,102" string wx "$WX" string folder:x "$FOLDER_X"
   state_unchanged && ok "precondition: stack and wx are on the phone" || ko "precondition: stack='$(pref stack)' wx='$(pref wx)'"
-  A shell rm -f "$BK" "$BAD"
+  A shell rm -f "$BK"
   backup_page
   tap "Crea un backup"
   wait_until 10 has "SAVE" && ok "the file picker opened in save mode" || ko "the Save picker did not open"
@@ -75,11 +75,6 @@ first_step_restore() { # first_step_restore name: clean install → Italian → 
   wait_until 8 has "Ripristinare il backup?" || { ko "no confirmation dialog for $1"; return 1; }
   tap "Ripristina"
 }
-printf '%s' '{broken' > "$OUT/bad.json"; A push "$OUT/bad.json" $BAD >/dev/null
-first_step_restore ganimede-bad.json
-wait_until 8 hasnt "Ripristinare il backup?" && wait_until 5 settled && has "Benvenuto in Ganimede" && ok "a bad file leaves the first step in place" || ko "bad file: not on the first step"
-pref_lacks onboarded . && ok "onboarded still absent after a bad file" || ko "bad file marked the wizard done (or the prefs were unreadable)"
-A shell rm -f $BAD
 # Ganimede is not the home app on this install, so a restore goes on to the "home app" step; the restored prefs are already saved.
 restored_to_home_step() { # restored_to_home_step what
   expect "Rendila la tua Home" && ok "$1: lands on the home-app step, not on the home" || ko "$1: not on the home-app step"
