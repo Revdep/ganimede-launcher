@@ -189,7 +189,8 @@ jobs:
           script: |
             adb shell settings put global hide_error_dialogs 1
             mkdir -p e2e/out/instrumented
-            bash -c 'bash tools/instrument.sh emulator-5554 -e numShards 6 -e shardIndex ${{ matrix.shard }} ${CLASS:+-e class "$CLASS"}; s=$?; adb pull /sdcard/googletest/test_outputfiles e2e/out/instrumented/; exit $s'
+            # timeout 24m, under the job's 30 with the ~2 min boot: a shard out of time still pulls its outputs and logcat
+            bash -c 'timeout -k 1m 24m bash tools/instrument.sh emulator-5554 -e numShards 6 -e shardIndex ${{ matrix.shard }} ${CLASS:+-e class "$CLASS"}; s=$?; adb pull /sdcard/googletest/test_outputfiles e2e/out/instrumented/; adb logcat -d > e2e/out/instrumented/logcat.txt; exit $s'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "instrumented-${{ matrix.shard }}", path: e2e/out/instrumented/, if-no-files-found: ignore }
