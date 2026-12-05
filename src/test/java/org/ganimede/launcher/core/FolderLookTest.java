@@ -626,4 +626,36 @@ public class FolderLookTest {
         eq(84f, FolderLook.nameSize(new String[]{""}, ROBOTO, 84, 253), "an empty name fits");
         yes(FolderLook.wordsFit("Settings", ROBOTO, 84, 0), "room 0, not laid out: no \"…\" decided yet");
     }
+
+    // Defect 1 (platform review): a word is what the line breaker will not split, not a run between ASCII spaces. Android
+    // wraps a name at its line-break opportunities (UAX #14): between CJK ideographs, after a hyphen, at any Unicode space;
+    // widestWord takes the widest of those segments, the spaces around it not counted. NAME is 10 px a character.
+    public static void testACjkNameWithoutSpacesWrapsBetweenIdeographsAndKeepsTheFolderSize() {
+        java.util.function.ToDoubleBiFunction<String, Double> half = (t, s) -> t.length() * s / 2; // a character is half the size wide
+        eq(40f, FolderLook.nameSize(new String[]{"\u76f8\u673a\u8bbe\u7f6e\u5e94\u7528"}, half, 40, 100),
+                "\"\u76f8\u673a\u8bbe\u7f6e\u5e94\u7528\" is 6 x 20 = 120 px at 40 px but wraps between its ideographs, the widest 20 px, within 100 px: the folder keeps 40 px");
+    }
+
+    public static void testAHyphenatedNameBreaksAfterItsHyphens() {
+        eq(80.0, FolderLook.widestWord("Wi-Fi-Analyzer", NAME), "\"Wi-Fi-Analyzer\" breaks into \"Wi-\", \"Fi-\", \"Analyzer\": the widest, 8 x 10 px");
+        eq(60.0, FolderLook.widestWord("T-Mobile", NAME), "\"T-Mobile\" breaks into \"T-\" and \"Mobile\": 6 x 10 px");
+    }
+
+    public static void testUnicodeSpacesSplitANameAndAreNotCounted() {
+        eq(100.0, FolderLook.widestWord("Calendario\u3000Foto", NAME), "the ideographic space U+3000 splits: \"Calendario\", 10 x 10 px, without the space");
+        eq(100.0, FolderLook.widestWord("Calendario\u2009Foto", NAME), "the thin space U+2009 splits: \"Calendario\", 10 x 10 px, without the space");
+        eq(50.0, FolderLook.widestWord("Play Store", NAME), "an ASCII space still splits: \"Store\", 5 x 10 px");
+    }
+
+    // Defect 4 (review): one cell room for the icon (fitIcon) and the names (fitNames). FolderLook.cellRoom(widthPx, columns,
+    // padPx, cellPadPx): the px inside a cell of a widthPx card in columns, the card's sides padPx each and the cell's cellPadPx
+    // each: tileRoom(widthPx - 2 padPx, columns, 0, 2 cellPadPx). Pixel 9: 864 px card, 14 dp = 37 px, 2 dp = 5 px.
+    public static void testCellRoomOnThePixel9() {
+        eq(253, FolderLook.cellRoom(864, 3, 37, 5), "3 columns: (864 - 2 x 37) / 3 = 263 px a cell, less 2 x 5 = 253");
+        eq(148, FolderLook.cellRoom(864, 5, 37, 5), "5 columns: (864 - 2 x 37) / 5 = 158 px a cell, less 2 x 5 = 148");
+    }
+
+    public static void testCellRoomOfACardNotLaidOutIsNoRoom() {
+        yes(FolderLook.cellRoom(0, 3, 37, 5) <= 0, "a card 0 px wide gives no room, so nameSize decides nothing and fitIcon draws 0");
+    }
 }
