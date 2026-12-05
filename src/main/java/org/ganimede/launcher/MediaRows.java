@@ -54,6 +54,7 @@ final class MediaRows {
         this.handler = handler;
         media = new MediaRow(ui.a, R.id.home_media_row);
         music = new LinearLayout(ui.a);
+        music.setClipChildren(false);
     }
 
     void register() {
@@ -136,7 +137,7 @@ final class MediaRows {
 
     static void showMusic(LinearLayout music, SharedPreferences p, boolean headphones, Function<String, ImageView> icon) {
         float dp = music.getResources().getDisplayMetrics().density;
-        music.setPaddingRelative(0, Math.round(MUSIC_PAD_DP * dp), 0, Math.round(MUSIC_PAD_DP * dp));
+        music.setPaddingRelative(music.getPaddingStart(), Math.round(MUSIC_PAD_DP * dp), 0, Math.round(MUSIC_PAD_DP * dp));
         music.removeAllViews();
         if (headphones && p.getBoolean("music_on_headset", true)) {
             int size = Math.round(MUSIC_ICON_DP * dp);

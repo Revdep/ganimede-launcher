@@ -344,19 +344,36 @@ public final class Magnets {
      * free place. The rest stay. Returns the boxes as they are to be drawn.
      */
     public static List<Box> settle(List<Box> boxes, Area a) {
-        List<Box> placed = new ArrayList<>();
+        Box media = find(boxes, "media").orElse(null);
+        List<Box> placed = new ArrayList<>(), below = new ArrayList<>();
         for (Box b : boxes) {
-            Box in = b.at(clamp(b.x(), begin(b.id(), a), Math.max(begin(b.id(), a), end(b.id(), a) - b.w())), clamp(b.y(), EDGE, Math.max(EDGE, a.h() - EDGE - b.h())));
+            if (media != null && !b.id().equals("media") && solid(b.id(), "media") && b.y() >= media.bottom()) {
+                below.add(b);
+                continue;
+            }
+            // A taller player keeps its saved top, even when its bottom extends beyond the visible area.
+            int bottom = b.id().equals("media") ? Math.max(EDGE, b.y()) : Math.max(EDGE, a.h() - EDGE - b.h());
+            Box in = b.at(clamp(b.x(), begin(b.id(), a), Math.max(begin(b.id(), a), end(b.id(), a) - b.w())), clamp(b.y(), EDGE, bottom));
             if (!blockers(placed, in).isEmpty()) {
                 Box f = free(placed, in, a);
                 if (f != null) in = f;
             }
             placed.add(in);
         }
-        return placed;
+        below.sort(java.util.Comparator.comparingInt(Box::y));
+        for (Box b : below) {
+            int top = EDGE;
+            for (Box o : placed)
+                if (solid(o.id(), b.id()) && o.x() < b.right() + CONTACT && b.x() < o.right() + CONTACT)
+                    top = Math.max(top, o.bottom() + CONTACT);
+            int y = Math.max(top, Math.min(b.y(), a.h() - EDGE - b.h()));
+            placed.add(b.at(b.x(), y).sized(b.w(), Math.min(b.h(), Math.max(0, a.h() - EDGE - y))));
+        }
+        return boxes.stream().map(b -> find(placed, b.id()).orElseThrow(IllegalStateException::new))
+                .collect(java.util.stream.Collectors.toList());
     }
 
-    /** A piece changes height: keep its top, shift the solid pieces below by the difference, then settle at the edges. */
+    /** A piece changes height: anchor it and shift only the solid pieces originally below it. */
     public static List<Box> reflow(List<Box> boxes, String id, int height, Area a) {
         Box was = find(boxes, id).orElse(null);
         if (was == null || was.h() == height) return boxes;
@@ -366,12 +383,7 @@ public final class Magnets {
             else if (solid(b.id(), id) && b.y() >= was.bottom()) b = b.at(b.x(), b.y() + height - was.h());
             shifted.add(b);
         }
-        // Place the anchor and upper pieces first, even when the start arrangement lists favourites first.
-        shifted.sort(java.util.Comparator.comparingInt((Box b) -> solid(b.id(), id) && b.y() >= was.bottom() ? 1 : 0)
-                .thenComparingInt(Box::y));
-        List<Box> settled = settle(clip(shifted, "apps", TARGET, a), a);
-        return boxes.stream().map(b -> find(settled, b.id()).orElseThrow(IllegalStateException::new))
-                .collect(java.util.stream.Collectors.toList());
+        return settle(shifted, a);
     }
 
     /**

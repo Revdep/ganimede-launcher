@@ -453,11 +453,11 @@ public class MagnetsTest {
     public static void testMusicSwitchPushesAndPullsOnlyThePartsBelow() {
         Magnets.Area phone = new Magnets.Area(411, 860);
         List<Magnets.Box> off = List.of(box("clock", 32, 180, 152, 107), box("line", 32, 312, 110, 28),
-                box("media", 32, 352, 312, 56), box("apps", 60, 420, 284, 256), box("alpha", 353, 388, 58, 330));
-        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+                box("media", 8, 352, 312, MediaLayout.height(false)), box("apps", 60, 420, 284, 256), box("alpha", 353, 388, 58, 330));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", MediaLayout.height(true), phone);
         eq(off.get(0), on.get(0), "clock above stays put");
         eq(off.get(1), on.get(1), "date/weather above stays put");
-        eq(box("media", 32, 352, 312, 112), on.get(2), "player keeps its top");
+        eq(box("media", 8, 352, 312, 112), on.get(2), "player keeps its top");
         eq(off.get(3).at(60, 476), on.get(3), "favourites pushed down by one row");
         eq(off.get(4), on.get(4), "alphabet is independent");
         eq(off, Magnets.reflow(on, "media", 56, phone), "off pulls the favourites back by exactly one row");
@@ -483,6 +483,38 @@ public class MagnetsTest {
         eq(off.get(1).sized(312, 112), on.get(1), "the player is placed before the pushed favourites, regardless of list order");
         eq(off.get(2), on.get(2), "the clock above never moves");
         eq(List.of(), Magnets.blockers(on, on.get(0)), "at the bottom, favourites scroll in their shortened box");
+    }
+
+    public static void testMusicGrowthAtBottomNeverJumpsAboveTheEarlierClock() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 700, 152, 52), box("media", 8, 760, 336, 56));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(0), on.get(0), "earlier clock stays at y700 h52");
+        eq(off.get(1).sized(336, 112), on.get(1), "player stays at y760; excess is clipped at the screen edge");
+        eq(on, Magnets.settle(on, phone), "Home's next layout must preserve the same anchor");
+        eq(off, Magnets.reflow(on, "media", 56, phone), "shrinking restores one row at y760");
+    }
+
+    public static void testMusicGrowthConsumesOnlyTheGapBelowBeforeClippingFavourites() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("apps", 60, 696, 284, 160), box("media", 8, 620, 336, 56),
+                box("clock", 32, 560, 152, 52), box("alpha", 353, 388, 58, 330));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(1).sized(336, 112), on.get(1), "player keeps its place");
+        eq(box("apps", 60, 736, 284, 120), on.get(0), "reduce gap to 4 dp, then shorten the scroll viewport");
+        eq(off.get(2), on.get(2), "clock unchanged");
+        eq(off.get(3), on.get(3), "alphabet unchanged");
+        eq(on, Magnets.settle(on, phone), "stable on the next measure");
+    }
+
+    public static void testMusicGrowthWithNoRoomBelowKeepsLowerPiecesBelow() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 700, 152, 52), box("media", 8, 760, 336, 56),
+                box("apps", 60, 824, 284, 32));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(0), on.get(0), "above is fixed");
+        eq(off.get(1).sized(336, 112), on.get(1), "anchor is fixed");
+        eq(box("apps", 60, 876, 284, 0), on.get(2), "no visible room: viewport zero, never above the player");
     }
 
 }

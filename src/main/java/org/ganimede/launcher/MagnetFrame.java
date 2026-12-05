@@ -5,6 +5,7 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Magnets;
+import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.Wave;
 
@@ -36,6 +37,8 @@ final class MagnetFrame extends FrameLayout {
     private final float d;
     /** Each part's view, by its id in {@link Magnets#IDS}; the alphabet draws outside this frame (over the whole area). */
     final Map<String, View> parts = new LinkedHashMap<>();
+    MediaRow media;
+    View music;
     ClockView clock;
     DateWeatherLine line;
     EventSection events;
@@ -47,6 +50,7 @@ final class MagnetFrame extends FrameLayout {
     MagnetFrame(Context c, SharedPreferences p) {
         super(c);
         this.p = p;
+        setClipChildren(false);
         d = getResources().getDisplayMetrics().density;
     }
 
@@ -280,6 +284,12 @@ final class MagnetFrame extends FrameLayout {
             int x = b == null ? 0 : Math.round(b.x() * d);
             lp.leftMargin = rtl ? widthPx - x - lp.width : x;
             lp.topMargin = b == null ? 0 : Math.round(b.y() * d);
+        }
+        Magnets.Box player = find("media"), favourites = find("apps");
+        if (media != null && player != null && favourites != null) {
+            MediaLayout.Columns columns = MediaLayout.columns(player, favourites, IconLook.size(size(Bricks.find("apps"))));
+            media.columns(Math.round(columns.icon() * d), Math.round(columns.label() * d));
+            music.setPaddingRelative(Math.round(columns.icon() * d), music.getPaddingTop(), 0, music.getPaddingBottom());
         }
         if (alpha != null) {
             Magnets.Box b = find("alpha");

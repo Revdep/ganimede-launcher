@@ -122,6 +122,9 @@ final class HomeScreen {
 
         mediaBox = new LinearLayout(activity); // the player and the music apps: one part
         mediaBox.setOrientation(LinearLayout.VERTICAL);
+        mediaBox.setClipChildren(false);
+        home.media = media.media;
+        home.music = media.music;
         mediaBox.addView(media.media, new LinearLayout.LayoutParams(-1, -2));
         mediaBox.addView(media.music, new LinearLayout.LayoutParams(-2, -2));
         home.part("media", mediaBox);

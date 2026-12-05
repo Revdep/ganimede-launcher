@@ -124,12 +124,18 @@ final class SettingsPreview extends FrameLayout {
         home.part("event", withHolder(event, eventHolder));
         mediaRow = new MediaRow(c, R.id.preview_media);
         musicRow = new LinearLayout(c);
+        musicRow.setClipChildren(false);
         LinearLayout rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        home.media = mediaRow;
+        home.music = musicRow;
         rows.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));
         rows.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
         mediaHolder = new Placeholder(c);
-        home.part("media", withHolder(rows, mediaHolder));
+        FrameLayout mediaPiece = withHolder(rows, mediaHolder);
+        mediaPiece.setClipChildren(false);
+        home.part("media", mediaPiece);
         favs = new LinearLayout(c);
         favs.setId(R.id.settings_preview_favourite_rows);
         favs.setOrientation(LinearLayout.VERTICAL);
@@ -481,7 +487,7 @@ final class SettingsPreview extends FrameLayout {
             name.setEllipsize(TextUtils.TruncateAt.END);
             style(name, fg, face, true);
             name.setText(a != null ? Apps.label(p, a) : entryName(entry));
-            name.setPaddingRelative(px(14), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
+            name.setPaddingRelative(px(FavouriteRow.LABEL_GAP_DP), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         }
         return row;

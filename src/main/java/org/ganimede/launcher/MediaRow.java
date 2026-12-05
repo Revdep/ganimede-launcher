@@ -32,6 +32,8 @@ final class MediaRow extends LinearLayout {
     private ImageView transport;
     private Glyph play;
     private int foreground, accent;
+    private int iconColumn, labelColumn;
+    private FrameLayout words;
     private boolean wasPlaying;
     private Runnable rebuild;
     private final MediaController.Callback watch = new MediaController.Callback() {
@@ -49,6 +51,7 @@ final class MediaRow extends LinearLayout {
     MediaRow(Context c, int id) {
         super(c);
         setId(id);
+        setClipChildren(false);
         setGravity(Gravity.CENTER_VERTICAL);
         setVisibility(INVISIBLE); // the player slot stays above the music-apps row even when idle
     }
@@ -105,12 +108,20 @@ final class MediaRow extends LinearLayout {
         cover.setContentDescription(md != null && md.getText(MediaMetadata.METADATA_KEY_TITLE) != null
                 ? md.getText(MediaMetadata.METADATA_KEY_TITLE) : m.getPackageName());
         addView(cover, new LayoutParams(px(MediaLayout.ICON), px(MediaLayout.ICON)));
-        FrameLayout words = new FrameLayout(getContext());
+        words = new FrameLayout(getContext()) {
+            @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                TextView title = (TextView) getChildAt(0), artist = (TextView) getChildAt(1);
+                int[] tops = MediaLayout.textTops(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), px(2));
+                title.offsetTopAndBottom(tops[0] - title.getTop());
+                artist.offsetTopAndBottom(tops[1] - artist.getTop());
+            }
+        };
         float scale = p.getInt(SPEC.ksize(), SPEC.sdef()) / (float) SPEC.sdef();
         words.addView(label(md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE),
-                R.id.media_title, 16 * scale, true, fg, face, light), at(9));
+                R.id.media_title, 16 * scale, true, fg, face, light), new FrameLayout.LayoutParams(-1, -2));
         words.addView(label(md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST),
-                R.id.media_artist, 13 * scale, false, Colors.alpha(fg, 0xCC), face, light), at(31));
+                R.id.media_artist, 13 * scale, false, Colors.alpha(fg, 0xCC), face, light), new FrameLayout.LayoutParams(-1, -2));
         if (open != null) {
             android.view.View.OnClickListener launch = v -> {
                 Intent i = getContext().getPackageManager().getLaunchIntentForPackage(m.getPackageName());
@@ -120,7 +131,7 @@ final class MediaRow extends LinearLayout {
             cover.setOnClickListener(launch);
         }
         LayoutParams names = new LayoutParams(0, px(MediaLayout.ROW), 1);
-        names.setMarginStart(px(MediaLayout.LABEL - MediaLayout.ICON));
+        names.setMarginStart(labelColumn - iconColumn - px(MediaLayout.ICON));
         names.setMarginEnd(px(4));
         addView(words, names);
         for (int i = 0; i < 3; i++) {
@@ -147,10 +158,19 @@ final class MediaRow extends LinearLayout {
         progress();
     }
 
-    private FrameLayout.LayoutParams at(int top) {
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2);
-        lp.topMargin = px(top);
-        return lp;
+    /** Columns relative to this piece, calculated by the shared Home/preview frame. */
+    void columns(int icon, int label) {
+        iconColumn = icon;
+        labelColumn = label;
+        if (getPaddingStart() != icon) setPaddingRelative(icon, 0, 0, 0);
+        if (words != null) {
+            LayoutParams lp = (LayoutParams) words.getLayoutParams();
+            int gap = label - icon - px(MediaLayout.ICON);
+            if (lp.getMarginStart() != gap) {
+                lp.setMarginStart(gap);
+                words.setLayoutParams(lp);
+            }
+        }
     }
 
     private TextView label(CharSequence text, int id, float sp, boolean bold, int fg, Typeface face, boolean light) {
