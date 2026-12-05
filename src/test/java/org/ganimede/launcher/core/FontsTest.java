@@ -70,6 +70,25 @@ public class FontsTest {
         eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face(null), "nothing saved is the Default");
     }
 
+    /**
+     * lot-1205c points 7 and 8: LICENSE-FONTS gives every font in the APK with the URL it comes from; Blackout also with
+     * the note its file carries and the licence file of its repository (theleagueof/blackout, "Open Font License.markdown").
+     */
+    public static void testLicenseFontsGivesEveryFontItsSource() throws java.io.IOException {
+        String text = new String(Files.readAllBytes(Path.of("LICENSE-FONTS")), java.nio.charset.StandardCharsets.UTF_8);
+        String[] entries = text.substring(0, text.indexOf("SIL OPEN FONT LICENSE")).split("\n(?=- |\n)");
+        try (java.util.stream.Stream<Path> fonts = Files.list(Path.of("src/main/assets/fonts"))) {
+            for (Path f : (Iterable<Path>) fonts::iterator) {
+                String name = f.getFileName().toString(), entry = java.util.Arrays.stream(entries).filter(e -> e.contains(name)).findFirst().orElse("");
+                yes(java.util.regex.Pattern.compile("https://(?!creativecommons\\.org|openfontlicense\\.org)").matcher(entry).find(),
+                        name + ": LICENSE-FONTS names it with the URL it comes from, not only its licence's: «" + entry + "»");
+            }
+        }
+        String blackout = java.util.Arrays.stream(entries).filter(e -> e.contains("BlackoutMidnight.ttf")).findFirst().orElse("");
+        for (String part : new String[]{"Copyright (c) 2014 by Tyler Finck", "Open Font License.markdown"})
+            yes(blackout.contains(part), "Blackout's entry has «" + part + "»: «" + blackout + "»");
+    }
+
     public static void testEveryCarriedFontShipsInTheApk() {
         for (String f : Fonts.FAMILIES) {
             String asset = Fonts.face(f).asset();
