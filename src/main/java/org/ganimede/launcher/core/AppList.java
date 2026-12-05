@@ -1,6 +1,9 @@
 package org.ganimede.launcher.core;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Whether a fresh read of the apps changes what the home draws. Android reports package events that change nothing
@@ -20,8 +23,33 @@ public final class AppList {
         return loadKey + "|" + pack + "|" + builtinRead + "|" + packRevision;
     }
 
+    /**
+     * What the list kept for the process was read for: the icon settings ({@code IconPacks.loadKey}), the languages (labels)
+     * and the density (icons). A Home recreated after any of them changed reads the apps again.
+     */
+    public static String listFor(String loadKey, String locales, int densityDpi) {
+        return loadKey + "|" + locales + "|" + densityDpi;
+    }
+
+    /** Whether an app's key ("…#serial" for another profile) belongs to the owner or to a profile open now. */
+    public static boolean inOpenProfile(String key, Set<Long> openSerials) {
+        long serial = Target.serial(key);
+        return serial < 0 || openSerials.contains(serial);
+    }
+
     /** The same rows in the same order: nothing on the home would change. */
     public static boolean same(List<String> before, List<String> after) {
         return before != null && before.equals(after); // null: nothing read yet, never the same
+    }
+
+    /** The same rows for these keys in both reads: the column drawn from the first read (the favourites' apps) stays as it is. */
+    public static boolean sameFor(List<String> before, List<String> after, Collection<String> keys) {
+        return before != null && only(before, keys).equals(only(after, keys));
+    }
+
+    private static List<String> only(List<String> rows, Collection<String> keys) {
+        List<String> out = new ArrayList<>();
+        for (String r : rows) if (keys.contains(r.substring(0, r.indexOf('\0')))) out.add(r);
+        return out;
     }
 }

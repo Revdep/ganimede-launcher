@@ -85,7 +85,7 @@ public class PinActivity extends Activity {
         Layout layout = new Layout(this, p);
         List<String> ids = layout.folderIds(), names = new ArrayList<>();
         names.add("★  " + T.t(this, "Add to favourites"));
-        for (String id : ids) names.add("▦  " + layout.folder(id).optString("name", T.t(this, "Folder")));
+        for (String id : ids) names.add("▦  " + layout.folderName(id, T.t(this, "Folder")));
         Ui.dialog(this)
                 .setTitle(T.f(this, "Add “%s”", label + " · " + app))
                 .setItems(names.toArray(new String[0]), (d, w) -> guarded(() -> {

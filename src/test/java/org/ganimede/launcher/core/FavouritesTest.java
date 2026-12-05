@@ -60,4 +60,38 @@ public class FavouritesTest {
         eq(true, Favourites.newFolderIsFavourite(false), "started from the Home");
         eq(false, Favourites.newFolderIsFavourite(true), "started from the A-Z list");
     }
+
+    // Issue 219 (Home istantanea). A realistic Home of the emulator's own apps, no personal data (rule 25): three apps,
+    // a folder holding two more, a pinned shortcut. API asked of the dev: Favourites.phaseOneKeys(favs, folderApps),
+    // folderApps keyed by folder id (Entry.folderId), the apps the first load must read before the first draw.
+    private static final String CLOCK = "com.android.deskclock/com.android.deskclock.DeskClock";
+    private static final String CONTACTS = "com.android.contacts/com.android.contacts.activities.PeopleActivity";
+    private static final String SETTINGS = "com.android.settings/com.android.settings.Settings";
+    private static final String FILES = "com.android.documentsui/com.android.documentsui.LauncherActivity";
+    private static final String CAMERA = "com.android.camera2/com.android.camera.CameraLauncher";
+    private static final String FOLDER = "f:1733300000000", WIFI = "s:com.android.settings|wifi|Wi-Fi";
+    private static final List<String> HOME = List.of(CLOCK, FOLDER, WIFI, CONTACTS, SETTINGS);
+    private static final java.util.Map<String, List<String>> FOLDERS = java.util.Map.of("1733300000000", List.of(FILES, CAMERA));
+
+    public static void testFirstDrawKeepsAppFavouritesOfARealHome() {
+        eq(List.of(FOLDER, WIFI), Favourites.shown(HOME, Set.of(), k -> Entry.kind(k) != Entry.Kind.APP),
+                "today's first draw (Layout.entryExists: the folder is saved, a shortcut always exists, no app known yet): the three apps dropped");
+        List<String> first = Favourites.phaseOneKeys(HOME, FOLDERS);
+        eq(List.of(CLOCK, FILES, CAMERA, CONTACTS, SETTINGS), first,
+                "the first load reads the favourite apps and the folder's apps, in the favourites' order, no folder or shortcut key");
+        eq(HOME, Favourites.shown(HOME, Set.of(), k -> Entry.kind(k) != Entry.Kind.APP || first.contains(k)),
+                "spec 4 and 8: with those apps read, the first draw has all five favourites, so all five rows enter together");
+    }
+
+    public static void testPhaseOneKeysListsEachAppOnce() {
+        List<String> favs = List.of(CAMERA, FOLDER, CAMERA);
+        eq(List.of(CAMERA, FILES), Favourites.phaseOneKeys(favs, FOLDERS), "an app both a favourite and in a folder is read once, where it first appears");
+    }
+
+    public static void testPhaseOneKeysWithoutAppsIsEmpty() {
+        eq(List.of(), Favourites.phaseOneKeys(List.of(), java.util.Map.of()), "no favourites: nothing to read first");
+        eq(List.of(), Favourites.phaseOneKeys(List.of(FOLDER, WIFI), java.util.Map.of("1733300000000", List.of(WIFI))),
+                "only a folder holding a shortcut, and a shortcut: no app to read");
+        eq(List.of(), Favourites.phaseOneKeys(List.of("f:gone"), FOLDERS), "a favourite folder no longer saved: no apps, no failure");
+    }
 }

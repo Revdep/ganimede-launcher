@@ -26,7 +26,7 @@ payload202() { # payload202 full|bare: Breezy's JSON around the device's clock
   [ "$mode" = full ] && printf '"feelsLikeTemp":283,"uvIndex":2.6,"sunRise":%s,"sunSet":%s,' $((mid + 7 * 3600 + 1800)) $((mid + 16 * 3600 + 1800))
   printf '"forecasts":[%s],"hourly":[%s]}' "$fc" "$hr"
 }
-wx202() { prefs_read && grep -q 'Zz Prova' <<<"$PREFS_XML"; }
+wx202() { live_read && grep -q 'Zz Prova' <<<"$LIVE_XML"; }
 case202() { # case202 photo-name yes|no full|bare [scrolled]: the theme set, the weather received, the Home's weather tapped
   A shell cmd uimode night "$2" >/dev/null
   seed # a whole new prefs file: no weather of the case before

@@ -157,7 +157,8 @@ public final class ClockArrowsFlow {
     /** The weather alone, short ("☁ 12°"), so the line's box holds it at 24 sp without shrinking it. */
     @Test public void lineSizeResizesTheHomeLine() throws Exception {
         String wx = new JSONObject().put("k", 3).put("t", 12).put("time", System.currentTimeMillis()).toString();
-        ganimede.seed().putString(Backup.WEATHER, wx).putBoolean("show_date", false).putInt("line_size", 24).commit();
+        ganimede.seed().putBoolean("show_date", false).putInt("line_size", 24).commit();
+        ganimede.live().edit().putString(Backup.WEATHER, wx).commit(); // the weather is in the small file (issue 222)
         home = WidgetPanelKit.launchHome();
         View weather = WidgetPanelKit.capture(R.id.home_weather);
         float sp = weather.getResources().getDisplayMetrics().scaledDensity;

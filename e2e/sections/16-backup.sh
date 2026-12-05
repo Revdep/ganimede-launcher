@@ -24,8 +24,8 @@ gap_back() { [ "$(pref fav_gap)" = 12 ]; }
 filed() { A shell "test -s $BK"; }
 export_backup() { # the phone's state, then the Save picker writes the file to Downloads
   seed int fav_gap 12 string stack "101,102" string wx "$WX" string folder:x "$FOLDER_X"
-  state_unchanged && ok "precondition: stack and wx are on the phone" || ko "precondition: stack='$(pref stack)' wx='$(pref wx)'"
-  A shell rm -f "$BK" "$BAD"
+  state_unchanged && ok "precondition: stack and wx are on the phone" || ko "precondition: stack='$(pref stack)' wx='$(live_pref wx)'"
+  A shell rm -f "$BK"
   backup_page
   tap "Crea un backup"
   wait_until 10 has "SAVE" && ok "the file picker opened in save mode" || ko "the Save picker did not open"
@@ -35,8 +35,8 @@ export_backup() { # the phone's state, then the Save picker writes the file to D
   wait_until 5 has "Backup e ripristino" || ko "did not return to the backup page"
 }
 need_backup() { filed || export_backup; } # the steps that restore a file start from it, whichever step ran before
-state_unchanged() { # this phone's own state is still what seed put there
-  [ "$(pref stack)" = "101,102" ] && [ "$(pref wx)" = "$WX" ]
+state_unchanged() { # this phone's own state is still what seed put there (the weather in the small file, issue 222)
+  [ "$(pref stack)" = "101,102" ] && [ "$(live_pref wx)" = "$WX" ]
 }
 
 step "Backup: export writes a file to Downloads"
@@ -61,7 +61,7 @@ shot 41-backup-restored
 restored_folder_look() { local f; f=$(pref folder:x | sed 's/&quot;/"/g'); [[ $f == *'"bg":-2093040'* && $f == *'"alpha":73'* && $f == *'"cols":4'* ]]; }
 wait_until 10 restored_folder_look && ok "restore returns the folder's exact bg, alpha and cols overrides" \
   || ko "restored folder:x = $(pref folder:x)"
-state_unchanged && ok "stack and wx survived the restore" || ko "after restore: stack='$(pref stack)' wx='$(pref wx)'"
+state_unchanged && ok "stack and wx survived the restore" || ko "after restore: stack='$(pref stack)' wx='$(live_pref wx)'"
 [ "$(A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'name="onboarded" value="true"')" = 1 ] && ok "still onboarded" || ko "onboarded lost"
 
 step "Backup: restore from the first wizard step"

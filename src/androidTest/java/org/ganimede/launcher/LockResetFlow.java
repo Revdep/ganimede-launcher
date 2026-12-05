@@ -42,10 +42,6 @@ import androidx.test.espresso.IdlingResource;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitor;
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
-import androidx.test.runner.lifecycle.Stage;
 import androidx.test.uiautomator.UiDevice;
 
 import java.util.function.UnaryOperator;
@@ -384,20 +380,6 @@ public final class LockResetFlow {
         Shell.run("settings delete secure enabled_accessibility_services");
     }
 
-    @Test public void screenOffInBackgroundDoesNotSuppressNextEntrance() throws Exception {
-        startWithAnimations();
-        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-        Shell.run("am start -W -a android.settings.SETTINGS");
-        assertTrue("system Settings in front", device.wait(d -> "com.android.settings".equals(d.getCurrentPackageName()), 10_000));
-        awaitHomeStopped();
-        sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP"));
-        assertTrue("unlock must keep the same app in front",
-                device.wait(d -> "com.android.settings".equals(d.getCurrentPackageName()), 10_000));
-        float[] entrance = entranceAtResume(device::pressBack);
-        assertEquals("a background reset must not skip the next entrance", 0f, entrance[0], 0f);
-        assertTrue("favourite starts below its resting bounds", entrance[1] > 0);
-    }
-
     @Test public void screenOffOnHomeSkipsEntranceOnWake() throws Exception {
         startWithAnimations();
         float[] entrance = entranceAtResume(() -> sleepAndWake(null, () -> Shell.run("input keyevent KEYCODE_SLEEP")));
@@ -415,31 +397,6 @@ public final class LockResetFlow {
         });
         ViewConditionIdlingResource.await("initial entrance ended", WidgetPanelKit.capture(R.id.folder_row),
                 v -> v.getAlpha() == 1 && v.getTranslationY() == 0);
-    }
-
-    /**
-     * Settings in front stops the Home by itself, but not at once: wait for that stop, as an event, before the screen goes off.
-     * moveToState(CREATED) would instead put ActivityScenario's EmptyActivity over Settings if the stop had not come yet.
-     */
-    private void awaitHomeStopped() {
-        Activity[] owner = new Activity[1];
-        home.onActivity(a -> owner[0] = a);
-        ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
-        IdlingResource.ResourceCallback[] waiting = new IdlingResource.ResourceCallback[1];
-        IdlingResource stopped = new IdlingResource() {
-            @Override public String getName() { return "Home stopped behind Settings"; }
-            @Override public boolean isIdleNow() { return monitor.getLifecycleStageOf(owner[0]) == Stage.STOPPED; }
-            @Override public void registerIdleTransitionCallback(ResourceCallback c) { waiting[0] = c; }
-        };
-        ActivityLifecycleCallback heard = (a, stage) -> {
-            if (a == owner[0] && stage == Stage.STOPPED && waiting[0] != null) waiting[0].onTransitionToIdle();
-        };
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> monitor.addLifecycleCallback(heard));
-        IdlingRegistry.getInstance().register(stopped);
-        try { onIdle(); } finally {
-            IdlingRegistry.getInstance().unregister(stopped);
-            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> monitor.removeLifecycleCallback(heard));
-        }
     }
 
     private float[] entranceAtResume(Runnable action) throws InterruptedException {

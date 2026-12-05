@@ -166,7 +166,8 @@ public final class UiThemeFlow {
     public void forecastFollowsSystemTheme() throws Exception {
         String wx = new JSONObject().put("k", 0).put("t", 21).put("time", System.currentTimeMillis()).put("place", "Prova")
                 .put("src", "Prova").put("days", new JSONArray().put(new JSONObject().put("k", 0).put("max", 22).put("min", 12).put("pp", 40))).toString();
-        assertTrue(ganimede.seed().putString(Backup.WEATHER, wx).commit());
+        assertTrue(ganimede.seed().commit());
+        assertTrue(ganimede.live().edit().putString(Backup.WEATHER, wx).commit()); // the weather is in the small file (issue 222)
         ganimede.night(false);
         ganimede.launchHome();
         WidgetPanelKit.awaitHomeFocus();

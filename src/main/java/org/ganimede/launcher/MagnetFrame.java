@@ -5,6 +5,7 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Magnets;
+import org.ganimede.launcher.core.PlacementKey;
 import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.Wave;
 
@@ -59,8 +60,24 @@ final class MagnetFrame extends FrameLayout {
     @Override
     protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w), height = MeasureSpec.getSize(h);
-        if (width > 0 && height > 0) place(new Magnets.Area((int) (width / d), (int) (height / d)), width);
+        if (width > 0 && height > 0) {
+            Magnets.Area a = new Magnets.Area((int) (width / d), (int) (height / d));
+            PlacementKey key = built < 0 ? null : PlacementKey.of(a, built, letters, lettersRead);
+            if (key == null || !key.equals(placedFor)) { // a clock tick, a badge or the player row measure again: same places
+                placedFor = key;
+                place(a, width);
+            }
+        }
         super.onMeasure(w, h);
+    }
+
+    /** How many times the Home was built (refreshAll), and what the boxes were placed for; -1: the preview, which places at every measure. */
+    private int built = -1;
+    private PlacementKey placedFor;
+
+    /** The Home was built again: its parts are placed again at the next measure. */
+    void rebuilt() {
+        built++;
     }
 
     /** The size a part has now, inside its limits. */
@@ -249,7 +266,8 @@ final class MagnetFrame extends FrameLayout {
         return Magnets.start(a, sizes, mins, steps, this::foot);
     }
 
-    /** Whether the alphabet holds the apps' letters: before the apps are read it is the star alone. */
+    /** The alphabet's letters, and whether they are the apps' (read): before the apps are read it is the star alone. */
+    private java.util.Collection<String> letters = List.of();
     private boolean lettersRead;
 
     /**
@@ -258,6 +276,7 @@ final class MagnetFrame extends FrameLayout {
      */
     void letters(java.util.Collection<String> letters, boolean read) {
         alpha.setLetters(letters);
+        this.letters = letters;
         lettersRead = read;
         requestLayout();
     }

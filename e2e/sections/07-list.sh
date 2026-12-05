@@ -102,7 +102,7 @@ done
 step "Breezy weather broadcast: only its own action is read"
 seed
 BW='nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER'
-wx_place() { prefs_read && grep -c 'Zz Prova' <<<"$PREFS_XML"; } # a file not read whole prints nothing: neither 0 nor a count
+wx_place() { live_read && grep -c 'Zz Prova' <<<"$LIVE_XML"; } # a file not read whole prints nothing: neither 0 nor a count
 stored() { [ "$(wx_place)" -gt 0 ] 2>/dev/null; }
 A shell am force-stop $PK
 # am broadcast returns when the receiver is done ("Broadcast completed"): that is the signal, then the check that nothing was stored

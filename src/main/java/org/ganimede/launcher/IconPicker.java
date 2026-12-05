@@ -150,9 +150,8 @@ final class IconPicker {
             apply(entry, shown.get(i));
             dlg.dismiss();
         });
-        IconPacks.pickerOpen(true);
         open = dlg;
-        dlg.setOnDismissListener(d -> { IconPacks.pickerOpen(false); searcher.shutdown(); });
+        dlg.setOnDismissListener(d -> searcher.shutdown());
         dlg.show();
         new Thread(() -> {
             List<String> got = new ArrayList<>();
