@@ -38,4 +38,27 @@ public class AppListTest {
     public static void testFieldsDoNotRunIntoEachOther() {
         yes(!AppList.row("a", "bc", "", "").equals(AppList.row("a", "b", "c", "")), "a name's end is not read as the install");
     }
+
+    // Issue 219: the load in two reads. The first reads only the favourites' and folders' apps and draws the column; the
+    // second reads them all. API asked of the dev: AppList.sameFor(before, after, keys), the rows of those keys alike in
+    // both reads (each side keeps only those keys, in its order): then the second read redraws only the list and the alphabet.
+    private static final String FILES = AppList.row("files/Main", "Files", "/data/app/~~f/base.apk", "|pack|false");
+    private static final String MAPS = AppList.row("maps/Main", "Maps", "/data/app/~~m/base.apk", "|pack|false");
+    private static final List<String> FAVOURITES = List.of("cal/Main", "clock/Main");
+
+    public static void testPhaseTwoUpdatesOnlyListAndAlphabet() {
+        yes(AppList.sameFor(List.of(CAL, CLOCK), List.of(CAL, FILES, CLOCK, MAPS), FAVOURITES),
+                "the second read brings the same favourite rows among all the other apps: the column is not redrawn");
+        yes(AppList.sameFor(List.of(CAL, CLOCK), List.of(CAL, FILES, CLOCK, AppList.row("maps/Main", "Mappe", "/x", "")), FAVOURITES),
+                "an app outside the favourites changed: only the list sees it, the column stays");
+    }
+
+    public static void testPhaseTwoRedrawsTheColumnWhenAFavouriteRowChanged() {
+        List<String> first = List.of(CAL, CLOCK);
+        yes(!AppList.sameFor(first, List.of(CAL, FILES, AppList.row("clock/Main", "Clock", "/data/app/~~c/base.apk", "|pack|false")), FAVOURITES),
+                "a favourite updated between the two reads: the column is redrawn");
+        yes(!AppList.sameFor(first, List.of(CAL, FILES, MAPS), FAVOURITES), "a favourite uninstalled between the two reads: it leaves the column");
+        yes(!AppList.sameFor(List.of(CAL), List.of(CAL, CLOCK, FILES), FAVOURITES), "a favourite installed between the two reads: it joins the column");
+        yes(!AppList.sameFor(null, List.of(CAL, CLOCK), FAVOURITES), "nothing drawn yet: the column is drawn");
+    }
 }

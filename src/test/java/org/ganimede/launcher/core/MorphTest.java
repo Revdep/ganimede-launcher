@@ -133,4 +133,23 @@ public class MorphTest {
         eq(0x99, Morph.dim(1), "0x99 when open");
         eq(77, Morph.dim(0.5f), "half way: 76.5 rounded");
     }
+
+    // Issue 219, spec 1 and 8. API asked of the dev: Morph.rowsEnter(Morph.ReturnSource), whether the favourites' rows rise
+    // into place (Anim.enter with Morph.stagger, unchanged) as the Home shows.
+    public static void testRowsStayStillOnReturnFromAnyApp() {
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.APP_FROM_GANIMEDE), "spec 1: back from an app opened from Ganimede, the rows are already in place");
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.RECENTS), "spec 1: back from an app opened from Recents");
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.NOTIFICATION), "spec 1: back from an app opened from a notification");
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.SHORTCUT), "spec 1: back from an app opened from a shortcut");
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.HOME_KEY_FROM_APP), "spec 1: the Home key pressed in any app");
+    }
+
+    public static void testRowsEnterOnlyWhenHomePressedInHome() {
+        eq(true, Morph.rowsEnter(Morph.ReturnSource.HOME_IN_HOME), "spec 1: Home pressed while already on the Home, the rise stays");
+        eq(true, Morph.rowsEnter(Morph.ReturnSource.LIST_TO_HOME), "spec 1: closing the A-Z list back to the Home, the rise stays");
+    }
+
+    public static void testRowsEnterAtColdStart() {
+        eq(true, Morph.rowsEnter(Morph.ReturnSource.COLD_START), "spec 8: a new process rises all its rows, as Home pressed in Home");
+    }
 }
