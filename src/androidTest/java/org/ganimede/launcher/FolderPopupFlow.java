@@ -184,6 +184,7 @@ public final class FolderPopupFlow {
         float dp = popup.getResources().getDisplayMetrics().density;
         String apk = keepFixtureApk(), back;
         String[] uninstall = new String[1];
+        Thread gone = new Thread(() -> uninstall[0] = Shell.run("pm uninstall " + FIXTURE_PKG));
         try {
             inPopup(CALENDAR).perform(Hand.gesture("hold Calendar while the fixture app goes, then drop it on Contacts", hand -> {
                 hand.press();
@@ -191,30 +192,24 @@ public final class FolderPopupFlow {
                 float[] at = hand.at();
                 hand.moveTo(at[0], at[1] + 16 * dp, 0); // past the touch slop: the menu closes, the drag starts
                 hand.await("the menu closed for the drag", hand.menu(), v -> !v.isAttachedToWindow() && popup.hasWindowFocus());
-                Thread gone = new Thread(() -> uninstall[0] = Shell.run("pm uninstall " + FIXTURE_PKG));
                 gone.start();
                 hand.await("Ganimede reloaded its apps without the fixture", favourites,
                         v -> WidgetPanelKit.entryIn(v, R.id.favourite_row, FIXTURE) == null);
                 assertTrue("the pop-up was rebuilt under the finger", card.isAttachedToWindow() && entry(popup, FIXTURE) != null);
                 hand.moveTo(contacts[0], contacts[1], 0);
                 hand.release();
-                try {
-                    gone.join();
-                } catch (InterruptedException e) {
-                    throw new AssertionError("interrupted while uninstalling the fixture app", e);
-                }
             }));
-            assertTrue("the fixture app is still installed: " + uninstall[0], uninstall[0].contains("Success"));
             List<String> moved = List.of("deskclock", "contacts", "calendar");
             ganimede.awaitPref("folder:ord", "the drag held across the uninstall: " + moved, v -> ours().equals(moved));
             ViewConditionIdlingResource.await("after the lift the pop-up is built again without the removed app", popup,
                     p -> p.hasWindowFocus() && entry(p, FIXTURE) == null && entry(p, CONTACTS) != null);
             inPopup(CONTACTS).check(matches(isDisplayed()));
         } finally {
-            back = Shell.run("pm install -r " + apk); // other tests use it
-            Shell.run("pm grant " + FIXTURE_PKG + " android.permission.POST_NOTIFICATIONS");
+            gone.join(); // here, not in the gesture (main thread); and a gesture that failed leaves no uninstall racing the reinstall
+            back = reinstall(apk); // other tests use it
             Shell.run("rm -f " + apk);
         }
+        assertTrue("the fixture app is still installed: " + uninstall[0], uninstall[0].contains("Success"));
         assertTrue("the fixture app could not be reinstalled: " + back, back.contains("Success"));
     }
 
@@ -282,13 +277,24 @@ public final class FolderPopupFlow {
         return out;
     }
 
-    /** A copy of the fixture app's installed APK, to update or reinstall it from. */
+    /**
+     * A copy of the fixture app's installed APK, to update or reinstall it from. A run that died between pm uninstall and its
+     * finally left the app out and its copy behind: the app goes back in from that copy first.
+     */
     private static String keepFixtureApk() {
+        String copy = "/data/local/tmp/ganimede-fixture.apk";
+        if (!Shell.run("pm path " + FIXTURE_PKG).contains("package:")) reinstall(copy);
         String path = Shell.run("pm path " + FIXTURE_PKG).trim().replaceFirst("^package:", "");
         assertTrue("the fixture app is not installed (tools/instrument.sh installs it): " + path, path.endsWith(".apk"));
-        String copy = "/data/local/tmp/ganimede-fixture.apk";
         Shell.run("cp " + path + " " + copy);
         return copy;
+    }
+
+    /** Installs the fixture app from {@code apk} with the permission it was given; returns what pm install said. */
+    private static String reinstall(String apk) {
+        String out = Shell.run("pm install -r " + apk);
+        Shell.run("pm grant " + FIXTURE_PKG + " android.permission.POST_NOTIFICATIONS");
+        return out;
     }
 
     /** Ganimede logged a line matching {@code regex} since the log was cleared, or does within 10 s (logcat waits for it). */
