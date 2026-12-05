@@ -200,4 +200,40 @@ public class BricksTest {
         }
         yes(late.size() > 1, "with the late mark it still changes after 150 frames: " + late);
     }
+
+    /**
+     * lot-1205c point 16a, CI 47555221976 (SettingsPagesFlow.previewButtonCannotLeaveTheWizard): the preview keeps a mark's
+     * whole 48 dp touch target inside, its centre anywhere on the miniature up to its edges (the button's at the bottom),
+     * with room fixed once from the target's size, not from a later layout; never less than its own padding.
+     */
+    public static void testThePreviewsPaddingHoldsAMarksWholeTarget() {
+        for (int own : new int[]{4, 8}) {
+            int pad = Bricks.previewPad(own);
+            yes(pad >= own, "at least its own " + own + " dp");
+            int miniature = 120; // dp, a small wizard miniature
+            for (int centre : new int[]{0, miniature / 2, miniature}) {
+                yes(centre - Bricks.TARGET / 2 >= -pad, "the target's top inside, centre at " + centre + " (pad " + pad + ")");
+                yes(centre + Bricks.TARGET / 2 <= miniature + pad, "the target's bottom inside, centre at " + centre + " (pad " + pad + ")");
+            }
+        }
+    }
+
+    /**
+     * lot-1205c point 16b, rule 27 (WizardFavouritesFlow.scrolledTheListTakesTheScreenUnderTheSearch, CI 47555221976:
+     * swipeUp refused, the list is taller than the screen): spec 188 point 2 on the page's numbers. The list is never
+     * shorter than the page under the bar, so the page scrolls far enough for the bar to reach the top; scrolled past its
+     * place the bar moves down with the page and stays at its top, and the list fills the page under it.
+     */
+    public static void testScrolledTheFavouritesListTakesThePageUnderTheSearch() {
+        int page = 1975, barTop = 900, bar = 150;
+        for (int rows : new int[]{700, 3000}) { // a short list (or a search that keeps few rows) and a long one
+            int list = Math.max(rows, Bricks.listLeast(page, bar)), maxScroll = barTop + bar + list - page;
+            yes(maxScroll >= barTop, rows + " px of rows: the page scrolls the bar to the top: " + maxScroll + " >= " + barTop);
+            for (int scroll : new int[]{barTop, (barTop + maxScroll) / 2, maxScroll}) {
+                eq(0, barTop - scroll + Bricks.searchShift(scroll, barTop), rows + " px, scrolled " + scroll + ": the bar at the page's top");
+                yes(barTop + bar - scroll + list >= page, rows + " px, scrolled " + scroll + ": the list reaches the page's bottom");
+            }
+        }
+        eq(0, Bricks.searchShift(100, barTop), "not scrolled to it yet: the bar stays in its place");
+    }
 }

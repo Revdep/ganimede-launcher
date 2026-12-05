@@ -54,6 +54,19 @@ public final class Bricks {
      */
     public static int favouritesPreview(int want, int now, int room, int screen) { return previewHeight(want, now, room, screen * 2 / 5); }
 
+    /**
+     * dp kept above or below Customize's miniature, at least {@code own}: a mark's whole touch target (the button's, centred
+     * up to the miniature's edge) stays inside the preview and takes the touch. Fixed by the target's size alone, so the
+     * preview's height never waits for its marks' layout (CI 47551479081).
+     */
+    public static int previewPad(int own) { return Math.max(own, TARGET / 2); }
+
+    /** px: the wizard's favourites list is never shorter than the page under its search bar, so the bar can always reach the top (issue 188, spec 2). */
+    public static int listLeast(int page, int bar) { return page - bar; }
+
+    /** px the search bar, at {@code barTop} in the page scrolled by {@code scrollY}, moves down to stay at the page's top (issue 188, spec 2). */
+    public static int searchShift(int scrollY, int barTop) { return Math.max(0, scrollY - barTop); }
+
     /** ksize: the setting holding its size; the place is {@link #kx}/{@link #ky}, in dp from the Home area's top start corner. */
     public record Spec(String id, String title, String ksize, int smin, int smax, int sdef, int sstep, String unit) {
         public String kx() { return "m_" + id + "_x"; }

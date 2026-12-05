@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.History;
 
@@ -369,7 +370,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     private boolean fitFavourites() {
         View list = stack.peek() == Page.W_FAVS ? kit.box.findViewById(R.id.wizard_fav_list) : null;
         if (list == null) return true;
-        int min = sv.getHeight() - ((View) kit.box.findViewById(R.id.wizard_fav_search).getParent()).getHeight();
+        int min = Bricks.listLeast(sv.getHeight(), ((View) kit.box.findViewById(R.id.wizard_fav_search).getParent()).getHeight());
         boolean grown = list.getMinimumHeight() != min;
         if (grown) list.setMinimumHeight(min); // it lays out again: only on a change, not at every frame
         boolean resized = preview.makeRoomForList(sv.getHeight() - list.getTop());
@@ -381,7 +382,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         View search = stack.peek() == Page.W_FAVS ? kit.box.findViewById(R.id.wizard_fav_search) : null;
         if (search == null) return;
         View bar = (View) search.getParent();
-        int stuck = Math.max(0, sv.getScrollY() - bar.getTop());
+        int stuck = Bricks.searchShift(sv.getScrollY(), bar.getTop());
         bar.setTranslationY(stuck);
         bar.setTranslationZ(stuck > 0 ? kit.ui.dp(2) : 0); // drawn and touched over the rows passing under it
     }

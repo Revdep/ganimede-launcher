@@ -190,7 +190,7 @@ final class SettingsPreview extends FrameLayout {
             m.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); // out of TalkBack's way; uiautomator still reads them
             addView(m, new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
         }
-        setPadding(0, px(4), 0, px(8));
+        setPadding(0, px(Bricks.previewPad(4)), 0, px(Bricks.previewPad(8)));
         refresh();
     }
 
@@ -211,10 +211,9 @@ final class SettingsPreview extends FrameLayout {
     void afterFit(Runnable r) { afterFit = r; }
 
     /**
-     * As tall as the miniature and its padding: the marks are overlays on it, and one hanging past its bottom (the button's
-     * 48 dp target on a small miniature) takes no room. They are placed a layout late (fit), so counting them made the
-     * page under the preview move one layout after each new scale, and the wizard's favourites step resized the preview
-     * on every frame without end (CI 47551479081).
+     * As tall as the miniature and its padding, which holds a mark's whole touch target (Bricks.previewPad): the marks are
+     * placed a layout late (fit), so letting them size the preview made the page under it move one layout after each new
+     * scale, and the wizard's favourites step resized the preview on every frame without end (CI 47551479081).
      */
     @Override
     protected void onMeasure(int w, int h) {
