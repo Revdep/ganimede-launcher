@@ -20,6 +20,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.os.Build;
 import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
@@ -133,11 +134,17 @@ public final class SettingsPagesFlow {
             if (missing != null) throw missing;
             ViewGroup card = (ViewGroup) view.getParent();
             ViewGroup page = (ViewGroup) card.getParent();
-            assertEquals("the sheet's body: the Themes and Folders links, the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows", 9, card.getChildCount());
+            boolean blur = Build.VERSION.SDK_INT >= 31; // issue 200: the blur controls are Android 12's
+            assertEquals(blur
+                    ? "the sheet's body from Android 12: the Themes and Folders links, the three switches, two headings, two tile rows, the wallpaper's blur slider and the blur switch (off: no strength slider, issue 200)"
+                    : "the sheet's body below Android 12: the Themes and Folders links, the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows",
+                    blur ? 11 : 9, card.getChildCount());
+            if (blur) assertEquals("the wallpaper's blur slider is a row of the sheet's body", card, ((View) page.findViewById(R.id.blur_home_control)).getParent());
             java.util.Set<String> keys = new java.util.HashSet<>();
             for (View row : WidgetPanelKit.<View>descendantsWithId(page, R.id.settings_toggle))
                 keys.add(String.valueOf(row.getTag()));
-            assertEquals("only the whole-screen switches", Set.of("left_handed", "hide_status_bar", "rotate"), keys);
+            assertEquals(blur ? "only the whole-screen switches and, from Android 12, the blur switch" : "only the whole-screen switches",
+                    blur ? Set.of("left_handed", "hide_status_bar", "rotate", "blur_on") : Set.of("left_handed", "hide_status_bar", "rotate"), keys);
             for (View child : WidgetPanelKit.descendants(page, View.class)) {
                 if (!child.isClickable()) continue;
                 assertTrue("Customize has an unexpected clickable row: " + child,

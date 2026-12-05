@@ -18,11 +18,11 @@ import android.app.Activity;
 import android.os.Build;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.ganimede.launcher.core.Blur;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -30,12 +30,13 @@ import org.junit.runner.RunWith;
 
 /**
  * Issue 200, Specifica approvata 1-7: the blur controls of Customize with no part picked ("More for Whole screen"), and the
- * radius the app gives Window.setBackgroundBlurRadius on Settings' and the Home's windows (the value set, never the pixels:
- * the CI emulator may not draw the blur). Window has no public getter of that radius, so the app's helper that sets it
- * answers what it last set on a window: WindowBlur.radius(Window), package-private. Prefs: "blur_home" (%, default 0),
- * "blur_on" (default off), "blur" (%, default 50). New ids for the dev (res/values/ids.xml, on the real slider rows as
+ * blur behind the Home's and Settings' windows, read from the window itself (the value set, never the pixels: the CI emulator
+ * may not draw the blur): its attributes' FLAG_BLUR_BEHIND and getBlurBehindRadius(). Prefs: "blur_home" (%, default 0),
+ * "blur_on" (default off), "blur" (%, default 50); 100 % is 150 px. Ids (res/values/ids.xml, on the real slider rows as
  * folder_alpha_control): blur_home_control, blur_control; the switch is SettingsKit.toggle's settings_toggle tagged "blur_on".
- * Android 12 (API 31) only: below it the controls are absent (Specifica 5).
+ * Motion's pop-ups blur through Window.setBackgroundBlurRadius, which has no public getter: their radius is Blur.popup's
+ * (core BlurTest), checked on an emulator that draws blurs. Android 12 (API 31) only: below it the controls are absent
+ * (Specifica 5).
  */
 @RunWith(AndroidJUnit4.class)
 public final class BlurSettingsFlow {
@@ -60,21 +61,27 @@ public final class BlurSettingsFlow {
         return w[0];
     }
 
+    /** The blur behind {@code w} as the window manager gets it: its radius while FLAG_BLUR_BEHIND is on, else none. */
+    private static int behind(Window w) {
+        WindowManager.LayoutParams lp = w.getAttributes();
+        return (lp.flags & WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0 ? lp.getBlurBehindRadius() : 0;
+    }
+
     private static int radius(Window w) {
         int[] r = new int[1];
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> r[0] = WindowBlur.radius(w));
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> r[0] = behind(w));
         return r[0];
     }
 
-    /** Waits, on the views' own layout and draw events, until the window's blur radius is {@code px}, then checks it. */
+    /** Waits, on the views' own layout and draw events, until the blur behind the window is {@code px}, then checks it. */
     private static void awaitRadius(String what, Window w, View any, int px) {
-        ViewConditionIdlingResource.await(what + " (" + px + " px)", any, v -> WindowBlur.radius(w) == px);
+        ViewConditionIdlingResource.await(what + " (" + px + " px)", any, v -> behind(w) == px);
         assertEquals(what, px, radius(w));
     }
 
     /** Specifica 1, 2: the wallpaper's slider and the blur switch are in the sheet; the strength slider only with the switch on. */
     @Test public void theBlurControlsAreInTheWholeScreenSheet() {
-        assumeTrue("setBackgroundBlurRadius exists from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
         ganimede.seed().commit();
         openScreenSheet();
         onView(allOf(withId(R.id.blur_home_control), isDescendantOfA(withId(R.id.menu_sheet)))).perform(scrollTo()).check(matches(isDisplayed()));
@@ -90,7 +97,7 @@ public final class BlurSettingsFlow {
 
     /** Specifica 4, 6: the preview follows the wallpaper's slider: the radius on Settings' window moves with blur_home. */
     @Test public void theWallpaperSliderMovesTheSettingsWindowRadius() {
-        assumeTrue("setBackgroundBlurRadius exists from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assumeTrue("the blur behind a window is Android 12's (API 31)", Build.VERSION.SDK_INT >= 31);
         ganimede.seed().putInt("blur_home", 100).commit();
         openScreenSheet();
         Window w = window(settings);
@@ -99,13 +106,13 @@ public final class BlurSettingsFlow {
         FolderLookFlow.step(R.id.blur_home_control, false, 1);
         int percent = ganimede.prefs().getInt("blur_home", 100);
         assertTrue("one step down saved a lower blur_home, got " + percent, percent < 100);
-        awaitRadius("blur_home " + percent + " %: the radius follows the slider", w, sheet, Blur.px(percent));
+        awaitRadius("blur_home " + percent + " %: the radius follows the slider", w, sheet, percent * 150 / 100);
         assertTrue("the radius went down from 150 px", radius(w) < 150);
     }
 
     /** Specifica 2, 6: the Home has blur_home's radius; the app list, with blur_on, has blur's. */
     @Test public void theHomeHasTheWallpaperBlurAndTheListTheBlurStrength() {
-        assumeTrue("setBackgroundBlurRadius exists from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assumeTrue("the blur behind a window is Android 12's (API 31)", Build.VERSION.SDK_INT >= 31);
         ganimede.seed().putInt("blur_home", 20).putBoolean("blur_on", true).putInt("blur", 60).commit();
         home = WidgetPanelKit.launchHome();
         Window w = window(home);
@@ -118,7 +125,7 @@ public final class BlurSettingsFlow {
 
     /** Specifica 6: with blur_on off the app list keeps the Home's blur_home radius, not blur's. */
     @Test public void withBlurOffTheListKeepsTheWallpaperBlur() {
-        assumeTrue("setBackgroundBlurRadius exists from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assumeTrue("the blur behind a window is Android 12's (API 31)", Build.VERSION.SDK_INT >= 31);
         ganimede.seed().putInt("blur_home", 20).putBoolean("blur_on", false).putInt("blur", 60).commit();
         home = WidgetPanelKit.launchHome();
         Window w = window(home);
