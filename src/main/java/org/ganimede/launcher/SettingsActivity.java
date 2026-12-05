@@ -202,7 +202,10 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             // A rebuild (rotation) is not the person's answer: no OnDismiss, and save() opened it again on the new screen.
             // Any other end runs it, so a guarded switch is never left on without access.
             if (turning) d.setOnDismissListener(null);
-            if (d.isShowing()) d.dismiss();
+            if (d.isShowing()) {
+                if (d instanceof Motion motion) motion.dismissNow();
+                else d.dismiss();
+            }
         }
         super.onDestroy();
     }

@@ -4,6 +4,7 @@ import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 
 import android.animation.ValueAnimator;
+import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -151,7 +152,7 @@ final class Motion extends Dialog {
         dismiss(false);
     }
 
-    /** The owning Activity is being destroyed: release its window without starting another frame. */
+    /** Releases the window immediately, without an animation or a separate keyboard-hide request. */
     void dismissNow() {
         closing = true;
         end();
@@ -234,9 +235,13 @@ final class Motion extends Dialog {
         for (Motion m : new ArrayList<>(OPEN)) if (m.themed) m.dismiss();
     }
 
-    /** Closes every pop-up and sheet open (each with its close animation). */
-    static void dismissAll() {
-        for (Motion m : new ArrayList<>(OPEN)) m.dismiss();
+    /** HOME closes every pop-up; screen-off closes only the receiving Activity's windows, immediately. */
+    static void dismissAll(boolean animate, Activity owner) {
+        for (Motion m : new ArrayList<>(OPEN)) {
+            if (!animate && m.ui.a != owner) continue;
+            if (animate) m.dismiss();
+            else m.dismissNow();
+        }
     }
 
     private void end() {

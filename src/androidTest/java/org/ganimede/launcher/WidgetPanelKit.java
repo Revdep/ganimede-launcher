@@ -54,10 +54,13 @@ import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.espresso.UiController;
+import androidx.test.espresso.action.GeneralClickAction;
 import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.espresso.action.GeneralSwipeAction;
+import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
+import androidx.test.espresso.action.Tap;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitor;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
@@ -245,6 +248,114 @@ final class WidgetPanelKit implements AutoCloseable {
             result[0] = view;
         });
         return result[0];
+    }
+
+    /** The dialog window that holds the view with this id. */
+    static Matcher<androidx.test.espresso.Root> dialogWith(int id) {
+        return allOf(isDialog(), withDecorView(hasDescendant(withId(id))));
+    }
+
+    /** A bottom sheet or card in its own dialog: found by its content's id, then open, focused and at rest. */
+    static View awaitSheet(int id) {
+        View content = captureInDialog(id);
+        ViewConditionIdlingResource.await("the dialog with view " + id + " open", (View) content.getParent(),
+                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getTranslationY() == 0);
+        return content;
+    }
+
+    /**
+     * A view of a dialog just opened, once its window has the focus. A default root while the dialog opens is still the window
+     * below it, which lost the focus: Espresso waits for it 10 s (RootViewWithoutFocusException).
+     */
+    static ViewInteraction inFocusedDialog(int id) {
+        ViewConditionIdlingResource.await("the dialog with view " + id + " never took the focus", captureInDialog(id), View::hasWindowFocus);
+        return onView(withId(id)).inRoot(dialogWith(id));
+    }
+
+    /** Taps a row of a sheet or dialog just opened. */
+    static void tapInSheet(int id) {
+        inFocusedDialog(id).perform(androidx.test.espresso.action.ViewActions.click());
+    }
+
+    /** The Home's menu: a long press on an empty part of the Home, then the sheet open and at rest. */
+    static View openHomeMenu() {
+        awaitHomeFocus();
+        onView(withId(R.id.home_screen)).perform(LONG_PRESS_EMPTY_HOME);
+        return awaitSheet(R.id.menu_sheet);
+    }
+
+    /**
+     * The Home's own empty strip: between the bottom of the favourites panel and the bottom of the Home, in its middle, read from
+     * the views' bounds. The panel above fills the Home's centre and keeps its touches (long-clickable), so the Home's own
+     * long press and double tap are only reachable here.
+     */
+    static float[] emptyHomePoint(View home) {
+        View panel = home.findViewById(R.id.home_favourites_panel);
+        assertNotNull("the Home has no favourites panel", panel);
+        Rect homeBounds = bounds(home), panelBounds = bounds(panel);
+        float dp = home.getResources().getDisplayMetrics().density;
+        int gap = homeBounds.bottom - panelBounds.bottom;
+        assertTrue("no empty space under the favourites to touch: " + gap + " px, the favourites end at "
+                + panelBounds.bottom + " and the Home at " + homeBounds.bottom, gap >= 24 * dp);
+        return new float[]{homeBounds.centerX(), panelBounds.bottom + gap / 2f};
+    }
+
+    /** A double tap on the Home's own empty strip (Quick Lock). */
+    static final ViewAction DOUBLE_TAP_EMPTY_HOME = new GeneralClickAction(Tap.DOUBLE, WidgetPanelKit::emptyHomePoint, Press.FINGER);
+
+    private static final ViewAction LONG_PRESS_EMPTY_HOME = new ViewAction() {
+        @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+        @Override public String getDescription() { return "long press on the empty strip under the Home's favourites"; }
+        @Override public void perform(UiController ui, View home) {
+            float[] point = emptyHomePoint(home);
+            MotionEvent down = MotionEvents.sendDown(ui, point, Press.FINGER.describePrecision()).down;
+            ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
+            assertTrue("Espresso injected the long press's UP", MotionEvents.sendUp(ui, down, point));
+            down.recycle();
+        }
+    };
+
+    /** A tap on the screen point (x, y), through the Home. */
+    static ViewAction clickAt(float x, float y) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "tap the point " + x + "," + y; }
+            @Override public void perform(UiController ui, View view) {
+                float[] point = {x, y};
+                MotionEvent down = MotionEvents.sendDown(ui, point, Press.FINGER.describePrecision()).down;
+                assertTrue("Espresso injected the tap", MotionEvents.sendUp(ui, down, point));
+                down.recycle();
+            }
+        };
+    }
+
+    /** The entry (a row or a cell) of the app, folder or shortcut with this key; with an id (View.NO_ID: any) it must be that kind of entry. */
+    static Matcher<View> entry(int id, String key) {
+        Matcher<View> keyed = withTagKey(R.id.entry_key, is((Object) key));
+        return id == View.NO_ID ? keyed : allOf(withId(id), keyed);
+    }
+
+    /** The same under {@code root}, or null. */
+    static View entryIn(View root, int id, String key) {
+        View[] found = new View[1];
+        visit(root, view -> {
+            if (found[0] == null && (id == View.NO_ID || view.getId() == id) && key.equals(view.getTag(R.id.entry_key))) found[0] = view;
+        });
+        return found[0];
+    }
+
+    /** The {@code index}-th view with this id inside the view with id {@code scope}, in tree order. */
+    static Matcher<View> nth(int id, int scope, int index) {
+        return allOf(withId(id), new TypeSafeMatcher<View>() {
+            @Override protected boolean matchesSafely(View view) {
+                View root = view;
+                while (root.getId() != scope && root.getParent() instanceof View parent) root = parent;
+                if (root.getId() != scope) return false;
+                List<View> peers = descendantsWithId(root, id);
+                return peers.size() > index && peers.get(index) == view;
+            }
+            @Override public void describeTo(Description description) { description.appendText("view " + id + " number " + index + " in " + scope); }
+        });
     }
 
     static View captureInDialog(int id) {

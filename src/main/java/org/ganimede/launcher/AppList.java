@@ -107,6 +107,7 @@ final class AppList {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         search = new EditText(ui.a);
         search.setId(R.id.app_search);
+        search.setSaveEnabled(false); // The Home retains the live query only across configuration rebuilds.
         search.setHint(ui.tr("Search apps, contacts, shortcuts…"));
         search.setSingleLine(true);
         search.setImeOptions(EditorInfo.IME_ACTION_GO);

@@ -261,7 +261,7 @@ final class Ui {
     }
 
     /** The notification-access explanation, then Android's screen; declined runs if the person does not go on (may be null). */
-    static AlertDialog explainNotif(Activity a, Runnable declined) {
+    static Dialog explainNotif(Activity a, Runnable declined) {
         return explainRestricted(a, "Notification access", T.t(a, "Switch on \"Ganimede\" on the next screen. Message text never leaves your phone."),
                 Build.VERSION.SDK_INT >= 30
                         ? new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
@@ -270,7 +270,7 @@ final class Ui {
     }
 
     /** The Accessibility (Quick Lock and button actions) explanation, then Android's screen. */
-    static AlertDialog explainLock(Activity a, Runnable declined) {
+    static Dialog explainLock(Activity a, Runnable declined) {
         // the label as Android's Accessibility screen shows it: in the system language, which may differ from Ganimede's
         return explainRestricted(a, "Quick Lock", T.f(a, "Switch on \"%s\" under Accessibility. It only runs system actions (lock, screenshot, recent apps…) and reads nothing on screen.",
                         a.getString(R.string.lock_service_label)),
@@ -282,9 +282,11 @@ final class Ui {
      * their switch stays grey until the person allows it in App info. This says how, then opens the right screen.
      * Cancel, App info or a dismissed dialog run declined (may be null): the caller puts its switch back off.
      */
-    private static AlertDialog explainRestricted(Activity a, String what, String message, Intent target, Runnable declined) {
+    private static Dialog explainRestricted(Activity a, String what, String message, Intent target, Runnable declined) {
         boolean[] opened = {false};
-        return dialog(a)
+        Ui ui = new Ui(a, Prefs.of(a));
+        ui.read();
+        Dialog explanation = ui.ask()
                 .setTitle(T.t(a, what))
                 .setMessage(message + "\n\n" + T.t(a, "1. Open and switch it on.\n2. If Android blocks it, press OK.\n"
                         + "3. App info → ⋮ (top right) → \"Allow restricted settings\".\n4. Come back and switch it on again.\n"
@@ -301,10 +303,13 @@ final class Ui {
                 })
                 .setNeutralButton(T.t(a, "App info"), (d, w) -> appInfo(a))
                 .setNegativeButton(T.t(a, "Cancel"), null)
-                .setOnDismissListener(d -> {
-                    if (!opened[0] && declined != null) declined.run();
-                })
-                .show();
+                .create();
+        if (a instanceof Owner o) o.own(explanation);
+        explanation.setOnDismissListener(d -> {
+            if (!opened[0] && declined != null) declined.run();
+        });
+        explanation.show();
+        return explanation;
     }
 
     void settings() {

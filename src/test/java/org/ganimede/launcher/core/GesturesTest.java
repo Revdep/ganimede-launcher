@@ -103,4 +103,11 @@ public class GesturesTest {
         eq(2, Gestures.edgeDrag(20, 40, 16), "a bit slanted but vertical enough");
         eq(0, Gestures.edgeDrag(25, 30, 16), "a diagonal stays undecided (1.5x on the cross axis)");
     }
+
+    /** lot-1205c point 9, issue 182: the double tap locks as the second finger lifts, and only if it stayed a tap. */
+    public static void testADoubleTapCountsWhenTheSecondTapLiftsInPlace() {
+        eq(false, Gestures.doubleTapped(false, 0, 0, 16), "the second finger down is no double tap yet: a swipe may follow");
+        eq(true, Gestures.doubleTapped(true, 3, 4, 16), "lifted 5 px from where it went down");
+        eq(false, Gestures.doubleTapped(true, 0, 40, 16), "a tap then a quick swipe never locks");
+    }
 }

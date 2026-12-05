@@ -3,7 +3,7 @@ package org.ganimede.launcher;
 import android.Manifest;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -22,7 +22,7 @@ import java.util.Set;
 final class SettingsPerms {
     static final int REQ_PERM = 23, REQ_HOME = 24;
     private final SettingsKit kit;
-    private AlertDialog explaining; // the open notification-access or Quick Lock explanation, what it is for in explainKind/explainKey
+    private Dialog explaining; // the open notification-access or Quick Lock explanation, what it is for in explainKind/explainKey
     private Kind explainKind;
     private String explainKey;
 
