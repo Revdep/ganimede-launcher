@@ -10,9 +10,11 @@ import static androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -76,8 +78,8 @@ import java.util.function.IntSupplier;
  * fingers: until the last lifts); lifted, the sheet is back as it was, its colour and scroll too. Read from the views
  * (visibility, Drawable, bounds, scroll); the grip by its id menu_sheet_grip. The veil and blur the sheet adds meanwhile,
  * and their fade, are Blur.veil's (core BlurTest). Issue 203, Specifica 1-3: the controls work only while the system draws
- * window blurs (WindowManager.isCrossWindowBlurEnabled()); else they stay greyed and off under the line blur_reason that says
- * why (Blur.reason, core BlurTest), and come back on by themselves when the system draws blurs again.
+ * window blurs (WindowManager.isCrossWindowBlurEnabled()); else they stay greyed and off, the switch's summary saying
+ * why (Blur.reason, core BlurTest; TalkBack reads it on the row), and come back on by themselves when the system draws blurs again.
  */
 @RunWith(AndroidJUnit4.class)
 public final class BlurSettingsFlow {
@@ -102,6 +104,12 @@ public final class BlurSettingsFlow {
         Window[] w = new Window[1];
         scenario.onActivity(a -> w[0] = a.getWindow());
         return w[0];
+    }
+
+    /** The "Enable blur" switch's summary in the sheet: why the system draws no blurs, while it draws none; else null. */
+    private static TextView reason(View sheet) {
+        View enable = sheet.findViewWithTag("blur_on");
+        return enable == null ? null : enable.findViewById(R.id.settings_summary);
     }
 
     /** Whether the system draws window blurs now: the blur controls work only then (issue 203, Specifica 1). */
@@ -198,8 +206,8 @@ public final class BlurSettingsFlow {
 
     /**
      * Issue 203, Specifica 1-3: with window blurs turned off in Developer options (disable_window_blurs = 1, put back after),
-     * the three controls stay in the sheet, greyed and off down to their bars and switch, under the line that names
-     * Developer options (battery saver first, if on); a tap changes nothing, the saved values and the Settings window's radius
+     * the three controls stay in the sheet, greyed and off down to their bars and switch, the switch's summary naming
+     * Developer options (battery saver first, if on), read by TalkBack on the row; a tap changes nothing, the saved values and the Settings window's radius
      * stay. Turned back, the controls follow the system by themselves: on where it draws blurs, the line gone.
      */
     @Test public void blursTurnedOffBySystemGreyTheControlsUnderTheReason() {
@@ -212,10 +220,12 @@ public final class BlurSettingsFlow {
         String why = T.t(app, Blur.reason(app.getSystemService(PowerManager.class).isPowerSaveMode(), true));
         View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
         ViewConditionIdlingResource.await("the blur controls greyed under the reason", sheet, v -> {
-            TextView line = v.findViewById(R.id.blur_reason);
+            TextView line = reason(v);
             return line != null && why.contentEquals(line.getText()) && !v.findViewById(R.id.blur_home_control).isEnabled();
         });
-        onView(withId(R.id.blur_reason)).perform(scrollTo()).check(matches(allOf(isDisplayed(), withText(why))));
+        onView(allOf(withId(R.id.settings_summary), isDescendantOfA(SettingsPress.toggle("blur_on")))).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), withText(why))));
+        onView(SettingsPress.toggle("blur_on")).check(matches(withContentDescription(containsString(why)))); // what TalkBack says
         for (Matcher<View> row : List.of(withId(R.id.blur_home_control), SettingsPress.toggle("blur_on"), withId(R.id.blur_control))) {
             onView(allOf(row, isDescendantOfA(withId(R.id.menu_sheet)))).perform(scrollTo()).check(matches(allOf(isDisplayed(), not(isEnabled()))))
                     .check((view, missing) -> assertTrue("a greyed row is drawn faded", view.getAlpha() < 1));
@@ -231,7 +241,7 @@ public final class BlurSettingsFlow {
         Shell.restoreSetting("global", "disable_window_blurs", blursSetting);
         blursSetting = null;
         ViewConditionIdlingResource.await("the blur controls as the system allows again", sheet,
-                v -> v.findViewById(R.id.blur_home_control).isEnabled() == before && (v.findViewById(R.id.blur_reason) == null) == before);
+                v -> v.findViewById(R.id.blur_home_control).isEnabled() == before && (reason(v) == null) == before);
         onView(allOf(withId(R.id.blur_home_control), isDescendantOfA(withId(R.id.menu_sheet)))).perform(scrollTo())
                 .check(matches(before ? isEnabled() : not(isEnabled())));
         assertEquals("blur_home kept after the system's switch", 40, ganimede.prefs().getInt("blur_home", 0));

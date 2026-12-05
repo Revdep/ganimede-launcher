@@ -383,15 +383,15 @@ final class SettingsBricks {
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim_home", 0)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim_home", dims[i]));
         boolean blur = Build.VERSION.SDK_INT >= Blur.API; // window blurs are Android 12's
-        boolean drawn = WindowBlur.enabled(kit.activity().getWindow()); // else greyed, under why (issue 203); the page is built again when it changes
+        boolean drawn = WindowBlur.enabled(kit.activity().getWindow()); // else greyed, and why (issue 203); the page is built again when it changes
         Consumer<View> grey = drawn ? row -> {} : SettingsBricks::off;
-        if (blur && !drawn) kit.para(c, kit.ui.tr(WindowBlur.reason(kit.activity())), 14, kit.ui.pal().subText).setId(R.id.blur_reason);
         if (blur) grey.accept(slider(c, R.id.blur_home_control, "Blur the wallpaper", "blur_home", 0));
         kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim", dims[i]));
         if (!blur) return;
-        grey.accept(kit.toggle(c, kit.ui.tr("Enable blur"), null, "blur_on", false, kit::render));
+        String why = drawn ? null : kit.ui.tr(WindowBlur.reason(kit.activity())); // the greyed switch's summary: TalkBack says it on the row
+        grey.accept(kit.toggle(c, kit.ui.tr("Enable blur"), why, "blur_on", false, kit::render));
         if (kit.prefs().getBoolean("blur_on", false)) grey.accept(slider(c, R.id.blur_control, "Blur strength", "blur", 50));
     }
 

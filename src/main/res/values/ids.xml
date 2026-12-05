@@ -30,7 +30,7 @@
     <item type="id" name="folder_alpha_control" />
     <item type="id" name="blur_home_control" />
     <item type="id" name="blur_control" />
-    <item type="id" name="blur_reason" />
+    <item type="id" name="settings_summary" />
     <item type="id" name="folder_columns_control" />
     <item type="id" name="folder_icon_control" />
     <item type="id" name="settings_slider_less" />

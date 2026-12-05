@@ -397,7 +397,10 @@ final class SettingsKit {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(title);
-        if (summary != null) col.addView(summary);
+        if (summary != null) {
+            summary.setId(R.id.settings_summary);
+            col.addView(summary);
+        }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         r.setContentDescription(summary == null ? title.getText() : title.getText() + ". " + summary.getText());
         if (click != null) {
