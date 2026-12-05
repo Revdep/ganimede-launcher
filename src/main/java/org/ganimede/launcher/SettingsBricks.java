@@ -8,6 +8,7 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.History;
 import org.ganimede.launcher.core.Magnets;
+import org.ganimede.launcher.core.MoreRow;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -251,8 +252,8 @@ final class SettingsBricks {
         TextView what = kit.text(summary, 13, kit.ui.pal().veilText);
         LinearLayout words = new LinearLayout(kit.activity()) {
             @Override protected void onMeasure(int w, int h) {
-                boolean stacked = heading.getPaint().measureText(title) + what.getPaint().measureText(summary)
-                        + kit.ui.dp(12) > MeasureSpec.getSize(w);
+                boolean stacked = MoreRow.stacked(heading.getPaint().measureText(title), what.getPaint().measureText(summary),
+                        kit.ui.dp(12), MeasureSpec.getSize(w));
                 int orientation = stacked ? VERTICAL : HORIZONTAL;
                 if (getOrientation() != orientation) {
                     setOrientation(orientation);

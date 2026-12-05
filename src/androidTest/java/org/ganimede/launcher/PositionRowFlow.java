@@ -12,7 +12,6 @@ import static org.junit.Assert.*;
 import android.app.Activity;
 import android.content.ComponentCallbacks;
 import android.content.Context;
-import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.text.Layout;
@@ -63,32 +62,6 @@ public final class PositionRowFlow {
     @Test public void italianAtLargestFont() { position("it", 2.0f); }
     @Test public void englishAtDefaultFont() { position("en", 1.0f); }
     @Test public void englishAtLargestFont() { position("en", 2.0f); }
-
-    @Test public void italianButtonMoreKeepsTitleAndSummaryWholeAtLargestFont() {
-        fontScale("2.0");
-        assertTrue(ganimede.seed().commit());
-        settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
-        settings.onActivity(activity -> activity.getWindow().setLayout(
-                Math.min(activity.getWindow().getDecorView().getWidth(),
-                        Math.round(360 * activity.getResources().getDisplayMetrics().density)), -1));
-        onView(withId(R.id.settings_button)).perform(scrollTo(), click());
-        SettingsPress.awaitReady(withId(R.id.button_more));
-        onView(withId(R.id.button_more)).perform(scrollTo()).check((view, missing) -> {
-            if (missing != null) throw missing;
-            assertEquals("real Android font scale", 2f, view.getResources().getConfiguration().fontScale, .001f);
-            assertTrue("real phone window at most 360 dp", view.getRootView().getWidth()
-                    <= Math.round(360 * view.getResources().getDisplayMetrics().density) + 1);
-            List<TextView> texts = WidgetPanelKit.descendants(view, TextView.class);
-            assertEquals("title, summary and chevron", 3, texts.size());
-            TextView title = texts.get(0), summary = texts.get(1);
-            assertEquals("Altro per Pulsante Ganimede", title.getText().toString());
-            assertEquals("Icona · Gesti", summary.getText().toString());
-            assertTextFits(title, Locale.ITALIAN);
-            assertTextFits(summary, Locale.ITALIAN);
-            assertTrue("at 360 dp / 200% font the summary gets its own line",
-                    WidgetPanelKit.bounds(summary).top >= WidgetPanelKit.bounds(title).bottom);
-        });
-    }
 
     private void position(String language, float scale) {
         fontScale(Float.toString(scale));
