@@ -16,18 +16,10 @@ apps197() { # up to $1 launcher activities of the device as a folder's JSON app 
   A shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER | tr -d '\r' \
     | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+' | grep -v "^$PK/" | sort -u | head -"$1" | sed 's/.*/"&"/' | paste -sd, -
 }
-popup197() { # popup197 photo-name: the Home's folder opened, at rest, photographed, closed
-  wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no folder_row to open for $1"; return 1; }
-  read -r fx fy <<<"$(rcx folder_row)"; A shell input tap "$fx" "$fy"
-  wait_until 10 eval 'rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up of $1 did not open"
-  shot "$1"
-  A shell input keyevent KEYCODE_BACK
-  wait_until 10 eval '! rcx folder_card >/dev/null' && wait_until 10 settled
-}
 case197() { # case197 photo-name columns extra-folder-json apps-json
   seed "${SEED197[@]}" string folder:fix "{\"name\":\"Fixture\",\"cols\":$2$3,\"apps\":[$4]}" string fav "$CAL197&#10;f:fix"
   wait_until 10 settled
-  popup197 "$1"
+  popup_shot "$1"
 }
 
 step "Issue 197 photos: folder pop-ups before (main's build) and after: 2 apps, 12 apps, 12 apps at 2 rows, names hidden, rows on 4 apps"

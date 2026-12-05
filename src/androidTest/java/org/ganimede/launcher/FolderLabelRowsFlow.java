@@ -224,6 +224,20 @@ public final class FolderLabelRowsFlow {
 
     private static float firstLabelSize() { return ((TextView) entries().get(0).findViewById(R.id.entry_label)).getTextSize(); }
 
+    /**
+     * Issue 205, defect 2: a cell's name never breaks inside a word, so Android's hyphenation is off on it. Its default is
+     * NONE from API 29 (TextView's own default; NORMAL on 26-28): set on the label, it holds on every API the app runs on.
+     */
+    @Test public void folderCellNamesAreNeverHyphenated() {
+        realConfig().commit();
+        launch();
+        open(1, 9);
+        for (View entry : entries())
+            assertEquals("Nove, 2 columns: a cell's name is never hyphenated", android.text.Layout.HYPHENATION_FREQUENCY_NONE,
+                    ((TextView) entry.findViewById(R.id.entry_label)).getHyphenationFrequency());
+        closePopup();
+    }
+
     /** Specifica 2 and 3: 2 rows show 2 rows of apps and scroll; 4 rows grow the card upward, its bottom edge where it was. */
     @Test public void maxRowsScrollAndKeepTheBottomEdge() {
         realConfig().putInt("folder_rows", 2).commit();

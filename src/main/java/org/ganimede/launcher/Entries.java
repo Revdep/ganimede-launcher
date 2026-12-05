@@ -207,8 +207,10 @@ final class Entries {
         if (name != null) {
             nameView = vertical ? new TextView(ui.a) : ui.text(ui.labelSp(labelBase > 0 ? labelBase : big ? 22 : FolderLook.LABEL_SP), big);
             nameView.setId(R.id.entry_label);
-            if (vertical) nameView.setMaxLines(2); // a grid name wraps once, then ends in an ellipsis
-            else nameView.setSingleLine(true);
+            if (vertical) { // a grid name wraps once, between whole words (no hyphenation: API 26-28's default), then ends in an ellipsis
+                nameView.setMaxLines(2);
+                nameView.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+            } else nameView.setSingleLine(true);
             nameView.setEllipsize(TextUtils.TruncateAt.END);
             nameView.setText(name);
         }

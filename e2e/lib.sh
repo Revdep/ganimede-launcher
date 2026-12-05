@@ -225,6 +225,15 @@ tapn() { # tapn text max-scrolls: waits for the text (or scrolls to it), then ta
   A shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 shot() { A exec-out screencap -p > "$OUT/$1.png"; }
+popup_shot() { # popup_shot photo-name: the Home's folder (its only folder_row) opened, at rest, photographed, closed again
+  local fx fy
+  wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no folder_row to open for $1"; return 1; }
+  read -r fx fy <<<"$(rcx folder_row)"; A shell input tap "$fx" "$fy"
+  wait_until 10 eval 'rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up of $1 did not open"
+  shot "$1"
+  A shell input keyevent KEYCODE_BACK
+  wait_until 10 eval '! rcx folder_card >/dev/null' && wait_until 10 settled
+}
 dp() { echo $(($1 * DENS / 160)); }
 launcher_comps() { # installed launcher activities as "package/class", sorted (query-activities --brief indents lines and may print ".Class" short names)
   A shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \

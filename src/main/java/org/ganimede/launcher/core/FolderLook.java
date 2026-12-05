@@ -1,6 +1,9 @@
 package org.ganimede.launcher.core;
 
+import java.text.BreakIterator;
+import java.util.Locale;
 import java.util.function.DoubleUnaryOperator;
+import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 
 /** The resolved background, layout and readable text colour of an open folder. */
@@ -207,11 +210,50 @@ public record FolderLook(int color, int columns, int text) {
     }
 
     /**
+     * The one size in px of every name of a folder whose cells give a name {@code roomPx} (issue 205): {@code sizePx} while
+     * each name's widest word fits, else the size the hardest one needs (fitText), never under 60 % of it; {@code
+     * widthAt(text, px)} is the text's width in px. A name still too wide there is one line with an ellipsis (wordsFit).
+     */
+    public static float nameSize(String[] names, ToDoubleBiFunction<String, Double> widthAt, float sizePx, float roomPx) {
+        float size = sizePx;
+        for (String n : names)
+            size = Math.min(size, fitText(sizePx, 0.6f * sizePx, s -> widestWord(n, w -> widthAt.applyAsDouble(w, s)), roomPx));
+        return size;
+    }
+
+    /** Whether every word of {@code name} fits {@code roomPx} at {@code sizePx}; a room not laid out (0) decides nothing yet. */
+    public static boolean wordsFit(String name, ToDoubleBiFunction<String, Double> widthAt, float sizePx, float roomPx) {
+        return roomPx <= 0 || widestWord(name, w -> widthAt.applyAsDouble(w, (double) sizePx)) <= roomPx;
+    }
+
+    /**
+     * The width of {@code text}'s widest word ({@code width} of a word): the narrowest it can be without breaking one. A word
+     * is a segment between line-break opportunities (UAX #14: CJK ideographs, after hyphens, any space), its spaces stripped.
+     */
+    public static double widestWord(String text, ToDoubleFunction<String> width) {
+        BreakIterator lines = BreakIterator.getLineInstance(Locale.ROOT);
+        lines.setText(text);
+        double widest = 0;
+        for (int start = lines.first(), end = lines.next(); end != BreakIterator.DONE; start = end, end = lines.next()) {
+            int from = start, to = end; // String.strip() by hand: it is API 33+, minSdk is 26
+            while (from < to && Character.isWhitespace(text.charAt(from))) from++;
+            while (to > from && Character.isWhitespace(text.charAt(to - 1))) to--;
+            widest = Math.max(widest, width.applyAsDouble(text.substring(from, to)));
+        }
+        return widest;
+    }
+
+    /**
      * The px a tile's text gets in a {@code rowPx} row of {@code tiles} equal tiles {@code gapPx} apart, inside its sides
      * {@code padPx}: LinearLayout gives equal weights whole px, the first rounded down, so the narrowest tile's share.
      */
     public static int tileRoom(int rowPx, int tiles, int gapPx, int padPx) {
         return (rowPx - (tiles - 1) * gapPx) / tiles - padPx;
+    }
+
+    /** The px inside a cell of a {@code widthPx} card of {@code columns}, the card's sides {@code padPx} and the cell's {@code cellPadPx} each. */
+    public static int cellRoom(int widthPx, int columns, int padPx, int cellPadPx) {
+        return tileRoom(widthPx - 2 * padPx, columns, 0, 2 * cellPadPx);
     }
 
     /** Whether the sheet drawn for a {@code drawnPx} wide content is drawn again at {@code widthPx}: laid out (over 0) and changed. */
@@ -221,6 +263,6 @@ public record FolderLook(int color, int columns, int text) {
 
     /** The icon, at most what a cell of a {@code width} card of {@code columns} leaves inside its paddings (all in px). */
     public static int fitIcon(int icon, int width, int columns, int padding, int cellPadding) {
-        return Math.max(0, Math.min(icon, (width - 2 * padding) / columns - 2 * cellPadding));
+        return Math.max(0, Math.min(icon, cellRoom(width, columns, padding, cellPadding)));
     }
 }

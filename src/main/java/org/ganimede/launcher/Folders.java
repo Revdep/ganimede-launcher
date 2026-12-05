@@ -12,11 +12,13 @@ import org.ganimede.launcher.core.FolderOrder;
 
 import android.app.Dialog;
 import android.graphics.Insets;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -39,6 +41,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleBiFunction;
 
 /** Pop-up folders: creating one, putting things in, its menu, and the pop-up itself (its widgets, then its apps). */
 final class Folders {
@@ -592,6 +595,7 @@ final class Folders {
                 for (View v : appViews) list.addView(v);
                 box.rows.addAll(appViews);
             } else if (!appViews.isEmpty()) {
+                if (!button) fitNames(ui, appViews, look.columns());
                 LinearLayout grid = new LinearLayout(ui.a);
                 grid.setOrientation(LinearLayout.VERTICAL);
                 for (int from = 0; from < appViews.size(); from += look.columns()) {
@@ -620,6 +624,33 @@ final class Folders {
             ui.accent = homeAccent;
         }
         return box;
+    }
+
+    /**
+     * The names of a folder's {@code cells} in {@code columns} at one size, the one each name's widest word fits its cell's
+     * room in (FolderLook.nameSize, issue 205); a name whose word is still too wide there is one line ending in "…".
+     */
+    private static void fitNames(Ui ui, List<View> cells, int columns) {
+        List<TextView> labels = new ArrayList<>();
+        for (View v : cells) {
+            TextView t = v.findViewById(R.id.entry_label);
+            if (t != null) labels.add(t);
+        }
+        if (labels.isEmpty()) return; // names: None
+        int room = FolderLook.cellRoom(FolderLook.cardWidth(ui.a.getResources().getDisplayMetrics().widthPixels), columns,
+                ui.dp(PAD_DP), ui.dp(CELL_PAD_DP));
+        Paint at = new Paint(labels.get(0).getPaint()); // the cells' typeface; its size is the sp one in px (Android 14+'s non-linear scale)
+        ToDoubleBiFunction<String, Double> widthAt = (s, px) -> {
+            at.setTextSize(px.floatValue());
+            return at.measureText(s);
+        };
+        String[] names = new String[labels.size()];
+        for (int i = 0; i < names.length; i++) names[i] = labels.get(i).getText().toString();
+        float size = FolderLook.nameSize(names, widthAt, labels.get(0).getTextSize(), room);
+        for (int i = 0; i < names.length; i++) {
+            labels.get(i).setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+            if (!FolderLook.wordsFit(names[i], widthAt, size, room)) labels.get(i).setSingleLine(true); // its ellipsis END is frame()'s
+        }
     }
 
     /** The folder's apps and shortcuts as card() lays them out, a cell or a row in one column, each given to {@code each}. */
