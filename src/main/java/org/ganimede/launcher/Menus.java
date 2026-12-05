@@ -112,7 +112,7 @@ final class Menus {
             refresh.run();
         }));
         rows.add(item(R.id.menu_add_to_folder, "folder", ui.tr("Add to pop-up folder…"), () -> folders.choose(it.key, Favourites.newFolderIsFavourite(inList.getAsBoolean()))));
-        rows.add(item("edit", ui.tr("Rename"), () -> rename(it)));
+        rows.add(item(R.id.menu_rename, "edit", ui.tr("Rename"), () -> rename(it)));
         rows.add(item(R.id.menu_app_icon, "image", ui.tr("App icon…"), () -> icons.choose(it.key)));
         rows.add(item(R.id.menu_hide, "eyeoff", hidden ? ui.tr("Unhide") : ui.tr("Hide"), () -> {
             Set<String> h = new HashSet<>(apps.hidden());
@@ -185,6 +185,7 @@ final class Menus {
 
     private void rename(Item it) {
         EditText input = new EditText(ui.dialogContext());
+        input.setId(R.id.ask_input);
         input.setText(apps.label(it));
         input.setSelectAllOnFocus(true);
         ui.ask()
