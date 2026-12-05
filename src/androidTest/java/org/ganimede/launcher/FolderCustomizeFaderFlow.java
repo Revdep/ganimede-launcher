@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
+import static org.ganimede.launcher.FolderFaderKit.*;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
@@ -37,7 +38,6 @@ import org.junit.runners.MethodSorters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Predicate;
 
 /**
  * Issue 201, Specifica approvata 1-12: "Personalizza cartella" as the Fader bottom sheet (variant C). Orchestrator with
@@ -61,9 +61,6 @@ public final class FolderCustomizeFaderFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private static final String KEY = "folder:sette";
     private static final int SKY = 0xFF8AB4F8;
-    private static final int[] TILES = {R.id.folder_fader_opacity, R.id.folder_fader_columns, R.id.folder_fader_rows,
-            R.id.folder_fader_label, R.id.folder_fader_icon};
-    private static final String[] NAMES = {"Opacità", "Colonne", "Righe", "Etichette", "Icone"};
     private ActivityScenario<Activity> home, settings;
     private String fontScale;
 
@@ -91,60 +88,10 @@ public final class FolderCustomizeFaderFlow {
         assertTrue((extra != null ? extra : ganimede.seed()).putString("fav", "f:sette").putString(KEY, folder).commit());
         home = WidgetPanelKit.launchHome();
         FolderLookFlow.awaitCatalogue();
-        FolderLookFlow.customize(0);
-        ready();
+        customize(0);
     }
 
     private void openSheet(String folder) { openSheet(folder, null); }
-
-    /** The sheet open, at rest and laid out: its column has the focus of its window and nothing moves. */
-    private static void ready() { SettingsPress.awaitReady(withId(R.id.folder_rail)); }
-
-    /** The sheet's window: views are looked up by id from it, so a rebuilt sheet content is read afresh. */
-    private static View root() { return WidgetPanelKit.capture(R.id.folder_look_content).getRootView(); }
-
-    private static void awaitSheet(String what, Predicate<View> onRoot) { ViewConditionIdlingResource.await(what, root(), onRoot); }
-
-    private static View in(View root, int scope, int id) {
-        View s = root.findViewById(scope);
-        return s == null ? null : s.findViewById(id);
-    }
-
-    private static String text(View v) { return v instanceof TextView t ? t.getText().toString() : null; }
-
-    private static String figure(View root) { return text(in(root, R.id.folder_rail, R.id.magnet_size_value)); }
-
-    private static String railTitle(View root) { return text(in(root, R.id.folder_rail, R.id.magnet_title)); }
-
-    /** A tile's value (first text) or short name (last text, "✓ " in front when picked). */
-    private static String tile(View root, int id, boolean value) {
-        View t = root.findViewById(id);
-        if (t == null) return null;
-        List<TextView> texts = WidgetPanelKit.descendants(t, TextView.class);
-        return texts.isEmpty() ? null : texts.get(value ? 0 : texts.size() - 1).getText().toString();
-    }
-
-    /** The column's ↻ key is there and on. */
-    private static boolean resetOn(View root) {
-        View reset = in(root, R.id.folder_rail, R.id.settings_position_reset);
-        return reset != null && reset.isEnabled();
-    }
-
-    private static boolean checked(View v) { return v != null && v.createAccessibilityNodeInfo().isChecked(); }
-
-    private static void pick(int tile, String name) {
-        onView(withId(tile)).perform(click());
-        awaitSheet("the column edits " + name, r -> name.equals(railTitle(r)) && checked(r.findViewById(tile)));
-    }
-
-    private static void plus() { onView(FolderLookFlow.control(R.id.folder_rail, R.id.magnet_size_plus)).perform(SettingsPress.tap()); }
-
-    private static void minus() { onView(FolderLookFlow.control(R.id.folder_rail, R.id.magnet_size_minus)).perform(SettingsPress.tap()); }
-
-    /** After a step: the column's figure and the picked tile's value both show {@code shown}. */
-    private static void awaitShown(int tile, String shown) {
-        awaitSheet("column and tile show " + shown, r -> shown.equals(figure(r)) && shown.equals(tile(r, tile, true)));
-    }
 
     private JSONObject folder() throws Exception { return new JSONObject(ganimede.prefs().getString(KEY, "{}")); }
 
@@ -249,7 +196,7 @@ public final class FolderCustomizeFaderFlow {
         openSheet(sette(USER));
         String[] values = {"79", "3", "Auto", "100", "44"};
         for (int i : new int[]{0, 2, 3, 4, 1}) {
-            pick(TILES[i], NAMES[i]);
+            pick(TILES[i]);
             View root = root();
             assertEquals(NAMES[i] + ": the column shows its value", values[i], figure(root));
             for (int j = 0; j < TILES.length; j++)
@@ -262,7 +209,7 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 3: with no size of its own the folder's Icone has nothing to reset: ↻ stays off. */
     @Test public void resetIsOffWhileIconsAreInherited() {
         openSheet(sette("\"cols\":3,"), ganimede.seed().putInt("folder_icon", 40));
-        pick(R.id.folder_fader_icon, "Icone");
+        pick(R.id.folder_fader_icon);
         assertEquals("the inherited folders' size", "40", figure(root()));
         assertFalse("↻ off: Icone is inherited", resetOn(root()));
     }
@@ -270,10 +217,8 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 3 and 7: ↻ on Icone takes the folder's own size away (today's question first), back to the folders' 40. */
     @Test public void resetGivesTheFolderTheFoldersIconSize() throws Exception {
         openSheet(sette(USER), ganimede.seed().putInt("folder_icon", 40));
-        pick(R.id.folder_fader_icon, "Icone");
-        View content = WidgetPanelKit.capture(R.id.folder_look_content);
-        onView(FolderLookFlow.control(R.id.folder_rail, R.id.settings_position_reset)).perform(click());
-        WidgetPanelKit.answerConfirmation(R.id.ask_positive, android.R.id.message, content);
+        pick(R.id.folder_fader_icon);
+        reset(true);
         awaitShown(R.id.folder_fader_icon, "40");
         assertFalse("the folder's own icon size is gone", folder().has("icon"));
         assertFalse("↻ off again", resetOn(root()));
@@ -302,7 +247,7 @@ public final class FolderCustomizeFaderFlow {
         };
         ganimede.prefs().registerOnSharedPreferenceChangeListener(seen);
         try {
-            onView(FolderLookFlow.control(R.id.folder_rail, R.id.magnet_size_plus)).perform(SettingsPress.repeat());
+            onView(rail(R.id.magnet_size_plus)).perform(SettingsPress.repeat());
             awaitShown(R.id.folder_fader_columns, "5");
         } finally {
             ganimede.prefs().unregisterOnSharedPreferenceChangeListener(seen);
@@ -316,7 +261,7 @@ public final class FolderCustomizeFaderFlow {
     @Test public void opacityStepsByOneAndRepaintsThePreview() throws Exception {
         openSheet(sette("\"bg\":" + SKY + "," + USER));
         assertEquals("the preview's card: sky at 79 % (round(79 x 2.55) = 201 = 0xC9)", 0xC98AB4F8, previewCardColour(root()));
-        pick(R.id.folder_fader_opacity, "Opacità");
+        pick(R.id.folder_fader_opacity);
         plus();
         awaitShown(R.id.folder_fader_opacity, "80");
         assertEquals(80, folder().getInt("alpha"));
@@ -326,7 +271,7 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 4 and 7: Righe goes from Auto to 1 row ("rows" 1) and back to Auto, saved as 0. */
     @Test public void rowsGoFromAutoToOneAndBack() throws Exception {
         openSheet(sette(USER));
-        pick(R.id.folder_fader_rows, "Righe");
+        pick(R.id.folder_fader_rows);
         plus();
         awaitShown(R.id.folder_fader_rows, "1");
         assertEquals("1 row", 1, folder().getInt("rows"));
@@ -338,7 +283,7 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 4 and 7: Etichette below 60 is the step Nessuno ("label" 0): the preview's apps lose their names. */
     @Test public void labelsStepDownToNessunoAndThePreviewHidesTheNames() throws Exception {
         openSheet(sette("\"label\":60," + USER));
-        pick(R.id.folder_fader_label, "Etichette");
+        pick(R.id.folder_fader_label);
         assertEquals("60 %", "60", figure(root()));
         minus();
         awaitShown(R.id.folder_fader_label, "Nessuno");
@@ -357,7 +302,7 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 2 and 7: Icone steps by 4 dp (44 to 48, "icon"); the preview's icons grow. */
     @Test public void iconsStepByFourAndThePreviewIconsGrow() throws Exception {
         openSheet(sette(USER));
-        pick(R.id.folder_fader_icon, "Icone");
+        pick(R.id.folder_fader_icon);
         int before = ((ViewGroup) previewEntries(root()).get(0)).getChildAt(0).getWidth();
         plus();
         awaitShown(R.id.folder_fader_icon, "48");
@@ -371,7 +316,7 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 5: the colour tiles of today: sky is saved as "bg", picked, and the preview's card turns sky at 79 %. */
     @Test public void colourTilesPickTheFolderBackground() throws Exception {
         openSheet(sette(USER));
-        onView(withId(R.id.folder_background_sky)).perform(click());
+        colour(R.id.folder_background_sky);
         awaitSheet("sky picked and drawn in the preview", r -> checked(r.findViewById(R.id.folder_background_sky))
                 && !checked(r.findViewById(R.id.folder_background_automatic)) && previewCardColour(r) == 0xC98AB4F8);
         assertEquals(SKY, folder().getInt("bg"));
@@ -403,13 +348,11 @@ public final class FolderCustomizeFaderFlow {
         View content = WidgetPanelKit.capture(R.id.folder_look_content);
         pressBack();
         ViewConditionIdlingResource.await("Back closed the sheet", content, v -> !v.isAttachedToWindow());
-        FolderLookFlow.customize(0);
-        ready();
+        customize(0);
         content = WidgetPanelKit.capture(R.id.folder_look_content);
         onView(withId(R.id.menu_sheet)).perform(swipeDown());
         ViewConditionIdlingResource.await("a drag down closed the sheet", content, v -> !v.isAttachedToWindow());
-        FolderLookFlow.customize(0);
-        ready();
+        customize(0);
         content = WidgetPanelKit.capture(R.id.folder_look_content);
         onView(withId(R.id.menu_sheet_scrim)).perform(WidgetPanelKit.tapAboveSheet(WidgetPanelKit.capture(R.id.menu_sheet)));
         ViewConditionIdlingResource.await("a tap outside closed the sheet", content, v -> !v.isAttachedToWindow());
@@ -451,7 +394,7 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 10: Settings › Personalizza › Cartelle opens the same sheet, which edits the folders' global keys. */
     @Test public void foldersRowOpensTheSameSheetOnTheGlobalKeys() {
         assertTrue(ganimede.seed().putInt("folder_cols", 2).putInt("folder_alpha", 90).putInt("folder_icon", 40).commit());
-        openGlobalSheet();
+        settings = openGlobal();
         View root = root();
         assertNotNull("the same live preview, of a sample folder", preview(root));
         assertFalse("the sample folder shows apps", previewEntries(root).isEmpty());
@@ -462,23 +405,23 @@ public final class FolderCustomizeFaderFlow {
         awaitShown(R.id.folder_fader_columns, "3");
         assertEquals("Colonne for every folder", 3, ganimede.prefs().getInt("folder_cols", -1));
         awaitSheet("the sample's grid has 3 columns", r -> previewFirstRow(r) == 3);
-        pick(R.id.folder_fader_opacity, "Opacità");
+        pick(R.id.folder_fader_opacity);
         plus();
         awaitShown(R.id.folder_fader_opacity, "91");
         assertEquals(91, ganimede.prefs().getInt("folder_alpha", -1));
-        pick(R.id.folder_fader_rows, "Righe");
+        pick(R.id.folder_fader_rows);
         plus();
         awaitShown(R.id.folder_fader_rows, "1");
         assertEquals(1, ganimede.prefs().getInt("folder_rows", -1));
-        pick(R.id.folder_fader_label, "Etichette");
+        pick(R.id.folder_fader_label);
         minus();
         awaitShown(R.id.folder_fader_label, "95");
         assertEquals(95, ganimede.prefs().getInt("folder_label", -1));
-        pick(R.id.folder_fader_icon, "Icone");
+        pick(R.id.folder_fader_icon);
         plus();
         awaitShown(R.id.folder_fader_icon, "44");
         assertEquals(44, ganimede.prefs().getInt("folder_icon", -1));
-        onView(withId(R.id.folder_background_sky)).perform(click());
+        colour(R.id.folder_background_sky);
         awaitSheet("sky picked", r -> checked(r.findViewById(R.id.folder_background_sky)));
         assertEquals(SKY, ganimede.prefs().getInt("folder_bg", 0));
     }
@@ -486,18 +429,46 @@ public final class FolderCustomizeFaderFlow {
     /** Specifica 10: ↻ on the global sheet's Icone is for the folders' own size: off while folders follow the general size. */
     @Test public void globalResetIsOnOnlyWhileFoldersHaveTheirOwnIconSize() {
         assertTrue(ganimede.seed().commit());
-        openGlobalSheet();
-        pick(R.id.folder_fader_icon, "Icone");
+        settings = openGlobal();
+        pick(R.id.folder_fader_icon);
         assertFalse("folders follow the general icon size: ↻ off", resetOn(root()));
         plus();
         awaitSheet("a size of the folders' own turns ↻ on", r -> resetOn(r));
         assertTrue("the folders' own size is saved", ganimede.prefs().contains("folder_icon"));
     }
 
-    private void openGlobalSheet() {
-        settings = SettingsPress.openCustomize();
-        SettingsPress.openMore();
-        onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
-        ready();
+    /**
+     * Specifica 13: on the sheet of the global Cartelle row, "Usa i valori predefiniti" puts back Ganimede's install values (it
+     * takes folder_bg, folder_alpha, folder_cols, folder_rows, folder_label and folder_icon away); a folder with its own columns
+     * and icon size keeps them.
+     */
+    @Test public void globalDefaultsPutBackGanimedesValuesAndLeaveFoldersTheirOwn() {
+        String own = sette("\"cols\":3,\"icon\":44,");
+        assertTrue(ganimede.seed().putInt("folder_bg", SKY).putInt("folder_alpha", 90).putInt("folder_cols", 2).putInt("folder_rows", 3)
+                .putInt("folder_label", 80).putInt("folder_icon", 40).putString("fav", "f:sette").putString(KEY, own).commit());
+        settings = openGlobal();
+        onView(withId(R.id.folder_look_defaults)).perform(click());
+        for (String key : new String[]{"folder_bg", "folder_alpha", "folder_cols", "folder_rows", "folder_label", "folder_icon"})
+            assertFalse(key + " is taken away: Ganimede's install value again", ganimede.prefs().contains(key));
+        assertEquals("the folder with its own columns and icon size keeps them", own, ganimede.prefs().getString(KEY, null));
+    }
+
+    /**
+     * Platform P1 of issue 197, carried over from the sliders it replaces (FolderLabelRowsFlow.slidersTellTalkBackTheValueTheyShow):
+     * TalkBack hears what the sheet shows, a named step too: each tile's description has its name and value, and the column's
+     * figure is a polite live region, read at each step.
+     */
+    @Test public void tilesAndColumnTellTalkBackTheValueTheyShow() {
+        openSheet(sette("\"label\":60," + USER));
+        View root = root();
+        assertEquals("the column's figure is read when it changes", View.ACCESSIBILITY_LIVE_REGION_POLITE,
+                in(root, R.id.folder_rail, R.id.magnet_size_value).getAccessibilityLiveRegion());
+        String[] values = {"79", "3", "Auto", "60", "44"};
+        for (int i = 0; i < TILES.length; i++) {
+            String said = String.valueOf(root.findViewById(TILES[i]).getContentDescription());
+            assertTrue(NAMES[i] + ": TalkBack says the name and the value " + values[i] + ", got " + said, said.contains(NAMES[i]) && said.contains(values[i]));
+        }
+        step(R.id.folder_fader_label, false, 1);
+        awaitSheet("the Etichette tile says Nessuno", r -> String.valueOf(r.findViewById(R.id.folder_fader_label).getContentDescription()).contains("Nessuno"));
     }
 }
