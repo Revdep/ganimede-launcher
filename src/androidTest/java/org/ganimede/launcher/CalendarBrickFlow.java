@@ -8,7 +8,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -20,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.ganimede.launcher.core.EventList;
+import org.hamcrest.Matcher;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -178,6 +181,37 @@ public final class CalendarBrickFlow {
         assertEquals("one tap on + is one percent more opacity", before + 1, ganimede.prefs().getInt(EventList.ALPHA_KEY, -1));
         onView(allOf(withId(R.id.settings_slider_value), isDescendantOfA(withId(R.id.settings_event_alpha)))).perform(scrollTo())
                 .check(matches(isDisplayed()));
+    }
+
+    /**
+     * Lot-perf4, defect 4 (issue 222): a slide on the opacity bar is one undo step, even with the finger resting on the bar
+     * longer than the 700 ms that end a step between two changes.
+     */
+    @Test public void aSlowSlideIsOneUndoStep() {
+        customize();
+        selectPill();
+        int before = ganimede.prefs().getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA);
+        SettingsPress.openMore();
+        Matcher<View> bar = allOf(withId(R.id.settings_slider), isDescendantOfA(withId(R.id.settings_event_alpha)));
+        onView(bar).perform(scrollTo());
+        float[] quarter = new float[1];
+        onView(bar).check((view, missing) -> {
+            if (missing != null) throw missing;
+            quarter[0] = view.getWidth() / 4f;
+        });
+        onView(bar).perform(Hand.gesture("a slide that rests on the bar for a second", hand -> {
+            hand.press();
+            float[] at = hand.at();
+            hand.moveTo(at[0] + quarter[0], at[1], 0);
+            hand.moveTo(at[0] + quarter[0], at[1], 1000); // still, past the 700 ms pause
+            hand.moveTo(at[0] + 2 * quarter[0], at[1], 0);
+            hand.release();
+        }));
+        assertNotEquals("the slide changed the opacity", before, ganimede.prefs().getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA));
+        SettingsPress.closeMore();
+        onView(withId(R.id.settings_undo)).check(matches(isDisplayed())).perform(click());
+        assertEquals("one Undo takes the whole slide back", before, ganimede.prefs().getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA));
+        onView(withId(R.id.settings_undo)).check(matches(not(isDisplayed())));
     }
 
     /** User decision: switching the section on without Calendar access asks for it at once, here as in the wizard. */

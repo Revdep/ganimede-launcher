@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.MediaLayout;
+import org.ganimede.launcher.core.MediaSignature;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -31,6 +32,8 @@ final class MediaRows {
     final LinearLayout music;
     private MediaController controller;
     private boolean headphones;
+    /** What each row draws now: the same again is not rebuilt; null (restyle) rebuilds it. */
+    private MediaSignature mediaShown, musicShown;
 
     private final AudioDeviceCallback audio = new AudioDeviceCallback() {
         @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { checkHeadphones(); }
@@ -91,6 +94,9 @@ final class MediaRows {
         if (controller != null && !same) controller.unregisterCallback(watch);
         if (m != null && !same) m.registerCallback(watch, handler);
         controller = m;
+        MediaSignature now = MediaRow.signature(m);
+        if (now.equals(mediaShown)) return;
+        mediaShown = now;
         media.setVisibility(m == null ? View.INVISIBLE : View.VISIBLE);
         if (m != null) media.show(m, ui.prefs, ui.fg, ui.face, ui.light(), pkg -> {
             Item it = apps.byPackage(pkg);
@@ -121,8 +127,17 @@ final class MediaRows {
         return on;
     }
 
+    /** Size, colours, font or the apps changed (refreshAll): both rows are built again at their next update. */
+    void restyle() {
+        mediaShown = musicShown = null;
+    }
+
     /** Music apps appear above the favourites while headphones or speakers are connected. */
     void updateMusic() {
+        MediaSignature now = MediaSignature.music(headphones, ui.prefs.getBoolean("music_on_headset", true),
+                ui.prefs.getStringSet("music_apps", Set.of()));
+        if (now.equals(musicShown)) return;
+        musicShown = now;
         showMusic(music, ui.prefs, headphones, k -> {
             Item it = apps.find(k);
             if (it == null) return null;

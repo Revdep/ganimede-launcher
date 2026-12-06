@@ -115,7 +115,28 @@ final class Widgets {
         }
     }
 
+    /**
+     * The Home is started; the host listens (a synchronous call into the system) only once a widget is on screen;
+     * wanted: one was shown before the start (a panel rebuilt in onCreate).
+     */
+    private boolean started, listening, wanted;
+
+    /**
+     * The Home came to the front. A return with no widget showing makes no call: a widget shown later starts the
+     * listening in {@link #view}, which delivers every update it missed (Android keeps them for the host's views).
+     */
     void start() {
+        started = true;
+        boolean shown = wanted;
+        for (AppWidgetHostView v : views.values()) shown |= v.isAttachedToWindow();
+        wanted = false;
+        if (shown) listen();
+    }
+
+    private void listen() {
+        if (listening) return;
+        if (!started) { wanted = true; return; }
+        listening = true;
         try {
             host.startListening();
         } catch (Exception ignored) {
@@ -124,6 +145,9 @@ final class Widgets {
     }
 
     void stop() {
+        started = false;
+        if (!listening) return;
+        listening = false;
         try {
             host.stopListening();
         } catch (Exception ignored) {
@@ -169,6 +193,7 @@ final class Widgets {
             });
             views.put(key, v);
         }
+        listen();
         if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v); // shown once: moves to its new parent
         v.setId(panel ? R.id.widget_panel_widget : View.NO_ID);
         WidgetSize natural = naturalSizePx(a, info, availableWidth);

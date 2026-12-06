@@ -64,10 +64,10 @@ public final class SummaryFlow {
     @Test
     public void holdsAChosenAppsPostNotOthers() {
         start(ganimede.seed().putBoolean("summary", true).putStringSet("summary_apps", Set.of("com.android.shell")));
-        int c0 = ganimede.prefs().getInt("summary_count", 0);
+        int c0 = ganimede.live().getInt("summary_count", 0);
         String tag = "sum" + System.currentTimeMillis(); // Android keeps an earlier snoozed key silent for hours.
         Shell.run("cmd notification post -t TitoloRiep " + tag + " uno");
-        awaitSnapshot(homeView, "post counted for the summary", all -> ganimede.prefs().getInt("summary_count", 0) == c0 + 1);
+        awaitSnapshot(homeView, "post counted for the summary", all -> ganimede.live().getInt("summary_count", 0) == c0 + 1);
         Notifications.awaitSystem(() -> "held post still in the active list", () -> !Notifications.listed(tag));
         Notifications.timer(); // Clock is not in summary_apps: shown at once.
         awaitSnapshot(homeView, "Clock reached the app's notification snapshot", all -> all.stream()
@@ -81,7 +81,7 @@ public final class SummaryFlow {
                     .anyMatch(text -> text.getText().toString().startsWith("TitoloRiep")));
         });
         close(popup);
-        awaitSnapshot(homeView, "held key stored in preferences", all -> ganimede.prefs().getStringSet("summary_held", Set.of()).stream()
+        awaitSnapshot(homeView, "held key stored in preferences", all -> ganimede.live().getStringSet("summary_held", Set.of()).stream()
                 .anyMatch(key -> key.contains("|" + tag + "|")));
     }
 
@@ -89,10 +89,10 @@ public final class SummaryFlow {
     public void holdsAChatAfterKeepingItsNotes() {
         start(ganimede.seed().putBoolean("summary", true).putBoolean("summary_skip_chats", false)
                 .putStringSet("summary_apps", Set.of(Notifications.FIXTURE)));
-        int c0 = ganimede.prefs().getInt("summary_count", 0);
+        int c0 = ganimede.live().getInt("summary_count", 0);
         // A fresh id: snoozing keeps the key silent and revokes the chat app's audio grants (issue 083).
         Notifications.fixture("--es shape s --ei id " + (System.currentTimeMillis() / 1000 % 1_000_000));
-        awaitSnapshot(homeView, "chat counted for the summary", all -> ganimede.prefs().getInt("summary_count", 0) == c0 + 1);
+        awaitSnapshot(homeView, "chat counted for the summary", all -> ganimede.live().getInt("summary_count", 0) == c0 + 1);
         awaitCopies();
         assertEquals("both voice notes kept before snoozing", 2, NotificationKit.kept());
         File[] partial = NotificationKit.voiceDir().listFiles(f -> f.getName().endsWith(".part"));

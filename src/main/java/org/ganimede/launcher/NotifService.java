@@ -103,18 +103,18 @@ public class NotifService extends NotificationListenerService {
 
     /** Summary: snooze a non-urgent notification of a chosen app until the next summary time. */
     private boolean maybeBatch(StatusBarNotification s, RankingMap rank) {
-        SharedPreferences p = Prefs.of(this);
+        SharedPreferences p = Prefs.of(this), live = Prefs.live(this);
         // held keys are in prefs, not memory: after a process restart Android still re-posts them at the summary
         long at = System.currentTimeMillis();
         boolean on = p.getBoolean("summary", false);
-        Set<String> stored = p.getStringSet("summary_held", Set.of());
+        Set<String> stored = live.getStringSet("summary_held", Set.of());
         Set<String> held = on ? Summary.expire(stored, at) : Set.of();
-        if (held.size() != stored.size()) p.edit().putStringSet("summary_held", held).apply(); // switched off or stale
+        if (held.size() != stored.size()) live.edit().putStringSet("summary_held", held).apply(); // switched off or stale
         if (Summary.cameBack(Summary.due(held, s.getKey()), at)) {
-            p.edit().putStringSet("summary_held", Summary.release(held, s.getKey())).apply();
+            live.edit().putStringSet("summary_held", Summary.release(held, s.getKey())).apply();
             return false;
         }
-        long was = p.getLong("summary_last", 0);
+        long was = live.getLong("summary_last", 0);
         if (Summary.isDue(was, at)) return false;
         Notification n = s.getNotification();
         Ranking r = new Ranking();
@@ -128,26 +128,26 @@ public class NotifService extends NotificationListenerService {
                         known && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT))) return false;
         if (!holding.add(s.getKey())) return true; // a re-post inside the window: its hold is already queued
         long last = Summary.roll(was, at);
-        p.edit().putLong("summary_last", last).apply();
+        live.edit().putLong("summary_last", last).apply();
         long wait = Summary.upcoming(last, at) - at;
         String key = s.getKey();
         // Held first, snoozed after: if the process dies in between, the hold is there for the re-post at the summary.
         // Taken back below when the snooze does not happen.
         long due = at + wait;
-        int count = p.getInt("summary_count", 0), counted = Summary.counted(count, held, key, due);
-        p.edit().putStringSet("summary_held", Summary.hold(held, key, due, at)).putInt("summary_count", counted).apply();
+        int count = live.getInt("summary_count", 0), counted = Summary.counted(count, held, key, due);
+        live.edit().putStringSet("summary_held", Summary.hold(held, key, due, at)).putInt("summary_count", counted).apply();
         // Snoozing revokes the chat app's audio grants at once (NotificationManagerService.SnoozeNotificationRunnable ->
         // cancelNotificationLocked -> updateUriPermissions(null, r, ...)): its voice notes are kept first.
         VoicePlayer.afterKept(() -> {
             try {
                 if (!connected) { // unbound meanwhile: snoozeNotification does nothing
-                    unhold(p, key, counted > count);
+                    unhold(live, key, counted > count);
                     return;
                 }
                 snoozeNotification(key, wait);
             } catch (RuntimeException e) { // access just lost: shown, not held
                 Log.w("Ganimede", "Summary hold failed: " + e.getClass().getName());
-                unhold(p, key, counted > count);
+                unhold(live, key, counted > count);
                 update();
             } finally {
                 later(() -> holding.remove(key));
@@ -156,10 +156,10 @@ public class NotifService extends NotificationListenerService {
         return true;
     }
 
-    /** Takes back a hold whose snooze did not happen (counted: it had added to the count). */
-    private void unhold(SharedPreferences p, String key, boolean counted) {
-        later(() -> p.edit().putStringSet("summary_held", Summary.release(p.getStringSet("summary_held", Set.of()), key))
-                .putInt("summary_count", Math.max(0, p.getInt("summary_count", 0) - (counted ? 1 : 0))).apply());
+    /** Takes back a hold whose snooze did not happen (counted: it had added to the count), in the small file {@code live}. */
+    private void unhold(SharedPreferences live, String key, boolean counted) {
+        later(() -> live.edit().putStringSet("summary_held", Summary.release(live.getStringSet("summary_held", Set.of()), key))
+                .putInt("summary_count", Math.max(0, live.getInt("summary_count", 0) - (counted ? 1 : 0))).apply());
     }
 
     /** Reads the notifications off the main thread: each read crosses into the system and unpacks every one. */

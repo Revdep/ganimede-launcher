@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.MediaLayout;
+import org.ganimede.launcher.core.MediaSignature;
 
 import android.content.Context;
 import android.content.Intent;
@@ -98,7 +99,7 @@ final class MediaRow extends LinearLayout {
                     Intent launch = getContext().getPackageManager().getLaunchIntentForPackage(m.getPackageName());
                     android.graphics.drawable.Drawable packed = launch == null ? null : IconPacks.fromPack(launch.getComponent());
                     Icons.apply(cover, packed != null ? packed : getContext().getPackageManager().getApplicationIcon(m.getPackageName()),
-                            packed != null, null, null, Icons.look(p), fg, Ui.accent(p), px(MediaLayout.ICON));
+                            packed != null, null, Icons.look(p), fg, Ui.accent(p), px(MediaLayout.ICON));
                 } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
                     cover.setImageDrawable(new Glyph("music", fg));
                 }
@@ -173,6 +174,22 @@ final class MediaRow extends LinearLayout {
         }
     }
 
+    /** What the row of {@code m} (null: no session) draws and answers to: a different one is built again. */
+    static MediaSignature signature(MediaController m) {
+        return m == null ? MediaSignature.of(null, null, null, 0) : MediaSignature.of(m.getSessionToken(),
+                text(m, MediaMetadata.METADATA_KEY_TITLE), text(m, MediaMetadata.METADATA_KEY_ARTIST), state(m));
+    }
+
+    private static CharSequence text(MediaController m, String key) {
+        MediaMetadata md = m.getMetadata();
+        return md == null ? null : md.getText(key);
+    }
+
+    private static int state(MediaController m) {
+        PlaybackState s = m.getPlaybackState();
+        return s == null ? PlaybackState.STATE_NONE : s.getState();
+    }
+
     private TextView label(CharSequence text, int id, float sp, boolean bold, int fg, Typeface face, boolean light) {
         TextView t = Ui.label(getContext(), sp, bold, fg, face, light);
         t.setId(id);
@@ -184,8 +201,7 @@ final class MediaRow extends LinearLayout {
     }
 
     private boolean playing() {
-        PlaybackState s = controller.getPlaybackState();
-        return s != null && s.getState() == PlaybackState.STATE_PLAYING;
+        return state(controller) == PlaybackState.STATE_PLAYING;
     }
 
     private void progress() {

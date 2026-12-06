@@ -196,7 +196,7 @@ final class AppList {
             for (Sunflower.Hit h : Sunflower.searches(ui.a, links, q)) rows.add(new Extra("⌕", h.label, () -> Sunflower.open(ui.a, h)));
         } else {
             Map<String, String> folderNames = new LinkedHashMap<>(); // id → name, each folder read once
-            for (String id : layout.folderIds()) folderNames.put(id, layout.folder(id).optString("name"));
+            for (String id : layout.folderIds()) folderNames.put(id, layout.folderName(id, ""));
             List<Item> shown = what == Search.Shown.FOLDERS ? List.of() : visible; // an empty search lists the folders only (164: no apps)
             List<String> names = new ArrayList<>();
             for (Item it : shown) names.add(apps.label(it));

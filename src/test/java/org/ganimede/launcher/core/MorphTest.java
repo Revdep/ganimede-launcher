@@ -224,4 +224,58 @@ public class MorphTest {
         eq(false, Morph.handsOff(otherScreen, 0), "a Settings pop-up closes over a Home one: the Home's dim was never in its window");
         eq(false, Morph.handsOff(otherScreen, 1), "the Home's only pop-up closes beside a Settings one: no dim of its screen to hand over");
     }
+
+    // Issue 219, spec 1 and 8. API asked of the dev: Morph.rowsEnter(Morph.ReturnSource), whether the favourites' rows rise
+    // into place (Anim.enter with Morph.stagger, unchanged) as the Home shows.
+    public static void testRowsStayStillOnReturnFromAnyApp() {
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.APP_FROM_GANIMEDE), "spec 1: back from an app opened from Ganimede, the rows are already in place");
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.HOME_KEY_FROM_APP),
+                "spec 1: back from any other app (Recents, a notification, a shortcut, the Home key: the app sees them alike)");
+    }
+
+    /**
+     * Lot-perf1, defect 12 (rule 6): only the sources the app can tell apart. Recents, a notification and a shortcut all
+     * come back as an onResume without Launcher.launch: HOME_KEY_FROM_APP covers them, and no value stays that nothing produces.
+     */
+    public static void testOnlyTheReturnSourcesTheAppTellsApart() {
+        eq(java.util.List.of("HOME_IN_HOME", "LIST_TO_HOME", "COLD_START", "APP_FROM_GANIMEDE", "HOME_KEY_FROM_APP"),
+                java.util.Arrays.stream(Morph.ReturnSource.values()).map(Enum::name).toList(), "Morph.ReturnSource's values");
+    }
+
+    /**
+     * Issue 219, spec 9: back on the Home from Ganimede's own screens (Settings, the widget picker, the PIN) the rows stay
+     * still: MainActivity.onResume sees no Launcher.launch there, the same HOME_KEY_FROM_APP as back from an app.
+     */
+    public static void testRowsStayStillBackFromGanimedesOwnScreens() {
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.HOME_KEY_FROM_APP), "spec 9: back from Settings, the widget picker or the PIN");
+    }
+
+    /**
+     * Lot-perf1, defect 4 (spec 1, 8 and 9): a new MainActivity is a cold start only while the app list is not read yet (a
+     * new process). With the list ready the process lived on and the activity was only recreated (language, font or display
+     * size changed in Settings, "Don't keep activities"): the source is told at onResume, as for any return (null).
+     */
+    public static void testColdStartOnlyWhenTheAppListIsNotReady() {
+        eq(Morph.ReturnSource.COLD_START, Morph.atCreate(false), "a new process, nothing read: the rows rise once drawn (spec 8)");
+        eq(null, Morph.atCreate(true), "recreated with the process's list ready: no rise, told at onResume (spec 1 and 9)");
+    }
+
+    /**
+     * Lot-perf1 (rule 27, from LockResetFlow.screenOffInBackgroundDoesNotSuppressNextEntrance, spec 1): the screen going off
+     * resets the Home with no source (MainActivity's screenOff receiver → resetHome(null)), behind an app or on the Home,
+     * and that reset never rises the rows; it leaves nothing pending, so the return from the app after the wake is the
+     * HOME_KEY_FROM_APP of testRowsStayStillOnReturnFromAnyApp: the rows stay still.
+     */
+    public static void testAScreenOffResetNeverRisesTheRows() {
+        eq(false, Morph.rowsEnter(null), "the screen-off reset (no source): nothing moves, behind an app or on the Home");
+    }
+
+    public static void testRowsEnterOnlyWhenHomePressedInHome() {
+        eq(true, Morph.rowsEnter(Morph.ReturnSource.HOME_IN_HOME), "spec 1: Home pressed while already on the Home, the rise stays");
+        eq(true, Morph.rowsEnter(Morph.ReturnSource.LIST_TO_HOME), "spec 1: closing the A-Z list back to the Home, the rise stays");
+    }
+
+    public static void testRowsEnterAtColdStart() {
+        eq(true, Morph.rowsEnter(Morph.ReturnSource.COLD_START), "spec 8: a new process rises all its rows, as Home pressed in Home");
+    }
 }

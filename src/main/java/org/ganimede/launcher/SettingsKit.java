@@ -47,6 +47,9 @@ final class SettingsKit {
     final LinearLayout box, pinned;
     private final Runnable render, refresh;
     private final Consumer<Page> open;
+    /** A slider's bar held by a finger, and what its lift runs (issue 222: Customize's undo takes the slide as one step). */
+    private boolean sliding;
+    private Runnable slid = () -> {};
 
     SettingsKit(Activity a, SharedPreferences p, Runnable render, Consumer<Page> open, Runnable refresh) {
         this.a = a;
@@ -73,6 +76,10 @@ final class SettingsKit {
     void refresh() { refresh.run(); }
 
     void open(Page page) { open.accept(page); }
+
+    boolean sliding() { return sliding; }
+
+    void onSlid(Runnable r) { slid = r; }
 
     /**
      * Makes a button act once on a tap and keep acting while held (arrows that move a brick, the − and + of a slider), one
@@ -282,10 +289,13 @@ final class SettingsKit {
                 pick.accept(SliderSteps.value(min, step, v));
             }
             @Override public void onStartTrackingTouch(SeekBar s) {
+                sliding = true;
                 if (only != null) only.hold();
             }
             @Override public void onStopTrackingTouch(SeekBar s) { // the finger lifted, or the gesture was cancelled
+                sliding = false;
                 if (only != null) only.lift();
+                slid.run();
             }
         });
         LinearLayout line = new LinearLayout(a);

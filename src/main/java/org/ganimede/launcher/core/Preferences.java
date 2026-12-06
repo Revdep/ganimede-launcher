@@ -38,6 +38,14 @@ public final class Preferences {
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
             FolderLook.LABEL_KEY, FolderLook.ROWS_KEY);
 
+    /**
+     * Whether a change of {@code key} is an undo step now: a Customize setting changed with no finger holding a control (a
+     * slider's bar, a dragged or pulled part); a held one is one step, taken when the finger lifts (issue 222).
+     */
+    public static boolean undoStep(String key, boolean held) {
+        return !held && UNDO_KEYS.contains(key);
+    }
+
     /** The settings of the removed Classic home: an old install or backup may still hold them, and they are dropped unread. */
     public static final Set<String> CLASSIC_KEYS = Set.of("mode", "grid", "dock", "blocks", "grid_cols", "grid_rows", "grid_pages", "grid_icon",
             "dock_count", "dock_alpha", "dock_bg", "classic_grid_x", "classic_grid_y", "classic_dock_x", "classic_dock_y",
@@ -84,15 +92,23 @@ public final class Preferences {
                     "icon_glyph", "original", "icon_container", "square", "icon_fill", "solid", "icon_color", "accent",
                     "hide_labels", false, "alpha_home", false, "fab", false}};
 
-    /** Written by the app itself, not drawn by the home: a change in these needs no rebuild. */
+    /**
+     * Not drawn by the rebuilt home: written by the app itself, the weather (DateWeatherLine.updateWeather redraws it) and
+     * the Ganimede button's place (QuickButton.style moves it). A change in these needs no rebuild.
+     */
     private static final Set<String> NOT_DRAWN = Set.of("summary_held", "summary_last", "summary_count", "icon_pack_loaded",
-            "return_to_settings", "pending_widget", "pending_widget_for", "stack");
+            "return_to_settings", "pending_widget", "pending_widget_for", "stack", Backup.WEATHER, "fab_left", "fab_y");
 
     /** Whether a written setting changes what the home draws. Unknown keys do, so a forgotten one costs a rebuild, never a stale screen. */
     public static boolean rebuildsHome(String key, boolean smartSort, boolean suggest) {
         if (key == null) return true; // the whole file was cleared
-        if (key.startsWith("use:")) return smartSort || suggest; // the open counts order the list and the suggestions
+        if (key.startsWith("use:")) return false; // the open counts: reordersList
         return !NOT_DRAWN.contains(key);
+    }
+
+    /** Whether an open count ("use:") reorders what is shown: the list with smart sort, the suggestions; both refreshed lazily. */
+    public static boolean reordersList(String key, boolean smartSort, boolean suggest) {
+        return key != null && key.startsWith("use:") && (smartSort || suggest);
     }
 
     /** The old layout settings present in these preferences, as removals (null values). */

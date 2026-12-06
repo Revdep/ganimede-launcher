@@ -1,7 +1,9 @@
 package org.ganimede.launcher.core;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
@@ -22,6 +24,19 @@ public final class Favourites {
         return out;
     }
 
+    /**
+     * The apps the first draw needs, read before all the others (issue 219): the favourite apps and the apps of the
+     * favourite folders ({@code folderApps} by folder id), in the favourites' order, each once; no folder or shortcut key.
+     */
+    public static List<String> phaseOneKeys(List<String> favs, Map<String, List<String>> folderApps) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String k : favs) {
+            if (Entry.kind(k) == Entry.Kind.APP) out.add(k);
+            else if (Entry.kind(k) == Entry.Kind.FOLDER) for (String in : folderApps.getOrDefault(Entry.folderId(k), List.of())) if (Entry.kind(in) == Entry.Kind.APP) out.add(in);
+        }
+        return new ArrayList<>(out);
+    }
+
     /** Up to two visible apps used at least 3 times, most used first, not favourites and not refused. */
     /** At most this many suggestions show under the favourites. */
     public static final int MOST_SUGGESTED = 2;
@@ -33,7 +48,7 @@ public final class Favourites {
         return often.subList(0, Math.min(MOST_SUGGESTED, often.size()));
     }
 
-    /** Whether to say how to fill the column: nothing drawn, and the app list loaded (before that every favourite is dropped). */
+    /** Whether to say how to fill the column: nothing drawn, and the whole app list loaded (the first read holds only the favourites' apps). */
     public static boolean showHint(int drawn, boolean appsLoaded) { return drawn == 0 && appsLoaded; }
 
     /** The Ganimede button's pop-up lives on the button only: no "Add to favourites" for it. */

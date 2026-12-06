@@ -88,8 +88,13 @@ public final class IconSet {
 
     /** @throws IllegalArgumentException when the bytes are not an icon set (ICN2), or a damaged one */
     public static IconSet of(byte[] bytes) {
-        ByteBuffer b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-        if (bytes.length < HEADER || b.getInt(0) != MAGIC) throw new IllegalArgumentException("not an ICN2 icon set");
+        return of(ByteBuffer.wrap(bytes));
+    }
+
+    /** The set read in place, e.g. icons.bin mapped read-only from its copy on disk (issue 222): absolute reads only, no backing array. */
+    public static IconSet of(ByteBuffer buffer) {
+        ByteBuffer b = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN);
+        if (b.capacity() < HEADER || b.getInt(0) != MAGIC) throw new IllegalArgumentException("not an ICN2 icon set");
         return new IconSet(b);
     }
 
@@ -100,7 +105,9 @@ public final class IconSet {
     public String name(int id) {
         Reader r = new Reader(nameAt[id], data.capacity());
         int length = r.varint();
-        return new String(data.array(), r.pos, length, StandardCharsets.UTF_8); // the constructor checked the length
+        byte[] bytes = new byte[length]; // the constructor checked the length
+        for (int i = 0; i < length; i++) bytes[i] = data.get(r.pos + i);
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     /** Every icon's name, in id order (the packer sorts them). */
@@ -167,10 +174,20 @@ public final class IconSet {
         return out;
     }
 
+    /** Whether a package is an icon pack the Home draws from: the one chosen or one an icon was picked from ("<pack>|<drawable>"). */
+    public static boolean packInUse(Map<String, ?> prefs, String pkg) {
+        return pkg.equals(prefs.get("icon_pack")) || pickedFrom(prefs, pkg);
+    }
+
     /** Whether any entry's picked icon ("icon:<entry>" = "builtin:arcticons|name") comes from this set. */
     public static boolean needed(Map<String, ?> prefs) {
+        return pickedFrom(prefs, PACK);
+    }
+
+    /** Whether any entry's picked icon ("icon:<entry>" = "<pack>|<drawable>") comes from this pack. */
+    private static boolean pickedFrom(Map<String, ?> prefs, String pack) {
         for (Map.Entry<String, ?> e : prefs.entrySet())
-            if (e.getKey().startsWith(pickedKey("")) && e.getValue() instanceof String v && v.startsWith(PACK + "|")) return true;
+            if (e.getKey().startsWith(pickedKey("")) && e.getValue() instanceof String v && v.startsWith(pack + "|")) return true;
         return false;
     }
 

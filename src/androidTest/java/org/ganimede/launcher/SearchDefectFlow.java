@@ -162,13 +162,14 @@ public final class SearchDefectFlow {
     @Test public void aLaunchIsCountedAndContactsRisesAboveCalendarInSearchResults() throws Exception {
         assertTrue(ganimede.seed().putBoolean("smart_sort", true).commit());
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
-            assertEquals("Calendar initially unused", 0, ganimede.prefs().getInt("use:" + CALENDAR, 0));
-            assertEquals("Contacts initially unused", 0, ganimede.prefs().getInt("use:" + CONTACTS, 0));
+            assertEquals("Calendar initially unused", 0, ganimede.live().getInt("use:" + CALENDAR, 0));
+            assertEquals("Contacts initially unused", 0, ganimede.live().getInt("use:" + CONTACTS, 0));
             search("c"); // Both apps have the same prefix score; history must break the tie.
             awaitEntry(CONTACTS);
             assertAbove(R.id.app_entry, CALENDAR, CONTACTS);
             onView(WidgetPanelKit.entry(R.id.app_entry, CONTACTS)).perform(click());
             awaitPref("use:" + CONTACTS, "exactly one Contacts launch counted", value -> Integer.valueOf(1).equals(value));
+            assertFalse("the launch count is in the small file only (issue 222)", ganimede.prefs().contains("use:" + CONTACTS));
             // Home key only once Contacts is in front: sent earlier, Contacts comes up after it and keeps the window focus.
             UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
             assertTrue("Contacts never came over the home",
@@ -179,7 +180,7 @@ public final class SearchDefectFlow {
             search("c");
             awaitEntry(CONTACTS);
             assertAbove(R.id.app_entry, CONTACTS, CALENDAR);
-            assertEquals("Calendar not launched", 0, ganimede.prefs().getInt("use:" + CALENDAR, 0));
+            assertEquals("Calendar not launched", 0, ganimede.live().getInt("use:" + CALENDAR, 0));
         }
     }
 
@@ -243,7 +244,7 @@ public final class SearchDefectFlow {
     }
 
     private void awaitPref(String key, String why, Predicate<Object> ready) {
-        SharedPreferences prefs = ganimede.prefs();
+        SharedPreferences prefs = ganimede.fileOf(key);
         final class PreferenceIdle implements IdlingResource, SharedPreferences.OnSharedPreferenceChangeListener {
             private ResourceCallback callback;
             @Override public String getName() { return why; }

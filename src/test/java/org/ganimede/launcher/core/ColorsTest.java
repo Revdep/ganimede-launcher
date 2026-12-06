@@ -34,6 +34,21 @@ public class ColorsTest {
         eq(Colors.veil(0, false), Colors.veil(-5, false), "never negative");
     }
 
+    // Issue 219, spec 5. API asked of the dev: Colors.homeVeil(listMode, dim, dimHome, darkText), the root's veil wherever
+    // the Home is drawn (HomeLook.apply too, so a cold start has it), not only in showHome/showList.
+    public static void testHomeVeilFollowsDimHomeAtColdStart() {
+        eq(0x66060418, Colors.homeVeil(false, 60, 40, false), "the Home with \"Scurisci lo sfondo della Home\" at 40: 40 % of 255 = 102 = 0x66, night blue");
+        eq(0x66FFF8F0, Colors.homeVeil(false, 60, 40, true), "the same under dark text: warm white");
+    }
+
+    public static void testListVeilFollowsDim() {
+        eq(0x99060418, Colors.homeVeil(true, 60, 40, false), "the A-Z list darkens by \"dim\" (60 % = 153 = 0x99), not by dim_home");
+    }
+
+    public static void testHomeVeilAtZeroIsTransparent() {
+        eq(0, Colors.homeVeil(false, 60, 0, false) >>> 24, "dim_home 0: no veil on the Home");
+    }
+
     public static void testAlphaKeepsTheColourAndReplacesTheOpacity() {
         eq(0xAAB9A8F5, Colors.alpha(0xFFB9A8F5, 0xAA), "opaque to 2/3");
         eq(0x33B9A8F5, Colors.alpha(0x11B9A8F5, 0x33), "any old opacity is replaced");
