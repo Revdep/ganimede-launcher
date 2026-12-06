@@ -32,7 +32,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.ganimede.launcher.core.Backup;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -61,16 +60,6 @@ public final class WeatherPopupFlow {
     private static final int[][] COLD = {{600, 262, 250, 100}, {601, 261, 249, 100}, {602, 263, 251, 90}, {600, 262, 252, 100}, {601, 260, 249, 100}, {602, 262, 250, 100}};
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private String fontScale; // the device's, put back after the test (null: it was unset); untouched when the test keeps it
-
-    @After public void restoreFontScale() {
-        if (fontScale != null) Shell.run(fontScale.equals("null") ? "settings delete system font_scale" : "settings put system font_scale " + fontScale);
-    }
-
-    private void largestFont() {
-        fontScale = Shell.run("settings get system font_scale").trim();
-        Shell.run("settings put system font_scale 2.0");
-    }
 
     /**
      * Breezy's payload: Kelvin as whole numbers, km/h, Unix seconds. `count` hours from `first` (ms): from the hour we are
@@ -369,7 +358,7 @@ public final class WeatherPopupFlow {
     /** D4: at the largest text, with freezing temperatures and rain every day, each row keeps a readable bar and its whole max. */
     @Test
     public void largestTextDaysKeepTheBarAndTheWholeMax() throws Exception {
-        largestFont();
+        ganimede.fontScale(2f);
         open(ganimede.seed(), payload(System.currentTimeMillis() / HOUR * HOUR, 15, COLD));
         popup(R.id.forecast_days).perform(scrollTo());
         inPopup(root -> {
@@ -401,7 +390,7 @@ public final class WeatherPopupFlow {
     /** D5: at the largest text the condition and the feels-like never break a word: they go under the temperature. */
     @Test
     public void largestTextMainBlockNeverBreaksAWord() throws Exception {
-        largestFont();
+        ganimede.fontScale(2f);
         open();
         inPopup(root -> {
             TextView cond = one(root, R.id.forecast_condition);

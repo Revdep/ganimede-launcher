@@ -11,6 +11,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagKey;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
@@ -39,12 +40,16 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.ListAdapter;
+import android.widget.ListView;
 import android.view.WindowInsets;
 
+import androidx.test.espresso.ViewInteraction;
 import androidx.test.core.app.ActivityScenario;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.espresso.DataInteraction;
@@ -129,10 +134,17 @@ final class WidgetPanelKit implements AutoCloseable {
         if (host != null) for (int id : allocated) host.deleteAppWidgetId(id);
     }
 
+    /** The Home focused and rebuilt from loaded apps: a folder favourite alone can appear before loading finishes. */
     static ActivityScenario<Activity> launchHome() {
         ActivityScenario<Activity> scenario = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN)
                 .setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".MainActivity"));
         awaitHomeFocus();
+        ViewConditionIdlingResource.await("the Home read its app list", capture(R.id.app_list), v -> {
+            ListAdapter adapter = ((ListView) v).getAdapter();
+            for (int i = 0; i < adapter.getCount(); i++)
+                if (adapter.getItem(i) instanceof Apps.Item) return true;
+            return false;
+        });
         return scenario;
     }
 
@@ -428,9 +440,10 @@ final class WidgetPanelKit implements AutoCloseable {
         return descendantsWithId(carousel, R.id.widget_panel_page);
     }
 
-    static List<View> descendantsWithId(View root, int id) {
-        List<View> result = new ArrayList<>();
-        visit(root, view -> { if (view.getId() == id) result.add(view); });
+    @SuppressWarnings("unchecked")
+    static <T extends View> List<T> descendantsWithId(View root, int id) {
+        List<T> result = new ArrayList<>();
+        visit(root, view -> { if (view.getId() == id) result.add((T) view); });
         return result;
     }
 

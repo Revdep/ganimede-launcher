@@ -21,7 +21,6 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.SdkSuppress;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -80,11 +79,12 @@ import java.util.List;
  * tools/instrument.sh.
  */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector (29), as Windows
 public final class IconRenderTest {
-    static final String CALENDAR = "Calendar", BUILTIN = "builtin:arcticons";
+    static final int CALENDAR = 0; // the first favourite of the seed
+    static final String BUILTIN = "builtin:arcticons";
     static final int ACCENT = 0xFFE01010, INK = 0xFF1B1820;
-    private static final String FIXTURE = "org.ganimede.fixture/org.ganimede.fixture.Open";
+    private static final int FIXTURE_ROW = 1; // after Calendar, when both are favourites
+    static final String FIXTURE = "org.ganimede.fixture/org.ganimede.fixture.Open";
     private static final String CAL = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
@@ -234,9 +234,9 @@ public final class IconRenderTest {
     @Test
     public void oldStyleIconStaysAsItIs() throws Exception {
         home(model(seed(0).putString("fav", FIXTURE).putBoolean("hide_labels", true), "original", "none", "solid", "accent"));
-        Bitmap none = icon("Fixture", false);
+        Bitmap none = icon(0, false);
         home(model(ganimede.prefs().edit(), "original", "circle", "solid", "accent"));
-        assertEquals("a square icon changed with the circle shape", 0, diff(none, icon("Fixture", false)));
+        assertEquals("a square icon changed with the circle shape", 0, diff(none, icon(0, false)));
     }
 
     @Test
@@ -245,7 +245,7 @@ public final class IconRenderTest {
                 .putString("icon_pack", BUILTIN), "original", "none", "solid", "accent"));
         int red = count(icon(CALENDAR, true), RED);
         assertTrue("Original + built-in set: Calendar has " + red + " red px", red > 20);
-        Bitmap fixture = icon("Fixture", false);
+        Bitmap fixture = icon(FIXTURE_ROW, false);
         int green = count(fixture, 0xFF2E7D32);
         red = count(fixture, RED);
         assertTrue("Original + built-in set: fixture green " + green + ", red " + red + " px", green > 20 && red == 0);

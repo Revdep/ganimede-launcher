@@ -33,7 +33,7 @@ jobs:
       # The AVD the suite is written on: its coordinates are a Pixel 9's (1080x2424, 420 dpi), its apps Google's. A first boot
       # keeps the CPUs busy for minutes (touches get lost, Pixel Launcher shows "isn't responding" over the screen), so it is
       # made once, left to calm down and saved as a snapshot: every shard starts from that. A cache made on main serves all
-      # branches (run this workflow there by hand); change the key's number with the emulator's settings below.
+      # branches (run this workflow there by hand). Changing emulator options or settings requires a new cache key in all three jobs.
       - id: avd
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { key: avd-35-playstore-pixel9-2, path: "~/.android/avd/*\n~/.android/adb*" }
@@ -42,7 +42,10 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - if: steps.avd.outputs.cache-hit != 'true'
+      - name: Build and save AVD snapshot
+        id: snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        timeout-minutes: 18 # backstop for SDK setup, boot, settling and the action's unbounded emu kill
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -52,7 +55,7 @@ jobs:
           cores: 4
           ram-size: 3072M
           force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim # no -no-snapshot: the exit saves it
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim # saved explicitly below, never on exit
           disable-animations: false
           # Location and Bluetooth off in the snapshot: the suite uses neither. With location on, a GNSS stop deadlocked
           # system_server's android.fg thread and the Watchdog killed it, ~5 min into a shard (run 46107202244, preview-parity:
@@ -65,6 +68,12 @@ jobs:
             adb shell 'cmd bluetooth_manager disable || svc bluetooth disable'
             adb shell 'n=0; while [ $n -lt 120 ] && [ "$(cut -d. -f1 /proc/loadavg)" -ge 1 ]; do sleep 5; n=$((n + 1)); done; cat /proc/loadavg'
             adb shell am force-stop com.google.android.apps.nexuslauncher
+            bash .github/save-avd-snapshot.sh
+      - name: Clean up failed AVD snapshot build
+        if: always() && steps.snapshot.outcome == 'failure'
+        run: |
+          echo '::error::AVD snapshot build failed or exceeded its 18-minute deadline; stopping qemu. The cache will not be saved.'
+          pkill -KILL -f '[/]emulator/qemu/.*qemu-system-' || true
   # The APKs are built once here, in parallel with plan, and every shard downloads them: a shard pays for no java, gradle or build
   build:
     runs-on: ubuntu-26.04
@@ -132,6 +141,7 @@ jobs:
           # vmstat: the runner's load and CPU steal through the run (UTC times), beside the clock on the fail-N screenshots
           script: |
             adb shell cat /proc/loadavg
+            bash .github/quiet-emulator.sh # issue 113: no system crash dialog, no Play Store update during the run
             # the snapshot has both off (plan job): a "true" or a 1 here is a snapshot made before that, whose system server may die mid-shard
             echo "location=$(adb shell cmd location is-location-enabled | tr -d '\r') bluetooth_on=$(adb shell settings get global bluetooth_on | tr -d '\r')"
             bash -c 'vmstat -t -w 10 > e2e/out/emulator-5554/vmstat.log 2>&1 &'
@@ -143,11 +153,16 @@ jobs:
         with: { name: "e2e-shard-${{ strategy.job-index }}", path: e2e/out/emulator-5554/ }
   # The instrumented tests (src/androidTest, tools/instrument.sh) on one emulator from the same snapshot, beside the shards.
   # A dispatch with ONLY (a shell section) runs them only when TESTS asks: a one-section rerun starts no second emulator.
+  # Split in shards by AndroidJUnitRunner's numShards/shardIndex: the whole suite on one emulator outgrew the 30 min limit.
   instrumented:
     needs: [plan, build] # plan: the AVD snapshot exists
     if: github.event_name == 'push' || inputs.only == '' || inputs.only == '.*' || inputs.tests != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}" }
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5] }
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -158,8 +173,10 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { key: avd-35-playstore-pixel9-2, path: "~/.android/avd/*\n~/.android/adb*", fail-on-cache-miss: true }
+      - name: Class filter (input tests) is a Java class name, before the emulator boots (issue 228)
+        run: bash tools/class-filter.sh "$CLASS"
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}", REPEAT: "${{ inputs.repeat || '1' }}" }
+        env: { REPEAT: "${{ inputs.repeat || '1' }}" }
         with:
           api-level: 35
           target: google_apis_playstore
@@ -170,15 +187,17 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: false # instrument.sh turns them off, and puts them back
-          # no system crash/ANR dialog may take the window focus from the app under test (issue 113); Espresso's failure
-          # screenshots and focus dumps in TestStorage survive Orchestrator clearing the app's package data
+          # no system crash/ANR dialog may take the window focus from the app under test, no Play Store update (issue 113);
+          # Espresso's failure screenshots and focus dumps in TestStorage survive Orchestrator clearing the app's package data
           script: |
-            adb shell settings put global hide_error_dialogs 1
+            bash .github/quiet-emulator.sh
             mkdir -p e2e/out/instrumented
-            bash -c 'bash tools/instrument.sh emulator-5554 -e numShards 3 -e shardIndex ${{ matrix.shard }} ${CLASS:+-e class "$CLASS"}; s=$?; adb pull /sdcard/googletest/test_outputfiles e2e/out/instrumented/; exit $s'
+            # timeout 24m, under the job's 30 with the ~2 min boot: a shard out of time still pulls its outputs and logcat
+            # am.log: the result job sums the tests run over all shards (e2e/instrumented-total.sh); s is instrument.sh's status, not tee's
+            bash -c 'timeout -k 1m 24m bash tools/instrument.sh emulator-5554 -e numShards 6 -e shardIndex ${{ matrix.shard }} ${CLASS:+-e class "$CLASS"} 2>&1 | tee e2e/out/instrumented/am.log; s=${PIPESTATUS[0]}; adb pull /sdcard/googletest/test_outputfiles e2e/out/instrumented/; adb logcat -d > e2e/out/instrumented/logcat.txt; exit $s'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "instrumented-${{ matrix.shard }}", path: e2e/out/instrumented/, if-no-files-found: ignore }
+        with: { name: "instrumented-${{ matrix.shard }}", path: e2e/out/instrumented/, if-no-files-found: ignore, retention-days: 1 } # logcat inside: kept a day, like the APKs
   result:
     needs: [shard, instrumented]
     if: always()
@@ -190,20 +209,31 @@ jobs:
           sparse-checkout: |
             e2e/ci-times
             e2e/summary.sh
+            e2e/instrumented-total.sh
           sparse-checkout-cone-mode: false
       # One artifact (a run of a single section) unpacks into the path itself, several into one directory each: e2e/summary.sh and the
       # times below look for run.log and times wherever they are, so neither layout gives an empty summary (47 of 50 runs did)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: 'e2e-shard-*', path: shards } # not the apks artifact
+      - if: needs.instrumented.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'instrumented-*', path: instrumented }
       - name: Sum of the shards' Result lines
-        env: { SHARDS: "${{ needs.shard.result }}", INSTRUMENTED: "${{ needs.instrumented.result }}" }
+        env:
+          SHARDS: "${{ needs.shard.result }}"
+          INSTRUMENTED: "${{ needs.instrumented.result }}"
+          CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}"
         run: |
           rc=0; bash e2e/summary.sh shards > summary.md || rc=$?
           tee -a "$GITHUB_STEP_SUMMARY" < summary.md
           echo "Instrumented tests: $INSTRUMENTED" | tee -a "$GITHUB_STEP_SUMMARY"
+          # every instrumented shard is green at OK (0 tests) under a class filter: only the total over the shards tells a misspelt class
+          irc=0; if [ "$INSTRUMENTED" = success ]; then
+            bash e2e/instrumented-total.sh instrumented "$CLASS" > instrumented.md || irc=$?; tee -a "$GITHUB_STEP_SUMMARY" < instrumented.md
+          fi
           # red when a shard failed or stopped before its Result line, a FAIL line is in no Result (a ko outside the count),
-          # or the instrumented job failed (skipped only on a one-section rerun)
-          [ "$SHARDS" = success ] && [ $rc = 0 ] && { [ "$INSTRUMENTED" = success ] || [ "$INSTRUMENTED" = skipped ]; }
+          # the instrumented job failed or its class filter ran no test (skipped only on a one-section rerun)
+          [ "$SHARDS" = success ] && [ $rc = 0 ] && { { [ "$INSTRUMENTED" = success ] && [ $irc = 0 ]; } || [ "$INSTRUMENTED" = skipped ]; }
       # e2e/ci-times from this run: the shards' measured seconds over the checked-in ones (a section not run keeps its own),
       # so PLAN balances on today's times. Refresh after a green full run: gh run download <id> -n ci-times -D e2e, then commit.
       - run: find shards -name times -print0 | xargs -0 -r cat | cat e2e/ci-times - | awk 'NF == 2 { t[$1] = $2 } END { for (n in t) print n, t[n] }' | sort > ci-times

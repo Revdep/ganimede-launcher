@@ -40,7 +40,6 @@ import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.uiautomator.UiDevice;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -159,27 +158,17 @@ public final class SearchDefectFlow {
         }
     }
 
-    @Test public void aLaunchIsCountedAndContactsRisesAboveCalendarInSearchResults() throws Exception {
+    @Test public void aLaunchFromSearchResultsIsCountedOnceInTheLiveFile() throws Exception {
         assertTrue(ganimede.seed().putBoolean("smart_sort", true).commit());
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
             assertEquals("Calendar initially unused", 0, ganimede.live().getInt("use:" + CALENDAR, 0));
             assertEquals("Contacts initially unused", 0, ganimede.live().getInt("use:" + CONTACTS, 0));
-            search("c"); // Both apps have the same prefix score; history must break the tie.
+            search("c"); // Same prefix score and no history: A to Z. Ranking by use is SearchTest.testRankByScoreThenMostUsed.
             awaitEntry(CONTACTS);
             assertAbove(R.id.app_entry, CALENDAR, CONTACTS);
             onView(WidgetPanelKit.entry(R.id.app_entry, CONTACTS)).perform(click());
             awaitPref("use:" + CONTACTS, "exactly one Contacts launch counted", value -> Integer.valueOf(1).equals(value));
             assertFalse("the launch count is in the small file only (issue 222)", ganimede.prefs().contains("use:" + CONTACTS));
-            // Home key only once Contacts is in front: sent earlier, Contacts comes up after it and keeps the window focus.
-            UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-            assertTrue("Contacts never came over the home",
-                    device.wait(d -> !GanimedeRule.PKG.equals(d.getCurrentPackageName()), 10_000));
-            Shell.run("am force-stop " + CONTACTS.substring(0, CONTACTS.indexOf('/')));
-            ganimede.pressHome();
-            WidgetPanelKit.awaitHomeFocus();
-            search("c");
-            awaitEntry(CONTACTS);
-            assertAbove(R.id.app_entry, CONTACTS, CALENDAR);
             assertEquals("Calendar not launched", 0, ganimede.live().getInt("use:" + CALENDAR, 0));
         }
     }

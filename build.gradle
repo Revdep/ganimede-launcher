@@ -121,7 +121,8 @@ tasks.matching { it.name == 'assembleDebugAndroidTest' }.configureEach { finaliz
 // (no Android there, so it runs on the computer). A failing test stops the build. No test libraries needed.
 def testOut = layout.buildDirectory.dir('coretest')
 tasks.register('coreTestCompile', JavaCompile) {
-    source = fileTree('src/main/java/org/ganimede/launcher/core') + fileTree('src/test/java')
+    // The dumpsys parser is test-only Java: exercise it here without adding it to the shipped app.
+    source = fileTree('src/main/java/org/ganimede/launcher/core') + fileTree('src/test/java') + files('src/androidTest/java/org/ganimede/launcher/NotificationDump.java')
     classpath = files()
     destinationDirectory = testOut
     options.encoding = 'UTF-8' // test literals include accents

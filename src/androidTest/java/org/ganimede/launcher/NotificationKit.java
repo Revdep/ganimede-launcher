@@ -12,6 +12,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertFalse;
 
+import android.content.SharedPreferences;
 import android.os.FileObserver;
 import android.service.notification.StatusBarNotification;
 import android.view.View;

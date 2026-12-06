@@ -118,16 +118,16 @@ public final class WidgetEditFlow {
         int id = open(1).get(0);
         onView(widget(id)).perform(longClick());
 
-        Rect contentBounds = bounds(WidgetPanelKit.capture(R.id.widget_panel_content));
+        Rect contentBounds = WidgetPanelKit.bounds(WidgetPanelKit.capture(R.id.widget_panel_content));
         onView(withId(R.id.widget_panel_handle)).perform(new GeneralSwipeAction(Swipe.FAST,
-                GeneralLocation.CENTER, v -> new float[]{bounds(v).centerX(), contentBounds.bottom - density()}, Press.FINGER));
+                GeneralLocation.CENTER, v -> new float[]{WidgetPanelKit.bounds(v).centerX(), contentBounds.bottom - density()}, Press.FINGER));
         View hosted = WidgetPanelKit.capture(R.id.widget_panel_widget);
         onView(withId(R.id.widget_panel_content)).check((content, missing) -> {
             if (missing != null) throw missing;
             int bottom = (int) (content.getHeight() / density());
             assertEquals("the saved height stops at the page bottom", id + ":" + bottom,
                     ganimede.prefs().getString("stack", null));
-            assertTrue("the widget is cut by its page", bounds(hosted).bottom <= bounds(content).bottom);
+            assertTrue("the widget is cut by its page", WidgetPanelKit.bounds(hosted).bottom <= WidgetPanelKit.bounds(content).bottom);
         });
     }
 
@@ -178,7 +178,7 @@ public final class WidgetEditFlow {
         for (int i = 0; i < index; i++) onView(withId(R.id.widget_panel_carousel)).perform(androidx.test.espresso.action.ViewActions.swipeLeft());
         View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
         WidgetPanelKit.awaitOrFail("page " + (index + 1) + " in view", carousel,
-                c -> { Rect b = bounds(WidgetPanelKit.pages(c).get(index)); return b.left == 0 && b.right == c.getRootView().getWidth(); },
+                c -> { Rect b = WidgetPanelKit.bounds(WidgetPanelKit.pages(c).get(index)); return b.left == 0 && b.right == c.getRootView().getWidth(); },
                 c -> "pages " + WidgetPanelKit.pages(c).size());
     }
 
@@ -282,7 +282,7 @@ public final class WidgetEditFlow {
     public void aPageSwipeStartedInThePaddingBesideAWidgetDoesNotStartEditing() {
         open(2);
         onView(withId(R.id.widget_panel_content)).perform(new GeneralSwipeAction(Swipe.FAST, besideTheFirstWidget(),
-                view -> new float[]{3 * view.getResources().getDisplayMetrics().density, bounds(view).centerY()}, Press.FINGER));
+                view -> new float[]{3 * view.getResources().getDisplayMetrics().density, WidgetPanelKit.bounds(view).centerY()}, Press.FINGER));
         WidgetPanelKit.awaitLongPressTimeout();
         onView(withId(R.id.widget_panel_remove)).check(doesNotExist());
     }
@@ -292,7 +292,7 @@ public final class WidgetEditFlow {
         return content -> {
             ViewGroup group = (ViewGroup) content;
             View first = group.getChildAt(0);
-            Rect b = bounds(content);
+            Rect b = WidgetPanelKit.bounds(content);
             assertTrue("the content has padding beside its widgets", content.getPaddingLeft() > 0);
             float edge = content.getPaddingLeft() / 2f;
             return new float[]{b.left + edge, b.top + first.getTop() + first.getHeight() / 2f};
@@ -468,7 +468,7 @@ public final class WidgetEditFlow {
     /** Moves the finger from the view's centre by (dx, dy) pixels. */
     private static ViewAction drag(float dx, float dy) {
         CoordinatesProvider to = view -> {
-            Rect b = bounds(view);
+            Rect b = WidgetPanelKit.bounds(view);
             return new float[]{b.centerX() + dx, b.centerY() + dy};
         };
         return new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, to, Press.FINGER);
@@ -532,5 +532,4 @@ public final class WidgetEditFlow {
 
     private static ViewAction accessibility(int action) { return WidgetPanelKit.accessibility(action); }
 
-    private static Rect bounds(View view) { return WidgetPanelKit.bounds(view); }
 }

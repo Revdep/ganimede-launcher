@@ -6,6 +6,7 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
+import android.app.UiModeManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.ComponentCallbacks;
@@ -59,7 +60,7 @@ import java.util.stream.Collectors;
  * The state every flow starts from, in the app's own process: no activity open, the private button image gone, the prefs
  * written whole with commit() before the home is launched. Ganimede is not the HOME app here, so Android never restarts it
  * behind the test's back; "Home" is the HOME intent delivered to MainActivity (its onNewIntent path).
- * Black box: activities by component name, views by text or description, prefs by file name (the debug APK is minified).
+ * Black box: activities by component name, views by their ids, prefs by file name (the debug APK is minified).
  */
 public final class GanimedeRule extends ExternalResource {
     static final String PKG = "org.ganimede.launcher";
@@ -74,6 +75,7 @@ public final class GanimedeRule extends ExternalResource {
     private final List<Uri> downloads = new ArrayList<>();
     private ActivityScenario<Activity> home;
     private boolean nightChanged, densityChanged, touchExplored;
+    private String fontScaleBefore; // the device's font_scale setting ("null": unset), put back after the test; null: untouched
 
     @Override public Statement apply(Statement base, Description description) {
         FailureHandler standard = new DefaultFailureHandler(app);
@@ -140,8 +142,9 @@ public final class GanimedeRule extends ExternalResource {
     @Override
     protected void after() {
         if (home != null) home.close();
-        if (nightChanged) Shell.run("cmd uimode night auto");
+        if (nightChanged) app.getSystemService(UiModeManager.class).setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO);
         if (densityChanged) Shell.run("wm density reset");
+        if (fontScaleBefore != null) applyFontScale(fontScaleBefore);
         if (touchExplored) touchExploration(false);
         try {
             finishAll();
@@ -152,11 +155,15 @@ public final class GanimedeRule extends ExternalResource {
         for (Uri u : downloads) app.getContentResolver().delete(u, null, null);
     }
 
-    /** Sets the system night mode (restored to auto after the test) and returns once the app's configuration says so, before any activity launches. */
+    /**
+     * Sets Ganimede's own night mode (back to the system's after the test) and returns once the app's configuration says so,
+     * before any activity launches. Never the system's (issue 225): that restarts the device's launcher under the tests.
+     */
     void night(boolean night) {
         nightChanged = true;
+        UiModeManager uiMode = app.getSystemService(UiModeManager.class);
         change("night mode " + night, () -> app.getResources().getConfiguration().isNightModeActive() == night, this::onConfiguration,
-                () -> Shell.run("cmd uimode night " + (night ? "yes" : "no")));
+                () -> uiMode.setApplicationNightMode(night ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO));
     }
 
     /**
@@ -167,6 +174,24 @@ public final class GanimedeRule extends ExternalResource {
         densityChanged = true;
         change("density " + dpi, () -> app.getResources().getConfiguration().densityDpi == dpi, this::onConfiguration,
                 () -> Shell.run("wm density " + dpi));
+    }
+
+    /**
+     * Sets Android's font size (Settings › Display › Font size; the device's put back after the test) and returns once the
+     * app's configuration says so, before any activity launches.
+     */
+    void fontScale(float scale) {
+        if (fontScaleBefore == null) fontScaleBefore = Shell.run("settings get system font_scale").trim();
+        applyFontScale(Float.toString(scale));
+    }
+
+    /** Writes the font_scale setting ("null": deleted, Android's 1.0) and waits for the app's configuration to have it. */
+    private void applyFontScale(String setting) {
+        boolean unset = setting.equals("null");
+        float scale = unset ? 1f : Float.parseFloat(setting);
+        change("font scale " + setting, () -> Math.abs(app.getResources().getConfiguration().fontScale - scale) < 0.001f,
+                this::onConfiguration,
+                () -> Shell.run(unset ? "settings delete system font_scale" : "settings put system font_scale " + setting));
     }
 
     /**
@@ -239,14 +264,7 @@ public final class GanimedeRule extends ExternalResource {
     /** The home, launched once the prefs are written (seed(...).commit()); a home this rule launched before is closed first. */
     void launchHome() throws InterruptedException {
         if (home != null) WidgetPanelKit.destroyForRelaunch(home);
-        Shell.run("logcat -c");
-        home = ActivityScenario.launch(new Intent(Intent.ACTION_MAIN).setClassName(PKG, MAIN));
-        // its rows are built again once the app list is read: a press or swipe on a row replaced under the finger is lost
-        // (CI: a long-press on a favourite opened no menu, a swipe up opened no search)
-        for (long end = System.currentTimeMillis() + 10_000; ; Thread.sleep(100)) {
-            if (Shell.run("logcat -d -s Ganimede:I").matches("(?s).*apps (loaded|unchanged).*")) return;
-            assertTrue("the home never read its app list", System.currentTimeMillis() < end);
-        }
+        home = WidgetPanelKit.launchHome();
     }
 
     /** Settings opened fresh on its first page (a Settings left on another page is closed first). */

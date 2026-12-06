@@ -6,15 +6,14 @@ SEED194=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font san
   boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
   boolean line_positions_migrated true)
-tapid() { local x y; read -r x y <<<"$(rcx "$1")" && A shell input tap "$x" "$y"; } # tapid resource-id
 # tabin id: the tabs are a strip that scrolls sideways; swipes it until the tab is whole on screen (a tab out of view is not even in the
 # dump), then taps it
 tabin() {
-  local n=0 x y t
+  local n=0 p t
   while [ $n -lt 8 ]; do
-    if read -r x y <<<"$(rcx "$1")" && [ "$x" -gt 80 ] && [ "$x" -lt $((W - 80)) ]; then A shell input tap "$x" "$y"; return 0; fi
-    for t in screen clock line apps alpha media event; do read -r x y <<<"$(rcx "settings_brick_$t")" && break; done
-    [ -n "$y" ] && A shell input swipe $((W - 100)) "$y" 100 "$y" 300
+    if p=$(rcx "$1") && [ "${p% *}" -gt 80 ] && [ "${p% *}" -lt $((W - 80)) ]; then A shell input tap $p; return 0; fi
+    for t in screen clock line apps alpha media event; do p=$(rcx "settings_brick_$t") && break; done
+    [ -n "$p" ] && A shell input swipe $((W - 100)) "${p#* }" 100 "${p#* }" 300
     rm -f "$SCR"; n=$((n + 1))
   done
   return 1
@@ -22,8 +21,10 @@ tabin() {
 # tab194 tab name: the tab picked (its column shows), photographed, then its "More for" sheet open, photographed, closed by Back
 tab194() {
   tabin "settings_brick_$1" && wait_until 10 eval 'rcx magnet_handle >/dev/null'; wait_until 10 settled
+  local p
   shot "194-$1"
-  if tapid personalize_more; then
+  if p=$(rcx personalize_more); then # one dump: the position read is the one tapped
+    A shell input tap $p
     wait_until 10 eval 'rcx menu_sheet >/dev/null'; wait_until 10 settled
     shot "194-$1-more"
     A shell input keyevent KEYCODE_BACK; wait_until 10 eval '! rcx menu_sheet >/dev/null'; wait_until 10 settled

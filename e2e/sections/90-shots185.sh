@@ -19,11 +19,11 @@ if [ ! -f "$LEGACY_APK" ]; then ko "no $LEGACY_APK"; else
   list_bottom; shot 185-after-list-bottom
   A shell input keyevent KEYCODE_HOME; wait_until 10 focus; wait_until 10 settled
   # the names are hidden on the Home: the folder is found by its id, and so is the menu's favourite row
-  wait_until 10 eval 'rcx folder_row >/dev/null' || ko "no folder_row on the home"
-  read -r fx fy <<<"$(rcx folder_row)"
-  hold "$fx" "$fy"; wait_until 5 eval 'rcx menu_favourite >/dev/null' || ko "no menu_favourite in the folder's menu"
+  wait_until 10 eval 'rcx folder_row >/dev/null' && p=$(rcx folder_row) || { ko "no folder_row on the home"; return 1; }
+  hold $p; wait_until 5 eval 'rcx menu_favourite >/dev/null'
   shot 185-after-folder-menu
-  read -r mx my <<<"$(rcx menu_favourite)"; A shell input tap "$mx" "$my"; wait_until 10 settled
+  wait_until 10 eval 'rcx menu_favourite >/dev/null' || { ko "no menu_favourite to tap for the folder menu"; return 1; } # an open menu does not scroll
+  tapid menu_favourite || return 1; wait_until 10 settled
   wait_until 10 pref_lacks fav "f:fix" && ok "the folder left the favourites" || ko "f:fix is still in fav: $(pref fav)"
   shot 185-after-removed-home
   list_bottom; shot 185-after-removed-list-bottom

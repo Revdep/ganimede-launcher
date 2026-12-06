@@ -26,15 +26,15 @@ payload202() { # payload202 full|bare: Breezy's JSON around the device's clock
   [ "$mode" = full ] && printf '"feelsLikeTemp":283,"uvIndex":2.6,"sunRise":%s,"sunSet":%s,' $((mid + 7 * 3600 + 1800)) $((mid + 16 * 3600 + 1800))
   printf '"forecasts":[%s],"hourly":[%s]}' "$fc" "$hr"
 }
-wx202() { live_read && grep -q 'Zz Prova' <<<"$LIVE_XML"; }
+wx202() { { live_read && grep -q 'Zz Prova' <<<"$LIVE_XML"; } || { prefs_read && grep -q 'Zz Prova' <<<"$PREFS_XML"; }; } # builds before issue 222 keep wx in ganimede.xml
 case202() { # case202 photo-name yes|no full|bare [scrolled]: the theme set, the weather received, the Home's weather tapped
   A shell cmd uimode night "$2" >/dev/null
   seed # a whole new prefs file: no weather of the case before
   A shell "am broadcast -f 32 -a $BW202 -p $PK --es WeatherJson '$(payload202 "$3")'" >/dev/null
   wait_until 10 wx202 || { ko "the Breezy broadcast of $1 was not stored"; return 1; }
   start_home
-  wait_until 10 eval 'rcx home_weather >/dev/null' || { ko "no home_weather to tap for $1"; return 1; }
-  local wx wy; read -r wx wy <<<"$(rcx home_weather)"; A shell input tap "$wx" "$wy"
+  wait_until 10 eval 'rcx home_weather >/dev/null' || { ko "no home_weather to tap for $1"; return 1; } # the Home does not scroll: tapid's swipes would open the list
+  tapid home_weather "$1" || return 1
   wait_until 10 eval 'rcx ask_positive >/dev/null' && wait_until 10 settled || ko "the forecast of $1 did not open"
   if [ -n "${4:-}" ]; then
     for _ in 1 2 3; do A shell input swipe $((W / 2)) $((H * 2 / 3)) $((W / 2)) $((H / 4)) 300; done

@@ -8,30 +8,21 @@
 # The rule is FolderLookTest's (maxRows of the real card, rowsLimit, clampRows, sampleApps, lowersRows), not shell taps.
 CAL212=com.google.android.calendar/com.android.calendar.AllInOneActivity
 APPS212=$(for i in $(seq 1 12); do printf '"s:org.ganimede.e2e|a%d|App %d"\n' "$i" "$i"; done | paste -sd, -)
-tapid212() { # tapid212 resource-id: taps the view, scrolling up to three times to find it
-  local n x y
-  for n in 0 1 2 3; do
-    read -r x y <<<"$(rcx "$1")" && { A shell input tap "$x" "$y"; return 0; }
-    _scroll
-  done
-  return 1
-}
 sheet212() { # sheet212 prefix: the folder's sheet at 2 columns, photographed, Columns + twice (to 4), photographed, closed by Back
-  local fx fy
-  wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no folder_row for $1"; return 1; }
-  read -r fx fy <<<"$(rcx folder_row)"; A shell input swipe "$fx" "$fy" "$fx" "$fy" 1000
-  wait_until 5 eval 'rcx menu_customize_folder >/dev/null' && tapid212 menu_customize_folder || { ko "no Personalizza cartella for $1"; return 1; }
+  local p
+  wait_until 10 eval 'rcx folder_row >/dev/null' && p=$(rcx folder_row) || { ko "no folder_row for $1"; return 1; }
+  A shell input swipe $p $p 1000
+  wait_until 5 eval 'rcx menu_customize_folder >/dev/null'; tapid menu_customize_folder "$1" || return 1
   wait_until 10 eval 'rcx folder_look_content >/dev/null' && wait_until 10 settled || { ko "Personalizza cartella did not open for $1"; return 1; }
   shot "$1-sheet-2cols"
-  tapid212 folder_fader_columns && wait_until 10 settled || ko "no Columns tile for $1"
-  tapid212 magnet_size_plus && wait_until 10 settled && tapid212 magnet_size_plus && wait_until 10 settled || ko "no + for $1"
+  tapid folder_fader_columns; wait_until 10 settled
+  tapid magnet_size_plus && { wait_until 10 settled; tapid magnet_size_plus; }; wait_until 10 settled
   shot "$1-sheet-4cols"
   A shell input keyevent KEYCODE_BACK; wait_until 10 eval '! rcx folder_look_content >/dev/null'; wait_until 10 settled
 }
 global212() { # global212 photo-name: the folders' sheet, photographed
   pg_settings; stap "Personalizza"; wait_until 10 settled
-  tapid212 personalize_more && wait_until 10 eval 'rcx settings_folders >/dev/null' && tapid212 settings_folders \
-    || { ko "no Cartelle row for $1"; return 1; }
+  tapid personalize_more "$1" && { wait_until 10 eval 'rcx settings_folders >/dev/null'; tapid settings_folders "$1"; } || return 1
   wait_until 10 eval 'rcx folder_look_preview >/dev/null' && wait_until 10 settled || { ko "the folders' sheet did not open for $1"; return 1; }
   shot "$1" # the next photo restarts the Home (start_home), Settings goes with it
 }

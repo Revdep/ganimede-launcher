@@ -40,6 +40,7 @@ import java.util.function.Consumer;
 
 /** The settings home, and the pages that only list switches and choices: weather, search, wellbeing, backup and the like. */
 final class SettingsPages {
+    static final String FILE_THREAD = "ganimede-file"; // name of the file jobs' thread, also read by the tests
     private static final int REQ_SAVE = 21, REQ_LOAD = 22, REQ_ICON = 25, REQ_SAVE_ASK = 26; // REQ_SAVE_ASK: a backup a question waits for
     private final SettingsKit kit;
     private final SettingsPerms perms;
@@ -322,7 +323,7 @@ final class SettingsPages {
                 }
                 boolean d = done;
                 main.post(() -> end(d ? ok : failed, d || always ? after : null));
-            }, "ganimede-file").start();
+            }, FILE_THREAD).start();
         }
 
         private void end(String message, Consumer<SettingsPages> after) {

@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
@@ -29,6 +30,8 @@ import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.widget.TextView;
 
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -70,9 +73,8 @@ import java.util.Set;
  * A whole page is checked at once here (its views, scrolled out or not): the shell's page_top/absent_on_page scrolling is gone.
  */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector, MediaStore.Downloads
+@SdkSuppress(minSdkVersion = 30) // MediaStore.Downloads
 public final class SettingsPagesFlow {
-    private static final String HINT = "Tocca una parte dell'anteprima per regolarla";
     private static final String CHROME = "com.android.chrome/com.google.android.apps.chrome.Main";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
@@ -297,24 +299,18 @@ public final class SettingsPagesFlow {
         changes("engine", "Brave Search", () -> tap(choice("Brave Search")));
         tap(withId(R.id.settings_shortcuts));
         present(withId(R.id.settings_shortcut_add));
-        String scale = Shell.run("settings get system font_scale").trim();
-        Activity page;
-        try {
-            // a configuration change makes Android build the settings again: they reopen where they were
-            rebuilt("settings put system font_scale 1.15");
-            present(withId(R.id.settings_shortcut_add));
-            rebuilt(restore(scale));
-            present(withId(R.id.settings_shortcut_add));
-            // the add form, and what is typed in it, outlive a rebuild of the screen (issue 063)
-            tap(withId(R.id.settings_shortcut_add));
-            WidgetPanelKit.inFocusedDialog(R.id.shortcut_name).perform(typeText("Rotta"));
-            rebuilt("settings put system font_scale 1.15");
-            page = rebuilt(restore(scale));
-            formShown();
-            onView(withId(R.id.shortcut_name)).check(text("Rotta"));
-        } finally {
-            Shell.run(restore(scale));
-        }
+        // a configuration change makes Android build the settings again: they reopen where they were
+        rebuilt(1.15f);
+        present(withId(R.id.settings_shortcut_add));
+        rebuilt(1f);
+        present(withId(R.id.settings_shortcut_add));
+        // the add form, and what is typed in it, outlive a rebuild of the screen (issue 063)
+        tap(withId(R.id.settings_shortcut_add));
+        WidgetPanelKit.inFocusedDialog(R.id.shortcut_name).perform(typeText("Rotta"));
+        rebuilt(1.15f);
+        Activity page = rebuilt(1f);
+        formShown();
+        onView(withId(R.id.shortcut_name)).check(text("Rotta"));
         // The keyboard comes back on its own after a rebuild, at a moment nothing in the form tells: a Back sent before it was up
         // closed the form, one sent as it came up only hid it and left the form open. So the keyboard is closed first, by
         // Espresso, which waits for it to be gone; the Back after that can only be the form's.
@@ -378,25 +374,21 @@ public final class SettingsPagesFlow {
     public void backupRestoreConfirmationSurvivesARotation() throws Exception {
         ganimede.download("ganimede-rot.json", "application/json", out -> out.write("{}".getBytes(StandardCharsets.UTF_8)));
         settings(ganimede.seed());
-        open("Backup e ripristino", "Crea un backup");
+        open(withId(R.id.settings_backup), withId(R.id.settings_backup_create));
         ganimede.awaitResumed(ganimede.settingsClass(), () -> {
-            Tap.text("Ripristina un backup");
+            tap(withId(R.id.settings_backup_restore));
             Picker.pick("ganimede-rot.json");
         });
-        Windows.until(() -> "no restore confirmation to rotate", () -> Windows.text("Ripristinare il backup?") != null);
-        String auto = Shell.run("settings get system accelerometer_rotation").trim(), user = Shell.run("settings get system user_rotation").trim();
-        Shell.run("settings put system accelerometer_rotation 0");
-        try {
+        restoreAsked();
+        String user = Shell.run("settings get system user_rotation").trim();
+        Shell.rotationLocked(() -> {
             Activity turned = ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.run("settings put system user_rotation 1"));
-            int rotation = Windows.onMain(() -> turned.getDisplay().getRotation());
+            int rotation = turned.getDisplay().getRotation();
             assertTrue("the screen did not turn (rotation " + rotation + ")", rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270);
-            Windows.until(() -> "the restore confirmation vanished on rotation", () -> Windows.text("Ripristinare il backup?") != null);
+            restoreAsked();
             // turned back before the next check or test: Settings is built again for it
-            ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.run(put("user_rotation", user, "0")));
-        } finally {
-            Shell.run(put("user_rotation", user, "0"));
-            Shell.run(put("accelerometer_rotation", auto, "1"));
-        }
+            ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.restoreSetting("system", "user_rotation", user));
+        });
         // turned back, Settings and its dialog are built again: Espresso picks the dialog's root only once it has the focus
         restoreAsked();
         View title = WidgetPanelKit.captureInDialog(android.R.id.message);
@@ -578,6 +570,38 @@ public final class SettingsPagesFlow {
                 View::hasWindowFocus);
     }
 
+    /** The wizard shows its first step, "Benvenuto in Ganimede". */
+    private static void firstWizardStep(String what) {
+        onView(withId(R.id.wizard_title)).check((title, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue(what + ": " + ((TextView) title).getText(), ((TextView) title).getText().toString().startsWith("Benvenuto"));
+        });
+    }
+
+    /** Espresso waits until no file job thread is alive; the job's end, posted to the main thread, Espresso runs before it goes on. */
+    private static void awaitFileJobEnded() {
+        IdlingResource ended = new IdlingResource() {
+            @Override public String getName() { return "the file job thread " + SettingsPages.FILE_THREAD + " ended"; }
+            @Override public boolean isIdleNow() { return fileJobs().isEmpty(); }
+            @Override public void registerIdleTransitionCallback(ResourceCallback idle) {
+                new Thread(() -> {
+                    try {
+                        for (Thread t : fileJobs()) t.join();
+                    } catch (InterruptedException e) {
+                        return; // Espresso gave up and names this resource in its timeout
+                    }
+                    idle.onTransitionToIdle();
+                }, "file-job-watch").start();
+            }
+        };
+        IdlingRegistry.getInstance().register(ended);
+        try { onIdle(); } finally { IdlingRegistry.getInstance().unregister(ended); }
+    }
+
+    private static java.util.List<Thread> fileJobs() {
+        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.isAlive() && t.getName().equals(SettingsPages.FILE_THREAD)).toList();
+    }
+
     /** The restore question, shown in a focused window. */
     private static void restoreAsked() {
         onView(withId(android.R.id.message)).inRoot(isDialog()).check(text(T.t(InstrumentationRegistry.getInstrumentation().getTargetContext(), "This replaces your current setup and can't be undone.")));
@@ -635,16 +659,8 @@ public final class SettingsPagesFlow {
         assertEquals(want, ganimede.prefs().getAll().get(key));
     }
 
-    /** Runs the shell command that changes the configuration and waits for the Settings Android builds again for it. */
-    private void rebuilt(String command) throws InterruptedException {
-        ganimede.awaitResumed(ganimede.settingsClass(), () -> Shell.run(command));
-    }
-
-    private static String restore(String scale) {
-        return scale.equals("null") ? "settings put system font_scale 1.0" : "settings put system font_scale " + scale;
-    }
-
-    private static String put(String key, String was, String otherwise) {
-        return "settings put system " + key + " " + (was.equals("null") ? otherwise : was);
+    /** Changes the font size (a configuration change) and waits for the Settings Android builds again for it. */
+    private Activity rebuilt(float scale) throws InterruptedException {
+        return ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.fontScale(scale));
     }
 }

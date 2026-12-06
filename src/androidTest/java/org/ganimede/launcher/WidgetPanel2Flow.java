@@ -57,13 +57,11 @@ public final class WidgetPanel2Flow {
     private final WidgetPanelKit kit = new WidgetPanelKit();
     private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private ActivityScenario<Activity> home, settings;
-    private boolean pinnedNightMode;
 
     @After public void closeActivitiesAndWidgets() {
         if (settings != null) settings.close();
         if (home != null) home.close();
         kit.close();
-        if (pinnedNightMode) Shell.run("cmd uimode night auto");
     }
 
     @Test public void automaticPanelUsesWhiteInALightTheme() {
@@ -83,15 +81,14 @@ public final class WidgetPanel2Flow {
     }
 
     private void assertAutomaticBackground(boolean dark, boolean folder) {
-        pinnedNightMode = true;
-        Shell.run("cmd uimode night " + (dark ? "yes" : "no")); // system theme is test setup, never an app gesture
+        ganimede.night(dark);
         ganimede.seed().putString("fav", "f:colour").putString("fab_tap", "widgets")
                 .putString("folder:colour", "{\"name\":\"Colour\",\"where\":\"fav\",\"apps\":[]}")
                 .putInt(WidgetPages.BACKGROUND_KEY, 0).putInt(WidgetPages.ALPHA_KEY, 100)
                 .putInt(FolderLook.BACKGROUND_KEY, 0).putInt(FolderLook.ALPHA_KEY, 100).commit();
         home = WidgetPanelKit.launchHome();
         View homeView = WidgetPanelKit.capture(R.id.home_screen);
-        ViewConditionIdlingResource.await("Home received the pinned system theme", homeView,
+        ViewConditionIdlingResource.await("Home received the pinned theme", homeView,
                 v -> (v.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                         == (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO));
         int color = dark ? 0xFF000000 : 0xFFFFFFFF;
@@ -389,13 +386,13 @@ public final class WidgetPanel2Flow {
 
     @Test public void aDisabledPanelIsNotOfferedInTheButtonActionPicker() {
         openButtonActionPicker(false);
-        onView(withId(R.id.menu_sheet)).check(matches(isDisplayed()));
-        onView(withId(R.id.settings_action_widgets)).check(doesNotExist());
+        WidgetPanelKit.inFocusedDialog(R.id.menu_sheet).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_action_widgets)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet)).check(doesNotExist());
     }
 
     @Test public void anEnabledPanelCanBeChosenInTheButtonActionPicker() {
         openButtonActionPicker(true);
-        onView(withId(R.id.settings_action_widgets)).perform(click());
+        WidgetPanelKit.tapInSheet(R.id.settings_action_widgets);
         assertEquals("the chosen action is saved", "widgets", ganimede.prefs().getString("fab_tap", null));
     }
 

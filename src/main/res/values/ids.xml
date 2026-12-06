@@ -176,6 +176,7 @@
     <item type="id" name="wizard_page_icon" />
     <item type="id" name="menu_app_icon" />
     <item type="id" name="menu_icon_builtin" />
+    <item type="id" name="menu_icon_all_packs" />
     <item type="id" name="icon_picker_search" />
     <item type="id" name="icon_picker_grid" />
     <item type="id" name="menu_choose_apps" />
@@ -203,6 +204,7 @@
     <item type="id" name="forecast_scroll" />
     <item type="id" name="home_weather" />
     <item type="id" name="settings_toggle" />
+    <item type="id" name="settings_toggle_switch" />
     <item type="id" name="settings_choice" />
     <item type="id" name="settings_preset" />
     <item type="id" name="settings_weather" />

@@ -16,10 +16,11 @@ if [ ! -f "$LEGACY_APK" ]; then ko "no $LEGACY_APK"; else
   start_home; shot 184-after-home
   pg_settings; stap "Personalizza"; wait_until 10 settled; wait_until 5 eval 'rcx preview_clock_mark >/dev/null'
   shot 184-after-preview
-  read -r cx0 cy0 <<<"$(rcx preview_clock_mark)"
-  A shell input tap "$cx0" "$cy0"; wait_until 5 eval 'rcx magnet_handle >/dev/null'; wait_until 10 settled
+  p=$(rcx preview_clock_mark) || { ko "no preview_clock_mark to select"; return 1; }
+  read -r cx0 cy0 <<<"$p"; A shell input tap $p; wait_until 5 eval 'rcx magnet_handle >/dev/null'; wait_until 10 settled
   shot 184-after-selected
-  read -r lx0 ly0 <<<"$(rcx preview_line)"
+  p=$(rcx preview_line) || { ko "no preview_line to drag the clock to"; return 1; }
+  read -r lx0 ly0 <<<"$p"
   A shell input motionevent DOWN "$cx0" "$cy0"
   for i in 1 2 3; do mv_to $((cx0 + i * 12)) $((cy0 + i * 12)); done # the finger stays down: the guides are the photo
   shot 184-after-drag-guides
@@ -27,7 +28,7 @@ if [ ! -f "$LEGACY_APK" ]; then ko "no $LEGACY_APK"; else
   shot 184-after-drag-red
   A shell input motionevent UP $lx0 $ly0
   wait_until 10 settled
-  if read -r ux uy <<<"$(rcx settings_undo)"; then A shell input tap "$ux" "$uy"; wait_until 5 settled; fi
+  if p=$(rcx settings_undo); then A shell input tap $p; wait_until 5 settled; fi
   for f in before-home after-home after-preview after-selected after-drag-guides after-drag-red; do
     [ -s "$OUT/184-$f.png" ] && ok "photo 184-$f.png taken" || ko "no photo 184-$f.png"
   done

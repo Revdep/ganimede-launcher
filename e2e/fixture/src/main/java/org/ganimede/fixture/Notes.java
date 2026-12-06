@@ -10,6 +10,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -35,11 +36,14 @@ public final class Notes extends ContentProvider {
         ordinaryPipe = ordinary;
     }
 
-    private synchronized boolean refuse() {
-        if (!refuseNext) return false;
-        refuseNext = false;
-        signal("refused");
-        return true;
+    private boolean refuse() {
+        // Post runs on the main thread; provider opens run on Binder threads.
+        synchronized (Notes.class) {
+            if (!refuseNext) return false;
+            refuseNext = false;
+            signal("refused");
+            return true;
+        }
     }
 
     @Override public AssetFileDescriptor openTypedAssetFile(Uri uri, String mime, Bundle opts,
@@ -66,7 +70,8 @@ public final class Notes extends ContentProvider {
         if (uri.getPath().endsWith("/gated.wav")) {
             if (refuse()) throw new FileNotFoundException("not shared on arrival; retry at Play");
             try {
-                boolean ordinary = ordinaryPipe;
+                boolean ordinary;
+                synchronized (Notes.class) { ordinary = ordinaryPipe; }
                 ParcelFileDescriptor[] pipe = ordinary
                         ? ParcelFileDescriptor.createPipe() : ParcelFileDescriptor.createReliablePipe();
                 OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);

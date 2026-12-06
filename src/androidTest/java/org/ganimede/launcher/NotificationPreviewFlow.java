@@ -1,7 +1,6 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
@@ -13,20 +12,30 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
+import static org.ganimede.launcher.NotificationKit.awaitPanel;
+import static org.ganimede.launcher.NotificationKit.awaitSnapshot;
+import static org.ganimede.launcher.NotificationKit.close;
+import static org.ganimede.launcher.NotificationKit.hasTag;
+import static org.ganimede.launcher.NotificationKit.open;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
+import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import androidx.test.filters.SdkSuppress;
 
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -35,150 +44,151 @@ import java.util.List;
  * so a row with a preview shows “Clock” twice. Each check of the shell steps, and the assertion that replaced it:
  * <pre>
  * Notifications pop-up shows a preview, doesn't open anything                 popUpShowsAPreviewAndOpensNothing
- *   sees “Anteprima”                                                           until “Anteprima” in a window over the home
- *   still on the home screen (preview, not opened)                             MainActivity still resumed with the window focus under it
+ *   sees “Anteprima”                                                           a card body “Anteprima” in the pop-up
+ *   still on the home screen (preview, not opened)                             MainActivity still resumed, its window attached
  * List: a favourite's notifications open with a swipe; no preview under its name by default   favouriteSwipeOpensTheNotifications
- *   the badge counts the notification                                          until a badge (a number) on the home
- *   no preview under the name                                                  “Clock” seen once on the home
- *   swipe right from the overlapping left edge: the pop-up opened              swipeOpens(70 dp, +400): “Notifiche  ·  n” over the home
+ *   the badge counts the notification                                          until a badge on the home
+ *   no preview under the name                                                  the row's name is the only Clock label; no preview row on the home
+ *   swipe right on the favourite: the pop-up opened                            swipeRight on the row: the notifications pop-up at rest
  *   ...: the notification is still there                                       the timer still listed after Back
  *   left swipes in either handedness now open widgets (covered by WidgetPanelFlow, D27)
- *   search: the Clock row keeps its preview                                    “clo” typed: “Clock” seen twice
- *   search: a tap on the preview opens the pop-up                              tap at the preview's left + 10 px: “Notifiche” over the home
+ *   search: the Clock row keeps its preview                                    “clo” typed: the results hold two Clock labels, one the preview's title
+ *   search: a tap on the preview opens the pop-up                              click on the preview row: the notifications pop-up at rest
  * List: with the preview switched on it is under the name; a swipe on it opens the pop-up, a tap too   previewOnOpensWithASwipeAndATap
- *   the preview is under the name                                              “Clock” seen twice on the home
- *   swipe right on the preview: the pop-up opened / the notification is still there   swipeOpens(preview's left + 10 px, +400)
- *   a tap on the preview opens the pop-up                                      tap: “Notifiche” over the home
- *   the Clock app did not open                                                 MainActivity still resumed under it
+ *   the preview is under the name                                              the home holds two Clock labels, one the preview's title
+ *   swipe right on the preview: the pop-up opened / the notification is still there   swipeRight on the preview row; the timer still listed
+ *   a tap on the preview opens the pop-up                                      click on the preview row: the pop-up at rest
+ *   the Clock app did not open                                                 MainActivity still resumed under it; the timer still listed
  * </pre>
- * The search's “search did not settle” guard is gone: coordinates are read from the views themselves, at the frame they are used.
+ * The search's “search did not settle” guard is gone: views are read where they are, once Espresso reports the app idle.
  */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector
 public final class NotificationPreviewFlow {
-    private static final String CLOCK = "Clock", POPUP = "Notifiche";
+    private static final String CLOCK = "Clock";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Finger finger = new Finger();
-    private final Home home = new Home(finger);
+    private ActivityScenario<Activity> scenario;
+    private View homeView;
 
-    @After
-    public void noClock() {
+    @After public void closeHome() {
         Notifications.noClock();
+        if (scenario != null) scenario.close();
     }
 
     @Test
-    public void popUpShowsAPreviewAndOpensNothing() throws Exception {
-        ganimede.seed().commit();
-        Notifications.listenerOn();
+    public void popUpShowsAPreviewAndOpensNothing() {
+        start(ganimede.seed());
         Notifications.post("Prova", "e2etag", "Anteprima");
-        ganimede.launchHome();
-        home.menu(POPUP);
-        Windows.until(() -> "the pop-up does not show “Anteprima”", () -> Windows.popupWith("Anteprima") != null);
-        assertTrue("left the home screen", Windows.onMain(() -> Windows.activityWindow() != null)); // no app resumed over it
-        close(() -> Windows.popupWith("Anteprima"));
-    }
+        awaitSnapshot(homeView, "the preview post reached the app", all -> hasTag(all, "e2etag"));
 
-    @Test
-    public void favouriteSwipeOpensTheNotifications() throws Exception {
-        ganimede.seed().putString("fav", "com.google.android.deskclock/com.android.deskclock.DeskClock").commit();
-        Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
-        Shell.run("cmd notification allow_listener " + Notifications.LISTENER);
-        try (ActivityScenario<Activity> scenario = WidgetPanelKit.launchHome()) {
-            View homeView = WidgetPanelKit.capture(R.id.home_screen);
-            ViewConditionIdlingResource.await("notification listener binding", homeView, v -> NotifService.connected);
-            Shell.run("am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 900 --ez android.intent.extra.alarm.SKIP_UI true");
-            ViewConditionIdlingResource.await("the real timer badge", homeView, v -> v.findViewById(R.id.entry_badge) != null);
-            onView(allOf(withId(R.id.entry_badge), isDisplayed())).check(matches(isDisplayed()));
-            onView(allOf(withId(R.id.entry_label), isDisplayed())).check(matches(isDisplayed()));
-            onView(allOf(withId(R.id.home_notice_row), isDescendantOfA(withId(R.id.home_screen)))).check(doesNotExist());
-
-            onView(withId(R.id.favourite_row)).perform(swipeRight());
-            View popup = awaitNotificationPanel();
-            pressBack();
-            ViewConditionIdlingResource.await("notifications closing", popup, v -> !v.isAttachedToWindow());
-            assertTrue("the right swipe dismissed the timer", Notifications.timerUp());
-
-            // Search rows retain their preview even with previews off on favourites.
-            onView(withId(R.id.home_screen)).perform(swipeUp());
-            onView(withId(R.id.app_search)).perform(replaceText("clo"), closeSoftKeyboard());
-            ViewConditionIdlingResource.await("search notification preview", homeView.getRootView(), v ->
-                    WidgetPanelKit.descendantsWithId(v, R.id.home_notice_row).stream().anyMatch(View::isShown));
-            onView(allOf(withId(R.id.home_notice_row), isDisplayed())).perform(click());
-            popup = awaitNotificationPanel();
-            pressBack();
-            ViewConditionIdlingResource.await("search notifications closing", popup, v -> !v.isAttachedToWindow());
-            onView(withId(R.id.app_search)).check(matches(isDisplayed()));
-            assertTrue("the preview dismissed the timer", Notifications.timerUp());
-        }
-    }
-
-    private static View awaitNotificationPanel() {
-        View panel = WidgetPanelKit.capture(R.id.notification_panel);
-        ViewConditionIdlingResource.await("notifications opening", panel, v -> {
-            View card = (View) v.getParent();
-            return card.getScaleX() == 1 && card.getTranslationY() == 0;
+        View popup = open();
+        onView(withId(R.id.notification_panel)).check((panel, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the pop-up does not show “Anteprima”",
+                    WidgetPanelKit.<TextView>descendantsWithId(panel, R.id.notification_card_body).stream()
+                            .anyMatch(view -> "Anteprima".contentEquals(view.getText())));
         });
-        onView(withId(R.id.notification_panel)).check(matches(isDisplayed()));
-        return panel;
+        assertHomeResumed("the notification preview opened another activity");
+        close(popup);
     }
 
     @Test
-    public void previewOnOpensWithASwipeAndATap() throws Exception {
-        ganimede.seed().putBoolean("notif_preview", true).commit();
-        Notifications.listenerOn();
+    public void favouriteSwipeOpensTheNotifications() {
+        start(ganimede.seed().putString("fav",
+                "com.google.android.deskclock/com.android.deskclock.DeskClock"));
         Notifications.timer();
-        ganimede.launchHome();
-        Windows.until(() -> "no preview under the name (“Clock” seen " + clocks().size() + " times)", () -> clocks().size() == 2);
-        float[] preview = previewStart();
-        swipeOpens("swipe right on the preview", preview[0], preview[1], 400);
-        tapPreviewOpens("preview on");
+        awaitSnapshot(homeView, "the timer reached the app", all -> all.stream()
+                .anyMatch(notification -> notification.getPackageName().equals("com.google.android.deskclock")));
+        ViewConditionIdlingResource.await("the real timer badge", homeView,
+                view -> view.findViewById(R.id.entry_badge) != null);
+        onView(allOf(withId(R.id.entry_badge), isDisplayed())).check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.entry_label), isDisplayed())).check((view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals(CLOCK, ((TextView) view).getText().toString());
+        });
+        onView(allOf(withId(R.id.home_notice_row), isDescendantOfA(withId(R.id.home_screen))))
+                .check(doesNotExist());
+
+        onView(withId(R.id.favourite_row)).perform(swipeRight());
+        View popup = awaitPanel();
+        close(popup);
+        assertTrue("the right swipe dismissed the timer", Notifications.timerUp());
+
+        onView(withId(R.id.home_screen)).perform(swipeUp());
+        onView(withId(R.id.app_search)).perform(replaceText("clo"), closeSoftKeyboard());
+        awaitPreview("search notification preview");
+        assertTwoClockLabels(R.id.app_list);
+        onView(allOf(withId(R.id.home_notice_row), isDisplayed())).perform(click());
+        popup = awaitPanel();
+        close(popup);
+        onView(withId(R.id.app_search)).check(matches(isDisplayed()));
+        assertTrue("the preview dismissed the timer", Notifications.timerUp());
     }
 
-    /** Main thread: the “Clock” labels a person sees on the home (a row's name, its preview). */
-    private static List<View> clocks() {
-        View w = Windows.activityWindow();
-        return w == null ? List.of() : Windows.seen(w, CLOCK);
+    @Test
+    public void previewOnOpensWithASwipeAndATap() {
+        start(ganimede.seed().putBoolean("notif_preview", true));
+        Notifications.timer();
+        awaitSnapshot(homeView, "the timer reached the preview", all -> all.stream()
+                .anyMatch(notification -> notification.getPackageName().equals("com.google.android.deskclock")));
+        awaitPreview("notification preview under the favourite");
+        assertTwoClockLabels(R.id.home_screen);
+
+        onView(withId(R.id.home_notice_row)).perform(swipeRight());
+        View popup = awaitPanel();
+        close(popup);
+        assertTrue("swipe right on the preview dismissed the timer", Notifications.timerUp());
+
+        onView(withId(R.id.home_notice_row)).perform(click());
+        popup = awaitPanel();
+        assertHomeResumed("a tap on the preview opened Clock directly");
+        close(popup);
+        assertTrue("a tap on the preview dismissed the timer", Notifications.timerUp());
     }
 
-    /** The second “Clock”, the preview: 10 px inside its left edge, at its middle. */
-    private float[] previewStart() {
-        return Windows.onMain(() -> {
-            View p = clocks().get(1);
-            int[] at = new int[2];
-            p.getLocationOnScreen(at);
-            return new float[]{at[0] + 10, at[1] + p.getHeight() / 2f};
+    private void start(SharedPreferences.Editor prefs) {
+        assertTrue(prefs.commit());
+        Notifications.noClock();
+        scenario = WidgetPanelKit.launchHome();
+        homeView = WidgetPanelKit.capture(R.id.home_screen);
+        Notifications.listenerOn();
+        ViewConditionIdlingResource.await("notification listener binding", homeView,
+                view -> NotifService.connected);
+    }
+
+    private void awaitPreview(String name) {
+        ViewConditionIdlingResource.await(name, homeView.getRootView(), view -> {
+            View preview = view.findViewById(R.id.home_notice_row);
+            return preview != null && preview.isShown() && preview.isLaidOut();
+        });
+        onView(allOf(withId(R.id.home_notice_row), isDisplayed())).check(matches(isDisplayed()));
+    }
+
+    /** Under the view with this id (the Home, or the search results that replace it), the row's name and its preview's title both read Clock. */
+    private void assertTwoClockLabels(int where) {
+        onView(withId(where)).check((home, missing) -> {
+            if (missing != null) throw missing;
+            List<TextView> clocks = new ArrayList<>();
+            collectText(home, CLOCK, clocks);
+            assertEquals("the row's name and its notification preview both show Clock", 2, clocks.size());
+            assertTrue("the preview title is not Clock", clocks.stream()
+                    .anyMatch(view -> view.getId() == R.id.home_notice_title));
         });
     }
 
-    /** A sideways swipe from (x, y) opens the pop-up, Back closes it, the notification stays. */
-    private void swipeOpens(String what, float x, float y, float dx) throws InterruptedException {
-        Windows.until(() -> what + ": the home never got the window focus", Windows::activityFocused);
-        finger.swipe(x, y, x + dx, y, 300);
-        Windows.until(() -> what + ": no pop-up", () -> Windows.popupStarting(POPUP) != null);
-        close(() -> Windows.popupStarting(POPUP));
-        assertTrue(what + ": the notification was dismissed", Notifications.timerUp());
-    }
-
-    /** A tap on the preview opens the pop-up, not the app. */
-    private void tapPreviewOpens(String what) throws InterruptedException {
-        float[] preview = previewStart();
-        Windows.until(() -> what + ": the home never got the window focus", Windows::activityFocused);
-        finger.tap(preview[0], preview[1]);
-        Windows.until(() -> what + ": no pop-up after a tap on the preview", () -> Windows.popupStarting(POPUP) != null);
-        assertTrue(what + ": it opened the app directly", Windows.onMain(() -> Windows.activityWindow() != null));
-        close(() -> Windows.popupStarting(POPUP));
-    }
-
-    /** Back to the pop-up, once it has the focus; waits until it is gone. */
-    private void close(java.util.function.Supplier<View> which) throws InterruptedException {
-        View[] popup = {null};
-        Windows.until(() -> "the pop-up never got the focus", () -> {
-            popup[0] = which.get();
-            return popup[0] != null && popup[0].hasWindowFocus();
+    private void assertHomeResumed(String failure) {
+        assertEquals(failure, Lifecycle.State.RESUMED, scenario.getState());
+        scenario.onActivity(activity -> {
+            assertEquals(failure, GanimedeRule.PKG + ".MainActivity",
+                    activity.getComponentName().getClassName());
+            assertTrue(failure, !activity.isFinishing() && !activity.isDestroyed());
         });
-        finger.back();
-        Windows.until(() -> "Back did not close the pop-up", () -> !popup[0].isAttachedToWindow());
+        assertTrue(failure, homeView.isAttachedToWindow());
     }
 
+    private static void collectText(View view, String text, List<TextView> found) {
+        if (view instanceof TextView label && view.isShown() && text.contentEquals(label.getText())) found.add(label);
+        if (view instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) collectText(group.getChildAt(i), text, found);
+    }
 }

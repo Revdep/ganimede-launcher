@@ -60,6 +60,26 @@ public final class UiThemeFlow {
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
+    /**
+     * Issue 225: the tests' night theme reaches Ganimede alone. The system's configuration, the one the device's own launcher
+     * (HOME while the tests run) receives, keeps its night qualifier: that launcher does not restart while a test closes its
+     * windows, which left every later window undrawn.
+     */
+    @Test
+    public void nightThemeReachesGanimedeAndNotTheSystem() {
+        boolean systemNight = systemNight();
+        ganimede.night(!systemNight);
+        assertEquals("the system's configuration turned " + (systemNight ? "day" : "night")
+                + " with Ganimede's: the device's launcher restarts", systemNight, systemNight());
+    }
+
+    /** The night qualifier of the system's configuration, as `am get-config` prints it ("…-port-night-…" or "…-notnight-…"). */
+    private static boolean systemNight() {
+        String config = Shell.run("am get-config").lines().filter(l -> l.startsWith("config: ")).findFirst()
+                .orElseThrow(() -> new AssertionError("am get-config printed no configuration"));
+        return List.of(config.substring("config: ".length()).split("-")).contains("night");
+    }
+
     @Test
     public void settingsFollowsSystemTheme() throws Exception {
         assertTrue(ganimede.seed().commit());
@@ -102,13 +122,17 @@ public final class UiThemeFlow {
         Notifications.listenerOn();
         Notifications.fixture("--ei id 1");
         try {
-            Shell.run("cmd uimode night no");
+            ganimede.night(false);
             ganimede.launchHome();
-            Shell.until(() -> "day: bubble not found, or not a light card with dark text", () -> theme("Anna", false));
-            Shell.run("cmd uimode night yes");
-            Shell.until(() -> "night: bubble not found, or not a dark card with light text", () -> theme("Anna", true));
+            View home = WidgetPanelKit.awaitHomeFocus();
+            ViewConditionIdlingResource.await("the bubble from Anna is not shown", home, v -> bubble(v) != null);
+            onView(withId(R.id.home_notice_title)).check(themed("day: bubble not a light card with dark text", false, false));
+            View old = bubble(home);
+            ganimede.night(true);
+            ViewConditionIdlingResource.await("the bubble is made again in the night theme", home,
+                    v -> !old.isAttachedToWindow() && bubble(v) != null);
+            onView(withId(R.id.home_notice_title)).check(themed("night: bubble not a dark card with light text", true, false));
         } finally {
-            Shell.run("cmd uimode night auto");
             Notifications.fixture("--ei id 1 --ez cancel true");
         }
     }
@@ -117,49 +141,32 @@ public final class UiThemeFlow {
     public void folderAutomaticBackgroundFollowsSystemTheme() throws Exception {
         assertTrue(ganimede.seed().putString("fav", "f:look").putInt("folder_alpha", 100).putString("text_color", "light")
                 .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit());
-        try {
-            Shell.run("cmd uimode night no"); // "Automatic" (folder_bg unset) with the default light home text
-            ganimede.launchHome();
-            float[] at = Windows.centreOf("Tre");
-            finger.tap(at[0], at[1]);
-            Shell.until(() -> "day: Automatic is not a light pop-up", () -> theme("Tre", false));
-            Shell.until(() -> "day: the accent “Modifica pop-up” is under 4.5:1 on the light pop-up", () -> readable(text("✎ Modifica pop-up"), 2));
-            Shell.run("cmd uimode night yes");
-            Shell.until(() -> "night: Automatic is not a dark pop-up", () -> theme("Tre", true));
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false); // "Automatic" (folder_bg unset) with the default light home text
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        onView(WidgetPanelKit.nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
+        View title = awaitPopup();
+        onView(withId(R.id.folder_title)).check(themed("day: Automatic is not a light pop-up", false, false));
+        onView(withId(R.id.folder_edit)).check(readable("day: the accent “Modifica pop-up” is under 4.5:1 on the light pop-up", 2));
+        ganimede.night(true);
+        ViewConditionIdlingResource.await("the pop-up is made again in the night theme", title, v -> !v.isAttachedToWindow());
+        awaitPopup();
+        onView(withId(R.id.folder_title)).check(themed("night: Automatic is not a dark pop-up", true, false));
     }
 
     @Test
     public void askDialogsFollowSystemTheme() throws Exception {
-        try {
-            Shell.run("cmd uimode night no");
-            openFolderRow("Rinomina", false);
-            Shell.until(() -> "day: the Rename field's text is under 4.5:1 on the dialog card", () -> {
-                View card = Windows.onMain(() -> Windows.popupWhere(v -> v instanceof EditText));
-                return card != null && readable(Windows.onMain(() -> (TextView) Windows.all(card, v -> v instanceof EditText).get(0)), -4);
-            });
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        openFolderRow(R.id.menu_rename, false);
+        onView(withId(R.id.ask_input)).check(readable("day: the Rename field's text is under 4.5:1 on the dialog card", -4));
     }
 
     @Test
     public void askListFollowsSystemTheme() throws Exception {
-        try {
-            Shell.run("cmd uimode night no");
-            openFolderRow("Scegli app", false);
-            Shell.until(() -> "day: a row of the app list is under 4.5:1 on the dialog card", () -> {
-                TextView row = Windows.onMain(() -> {
-                    View list = Windows.popupWhere(v -> v instanceof ListView);
-                    return list == null ? null : (TextView) Windows.all(list, v -> v instanceof TextView && v.getParent() instanceof ListView).get(0);
-                });
-                return readable(row, 2);
-            });
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        openFolderRow(R.id.menu_choose_apps, false);
+        onData(anything()).inAdapterView(withId(R.id.ask_list)).atPosition(0)
+                .check(readable("day: a row of the app list is under 4.5:1 on the dialog card", 2));
     }
 
     @Test
@@ -200,21 +207,17 @@ public final class UiThemeFlow {
 
     @Test
     public void renameDialogKeepsItsTextWhenTheScreenRotates() throws Exception {
-        try {
-            View home = openFolderRow(R.id.menu_rename, true);
-            View field = WidgetPanelKit.captureInDialog(R.id.ask_input);
-            onView(withId(R.id.ask_input)).perform(click()); // a tap on the field, as a person does: the dialog doesn't focus it by itself
-            ViewConditionIdlingResource.await("the Rename field never got the focus", field, View::isFocused);
-            onView(withId(R.id.ask_input)).perform(typeText("Zq"));
-            onView(withId(R.id.ask_input)).check(typed("the typed text never reached the Rename field"));
-            Shell.run("settings put system accelerometer_rotation 0");
+        View home = openFolderRow(R.id.menu_rename, true);
+        View field = WidgetPanelKit.captureInDialog(R.id.ask_input);
+        onView(withId(R.id.ask_input)).perform(click()); // a tap on the field, as a person does: the dialog doesn't focus it by itself
+        ViewConditionIdlingResource.await("the Rename field never got the focus", field, View::isFocused);
+        onView(withId(R.id.ask_input)).perform(typeText("Zq"));
+        onView(withId(R.id.ask_input)).check(typed("the typed text never reached the Rename field"));
+        Shell.rotationLocked(() -> {
             Shell.run("settings put system user_rotation 1");
             ViewConditionIdlingResource.await("the screen did not turn landscape", home, v -> v.getWidth() > v.getHeight());
             onView(withId(R.id.ask_input)).check(typed("the Rename dialog closed or lost the typed text on rotation"));
-        } finally {
-            Shell.run("settings put system user_rotation 0");
-            Shell.run("settings put system accelerometer_rotation 1");
-        }
+        });
     }
 
     /** The home, its folder "Tre" opened, "Modifica pop-up", then that row of its menu: the dialog it opens is shown. Returns the home. */
