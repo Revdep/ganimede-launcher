@@ -265,7 +265,7 @@ final class Entries {
 
     /** Updates only the unread badge and newest-message preview of every live app entry. */
     void refreshNotifications() {
-        if (!NotifService.connected) {
+        if (!NotifService.link.connected()) {
             Log.i("Ganimede", "badges not shown: listener not connected"); // the e2e suite reads the badge lines (09-notices)
             notificationViews.clear();
             return;
