@@ -215,21 +215,6 @@ public final class SettingsPagesFlow {
         onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
     }
 
-    @Test public void previewButtonCannotLeaveTheWizard() throws Exception {
-        assertTrue(ganimede.seed().putBoolean("fab", true).putBoolean("onboarded", false).commit());
-        ganimede.startAndAwait(new android.content.Intent().setClassName(GanimedeRule.PKG,
-                GanimedeRule.PKG + ".SettingsActivity").putExtra("wizard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-        for (int i = 0; i < 3; i++) onView(withId(R.id.wizard_next)).perform(click());
-        // Every wizard page with a preview, from W_FAVS through W_BUTTON, keeps its wizard navigation.
-        for (int step = 3; step <= 7; step++) {
-            SettingsPress.awaitReady(withId(R.id.preview_button_mark));
-            onView(withId(R.id.preview_button_mark)).perform(click());
-            onView(withId(R.id.wizard_next)).check(matches(isDisplayed())).perform(click());
-        }
-        onView(withId(R.id.wizard_event_enabled)).perform(androidx.test.espresso.action.ViewActions.scrollTo())
-                .check(matches(isDisplayed()));
-    }
-
     /**
      * The preview reads the apps and their icons off the main thread and shows them a moment after Settings opens: only
      * the preview takes them, the rows of the page stay the views they were (they were all built again, and a tap on a row

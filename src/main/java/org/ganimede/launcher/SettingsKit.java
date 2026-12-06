@@ -4,6 +4,7 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.KeyRepeat;
+import org.ganimede.launcher.core.SliderSteps;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -22,6 +23,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -50,6 +52,8 @@ final class SettingsKit {
     /** A slider's bar held by a finger, and what its lift runs (issue 222: Customize's undo takes the slide as one step). */
     private boolean sliding;
     private Runnable slid = () -> {};
+    /** While a radio's or a tile's pick runs: marks that choice in place once it saves (choose). */
+    private Runnable choosing;
 
     SettingsKit(Activity a, SharedPreferences p, Runnable render, Consumer<Page> open, Runnable refresh) {
         this.a = a;
@@ -276,9 +280,8 @@ final class SettingsKit {
      * sheet. Returns its line (−, bar, +) for a button beside it.
      */
     private LinearLayout sliderLine(LinearLayout card, String title, int current, int min, int max, int step, String held, IntConsumer pick) {
-        int steps = (max - min) / step, at = Math.max(0, Math.min(steps, Math.round((float) (current - min) / step)));
-        IntUnaryOperator valueAt = v -> min + v * step;
-        IntFunction<String> shown = v -> String.valueOf(valueAt.applyAsInt(v));
+        int steps = SliderSteps.count(min, max, step), at = SliderSteps.index(current, min, max, step);
+        IntFunction<String> shown = v -> String.valueOf(SliderSteps.value(min, step, v));
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
@@ -304,7 +307,7 @@ final class SettingsKit {
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
                 show.accept(v);
-                pick.accept(valueAt.applyAsInt(v));
+                pick.accept(SliderSteps.value(min, step, v));
             }
             @Override public void onStartTrackingTouch(SeekBar s) {
                 sliding = true;
@@ -488,6 +491,7 @@ final class SettingsKit {
     /** Single choice as rows with a check mark; faces/subs optional (each row drawn in its own typeface). */
     List<LinearLayout> radios(LinearLayout card, String[] names, String[] values, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
         List<LinearLayout> rows = new ArrayList<>();
+        List<View> checks = new ArrayList<>();
         for (int i = 0; i < names.length; i++) {
             int k = i;
             TextView name = text(names[i], 17, ui.pal().text), sub = summary(subs == null ? null : subs[i]);
@@ -495,16 +499,40 @@ final class SettingsKit {
                 name.setTypeface(faces[i]);
                 if (sub != null) sub.setTypeface(faces[i]);
             }
-            LinearLayout r = row(card, null, 0, name, sub, () -> pick.accept(k));
+            LinearLayout r = row(card, null, 0, name, sub, () -> choose(() -> pick.accept(k), () -> {
+                for (int j = 0; j < rows.size(); j++) radio(rows.get(j), checks.get(j), j == k);
+            }));
             r.setId(R.id.settings_choice);
             r.setTag(values[i]);
             TextView check = text("✓", 20, ui.accentText());
-            check.setVisibility(i == sel ? View.VISIBLE : View.INVISIBLE);
             r.addView(check);
-            selectable(r, i == sel);
+            radio(r, check, i == sel);
             rows.add(r);
+            checks.add(check);
         }
         return rows;
+    }
+
+    /** A radio row as chosen or not: its check mark, and what TalkBack reads. */
+    private static void radio(View row, View check, boolean on) {
+        check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+        reselect(row, on);
+    }
+
+    /** A choice marked again in place: TalkBack reads the new state (the page is not built again). */
+    private static void reselect(View v, boolean on) {
+        selectable(v, on);
+        v.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    }
+
+    /** Runs a radio's or a tile's pick; a setting it saves marks that choice in place (save), the page kept with its focus. */
+    private void choose(Runnable pick, Runnable mark) {
+        choosing = mark;
+        try {
+            pick.run();
+        } finally {
+            choosing = null;
+        }
     }
 
     /** Single choice as a sideways strip of tiles, each with a small picture of the choice. */
@@ -529,7 +557,9 @@ final class SettingsKit {
         View chosen = null;
         for (int i = 0; i < n; i++) {
             int k = i;
-            LinearLayout tile = tile(content == null ? null : content.apply(i), names[i], descriptions[i], i == sel, fitted, () -> pick.accept(k));
+            LinearLayout tile = tile(content == null ? null : content.apply(i), names[i], descriptions[i], i == sel, fitted, () -> choose(() -> pick.accept(k), () -> {
+                for (int j = 0; j < n; j++) mark((LinearLayout) strip.getChildAt(j), names[j], j == k);
+            }));
             // a fitted row's names take two lines each, so its tiles line up whichever name wraps
             if (fitted) ((TextView) tile.getChildAt(tile.getChildCount() - 1)).setMinLines(2);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(fitted ? 0 : -2, fitted ? -1 : -2, fitted ? 1 : 0);
@@ -555,11 +585,8 @@ final class SettingsKit {
         if (!fitted) tile.setMinimumWidth(ui.dp(84));
         tile.setMinimumHeight(ui.dp(48));
         tile.setId(R.id.settings_tile);
-        GradientDrawable g = ui.round(on ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
-        if (on) g.setStroke(ui.dp(2), ui.accent);
-        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
         if (content != null) tile.addView(content);
-        TextView label = text((on ? "✓ " : "") + name, fitted ? 12 : 13, on ? ui.pal().text : ui.pal().subText);
+        TextView label = text("", fitted ? 12 : 13, 0);
         label.setGravity(Gravity.CENTER);
         // WRAP_CONTENT up to a cap, like any label: the tile grows to fit it, two rows at most (issue 088). addView(label) alone would
         // give a vertical LinearLayout's default MATCH_PARENT width, so the label was laid out at the tile's width, not its own.
@@ -571,9 +598,20 @@ final class SettingsKit {
         label.setPadding(0, content == null ? ui.dp(4) : ui.dp(6), 0, content == null ? ui.dp(4) : 0);
         tile.addView(label, new LinearLayout.LayoutParams(fitted ? -1 : -2, -2));
         tile.setContentDescription(description);
-        selectable(tile, on);
+        mark(tile, name, on);
         tile.setOnClickListener(x -> pick.run());
         return tile;
+    }
+
+    /** A tile as chosen or not: an accent ground and "✓ " before its name (its last child), and what TalkBack reads. */
+    private void mark(LinearLayout tile, String name, boolean on) {
+        GradientDrawable g = ui.round(on ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
+        if (on) g.setStroke(ui.dp(2), ui.accent);
+        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
+        TextView label = (TextView) tile.getChildAt(tile.getChildCount() - 1);
+        label.setText((on ? "✓ " : "") + name);
+        label.setTextColor(on ? ui.pal().text : ui.pal().subText);
+        reselect(tile, on);
     }
 
     /** Greys {@code v} (faded, no touches, each view in it: setEnabled does not reach the children), or gives it back. */
@@ -599,7 +637,7 @@ final class SettingsKit {
     }
 
     /** The language, as rows (the settings and the wizard's first step). */
-    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, T.LANGS, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
+    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, T.LANGS, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> redraw("lang", T.LANGS[i])); }
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
     LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
@@ -662,17 +700,27 @@ final class SettingsKit {
         });
     }
 
-    /** Saves a setting as its own type and shows the page again. */
+    /**
+     * Saves a setting as its own type and redraws the preview; the page stays as it is, with its focus (issue 062), the
+     * radio or tile that picked it marked in place.
+     */
     void put(String key, Object value) {
+        save(key, value);
+        refresh.run();
+    }
+
+    /** Saves a setting the whole page is drawn from (language, colours, font, icon style, badge look) and builds the page again. */
+    void redraw(String key, Object value) {
         save(key, value);
         render.run();
     }
 
-    /** Saves a setting as its own type (null removes it), leaving the page as it is. */
+    /** Saves a setting as its own type (null removes it), leaving the page as it is; a radio or tile picking it is marked. */
     void save(String key, Object value) {
         SharedPreferences.Editor e = p.edit();
         Prefs.put(e, key, value);
         e.apply();
+        if (choosing != null) choosing.run();
     }
 
     String time(long ms) {

@@ -136,6 +136,95 @@ public class MorphTest {
         eq(77, Morph.dim(0.5f), "half way: 76.5 rounded");
     }
 
+    /** Issue 108: a dialog card takes the room it is laid out in now, so a rotation gives it the width of one opened there. */
+    public static void testADialogCardTakesTheRoomItIsLaidOutIn() {
+        eq(954, Morph.dialogWidth(1080, 2.625f), "portrait 1080 px at 2.625: the room less 24 dp each side (63 px)");
+        eq(1103, Morph.dialogWidth(2400, 2.625f), "landscape 2400 px: held at 420 dp");
+        yes(Morph.dialogWidth(2400, 2.625f) != Morph.dialogWidth(1080, 2.625f), "the same card in a rotated room changes width");
+    }
+
+    /** Issue 108: an origin no view backs any more, kept at its share of the screen when the screen turns. */
+    public static void testARememberedOriginFollowsTheScreenAcrossARotation() {
+        near(1800, Morph.resized(810, 1080, 2400), "three quarters across a 1080 px portrait: three quarters of a 2400 px landscape");
+        near(810, Morph.resized(1800, 2400, 1080), "and back");
+        near(500, Morph.resized(500, 1080, 1080), "an unchanged screen keeps it");
+        near(500, Morph.resized(500, 0, 2400), "a screen not measured yet keeps it");
+    }
+
+    /**
+     * Issue 221, Atteso 3 and the user's answer of 2026-12-05: an opening starts on the first frame the new window really
+     * delivered to the screen, not after a fixed 48 ms; duration, curve and path unchanged. Defects 2 and 3 of lot-perf2: only
+     * where a frame-commit callback can tell (Android 10, API 29, or later, and a hardware-drawn window: the callback never
+     * comes for a software-drawn one) the opening waits for that frame; elsewhere it keeps the 48 ms of before 221, so it never
+     * shows already grown.
+     */
+    public static void testBelowAndroid10TheOpeningKeepsItsFixedDelay() {
+        eq(48L, Morph.startDelay(28, true), "Android 9 (API 28): no frame-commit callback, the opening waits the 48 ms of before");
+        eq(48L, Morph.startDelay(26, true), "Android 8 (API 26, the oldest supported): the 48 ms too");
+        eq(0L, Morph.startDelay(29, true), "Android 10 (API 29), hardware-drawn: no fixed delay, it waits for the delivered frame");
+        eq(0L, Morph.startDelay(35, true), "Android 15, hardware-drawn: no fixed delay, it waits for the delivered frame");
+    }
+
+    public static void testASoftwareDrawnWindowKeepsTheFixedDelay() {
+        eq(48L, Morph.startDelay(29, false), "Android 10, window drawn in software: no frame-commit callback comes, the 48 ms");
+        eq(48L, Morph.startDelay(35, false), "Android 15, window drawn in software: the 48 ms");
+    }
+
+    /**
+     * Defect 3: the frame-commit callback can be dropped (a first drawing on a surface not valid yet): an opening waiting for it
+     * starts anyway once 100 ms went by since its first frame was drawn (about six frames at 60 Hz), never left folded and
+     * invisible. Defect 6: before either, it never starts.
+     */
+    public static void testAnOpeningWaitsForItsFrameOrTheLimit() {
+        eq(false, Morph.startsOn(false, 0), "first frame drawn, not delivered yet: the opening does not start at once, folded on its origin");
+        eq(false, Morph.startsOn(false, 16), "one frame later (16 ms), still not delivered: it keeps waiting");
+        eq(false, Morph.startsOn(false, 99), "99 ms, still not delivered: it keeps waiting");
+        eq(true, Morph.startsOn(false, 100), "100 ms and no frame delivered (the callback was dropped): it starts anyway");
+        eq(true, Morph.startsOn(false, 500), "long past the limit, no frame delivered: it starts");
+        eq(true, Morph.startsOn(true, 0), "the first frame delivered at once: the opening starts now, no fixed delay after it");
+        eq(true, Morph.startsOn(true, 40), "the first frame delivered after 40 ms: the opening starts now");
+    }
+
+    /**
+     * Defects 1 and 4: stacked pop-ups of one screen (a folder, then the menu of one of its apps) hang every dim in the window
+     * of the lowest one, under every card, as on the home's window before 221; a pop-up of another screen (Settings) keeps its
+     * own. screens: the screen of each open pop-up, in the order they opened; the answer is the index of the host.
+     */
+    public static void testStackedPopUpsHangTheirDimsInTheLowestOnesWindow() {
+        eq(0, Morph.veilHost(List.of("home"), 0), "one pop-up: its dim in its own window");
+        List<String> folderThenMenu = List.of("home", "home");
+        eq(0, Morph.veilHost(folderThenMenu, 0), "folder then menu: the folder's dim in the folder's window");
+        eq(0, Morph.veilHost(folderThenMenu, 1), "folder then menu: the menu's dim in the folder's window too, under the folder's card");
+        eq(0, Morph.veilHost(List.of("home"), 0), "the folder closed: the menu, now alone, hangs its dim in its own window");
+        List<String> three = List.of("home", "home", "home");
+        eq(0, Morph.veilHost(three, 2), "three stacked: the top one's dim in the lowest one's window");
+        List<String> settingsFirst = List.of("settings", "home", "home");
+        eq(0, Morph.veilHost(settingsFirst, 0), "a Settings pop-up: its dim in its own window");
+        eq(1, Morph.veilHost(settingsFirst, 1), "a Settings pop-up under: the Home's lowest pop-up hosts the Home's dims, not the Settings one");
+        eq(1, Morph.veilHost(settingsFirst, 2), "the Home's second pop-up: in the Home's lowest pop-up's window");
+        List<String> settingsBetween = List.of("home", "settings", "home");
+        eq(0, Morph.veilHost(settingsBetween, 2), "a Settings pop-up opened between two of the Home: the Home's lowest still hosts");
+        eq(1, Morph.veilHost(settingsBetween, 1), "the Settings pop-up between them: its own window");
+    }
+
+    /**
+     * Defect 1: a pop-up whose window holds the dims of other open pop-ups (folder closing under the menu: Folders' dismiss, then
+     * menu) hands them to the next window; its own window goes only once the receiving window delivered a frame with them,
+     * else for a frame the dim is doubled or missing. A pop-up holding no other dim goes at once, as before.
+     */
+    public static void testClosingTheLowestPopUpHandsTheDimsOver() {
+        eq(false, Morph.handsOff(List.of("home"), 0), "the only pop-up closes: no other dim in its window, it goes at once");
+        List<String> folderThenMenu = List.of("home", "home");
+        eq(true, Morph.handsOff(folderThenMenu, 0), "the folder closes under the menu: the menu's dim moves out of its window, it waits for the hand-over");
+        eq(false, Morph.handsOff(folderThenMenu, 1), "the menu closes over the folder: its dim was in the folder's window, nothing moves");
+        List<String> three = List.of("home", "home", "home");
+        eq(false, Morph.handsOff(three, 1), "three stacked, the middle one closes: its dim was in the lowest window, nothing moves");
+        eq(true, Morph.handsOff(three, 0), "three stacked, the lowest closes: the two other dims move, it waits");
+        List<String> otherScreen = List.of("settings", "home");
+        eq(false, Morph.handsOff(otherScreen, 0), "a Settings pop-up closes over a Home one: the Home's dim was never in its window");
+        eq(false, Morph.handsOff(otherScreen, 1), "the Home's only pop-up closes beside a Settings one: no dim of its screen to hand over");
+    }
+
     // Issue 219, spec 1 and 8. API asked of the dev: Morph.rowsEnter(Morph.ReturnSource), whether the favourites' rows rise
     // into place (Anim.enter with Morph.stagger, unchanged) as the Home shows.
     public static void testRowsStayStillOnReturnFromAnyApp() {

@@ -61,6 +61,13 @@ final class Hand {
         ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
     }
 
+    /** Down at (x, y) on screen, not held: a drag starts there (a handle drawn smaller than its view, in the preview). */
+    void downAt(float x, float y) {
+        at = new float[]{x, y};
+        down = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
+        assertNotNull("Espresso injected DOWN", down);
+    }
+
     /** Waits for the long-press menu: its window added (seen from {@code anchor}'s window), then focused with the row {@code row} shown. */
     void awaitMenu(View anchor, int row) {
         await("the long-press opened a menu", anchor, v -> (menu = menuSheet()) != null);
@@ -101,6 +108,21 @@ final class Hand {
     void release() {
         assertNotNull("there is a held DOWN", down);
         assertTrue("Espresso injected UP", MotionEvents.sendUp(ui, down, at));
+        down.recycle();
+        down = null;
+    }
+
+    /** The held finger taken away by the system (ACTION_CANCEL): the gesture is interrupted, it does not end. */
+    void cancel() {
+        assertNotNull("there is a held DOWN", down);
+        MotionEvent cancel = MotionEvent.obtain(down.getDownTime(), SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, at[0], at[1], 0);
+        try {
+            assertTrue("Espresso injected CANCEL", ui.injectMotionEvent(cancel)); // MotionEvents.sendCancel only logs a failure
+        } catch (InjectEventSecurityException e) {
+            throw new AssertionError("Espresso could not inject CANCEL", e);
+        } finally {
+            cancel.recycle();
+        }
         down.recycle();
         down = null;
     }

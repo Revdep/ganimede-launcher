@@ -186,11 +186,12 @@ final class MagnetFrame extends FrameLayout {
         if (!p.getBoolean(PLACED, false)) {
             Magnets.Start s = start(a, false);
             placed = s.boxes();
-            if (Magnets.keepsStart(a, lettersRead || !on("alpha"))) {
+            if (Magnets.keepsStart(a, lettersRead || !on("alpha"), p instanceof HeldPrefs h && h.holds())) {
                 SharedPreferences.Editor save = p.edit().putBoolean(PLACED, true);
                 for (int i = 0; i < specs.length; i++) save.putInt(specs[i].ksize(), s.sizes()[i]);
                 for (Magnets.Box b : placed) save.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
-                save.apply();
+                starting = true;
+                try { save.apply(); } finally { starting = false; }
             }
         } else {
             List<Magnets.Box> kept = new ArrayList<>(), fresh = new ArrayList<>();
@@ -222,21 +223,29 @@ final class MagnetFrame extends FrameLayout {
         return e;
     }
 
+    /** True while the start arrangement saved by a layout is applied: not the user's change, so not an undo step (issue 062). */
+    boolean starting;
+
     /** Player size or music-apps switch: persist the settled places so Home and Undo agree. */
     void keepMediaPlace() {
         if (area.w() == 0) return;
+        List<Magnets.Box> moved = mediaReflow(boxes);
+        SharedPreferences.Editor e = keep();
+        for (Magnets.Box b : moved) e.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
+        e.apply();
+        boxes = moved;
+    }
+
+    /** The boxes once the player takes its height in the settings now, from {@code boxes}: only the parts below it move. */
+    List<Magnets.Box> mediaReflow(List<Magnets.Box> boxes) {
         List<Magnets.Box> before = new ArrayList<>(boxes);
-        if (find("media") == null && on("media")) {
+        if (Magnets.find(before, "media").isEmpty() && on("media")) {
             Bricks.Spec s = Bricks.find("media");
             Magnets.Box at = Magnets.find(start(area, false).boxes(), "media").orElse(null);
             if (at != null) before.add(new Magnets.Box("media", p.getInt(s.kx(), at.x()), p.getInt(s.ky(), at.y()), at.w(), 0));
         }
         int height = on("media") ? MediaRow.geometry(p).height(p.getBoolean("music_on_headset", true)) : 0;
-        List<Magnets.Box> moved = Magnets.reflow(before, "media", height, area);
-        SharedPreferences.Editor e = keep();
-        for (Magnets.Box b : moved) e.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
-        e.apply();
-        boxes = moved;
+        return Magnets.reflow(before, "media", height, area);
     }
 
     /**

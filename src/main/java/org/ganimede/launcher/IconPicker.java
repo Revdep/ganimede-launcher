@@ -95,6 +95,8 @@ final class IconPicker {
         box.addView(grid, new LinearLayout.LayoutParams(-1, Math.min(ui.dp(420), ui.a.getResources().getDisplayMetrics().heightPixels / 2))); // half the screen at most: landscape or split screen keep the search and Cancel in view
         List<String> all = new ArrayList<>(), shown = new ArrayList<>(); // "pack|drawable"
         LruCache<String, Drawable> loaded = new LruCache<>(240);
+        int tint = Colors.lineIcon(ui.accent, ui.pal().text); // built-in ones on the dialog
+        ExecutorService decoder = Executors.newSingleThreadExecutor(); // icons decoded off the main thread while the grid scrolls (issue 062)
         BaseAdapter ad = new BaseAdapter() {
             public int getCount() { return shown.size(); }
             public Object getItem(int i) { return shown.get(i); }
@@ -110,12 +112,19 @@ final class IconPicker {
                 }
                 String k = shown.get(i);
                 Drawable d = loaded.get(k);
-                if (d == null) {
-                    d = IconPacks.named(ui.a, k);
-                    if (d != null) loaded.put(k, d = Icons.plain(d, Colors.lineIcon(ui.accent, ui.pal().text))); // built-in ones on the dialog
-                }
-                iv.setImageDrawable(d);
+                iv.setImageDrawable(d); // none until decoded: never a recycled cell's icon
+                iv.setTag(k);
                 iv.setContentDescription(k.substring(k.indexOf('|') + 1).replace('_', ' '));
+                if (d == null && !decoder.isShutdown()) {
+                    ImageView cell = iv;
+                    decoder.execute(() -> {
+                        if (!k.equals(cell.getTag())) return; // scrolled past before its turn
+                        Drawable got = loaded.get(k), raw = got == null ? IconPacks.named(ui.a, k) : null;
+                        if (raw != null) loaded.put(k, got = Icons.plain(raw, tint));
+                        Drawable icon = got;
+                        if (icon != null) handler.post(() -> { if (k.equals(cell.getTag())) cell.setImageDrawable(icon); });
+                    });
+                }
                 return iv;
             }
         };
@@ -151,7 +160,10 @@ final class IconPicker {
             dlg.dismiss();
         });
         open = dlg;
-        dlg.setOnDismissListener(d -> searcher.shutdown());
+        dlg.setOnDismissListener(d -> {
+            searcher.shutdown();
+            decoder.shutdownNow(); // the icons still queued are for a grid gone
+        });
         dlg.show();
         new Thread(() -> {
             List<String> got = new ArrayList<>();

@@ -86,9 +86,9 @@ final class SettingsLook {
         c = kit.card("Colours");
         kit.sub(c, kit.ui.tr("Text colour"));
         kit.tiles(c, 2, kit.ui.light() ? 0 : 1, new String[]{kit.ui.tr("Light, for dark wallpapers"), kit.ui.tr("Dark, for light wallpapers")},
-                i -> samples.aa(i == 1, kit.ui.face), i -> kit.put("text_color", i == 0 ? "light" : "dark"));
+                i -> samples.aa(i == 1, kit.ui.face), i -> kit.redraw("text_color", i == 0 ? "light" : "dark"));
         kit.sub(c, kit.ui.tr("Theme colour"));
-        kit.tiles(c, ACCENTS.length, Choices.index(ACCENTS, kit.ui.accent), kit.tr(ACCENT_NAMES), i -> samples.swatch(ACCENTS[i]), i -> kit.put("accent", ACCENTS[i]));
+        kit.tiles(c, ACCENTS.length, Choices.index(ACCENTS, kit.ui.accent), kit.tr(ACCENT_NAMES), i -> samples.swatch(ACCENTS[i]), i -> kit.redraw("accent", ACCENTS[i]));
 
         c = kit.card("Icons");
         iconChoices(c);
@@ -121,7 +121,7 @@ final class SettingsLook {
         }
         String selected = kit.prefs().getString("font", "sans-serif");
         kit.radios(c, kit.tr(Fonts.NAMES), Fonts.FAMILIES, Choices.index(Fonts.FAMILIES, selected), faces, samples,
-                i -> kit.put("font", Fonts.FAMILIES[i]));
+                i -> kit.redraw("font", Fonts.FAMILIES[i]));
     }
 
     /** The icon model's four rows. */
@@ -155,7 +155,7 @@ final class SettingsLook {
                          java.util.function.Function<String, IconLook> with) {
         kit.tiles(c, values.length, Choices.index(values, selected), kit.tr(names), described(group, names),
                 i -> samples.sampleIcon(with.apply(values[i]), 44, kit.ui.fg, kit.ui.accent),
-                i -> kit.put(key, values[i])).setId(id);
+                i -> kit.redraw(key, values[i])).setId(id);
     }
 
     /** "Category icons" (issue 087): only the built-in set has glyphs to use. */
@@ -278,9 +278,9 @@ final class SettingsLook {
             String id = b[0];
             if (id.equals("widgets") && !Prefs.widgetPanelEnabled(kit.prefs())) continue;
             rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : id.equals("popup") ? R.id.settings_action_popup : android.view.View.NO_ID,
-                    b[2], kit.ui.tr(b[1]), () -> kit.put(gesture, id)));
+                    b[2], kit.ui.tr(b[1]), () -> kit.redraw(gesture, id)));
         }
-        rows.add(Sheets.item("apps", kit.ui.tr("Open an app…"), () -> pickApp(app -> kit.put(gesture, "app:" + app.key))));
+        rows.add(Sheets.item("apps", kit.ui.tr("Open an app…"), () -> pickApp(app -> kit.redraw(gesture, "app:" + app.key))));
         rows.add(Sheets.item("shortcut", kit.ui.tr("An app's shortcut…"), () -> pickApp(app -> pickShortcut(gesture, app))));
         rows.add(Sheets.item("shortcut", kit.ui.tr("One of my shortcuts…"), () -> pickMine(gesture)));
         new Sheets(kit.ui).show(kit.ui.tr(Actions.GESTURE_NAMES[java.util.Arrays.asList(Actions.GESTURES).indexOf(gesture)]), rows);
@@ -315,7 +315,7 @@ final class SettingsLook {
         Ui.dialog(kit.activity()).setTitle(app.label).setItems(names, (d, w) -> {
             String entry = Safe.shortcutEntry(l.get(w).getPackage(), l.get(w).getId(), app.label + " · " + names[w]);
             if (entry == null) kit.ui.toast(kit.ui.tr("This shortcut can't be opened"));
-            else kit.put(gesture, "sc:" + entry.substring(2)); // gestures store the same fields under "sc:"
+            else kit.redraw(gesture, "sc:" + entry.substring(2)); // gestures store the same fields under "sc:"
         }).show();
     }
 
@@ -328,7 +328,7 @@ final class SettingsLook {
         String[] names = new String[mine.length()];
         for (int i = 0; i < names.length; i++) names[i] = mine.optJSONObject(i).optString("name");
         Ui.dialog(kit.activity()).setTitle(kit.ui.tr("One of my shortcuts…"))
-                .setItems(names, (d, w) -> kit.put(gesture, "link:" + names[w].replace("|", " ") + "|" + mine.optJSONObject(w).optString("uri")))
+                .setItems(names, (d, w) -> kit.redraw(gesture, "link:" + names[w].replace("|", " ") + "|" + mine.optJSONObject(w).optString("uri")))
                 .show();
     }
 

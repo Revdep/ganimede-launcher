@@ -24,6 +24,8 @@ import org.ganimede.launcher.core.LivePrefs;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.Espresso;
 import androidx.test.espresso.FailureHandler;
+import androidx.test.espresso.IdlingRegistry;
+import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.base.DefaultFailureHandler;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
@@ -73,6 +75,7 @@ public final class GanimedeRule extends ExternalResource {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final Context app = instrumentation.getTargetContext();
     private final List<Uri> downloads = new ArrayList<>();
+    private final List<SharedPreferences.OnSharedPreferenceChangeListener> counting = new ArrayList<>(); // held: the prefs keep listeners weakly
     private ActivityScenario<Activity> home;
     private boolean nightChanged, densityChanged, touchExplored;
     private String fontScaleBefore; // the device's font_scale setting ("null": unset), put back after the test; null: untouched
@@ -153,6 +156,19 @@ public final class GanimedeRule extends ExternalResource {
         }
         clean();
         for (Uri u : downloads) app.getContentResolver().delete(u, null, null);
+        for (SharedPreferences.OnSharedPreferenceChangeListener l : counting) {
+            prefs().unregisterOnSharedPreferenceChangeListener(l);
+            live().unregisterOnSharedPreferenceChangeListener(l);
+        }
+    }
+
+    /** From now to the end of the test, how many times the app writes a new value under the key (one per apply or commit that changes it). */
+    java.util.concurrent.atomic.AtomicInteger writesOf(String key) {
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        SharedPreferences.OnSharedPreferenceChangeListener l = (sp, k) -> { if (key.equals(k)) n.incrementAndGet(); };
+        counting.add(l);
+        fileOf(key).registerOnSharedPreferenceChangeListener(l);
+        return n;
     }
 
     /**

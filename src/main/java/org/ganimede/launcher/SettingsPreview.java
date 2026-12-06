@@ -18,6 +18,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Outline;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -26,6 +27,7 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
@@ -48,7 +50,8 @@ import java.util.Map;
  */
 final class SettingsPreview extends FrameLayout {
     private static final Bricks.Spec EVENT = Bricks.find("event");
-    private final SharedPreferences p;
+    /** The settings, with a size held under a finger in Customize drawn in place of the saved one (BrickOverlay). */
+    private final HeldPrefs p;
     private final float dp;
     private final int screenW, screenH;
     private final ClockView clock;
@@ -69,6 +72,9 @@ final class SettingsPreview extends FrameLayout {
     private final LinearLayout favs;
     private final FrameLayout stage;
     private final SettingsZoom zoom;
+    /** The button's mark, and the delegate that gives its parent's touches on the part of its target outside the preview to it. */
+    private final View fabMark;
+    private TouchDelegate reach;
     private final AlphabetView alpha;
     private final Layout layout;
     private final Map<String, Apps.Item> all = new HashMap<>();
@@ -90,7 +96,7 @@ final class SettingsPreview extends FrameLayout {
     SettingsPreview(Context c) {
         super(c);
         setId(R.id.settings_preview);
-        p = Prefs.of(c);
+        p = new HeldPrefs(Prefs.of(c));
         layout = new Layout(c, p);
         dp = getResources().getDisplayMetrics().density;
         screenW = getResources().getDisplayMetrics().widthPixels;
@@ -158,7 +164,7 @@ final class SettingsPreview extends FrameLayout {
         int buttonSize = px(QuickButton.sizeDp(p));
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         stage.addView(fab, fp);
-        View fabMark = new View(c);
+        fabMark = new View(c);
         fabMark.setId(R.id.preview_button_mark);
         fabMark.setOnClickListener(v -> { if (onButton != null) onButton.run(); });
         marks.put(fab, fabMark);
@@ -192,7 +198,10 @@ final class SettingsPreview extends FrameLayout {
             m.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); // out of TalkBack's way; uiautomator still reads them
             addView(m, new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
         }
-        setPadding(0, px(4), 0, px(8));
+        setPadding(0, px(Bricks.PREVIEW_PAD_TOP), 0, px(Bricks.PREVIEW_PAD_BOTTOM));
+        // A mark's 48 dp target may poke out of a small miniature (the button's): drawn and seen whole, reached through reach()
+        setClipChildren(false);
+        setClipToPadding(false);
         refresh();
     }
 
@@ -206,11 +215,25 @@ final class SettingsPreview extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         getViewTreeObserver().removeOnGlobalLayoutListener(fitter);
+        if (reach != null && getParent() instanceof View parent && parent.getTouchDelegate() == reach) parent.setTouchDelegate(null); // still its parent here
+        reach = null;
         afterFit = null; // a page built again (or left) has new position rows, or none
         super.onDetachedFromWindow();
     }
 
     void afterFit(Runnable r) { afterFit = r; }
+
+    /**
+     * As tall as the miniature and its padding: the marks are overlays, placed a layout late (fit), and letting one that
+     * pokes out (the button's target on a small miniature) size the preview made the page under it move one layout after
+     * each new scale: the wizard's favourites step resized the preview on every frame without end (CI 47551479081). That
+     * part of the target is reached through the parent instead (reach).
+     */
+    @Override
+    protected void onMeasure(int w, int h) {
+        super.onMeasure(w, h);
+        setMeasuredDimension(getMeasuredWidth(), resolveSize(zoom.getMeasuredHeight() + getPaddingTop() + getPaddingBottom(), h));
+    }
 
     /** How tall the miniature is on screen: it keeps the phone's shape. */
     void setHeight(int px) {
@@ -222,8 +245,12 @@ final class SettingsPreview extends FrameLayout {
     private int want, now;
 
     /** Gives the controls pinned under the preview the room they lack, takes back what the page leaves free; true when it changed. */
-    boolean makeRoom(int free, int lack) {
-        int px = Bricks.previewHeight(want, now, free, lack);
+    boolean makeRoom(int free, int lack) { return resize(Bricks.previewHeight(want, now, free, lack)); }
+
+    /** The wizard's favourites step: gives the list, which has {@code room} px under it, what it lacks; true when it changed. */
+    boolean makeRoomForList(int room) { return resize(Bricks.favouritesPreview(want, now, room, screenH)); }
+
+    private boolean resize(int px) {
         if (px == now) return false;
         scaleTo(px);
         return true;
@@ -357,6 +384,9 @@ final class SettingsPreview extends FrameLayout {
         e.apply();
         refresh();
     }
+
+    /** The button's size in dp as drawn: while a finger pulls its dot, the size it holds. */
+    int buttonSizeDp() { return QuickButton.sizeDp(p); }
 
     void buttonSize(int size) {
         if (QuickButton.sizeDp(p) != size) buttonChange(Map.of(ButtonSize.KEY, size));
@@ -500,8 +530,23 @@ final class SettingsPreview extends FrameLayout {
         if (holders()) { home.requestLayout(); return; } // a faint box that came or went is laid out first
         if (!edit.busy()) QuickButton.anchor(fab, p, stage, false); // where the home has it
         placeMarks();
+        reach();
         edit.placed();
         if (afterFit != null) afterFit.run();
+    }
+
+    /** The part of the button's target outside the preview takes the touch through the preview's parent (CI 47558782031). */
+    private void reach() {
+        if (!(getParent() instanceof View parent)) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) fabMark.getLayoutParams();
+        int l = getPaddingLeft() + lp.leftMargin, t = getPaddingTop() + lp.topMargin, r = l + lp.width, b = t + lp.height;
+        if (fabMark.getVisibility() == VISIBLE && Bricks.pokesOut(l, t, r, b, getWidth(), getHeight())) {
+            reach = new TouchDelegate(new Rect(getLeft() + l, getTop() + t, getLeft() + r, getTop() + b), fabMark);
+            parent.setTouchDelegate(reach);
+        } else if (reach != null && parent.getTouchDelegate() == reach) {
+            parent.setTouchDelegate(null);
+            reach = null;
+        }
     }
 
     /** The favourites keep their box whatever they hold; the rows end where the last one does. */

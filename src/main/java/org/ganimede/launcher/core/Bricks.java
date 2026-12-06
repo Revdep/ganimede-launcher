@@ -53,6 +53,21 @@ public final class Bricks {
      */
     public static int favouritesPreview(int want, int now, int room, int screen) { return previewHeight(want, now, room, screen * 2 / 5); }
 
+    /** dp around Customize's miniature, above and below: the preview is the miniature and this, nothing more (CI 47551479081, 47558782031). */
+    public static final int PREVIEW_PAD_TOP = 4, PREVIEW_PAD_BOTTOM = 8;
+
+    /**
+     * Whether a mark's touch target (l, t, r, b px in the preview, w by h) pokes out of the preview: then the preview's
+     * parent hands the touches there to the mark (a TouchDelegate), and the preview keeps its size.
+     */
+    public static boolean pokesOut(int l, int t, int r, int b, int w, int h) { return l < 0 || t < 0 || r > w || b > h; }
+
+    /** px: the wizard's favourites list is never shorter than the page under its search bar, so the bar can always reach the top (issue 188, spec 2). */
+    public static int listLeast(int page, int bar) { return page - bar; }
+
+    /** px the search bar, at {@code barTop} in the page scrolled by {@code scrollY}, moves down to stay at the page's top (issue 188, spec 2). */
+    public static int searchShift(int scrollY, int barTop) { return Math.max(0, scrollY - barTop); }
+
     /** ksize: the setting holding its size; the place is {@link #kx}/{@link #ky}, in dp from the Home area's top start corner. */
     public record Spec(String id, String title, String ksize, int smin, int smax, int sdef, int sstep, String unit) {
         public String kx() { return "m_" + id + "_x"; }

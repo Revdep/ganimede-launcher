@@ -94,7 +94,7 @@ final class SettingsBadge {
         LinearLayout strip = kit.tiles(c, shapes.length, chosen, shapes, shapes, i -> shape(new BadgeLook(BadgeLook.SHAPES[i],
                         look.bubble(), look.text(), look.byCount(), look.bands()).corners(kit.ui.dp(24), Ui.rtl(kit.activity())),
                         i == chosen ? kit.ui.accent : kit.ui.pal().subText),
-                i -> kit.put(BadgeLook.SHAPE_KEY, BadgeLook.SHAPES[i]), true);
+                i -> kit.redraw(BadgeLook.SHAPE_KEY, BadgeLook.SHAPES[i]), true);
         for (int i = 0; i < shapes.length; i++) {
             strip.getChildAt(i).setId(R.id.badge_shape);
             strip.getChildAt(i).setTag(BadgeLook.SHAPES[i]);
@@ -103,10 +103,10 @@ final class SettingsBadge {
         int[] colors = FolderControls.colours();
         String[] names = FolderControls.colourNames(kit);
         ids(FolderControls.swatches(kit, c, kit.ui.tr("Bubble colour"), colors, names, FolderControls.picked(colors, look.bubble()),
-                v -> FolderLook.automatic(v) ? BadgeBands.RED : v, v -> kit.put(BadgeLook.BUBBLE_KEY, v)), R.id.badge_bubble);
+                v -> FolderLook.automatic(v) ? BadgeBands.RED : v, v -> kit.redraw(BadgeLook.BUBBLE_KEY, v)), R.id.badge_bubble);
         int automaticText = new BadgeLook(look.shape(), look.bubble(), 0, look.byCount(), look.bands()).textOn(look.fill(COUNTS[1]));
         ids(FolderControls.swatches(kit, c, kit.ui.tr("Text colour"), colors, names, FolderControls.picked(colors, look.text()),
-                v -> FolderLook.automatic(v) ? automaticText : v, v -> kit.put(BadgeLook.TEXT_KEY, v)), R.id.badge_text);
+                v -> FolderLook.automatic(v) ? automaticText : v, v -> kit.redraw(BadgeLook.TEXT_KEY, v)), R.id.badge_text);
 
         c = kit.card();
         kit.toggle(c, kit.ui.tr("Colour by count"), look.byCount() ? null : kit.ui.tr("Uses the bubble colour"), BadgeLook.BY_COUNT_KEY, false, kit::render);
@@ -232,7 +232,7 @@ final class SettingsBadge {
     void reopen(Bundle in) { band = in.getInt("badge_band"); }
 
     private void saveBands(BadgeBands bands) {
-        kit.put(BadgeLook.BANDS_KEY, bands.encode());
+        kit.redraw(BadgeLook.BANDS_KEY, bands.encode());
     }
 
     private String[] bandNames() {
