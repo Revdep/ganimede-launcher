@@ -270,6 +270,17 @@ public class MagnetsTest {
     }
 
     /**
+     * Issue 062, defect 3: while a finger holds a pulled size in Customize (drawn, not saved), a layout that would save the
+     * start arrangement (the start never saved yet) only draws: it would save the held size, a second write that a
+     * cancelled pull could not take back. The lift saves it, with the places drawn (MagnetFrame.keep).
+     */
+    public static void testTheStartIsNotSavedWhileAFingerHoldsASize() {
+        Magnets.Area portrait = new Magnets.Area(411, 846);
+        eq(false, Magnets.keepsStart(portrait, true, true), "a size held under the finger, rows known, portrait: the layout only draws");
+        eq(true, Magnets.keepsStart(portrait, true, false), "nothing held: the start is saved as before");
+    }
+
+    /**
      * Giro 3, defect 2: Date and weather at x 256 · y 16, 22 sp on 411 dp (the user's screenshot): 110 * 22 / 16 = 151 dp wide,
      * so its end is 407 = 411 - 4, flush to the end limit. The arrows down, left and up each take 4 dp and go no further
      * out of the limits (spec 5: the editor never locks), so none is refused; only right (a step further out) is.

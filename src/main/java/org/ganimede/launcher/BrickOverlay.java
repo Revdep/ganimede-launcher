@@ -58,6 +58,8 @@ final class BrickOverlay extends FrameLayout {
     private final View outline, handle, land, guideX, guideY;
     private final List<View> red = new ArrayList<>();
     private Magnets.Box held, from;
+    /** The boxes at the finger's down: the player's pull moves the parts below from there. */
+    private List<Magnets.Box> down = List.of();
     private boolean sizing, moved;
     private float downX, downY;
     private int size0;
@@ -210,12 +212,12 @@ final class BrickOverlay extends FrameLayout {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
-                p.drop(); // a gesture that never ended (its view went away) holds nothing now
                 // On a part only the dot takes the handle: its 48 dp area covered most of a small part (giro 3, defect 2).
                 sizing = mode == EDIT && handle.getVisibility() == VISIBLE && Magnets.grips(x - (handle.getLeft() + handle.getRight()) / 2f,
                         y - (handle.getTop() + handle.getBottom()) / 2f, handle.getWidth() / 2f, dot(), smallest(x, y, 0) != null);
                 held = sizing ? home.find(selected) : hit(x, y);
                 from = held;
+                down = home.boxes;
                 if (held != null) size0 = home.size(Bricks.find(held.id()));
                 moved = false;
                 downX = x;
@@ -277,7 +279,6 @@ final class BrickOverlay extends FrameLayout {
         if (button.getVisibility() != VISIBLE) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                p.drop(); // a gesture that never ended (its view went away) holds nothing now
                 sizing = grip;
                 buttonHeld = true;
                 moved = false;
@@ -305,17 +306,20 @@ final class BrickOverlay extends FrameLayout {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL: // the button's place and size are saved either way
+            case MotionEvent.ACTION_CANCEL: { // as for the parts, a gesture cancelled saves nothing: the button goes back (user, 6/12)
                 if (!buttonHeld) return false;
-                if (moved && !sizing) QuickButton.drop(button, p, false);
-                int size = QuickButton.sizeDp(p);
-                if (p.drop()) p.edit().putInt(ButtonSize.KEY, size).apply(); // while still held: one undo step, at onEnd
+                boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
+                if (up && moved && !sizing) QuickButton.drop(button, p, false);
+                SharedPreferences.Editor kept = up && p.holds() ? p.into(p.edit()) : null;
+                p.drop();
+                if (kept != null) kept.apply(); // while still held: one undo step, at onEnd
                 boolean changed = moved;
                 buttonHeld = moved = sizing = false; // sizing left on, Customize's − and + (resize) would only hold their size
                 if (onChange != null) onChange.run();
                 if (changed && onEnd != null) onEnd.run();
-                if (!changed) performClick();
+                if (!changed && up) performClick();
                 return true;
+            }
         }
         return false;
     }
@@ -410,26 +414,40 @@ final class BrickOverlay extends FrameLayout {
         if (b == null) return;
         Magnets.Sized r = Magnets.size(home.boxes, b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
         if (r.size() != home.size(s)) {
-            if (sizing) p.hold(s.ksize(), r.size()); else save(s, r.size());
+            hold(s, r.size(), sizing ? down : home.boxes);
+            if (!sizing) save(s);
             if (onChange != null) onChange.run();
         }
         if (r.stop() != null) blocked(r.stop());
         else hint(tr(s.title()) + ": " + r.size() + s.unit());
     }
 
-    /** The finger lifted off the handle: the size held is saved while the pull still counts as going on (one undo step, at onEnd). */
-    private void savePull() {
-        if (held == null) return; // nothing was pulled: resize holds only for a held part
-        Bricks.Spec s = Bricks.find(held.id());
-        int size = home.size(s);
-        if (p.drop()) save(s, size);
+    /**
+     * Holds a part's size; for the player also the places of the parts below it, moved by its change in height from where
+     * they were in {@code was} (the boxes at the finger's down), as − and + move them (review 062, defect 4).
+     */
+    private void hold(Bricks.Spec s, int size, List<Magnets.Box> was) {
+        p.hold(s.ksize(), size);
+        if (!s.id().equals("media")) return;
+        for (Magnets.Box b : home.mediaReflow(was)) {
+            Bricks.Spec o = Bricks.find(b.id());
+            p.hold(o.kx(), b.x());
+            p.hold(o.ky(), b.y());
+        }
     }
 
-    private void save(Bricks.Spec s, int size) {
-        SharedPreferences.Editor e = home.keep().putInt(s.ksize(), size);
+    /** The finger lifted off the handle: what is held is saved while the pull still counts as going on (one undo step, at onEnd). */
+    private void savePull() {
+        if (held != null) save(Bricks.find(held.id())); // nothing was pulled: resize holds only for a held part
+    }
+
+    /** Writes the size held, and the places it moved, in one edit. */
+    private void save(Bricks.Spec s) {
+        if (!p.holds()) return;
+        SharedPreferences.Editor e = p.into(home.keep());
         if (s.id().equals("clock")) e.remove(Bricks.CLOCK_CHOSEN); // the size chosen is this one now
+        p.drop();
         e.apply();
-        if (s.id().equals("media")) home.keepMediaPlace();
     }
 
     /** One arrow of the sheet: 4 dp, unless it makes a contact new or bigger. */

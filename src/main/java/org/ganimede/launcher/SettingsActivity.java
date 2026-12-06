@@ -61,7 +61,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         SharedPreferences p = Prefs.of(this);
-        kit = new SettingsKit(this, p, this::render, this::open, () -> preview.refresh());
+        kit = new SettingsKit(this, p, this::render, this::open, () -> { if (preview.isAttachedToWindow()) preview.refresh(); }); // a page without the preview leaves it detached
         perms = new SettingsPerms(kit);
         SettingsSamples samples = new SettingsSamples(kit);
         pages = new SettingsPages(kit, perms, () -> { start(Page.W_LANG); render(); },

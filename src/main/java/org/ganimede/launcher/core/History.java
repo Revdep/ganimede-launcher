@@ -30,6 +30,11 @@ public final class History<T> {
         last = atMs;
     }
 
+    /** The state now, not a step: what the editor saved on its own (the start arrangement, issue 062) is where Undo stops. */
+    public void base(T state) {
+        now = state;
+    }
+
     /** The next change is a step of its own, however soon it comes (Reset, issue 184). */
     public void cut() {
         last = Long.MIN_VALUE / 2;

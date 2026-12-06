@@ -23,6 +23,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -515,7 +516,13 @@ final class SettingsKit {
     /** A radio row as chosen or not: its check mark, and what TalkBack reads. */
     private static void radio(View row, View check, boolean on) {
         check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-        selectable(row, on);
+        reselect(row, on);
+    }
+
+    /** A choice marked again in place: TalkBack reads the new state (the page is not built again). */
+    private static void reselect(View v, boolean on) {
+        selectable(v, on);
+        v.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
     }
 
     /** Runs a radio's or a tile's pick; a setting it saves marks that choice in place (save), the page kept with its focus. */
@@ -604,7 +611,7 @@ final class SettingsKit {
         TextView label = (TextView) tile.getChildAt(tile.getChildCount() - 1);
         label.setText((on ? "✓ " : "") + name);
         label.setTextColor(on ? ui.pal().text : ui.pal().subText);
-        selectable(tile, on);
+        reselect(tile, on);
     }
 
     /** Greys {@code v} (faded, no touches, each view in it: setEnabled does not reach the children), or gives it back. */

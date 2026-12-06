@@ -7,37 +7,46 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The settings as Customize's preview draws them: while a finger pulls a size, its value is held here and read in place of
- * the saved one, so the preview follows the finger and the size is written once, when the finger lifts (issue 062).
+ * The settings as Customize's preview draws them: while a finger pulls a size, the size (and for the player the places of
+ * the parts it moves) is held here and read in place of the saved values, so the preview follows the finger and they are
+ * written once, when the finger lifts (issue 062).
  * Everything else reads and writes the settings underneath.
  */
 final class HeldPrefs implements SharedPreferences {
     private final SharedPreferences p;
-    private String key; // null: nothing held
-    private int value;
+    /** The values held now, by key; empty: nothing held. */
+    private final Map<String, Integer> held = new HashMap<>();
 
     HeldPrefs(SharedPreferences p) { this.p = p; }
 
     /** Draws {@code key} at {@code value} until drop, nothing written. */
     void hold(String key, int value) {
-        this.key = key;
-        this.value = value;
+        held.put(key, value);
     }
 
-    /** Lets go of the value held; true when there was one. */
+    /** Whether a finger holds a value now. */
+    boolean holds() { return !held.isEmpty(); }
+
+    /** The values held, put in {@code e}: the lift writes them in one edit (one undo step). */
+    Editor into(Editor e) {
+        held.forEach(e::putInt);
+        return e;
+    }
+
+    /** Lets go of the values held; true when there were any. */
     boolean drop() {
-        boolean held = key != null;
-        key = null;
-        return held;
+        boolean was = holds();
+        held.clear();
+        return was;
     }
 
-    @Override public int getInt(String k, int def) { return k.equals(key) ? value : p.getInt(k, def); }
-    @Override public boolean contains(String k) { return k.equals(key) || p.contains(k); }
+    @Override public int getInt(String k, int def) { Integer v = held.get(k); return v != null ? v : p.getInt(k, def); }
+    @Override public boolean contains(String k) { return held.containsKey(k) || p.contains(k); }
 
     @Override public Map<String, ?> getAll() {
-        if (key == null) return p.getAll();
+        if (held.isEmpty()) return p.getAll();
         Map<String, Object> all = new HashMap<>(p.getAll());
-        all.put(key, value);
+        all.putAll(held);
         return all;
     }
 

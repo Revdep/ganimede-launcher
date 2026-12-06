@@ -61,6 +61,10 @@ final class SettingsBricks {
     private final SharedPreferences.OnSharedPreferenceChangeListener watch = (sp, k) -> changed(k);
 
     private void changed(String k) {
+        if (preview.home.starting) { // the start arrangement the preview's first layout saved: where Undo stops, not a step
+            if (history != null) history.base(now());
+            return;
+        }
         if (Preferences.undoStep(k, preview.edit.busy() || kit.sliding())) step(); // a drag, a pull or a slide is one step, when it ends
     }
 
