@@ -93,6 +93,11 @@ public final class Colors {
         return alpha(darkText ? 0xFFF8F0 : 0x060418, a);
     }
 
+    /** The veil behind the Home ("dim_home") or the A-Z list ("dim"), wherever the Home is drawn: a cold start too. */
+    public static int homeVeil(boolean listMode, int dim, int dimHome, boolean darkText) {
+        return veil(listMode ? dim : dimHome, darkText);
+    }
+
     /** The A-Z list's section letters, and the dash before its folders: the accent as chosen. */
     public static int sectionColour(int accent) { return accent; }
 

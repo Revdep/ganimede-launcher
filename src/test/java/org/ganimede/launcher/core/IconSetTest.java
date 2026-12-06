@@ -357,4 +357,49 @@ public class IconSetTest {
         eq(OptionalInt.of(id(set, "square")), set.categoryGlyph("com.example.unknown", 5), "not in the tables: its declared category");
         eq(OptionalInt.empty(), set.categoryGlyph("com.example.unknown", -1), "undefined: none");
     }
+
+    /**
+     * Issue 222: icons.bin is mapped read-only from its copy in no-backup storage (FileChannel.map: a direct buffer in
+     * big-endian order, no backing array) instead of decompressed into a 4 MB byte[]; the set reads the same from it.
+     */
+    public static void testSameAnswersFromAMappedBuffer() throws IOException {
+        IconSet bytes = fixture(), mapped;
+        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(Path.of("src/test/resources/icons/icons-fixture.bin"))) {
+            mapped = IconSet.of(ch.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, ch.size()));
+        }
+        eq(bytes.count(), mapped.count(), "the same number of icons");
+        eq(bytes.names(), mapped.names(), "the same names, in id order");
+        for (int i = 0; i < bytes.count(); i++) {
+            String name = bytes.name(i);
+            eq(OptionalInt.of(i), mapped.id(name), "the picked icon " + name + " is found by name");
+            List<PathData> want = bytes.icon(i), got = mapped.icon(i);
+            eq(want.size(), got.size(), name + ": the same number of paths");
+            for (int p = 0; p < want.size(); p++) {
+                PathData w = want.get(p), g = got.get(p);
+                String what = name + " path " + p;
+                eq(List.of(w.stroke(), w.fill(), w.evenOdd(), w.alpha()), List.of(g.stroke(), g.fill(), g.evenOdd(), g.alpha()), what + ": stroke, fill, even-odd, alpha");
+                eq(w.ops(), g.ops(), what + ": the same ops");
+                eq(w.points(), g.points(), what + ": the same points");
+            }
+        }
+    }
+
+    /**
+     * Lot-perf1, defect 8: an installed icon pack updated changes the icons of every app it draws, the pack in use or one
+     * an icon was picked from (Apps.resolveIcon reads "icon:<entry>" = "<pack>|<drawable>" through IconPacks.named). Such
+     * an update reads every app again (Apps.reload falls back to the whole load) and makes a new pack revision, so the
+     * drawn icons' cache keys (resolvedFor) change; any other package is reloaded alone.
+     */
+    public static void testAnUpdatedPackAnIconWasPickedFromReadsEveryApp() {
+        java.util.Map<String, Object> prefs = java.util.Map.of("icon_pack", "",
+                "icon:com.android.deskclock/com.android.deskclock.DeskClock", "com.pack.icons|ic_clock",
+                "icon:com.android.contacts/com.android.contacts.activities.PeopleActivity#10", "com.work.icons|ic_people",
+                "icon:f:1733300000000", "builtin:arcticons|folder");
+        yes(IconSet.packInUse(prefs, "com.pack.icons"), "a favourite's icon picked from a pack not in use: every app read again");
+        yes(IconSet.packInUse(prefs, "com.work.icons"), "picked for the work profile's copy of an app");
+        yes(!IconSet.packInUse(prefs, "com.android.deskclock"), "the app whose icon was picked: only that package");
+        yes(!IconSet.packInUse(prefs, "com.pack"), "a package whose name begins another's: whole names compared");
+        yes(IconSet.packInUse(java.util.Map.of("icon_pack", "com.pack.icons"), "com.pack.icons"), "the pack in use, as today");
+        yes(!IconSet.packInUse(java.util.Map.of(), "com.pack.icons"), "no pack chosen, nothing picked (a new install): reloaded alone");
+    }
 }

@@ -61,7 +61,12 @@ final class SettingsBricks {
     private final SharedPreferences.OnSharedPreferenceChangeListener watch = (sp, k) -> changed(k);
 
     private void changed(String k) {
-        if (history == null || !KEYS.contains(k) || preview.edit.busy()) return; // a drag or a pull is one step, when it ends
+        if (Preferences.undoStep(k, preview.edit.busy() || kit.sliding())) step(); // a drag, a pull or a slide is one step, when it ends
+    }
+
+    /** The settings as they are now, one undo step (or part of the one just before). */
+    private void step() {
+        if (history == null) return;
         history.changed(now(), SystemClock.uptimeMillis());
         showUndo();
     }
@@ -82,11 +87,8 @@ final class SettingsBricks {
         this.reset = reset;
         kit.prefs().registerOnSharedPreferenceChangeListener(watch);
         preview.edit.onHint = this::hint;
-        preview.edit.onEnd = () -> {
-            if (history == null) return;
-            history.changed(now(), SystemClock.uptimeMillis());
-            showUndo();
-        };
+        preview.edit.onEnd = this::step;
+        kit.onSlid(this::step);
     }
 
     void stop() {
@@ -518,12 +520,12 @@ final class SettingsBricks {
         moreRow(kit.box, R.id.button_more, kit.ui.tr("Ganimede button"), kit.ui.tr("Icon · Gestures"),
                 () -> more(kit.ui.tr("Ganimede button"), look::button));
         rail(R.id.button_rail, kit.ui.tr("Ganimede button") + ": ", false,
-                () -> preview.buttonSize(ButtonSize.step(ButtonSize.read(kit.prefs().getAll()), 1)),
-                () -> preview.buttonSize(ButtonSize.step(ButtonSize.read(kit.prefs().getAll()), -1)),
+                () -> preview.buttonSize(ButtonSize.step(QuickButton.sizeDp(kit.prefs()), 1)),
+                () -> preview.buttonSize(ButtonSize.step(QuickButton.sizeDp(kit.prefs()), -1)),
                 () -> preview.buttonChange(ButtonPlace.reset()), preview::buttonNudge, () -> {
                     if (preview.fab.getVisibility() != View.VISIBLE || preview.fab.getWidth() == 0) return null;
                     float d = kit.activity().getResources().getDisplayMetrics().density;
-                    return new RailValue("Size", ButtonSize.read(kit.prefs().getAll()), " dp",
+                    return new RailValue("Size", QuickButton.sizeDp(kit.prefs()), " dp",
                             Math.round(preview.fab.getX() / d), Math.round(preview.fab.getY() / d));
                 }, "x –\ny –");
         if (more != null && more.isShowing()) options(look::button);

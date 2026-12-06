@@ -18,6 +18,8 @@ import android.net.Uri;
 import android.provider.MediaStore;
 import android.view.accessibility.AccessibilityManager;
 
+import org.ganimede.launcher.core.LivePrefs;
+
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.Espresso;
 import androidx.test.espresso.FailureHandler;
@@ -243,6 +245,12 @@ public final class GanimedeRule extends ExternalResource {
 
     SharedPreferences prefs() { return app.getSharedPreferences("ganimede", Context.MODE_PRIVATE); }
 
+    /** The small file of what the app writes often: launch counts, weather, summary state (issue 222, LivePrefs). */
+    SharedPreferences live() { return app.getSharedPreferences(Prefs.LIVE, Context.MODE_PRIVATE); }
+
+    /** The file the app keeps this key in. */
+    SharedPreferences fileOf(String key) { return LivePrefs.isLive(key) ? live() : prefs(); }
+
     /** e2e/lib.sh seed: a configured app past the wizard (favourites, Italian), plus the step's own settings. */
     SharedPreferences.Editor seed() {
         return prefs().edit().clear()
@@ -318,7 +326,7 @@ public final class GanimedeRule extends ExternalResource {
 
     /** Waits for the value stored under the key (null when absent) to match, as above; `want` says what was expected. */
     void awaitPref(String key, String want, Predicate<Object> match) throws InterruptedException {
-        SharedPreferences p = prefs();
+        SharedPreferences p = fileOf(key);
         CountDownLatch held = new CountDownLatch(1);
         SharedPreferences.OnSharedPreferenceChangeListener listener = (sp, k) -> {
             if (match.test(sp.getAll().get(key))) held.countDown();

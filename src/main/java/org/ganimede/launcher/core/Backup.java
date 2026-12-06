@@ -100,16 +100,15 @@ public final class Backup {
         return !k.equals("fab_icon") || v.equals("default") || v.equals("gray") || v.equals("colour") || v.equals("custom");
     }
 
-    /** This phone's own state, kept through a restore: List widget ids, weather, summary timing, permissions asked. */
+    /**
+     * This phone's own state in the settings file, kept through a restore: List widget ids and permissions asked. Launch
+     * counts, weather and summary state live in the small file ({@link LivePrefs}), which a restore does not clear.
+     */
     public static Map<String, Object> kept(Map<String, ?> old) {
         Map<String, Object> keep = new HashMap<>();
         for (String k : old.keySet()) {
             Object v = old.get(k);
-            if ((k.equals("stack") || k.equals(WEATHER)) && v instanceof String || k.equals("summary_last") && v instanceof Long
-                    || k.equals("summary_count") && v instanceof Integer || k.startsWith("asked:") && v instanceof Boolean
-                    || k.equals("summary_held") && v instanceof Set
-                    || k.startsWith("use:") && v instanceof Integer) // how often each app is opened stays on this phone
-                keep.put(k, v);
+            if (k.equals("stack") && v instanceof String || k.startsWith("asked:") && v instanceof Boolean) keep.put(k, v);
         }
         return keep;
     }

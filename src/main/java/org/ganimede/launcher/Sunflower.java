@@ -135,13 +135,19 @@ final class Sunflower {
 
     /** Re-reads every app's shortcuts (only the default home app may; otherwise the index stays empty). */
     static void reindex(Context c) {
+        reindex(c, null, null);
+    }
+
+    /** Re-reads the shortcuts of one package in one profile (pkg null: of every app in every profile), keeping the others. */
+    static void reindex(Context c, String pkg, UserHandle user) {
         List<ShortcutInfo> out = new ArrayList<>();
         LauncherApps la = c.getSystemService(LauncherApps.class);
         try {
             LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery().setQueryFlags(
                     LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
                             | LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
-            for (UserHandle u : la.getProfiles()) {
+            if (pkg != null) q.setPackage(pkg);
+            for (UserHandle u : pkg == null ? la.getProfiles() : List.of(user)) {
                 List<ShortcutInfo> l = la.getShortcuts(q, u);
                 if (l != null) out.addAll(l);
             }
@@ -149,7 +155,8 @@ final class Sunflower {
             // Not the default home app yet.
         }
         synchronized (index) {
-            index.clear();
+            if (pkg == null) index.clear();
+            else index.removeIf(s -> s.getPackage().equals(pkg) && s.getUserHandle().equals(user));
             index.addAll(out);
         }
         synchronized (opens) {

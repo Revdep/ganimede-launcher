@@ -158,7 +158,7 @@ final class SettingsPreview extends FrameLayout {
         fab.setText("✳");
         fab.setTextSize(24);
         fab.setGravity(Gravity.CENTER);
-        int buttonSize = px(ButtonSize.read(p.getAll()));
+        int buttonSize = px(QuickButton.sizeDp(p));
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         stage.addView(fab, fp);
         fabMark = new View(c);
@@ -308,7 +308,7 @@ final class SettingsPreview extends FrameLayout {
 
     void refresh() {
         Context c = getContext();
-        visible = Apps.visible(items, p); // once per refresh: the alphabet and the suggestions both use it
+        visible = Apps.visible(items, p, Prefs.live(c)); // once per refresh: the alphabet and the suggestions both use it
         String want = p.getString("icon_pack", "");
         if (!want.equals(pack)) loadPack(want);
         boolean dark = Ui.darkText(p);
@@ -329,7 +329,7 @@ final class SettingsPreview extends FrameLayout {
 
         boolean light = fg == Colors.WHITE;
         line.look(p, fg, face, light);
-        line.updateDate(p, clock.drawsDate());
+        line.updateDate(p, clock.drawsDate(), battery);
         line.updateWeather(p);
         MediaController playing = MediaRow.session(c, p);
         mediaRow.setVisibility(playing != null ? VISIBLE : INVISIBLE);
@@ -383,12 +383,13 @@ final class SettingsPreview extends FrameLayout {
     }
 
     void buttonSize(int size) {
-        if (ButtonSize.read(p.getAll()) != size) buttonChange(Map.of(ButtonSize.KEY, size));
+        if (QuickButton.sizeDp(p) != size) buttonChange(Map.of(ButtonSize.KEY, size));
     }
 
     void buttonNudge(int dx, int dy) {
-        int size = ButtonSize.read(p.getAll());
-        buttonChange(ButtonPlace.nudge(p.getAll(), dx, dy, QuickButton.room(fab, stage, size)[1], size));
+        Map<String, ?> all = p.getAll(); // once: the size and the place
+        int size = ButtonSize.read(all);
+        buttonChange(ButtonPlace.nudge(all, dx, dy, QuickButton.room(fab, stage, size)[1], size));
     }
 
     /** A part's content with its faint box over it, shown while the content has nothing to show. */
@@ -435,7 +436,7 @@ final class SettingsPreview extends FrameLayout {
         ImageView icon = new ImageView(getContext());
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         Apps.resolveIcon(getContext(), p, a); // the pack, a picked icon or "Category icons" may have just changed
-        Icons.apply(icon, a.icon, a.fromPack, a.category, a.info.getUser(), look, fg, accent, size);
+        Icons.apply(icon, a.icon, a.fromPack, a, look, fg, accent, size);
         return icon;
     }
 
@@ -445,9 +446,11 @@ final class SettingsPreview extends FrameLayout {
         List<String> favourites = layout.favourites();
         List<String> shown = Favourites.shown(favourites, p.getStringSet("hidden", java.util.Set.of()), k -> layout.entryExists(k, all::containsKey));
         List<String> faint = new ArrayList<>();
-        if (p.getBoolean("suggest", false))
+        if (p.getBoolean("suggest", false)) {
+            SharedPreferences live = Prefs.live(c); // the launch counts
             faint = Favourites.suggested(visible.stream().map(ap -> ap.key).collect(java.util.stream.Collectors.toList()),
-                    favourites, p.getStringSet("unsuggested", java.util.Set.of()), k -> p.getInt("use:" + k, 0));
+                    favourites, p.getStringSet("unsuggested", java.util.Set.of()), k -> live.getInt("use:" + k, 0));
+        }
         if (Favourites.showHint(shown.size() + faint.size(), !items.isEmpty())) { // as the home: say how to fill the column
             TextView hint = new TextView(c);
             hint.setTextSize(15);
@@ -489,7 +492,7 @@ final class SettingsPreview extends FrameLayout {
     }
 
     private String entryName(String entry) {
-        return entry.startsWith("s:") ? Entries.shortcutName(entry) : layout.folder(entry.substring(2)).optString("name", T.t(getContext(), "Folder"));
+        return entry.startsWith("s:") ? Entries.shortcutName(entry) : layout.folderName(entry.substring(2), T.t(getContext(), "Folder"));
     }
 
     private Apps.Item resolved(String key) {
@@ -504,7 +507,7 @@ final class SettingsPreview extends FrameLayout {
         if (picked != null) {
             ImageView iv = new ImageView(getContext());
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            Icons.apply(iv, picked, true, null, null, look, fg, accent, icon);
+            Icons.apply(iv, picked, true, null, look, fg, accent, icon);
             return iv;
         }
         if (entry.startsWith("f:")) return Entries.folderTile(getContext(), layout, this::resolved, entry.substring(2), icon, look, fg, accent); // as the home draws it

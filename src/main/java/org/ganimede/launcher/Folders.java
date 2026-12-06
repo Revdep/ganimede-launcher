@@ -209,10 +209,10 @@ final class Folders {
         List<Sheets.Row> rows = new ArrayList<>();
         rows.add(item(R.id.menu_new_folder, "plus", ui.tr("+ New folder").replace("+ ", ""), () -> create(entry, favourite)));
         for (String id : layout.folderIds()) {
-            rows.add(item("folder", layout.folder(id).optString("name", ui.tr("Folder")), () -> {
+            rows.add(item("folder", layout.folderName(id, ui.tr("Folder")), () -> {
                 if (!layout.editFolder(id, "apps", a -> { if (!a.contains(entry)) a.add(entry); return a; })) return;
                 refresh.run();
-                ui.toast(ui.f("Added to %s", layout.folder(id).optString("name")));
+                ui.toast(ui.f("Added to %s", layout.folderName(id, "")));
             }));
         }
         sheets.show(ui.tr("Add to pop-up folder…"), rows);
@@ -232,7 +232,7 @@ final class Folders {
         rows.add(item(R.id.menu_rename, "edit", ui.tr("Rename"), () -> {
             EditText input = new EditText(ui.dialogContext());
             input.setId(R.id.ask_input);
-            input.setText(layout.folder(id).optString("name"));
+            input.setText(layout.folderName(id, ""));
             input.setSingleLine(true);
             ui.ask().setTitle(ui.tr("Rename")).setView(input)
                     .setPositiveButton(ui.tr("Save"), (d, w) -> {
@@ -385,7 +385,7 @@ final class Folders {
         root.setLayoutParams(lp);
         Motion shown = Motion.pop(ui, root, from == null ? null : Launcher.iconIn(from)); // out of the folder's icon, back into it
         dlg[0] = popup = shown;
-        shown.setTitle(name(id, layout.folder(id))); // what TalkBack announces when the window opens
+        shown.setTitle(name(id, f)); // what TalkBack announces when the window opens
         shown.setOnDismissListener(x -> { // an older pop-up ending after its rebuild must not clear the new one
             release(root);
             if (popup == shown) { popup = null; popupId = null; popupLook = null; popupDrag = null; }

@@ -55,21 +55,29 @@ public class PreferencesTest {
             org.ganimede.launcher.Expect.yes(!Preferences.UNDO_KEYS.contains(key), key + " is no longer a Home setting");
     }
 
-    public static void testTheQuickButtonPositionRebuildsTheHome() {
+    /**
+     * Issue 220: only a key the Home draws rebuilds it. The weather (DateWeatherLine.updateWeather is enough), the Ganimede
+     * button's place (QuickButton.style, called by prefWatch) and the open counts (written at every launch) do not.
+     */
+    public static void testRebuildsHomeOnlyForDrawnKeys() {
+        org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome(Backup.WEATHER, true, true),
+                "a Breezy update only redraws the weather text, never the whole Home");
         for (String k : new String[]{"fab_left", "fab_y"})
-            org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(k, false, false), k + " is drawn by QuickButton.style");
-    }
-
-    public static void testOpeningAnAppRebuildsOnlyWhenUsageIsShown() {
-        org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome("use:a/b", false, false), "usage counts are not drawn");
-        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("use:a/b", true, false), "smart sort orders the list by them");
-        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("use:a/b", false, true), "suggestions come from them");
-    }
-
-    public static void testOtherKeysAndAClearedFileRebuild() {
-        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("accent", false, false), "a setting the home draws");
+            org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome(k, true, true), k + ": QuickButton.style moves the button, the Home stays");
+        org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome("use:com.a/com.a.Main", true, true),
+                "an app opened with smart sort and suggestions on: no rebuild at the next return");
+        for (String k : new String[]{"clock_style", "fav", "icon_pack", "show_battery", "accent"})
+            org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(k, false, false), k + " is drawn by the Home");
         org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("a_new_key", false, false), "an unknown key rebuilds by default");
-        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(null, false, false), "clear() passes no key");
+        org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(null, false, false), "clear() passes no key (a restore)");
+    }
+
+    /** Issue 220: the open counts only order the list (smart sort) and pick the suggestions, refreshed lazily instead. */
+    public static void testOpenCountsReorderTheListOnlyWhenShown() {
+        org.ganimede.launcher.Expect.yes(Preferences.reordersList("use:com.a/com.a.Main", true, false), "smart sort orders the list by them");
+        org.ganimede.launcher.Expect.yes(Preferences.reordersList("use:com.a/com.a.Main", false, true), "suggestions come from them");
+        org.ganimede.launcher.Expect.yes(!Preferences.reordersList("use:com.a/com.a.Main", false, false), "neither on: the counts are not shown");
+        org.ganimede.launcher.Expect.yes(!Preferences.reordersList("accent", true, true), "other keys go through rebuildsHome");
     }
 
     public static void testFolderIconSizeIsUndoneAndCarriedByATheme() {

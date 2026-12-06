@@ -38,4 +38,58 @@ public class AppListTest {
     public static void testFieldsDoNotRunIntoEachOther() {
         yes(!AppList.row("a", "bc", "", "").equals(AppList.row("a", "b", "c", "")), "a name's end is not read as the install");
     }
+
+    // Issue 219: the load in two reads. The first reads only the favourites' and folders' apps and draws the column; the
+    // second reads them all. API asked of the dev: AppList.sameFor(before, after, keys), the rows of those keys alike in
+    // both reads (each side keeps only those keys, in its order): then the second read redraws only the list and the alphabet.
+    private static final String FILES = AppList.row("files/Main", "Files", "/data/app/~~f/base.apk", "|pack|false");
+    private static final String MAPS = AppList.row("maps/Main", "Maps", "/data/app/~~m/base.apk", "|pack|false");
+    private static final List<String> FAVOURITES = List.of("cal/Main", "clock/Main");
+
+    public static void testPhaseTwoUpdatesOnlyListAndAlphabet() {
+        yes(AppList.sameFor(List.of(CAL, CLOCK), List.of(CAL, FILES, CLOCK, MAPS), FAVOURITES),
+                "the second read brings the same favourite rows among all the other apps: the column is not redrawn");
+        yes(AppList.sameFor(List.of(CAL, CLOCK), List.of(CAL, FILES, CLOCK, AppList.row("maps/Main", "Mappe", "/x", "")), FAVOURITES),
+                "an app outside the favourites changed: only the list sees it, the column stays");
+    }
+
+    public static void testPhaseTwoRedrawsTheColumnWhenAFavouriteRowChanged() {
+        List<String> first = List.of(CAL, CLOCK);
+        yes(!AppList.sameFor(first, List.of(CAL, FILES, AppList.row("clock/Main", "Clock", "/data/app/~~c/base.apk", "|pack|false")), FAVOURITES),
+                "a favourite updated between the two reads: the column is redrawn");
+        yes(!AppList.sameFor(first, List.of(CAL, FILES, MAPS), FAVOURITES), "a favourite uninstalled between the two reads: it leaves the column");
+        yes(!AppList.sameFor(List.of(CAL), List.of(CAL, CLOCK, FILES), FAVOURITES), "a favourite installed between the two reads: it joins the column");
+        yes(!AppList.sameFor(null, List.of(CAL, CLOCK), FAVOURITES), "nothing drawn yet: the column is drawn");
+    }
+
+    /**
+     * Lot-perf1, defect 6: the list kept for the process (Apps.all) holds labels in the language and icons at the density
+     * it was read in. A Home recreated after a change of either (Settings, process alive) reads anew instead of drawing the
+     * old labels and pictures until the process dies. loadKey is IconPacks.loadKey (pack, "Category icons"), locales
+     * Configuration.getLocales().toLanguageTags(), density densityDpi.
+     */
+    public static void testTheProcessListIsReadAgainForAnotherLanguageOrDensity() {
+        String it420 = AppList.listFor("|true", "it-IT", 420);
+        yes(it420.equals(AppList.listFor("|true", "it-IT", 420)), "same pack, language and density: the kept list is drawn");
+        yes(!it420.equals(AppList.listFor("|true", "en-US", 420)), "the language changed: labels read again");
+        yes(!it420.equals(AppList.listFor("|true", "it-IT,en-US", 420)), "a second language added: read again (labels may fall back to it)");
+        yes(!it420.equals(AppList.listFor("|true", "it-IT", 480)), "the display size changed: icons read at the new density");
+        yes(!it420.equals(AppList.listFor("|false", "it-IT", 420)), "\"Category icons\" switched off: read again, as today");
+        yes(!it420.equals(AppList.listFor("builtin:arcticons|true", "it-IT", 420)), "another icon pack: read again, as today");
+    }
+
+    /**
+     * Lot-perf1, defect 6: the kept list's apps of a profile not open any more (the private space locked, the work profile
+     * paused or removed) are not drawn by a recreated Home; the owner's apps (no "#serial" in the key) always are.
+     * openSerials: UserManager serial numbers of the profiles open now.
+     */
+    public static void testAppsOfAProfileNoLongerOpenLeaveTheKeptList() {
+        String clock = "com.android.deskclock/com.android.deskclock.DeskClock";
+        java.util.Set<Long> workOpen = java.util.Set.of(10L);
+        yes(AppList.inOpenProfile(clock, java.util.Set.of()), "the owner's app: always drawn");
+        yes(AppList.inOpenProfile(clock + "#10", workOpen), "the work profile's copy while the work profile is on");
+        yes(!AppList.inOpenProfile(clock + "#11", workOpen), "the private space's copy once the private space is locked");
+        yes(!AppList.inOpenProfile(clock + "#10", java.util.Set.of()), "the work profile paused: its apps leave the Home");
+        yes(!AppList.inOpenProfile(clock + "#1", workOpen), "serial 1 is not serial 10: whole numbers compared, not prefixes");
+    }
 }

@@ -8,6 +8,7 @@ import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.IconLook;
+import org.ganimede.launcher.core.NotificationDiff;
 
 import android.content.Context;
 import android.graphics.Typeface;
@@ -25,8 +26,10 @@ import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -56,6 +59,8 @@ final class Entries {
         final String name;
         final LinearLayout messages;
         final int iconDp, accent; // the size and accent it was built with: a pop-up card's, not the Home's at a refresh
+        /** What this row's badge and bubble show now: a refresh redraws it only when that differs (main thread). */
+        NotificationDiff.Row drawn;
         NotificationView(String entry, Item app, String name, LinearLayout messages, int iconDp, int accent) {
             this.iconDp = iconDp;
             this.accent = accent;
@@ -84,7 +89,7 @@ final class Entries {
 
     String name(String entry) {
         Entry.Kind kind = Entry.kind(entry);
-        if (kind == Entry.Kind.FOLDER) return layout.folder(Entry.folderId(entry)).optString("name", ui.tr("Folder"));
+        if (kind == Entry.Kind.FOLDER) return layout.folderName(Entry.folderId(entry), ui.tr("Folder"));
         if (kind == Entry.Kind.SHORTCUT) return shortcutName(entry);
         Item it = apps.find(entry);
         return it == null ? "" : apps.label(it);
@@ -94,20 +99,29 @@ final class Entries {
         return layout.entryExists(entry, k -> apps.find(k) != null);
     }
 
-    /** The entry's icon at this size: an app's own (or picked) icon, a folder tile, a shortcut's icon. */
-    private View icon(String entry, int size) {
+    /** The entry's icon at this size: an app's own (or picked) icon, a folder tile, a shortcut's icon; find: the apps known. */
+    private View icon(String entry, int size, Function<String, Item> find) {
         IconLook look = ui.look;
         Entry.Kind kind = Entry.kind(entry);
         if (kind == Entry.Kind.APP) {
-            Item it = apps.find(entry);
+            Item it = find.apply(entry);
             return it == null ? null : ui.icon(it, size, look); // Apps.load already applied a picked icon
         }
         Drawable picked = IconPacks.picked(ui.a, ui.prefs, entry);
         if (picked != null) return ui.icon(picked, true, size, look);
-        if (kind == Entry.Kind.FOLDER) return folderTile(ui.a, layout, apps::find, Entry.folderId(entry), size, look, ui.fg, ui.accent);
+        if (kind == Entry.Kind.FOLDER) return folderTile(ui.a, layout, find, Entry.folderId(entry), size, look, ui.fg, ui.accent);
         String[] p = Entry.shortcut(entry);
         Drawable d = p.length > 1 ? apps.shortcutIcon(p[0], p[1]) : null;
         return d != null ? ui.icon(d, false, size, look) : folderTile(ui.a, layout, apps::find, null, size, look, ui.fg, ui.accent);
+    }
+
+    /**
+     * On Apps.load's thread, before the first bind: the favourite apps' and folders' icons drawn into the icon cache
+     * (Icons draws there off the main thread), so the rows come in with their own icons. find: the apps read so far.
+     */
+    void warm(Function<String, Item> find) {
+        int size = ui.dp(layout.iconSize());
+        for (String entry : layout.favourites()) if (Entry.kind(entry) != Entry.Kind.SHORTCUT) icon(entry, size, find); // a shortcut's icon is asked of the system at the bind
     }
 
     /** A folder's icon: a soft tile with the first four apps inside, two by two, in the look of the page it is on (or a folder mark). */
@@ -130,7 +144,7 @@ final class Entries {
             for (int k = r * 2; k < Math.min(inside.size(), r * 2 + 2); k++) {
                 ImageView iv = new ImageView(a);
                 Item it = inside.get(k); // drawn in the look of the page the tile is on, the tile as its plate
-                Icons.apply(iv, it.icon, it.fromPack, it.category, it.info.getUser(), look.inFolder(), fg, accent, mini);
+                Icons.apply(iv, it.icon, it.fromPack, it, look.inFolder(), fg, accent, mini);
                 LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(mini, mini);
                 if (k % 2 == 1) ml.setMarginStart(pad);
                 line.addView(iv, ml);
@@ -166,7 +180,7 @@ final class Entries {
         if (app && it == null) return null;
         int iconDpNow = iconDp > 0 ? iconDp : layout.iconSize();
         int size = ui.dp(iconDpNow);
-        View icon = icon(entry, size);
+        View icon = icon(entry, size, apps::find);
         if (icon == null) return null;
         icon.setTag(LAUNCH_ICON);
         icon.setId(R.id.entry_icon);
@@ -176,14 +190,16 @@ final class Entries {
         String name = name(entry);
         LinearLayout v = frame(ui, iconBox, label ? name : null, vertical, big, iconDpNow, labelBase, gapDp);
         LinearLayout messages = null;
+        StatusBarNotification sbn = count > 0 && it != null ? NotifService.latest(it.notifGroup) : null;
         if (preview && it != null && !vertical && v.getChildCount() > 1) { // a folder's count has no message of its own to preview
             LinearLayout col = (LinearLayout) v.getChildAt(1); // under the name
-            StatusBarNotification sbn = count > 0 ? NotifService.latest(it.notifGroup) : null;
             if (sbn != null) col.addView(notices.bubble(sbn, it, count, ui.accent));
             messages = col;
         }
         if (it != null || entry.startsWith("f:")) { // tracked even before the listener binds: onResume no longer rebuilds, the callback's refresh must reach it
-            iconBox.setTag(new NotificationView(entry, it, name, messages, iconDpNow, ui.accent));
+            NotificationView row = new NotificationView(entry, it, name, messages, iconDpNow, ui.accent);
+            row.drawn = shown(count, sbn);
+            iconBox.setTag(row);
             notificationViews.removeIf(r -> r.get() == null); // views of earlier rebuilds, collected: the list stays as long as the live ones
             notificationViews.add(new WeakReference<>(iconBox));
         }
@@ -254,23 +270,44 @@ final class Entries {
             notificationViews.clear();
             return;
         }
-        int shown = 0;
+        // Each entry read once; only the rows whose count or newest message differ from what that row drew are redrawn.
+        Map<String, NotificationDiff.Row> now = new HashMap<>();
+        Map<String, StatusBarNotification> latestOf = new HashMap<>();
         for (Iterator<WeakReference<FrameLayout>> it = notificationViews.iterator(); it.hasNext(); ) {
             FrameLayout iconBox = it.next().get();
             if (iconBox == null) { it.remove(); continue; }
             NotificationView row = (NotificationView) iconBox.getTag();
+            if (now.containsKey(row.entry)) continue;
             int count = count(row.entry, row.app, layout, apps::find);
+            StatusBarNotification latest = count > 0 && row.app != null ? NotifService.latest(row.app.notifGroup) : null;
+            if (latest != null) latestOf.put(row.entry, latest);
+            now.put(row.entry, shown(count, latest));
+        }
+        int shown = 0;
+        for (WeakReference<FrameLayout> ref : notificationViews) {
+            FrameLayout iconBox = ref.get();
+            if (iconBox == null) continue;
+            NotificationView row = (NotificationView) iconBox.getTag();
+            NotificationDiff.Row show = now.get(row.entry);
+            int count = show.count();
+            if (count > 0) shown++;
+            if (!NotificationDiff.redraws(row.drawn, show)) continue;
+            row.drawn = show;
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
             addBadge(iconBox, count, row.iconDp, row.accent);
-            if (count > 0) shown++;
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
             int name = row.messages.findViewById(R.id.entry_label) != null ? 1 : 0; // a pop-up row may have none (197)
             row.messages.removeViews(name, row.messages.getChildCount() - name);
-            StatusBarNotification latest = count > 0 ? NotifService.latest(row.app.notifGroup) : null;
+            StatusBarNotification latest = latestOf.get(row.entry);
             if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count, row.accent));
         }
         Log.i("Ganimede", "badges shown " + shown);
+    }
+
+    /** What a row shows for a count and its newest notification (null: none), as compared by NotificationDiff. */
+    private static NotificationDiff.Row shown(int count, StatusBarNotification latest) {
+        return new NotificationDiff.Row(count, latest == null ? null : latest.getKey() + '@' + latest.getPostTime());
     }
 
     /** An entry's unread count: an app's own, a folder's the sum of its apps' (Badge.sum), a shortcut none. */

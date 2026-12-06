@@ -1,12 +1,12 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Backup;
+import org.ganimede.launcher.core.Memo;
 import org.ganimede.launcher.core.WeatherRead;
 import org.ganimede.launcher.core.Wx;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.util.JsonReader;
 
 import org.json.JSONException;
@@ -28,9 +28,16 @@ import java.util.Map;
 final class WeatherStore {
     static final String KEY = Backup.WEATHER;
 
-    static JSONObject current(SharedPreferences p) {
+    /** The stored reading, parsed once per stored text (read only: callers share it). */
+    private static final Memo<String, JSONObject> PARSED = new Memo<>();
+
+    static JSONObject current(Context c) {
+        return PARSED.get(KEY, Prefs.live(c).getString(KEY, null), WeatherStore::parse);
+    }
+
+    private static JSONObject parse(String raw) {
         try {
-            return new JSONObject(p.getString(KEY, ""));
+            return raw.isEmpty() ? null : new JSONObject(raw);
         } catch (JSONException e) {
             return null;
         }
@@ -61,7 +68,7 @@ final class WeatherStore {
                 .orElseThrow(() -> new IOException("not weather: no plausible temperature"));
         String out = new JSONObject(w).toString(); // null when it holds what JSON can't write: never stored, it would erase the weather
         if (out == null) throw new IOException("not writable as JSON");
-        Prefs.of(c).edit().putString(KEY, out).apply();
+        Prefs.live(c).edit().putString(KEY, out).apply();
     }
 
     /** The next JSON value as core reads it: objects as maps, arrays as lists, numbers as doubles, null as null. */
