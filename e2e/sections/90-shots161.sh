@@ -21,12 +21,13 @@ tapid161() { # tapid161 resource-id: taps the view, scrolling the page up to thr
 }
 badge161() { screen | grep -q "text=\"$1\""; } # a node whose text is exactly the count
 homes161() { # homes161 prefix cap: the Home with the fixture's badge at 2, 6, 11 and 15 (cap: what main's badge says from 10 on, "9+")
-  local have=0 n i
+  local have=0 n i want
   seed "${SEED161[@]}"; notif_on; A shell am broadcast -n $FIX/.Post --ez cancelAll true >/dev/null
   for n in 2 6 11 15; do
     for i in $(seq $((have + 1)) $n); do A shell am broadcast -n $FIX/.Post --ei id "$i" --ez quiet true >/dev/null; done
     have=$n
-    wait_until 20 badge161 "$([ -n "${2:-}" ] && [ "$n" -gt 9 ] && echo "$2" || echo "$n")" || ko "no badge counting $n on the Home ($1)"
+    want=$n; [ -n "${2:-}" ] && [ "$n" -gt 9 ] && want=$2
+    wait_until 20 badge161 "$want" || ko "no badge counting $want on the Home ($1)"
     wait_until 10 settled; shot "$1-home-$n"
   done
   A shell am broadcast -n $FIX/.Post --ez cancelAll true >/dev/null
