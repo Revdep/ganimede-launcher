@@ -43,7 +43,7 @@ settings161() { # settings161 prefix wellbeing-row-text: the first Settings page
 step "Issue 161 photos: badges on the Home, Settings and Benessere before (main's build) and after; Notifiche and Aspetto del badge after"
 was161=$(A shell cmd uimode night | tr -d '\r' | awk '{print $NF}'); defer "A shell cmd uimode night ${was161:-auto}"
 A shell cmd uimode night no; rm -f "$SCR"
-icons_fixture
+icons_fixture; A shell pm grant $FIX android.permission.POST_NOTIFICATIONS # Android 13+: no permission, no notification
 LEGACY_APK="$HERE/legacy/ganimede-main.apk"
 defer "A shell am broadcast -n $FIX/.Post --ez cancelAll true"
 if [ -f "$LEGACY_APK" ]; then
