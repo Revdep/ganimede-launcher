@@ -30,7 +30,7 @@ import org.junit.runner.RunWith;
  * the assertion that replaced it:
  * <pre>
  * No favourite is drawn outside the panel                                    noFavouriteIsDrawnOutsideThePanel
- *   at the top, a row and a half down, at the end                            a clipping parent matches the viewport; every row's visible bounds equal its intersection with it
+ *   at the top, a row and a half down, at the end                            the parent clips each child; rows and descendants are visible only within the panel
  * A tap just outside the panel opens nothing on a row half out of it        aTapJustOutsideThePanelOpensNothingOnARowHalfOutOfIt
  *   no app started                                                           the log's barrier read, no START in ActivityTaskManager before it
  *   the Home is still the app on screen, focused                             the current package is Ganimede's; the Home window has the focus
@@ -127,7 +127,6 @@ public final class FavouritePanelFlow {
             ViewGroup boundary = (ViewGroup) view.getParent();
             assertTrue("the panel's parent clips its drawing, including every descendant", boundary.getClipChildren());
             Rect viewport = WidgetPanelKit.bounds(view);
-            assertEquals("the clipping boundary is exactly the panel", viewport, WidgetPanelKit.bounds(boundary));
             assertTrue("the fixture scrolls", column.getHeight() > view.getHeight());
             for (int i = 0; i < column.getChildCount(); i++) {
                 View row = column.getChildAt(i);

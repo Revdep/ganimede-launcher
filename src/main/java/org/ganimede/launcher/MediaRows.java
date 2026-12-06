@@ -58,7 +58,7 @@ final class MediaRows {
         this.launcher = launcher;
         this.handler = handler;
         media = new MediaRow(ui.a, R.id.home_media_row);
-        music = new LinearLayout(ui.a);
+        music = musicRow(ui.a, ui.prefs);
     }
 
     void register() {
@@ -176,5 +176,31 @@ final class MediaRows {
             }
         }
         music.setVisibility(music.getChildCount() > 0 ? View.VISIBLE : p.getBoolean("music_on_headset", true) ? View.INVISIBLE : View.GONE);
+    }
+
+    /** Both surfaces fit to the actual piece on measure, including the first layout and width changes. */
+    static LinearLayout musicRow(Context c, SharedPreferences p) {
+        return new LinearLayout(c) {
+            @Override protected void onMeasure(int width, int height) {
+                fitMusic(this, p, MeasureSpec.getSize(width));
+                super.onMeasure(width, height);
+            }
+        };
+    }
+
+    private static void fitMusic(LinearLayout music, SharedPreferences p, int width) {
+        float dp = music.getResources().getDisplayMetrics().density;
+        MediaLayout.Music layout = MediaRow.geometry(p).music(
+                (width - music.getPaddingLeft() - music.getPaddingRight()) / dp, music.getChildCount());
+        int target = Math.round(layout.target() * dp), size = Math.round(layout.icon() * dp);
+        for (int i = 0; i < music.getChildCount(); i++) {
+            FrameLayout cell = (FrameLayout) music.getChildAt(i);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) cell.getLayoutParams();
+            lp.width = lp.height = target;
+            lp.setMarginEnd(Math.round((i + 1) * layout.pitch() * dp) - Math.round(i * layout.pitch() * dp) - target);
+            lp.resolveLayoutDirection(music.getLayoutDirection());
+            cell.getChildAt(0).getLayoutParams().width = size;
+            cell.getChildAt(0).getLayoutParams().height = size;
+        }
     }
 }

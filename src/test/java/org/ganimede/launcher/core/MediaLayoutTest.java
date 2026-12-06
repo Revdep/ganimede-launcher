@@ -85,8 +85,36 @@ public class MediaLayoutTest {
 
     public static void testMeasuredTitleAndArtistDoNotOverlapAtLargerMediaSizes() {
         eq(new int[]{10, 32}, MediaLayout.textTops(56, 20, 15, 2), "default measured lines centred together");
-        eq(new int[]{0, 34}, MediaLayout.textTops(56, 32, 25, 2), "24 sp setting: artist follows title, even when taller than row");
+        eq(new int[]{12, 46}, MediaLayout.textTops(56, 32, 25, 2), "large system font: title centred alone when artist cannot fit");
         eq(new int[]{19, 63}, MediaLayout.textTops(112, 40, 30, 4), "pixel metrics include display density and font scale");
+    }
+
+    public static void testMusicAppsPackIntoTheRealPieceAtEverySize() {
+        for (int size : new int[]{12, 15, 24}) for (int count = 1; count <= 8; count++) {
+            MediaLayout.Geometry g = MediaLayout.at(size);
+            float available = 336 - 2 * g.margin();
+            MediaLayout.Music apps = g.music(available, count);
+            float pitch = Math.max(48, Math.min(60 * size / 15f, available / count));
+            near(pitch, apps.pitch(), size + ": pitch uses the available width for " + count + " apps");
+            near(Math.min(48 * size / 15f, pitch * .8f), apps.icon(), "icons shrink with the pitch");
+            eq(true, apps.target() >= 48 && apps.target() <= apps.pitch(), "targets stay accessible and never overlap");
+            eq(count <= 6, apps.pitch() * count <= available + .01f, "only the 48 dp minimum may overflow");
+        }
+        near(67.2f, MediaLayout.at(24).music(336, 5).pitch(), "five apps fit even at 24 sp");
+        near(44.8f, MediaLayout.at(15).music(336, 6).icon(), "six default apps fit too");
+        near(48, MediaLayout.at(24).music(336, 8).pitch(), "overflow never shrinks the 48 dp minimum");
+    }
+
+    public static void testArtistIsHiddenOnlyWhenBothMeasuredLinesDoNotFit() {
+        for (int size : new int[]{12, 15, 24}) for (int density : new int[]{1, 3}) {
+            int row = MediaLayout.at(size).row() * density, gap = 2 * density;
+            eq(true, MediaLayout.artistFits(row, row / 2, row - row / 2 - gap, gap), "exact fit keeps the artist");
+            eq(false, MediaLayout.artistFits(row, row / 2, row - row / 2 - gap + 1, gap), "one pixel too tall hides it");
+            int title = row - gap;
+            eq(gap / 2, MediaLayout.textTops(row, title, row, gap)[0], "title alone stays vertically centred");
+        }
+        eq(false, MediaLayout.artistFits(48, 60, 30, 2), "even an oversized title hides the artist");
+        eq(0, MediaLayout.textTops(48, 60, 30, 2)[0], "oversized title starts inside the row");
     }
 
     public static void testProgressFractionAndUnknownDuration() {

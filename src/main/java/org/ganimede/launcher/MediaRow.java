@@ -109,8 +109,6 @@ final class MediaRow extends LinearLayout {
                 }
             }
         }
-        cover.setContentDescription(md != null && md.getText(MediaMetadata.METADATA_KEY_TITLE) != null
-                ? md.getText(MediaMetadata.METADATA_KEY_TITLE) : m.getPackageName());
         FrameLayout artwork = new FrameLayout(getContext()) {
             @Override protected void dispatchDraw(Canvas c) {
                 int save = c.save();
@@ -120,13 +118,19 @@ final class MediaRow extends LinearLayout {
             }
         };
         artwork.setId(R.id.media_artwork);
+        artwork.setContentDescription(md != null && md.getText(MediaMetadata.METADATA_KEY_TITLE) != null
+                ? md.getText(MediaMetadata.METADATA_KEY_TITLE) : m.getPackageName());
+        cover.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         artwork.addView(cover, new FrameLayout.LayoutParams(-1, -1));
         addView(artwork, new LayoutParams(icon, icon));
         FrameLayout words = new FrameLayout(getContext()) {
             @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 super.onLayout(changed, l, t, r, b);
                 TextView title = (TextView) getChildAt(0), artist = (TextView) getChildAt(1);
-                int[] tops = MediaLayout.textTops(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), px(g.scaled(2)));
+                int gap = px(g.scaled(2));
+                artist.setVisibility(MediaLayout.artistFits(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), gap)
+                        ? VISIBLE : INVISIBLE);
+                int[] tops = MediaLayout.textTops(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), gap);
                 title.offsetTopAndBottom(tops[0] - title.getTop());
                 artist.offsetTopAndBottom(tops[1] - artist.getTop());
             }
@@ -135,13 +139,16 @@ final class MediaRow extends LinearLayout {
                 R.id.media_title, g.scaled(16), true, fg, face, light), new FrameLayout.LayoutParams(-1, -2));
         words.addView(label(md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST),
                 R.id.media_artist, g.scaled(13), false, Colors.alpha(fg, 0xCC), face, light), new FrameLayout.LayoutParams(-1, -2));
+        CharSequence by = ((TextView) words.getChildAt(1)).getText(); // read even when the artist is hidden for lack of height
+        words.setContentDescription(TextUtils.isEmpty(by) ? ((TextView) words.getChildAt(0)).getText()
+                : ((TextView) words.getChildAt(0)).getText() + ", " + by);
         if (open != null) {
             android.view.View.OnClickListener launch = v -> {
                 Intent i = getContext().getPackageManager().getLaunchIntentForPackage(m.getPackageName());
                 if (i != null) open.accept(i);
             };
             words.setOnClickListener(launch);
-            cover.setOnClickListener(launch);
+            artwork.setOnClickListener(launch);
         }
         LayoutParams names = new LayoutParams(0, px(g.row()));
         names.setMarginStart(px(g.artworkGap()));

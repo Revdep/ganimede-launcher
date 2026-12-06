@@ -123,7 +123,7 @@ final class SettingsPreview extends FrameLayout {
         eventHolder = new Placeholder(c);
         home.part("event", withHolder(event, eventHolder));
         mediaRow = new MediaRow(c, R.id.preview_media);
-        musicRow = new LinearLayout(c);
+        musicRow = MediaRows.musicRow(c, p);
         LinearLayout rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));

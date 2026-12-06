@@ -13,6 +13,11 @@ public final class MediaLayout {
         public float scaled(float dp) { return dp * scale; }
         public int row() { return Bricks.target(Math.round(scaled(ROW))); }
         public int iconTarget() { return Bricks.target(Math.round(scaled(ICON))); }
+        public Music music(float available, int count) {
+            // shortcut: 7+ apps exceed a 336 dp piece minus its margins at 48 dp; add scrolling if that must fit.
+            float pitch = Math.max(Bricks.TARGET, Math.min(scaled(PITCH), available / Math.max(1, count)));
+            return new Music(pitch, Math.min(scaled(ICON), pitch * ICON / PITCH));
+        }
         // Targets grow only with their glyph (never below 48 dp), so the packed controls leave the text its width.
         public int control(boolean play) { return Bricks.target((int) Math.ceil(scaled(play ? 36 : 24))); }
         public int margin() { return Bricks.TEXT_PAD; }
@@ -35,9 +40,18 @@ public final class MediaLayout {
         public float controlInset(boolean play) { return (control(play) - scaled(play ? 36 : 24)) / 2; }
     }
 
+    public record Music(float pitch, float icon) {
+        public float target() { return Math.max(Bricks.TARGET, icon); }
+    }
+
+    public static boolean artistFits(int row, int title, int artist, int gap) {
+        return title + artist + gap <= row;
+    }
+
     /** Pixel positions of the two measured lines. */
     public static int[] textTops(int row, int title, int artist, int gap) {
-        int top = Math.max(0, Math.round((row - title - artist - gap) / 2f));
+        int block = artistFits(row, title, artist, gap) ? title + artist + gap : title;
+        int top = Math.max(0, Math.round((row - block) / 2f));
         return new int[]{top, top + title + gap};
     }
 
