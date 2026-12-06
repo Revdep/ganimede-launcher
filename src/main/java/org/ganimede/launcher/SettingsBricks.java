@@ -317,7 +317,7 @@ final class SettingsBricks {
                 kit.toggle(c, kit.ui.tr("Show weather"), null, "show_weather", true, kit::render);
                 kit.toggle(c, kit.ui.tr("Show battery percentage"), null, "show_battery", false, kit::render);
                 break;
-            case "media": pages.music(c); break;
+            case "media": pages.music(c, () -> { preview.home.keepMediaPlace(); kit.refresh(); }); break;
             case "event": event(c); break;
             case "apps": apps(c); break;
             default: alphabet(c);

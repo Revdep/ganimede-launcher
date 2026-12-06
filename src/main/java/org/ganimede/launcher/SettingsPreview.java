@@ -118,7 +118,7 @@ final class SettingsPreview extends FrameLayout {
         eventHolder = new Placeholder(c);
         home.part("event", withHolder(event, eventHolder));
         mediaRow = new MediaRow(c, R.id.preview_media);
-        musicRow = new LinearLayout(c);
+        musicRow = MediaRows.musicRow(c, p);
         LinearLayout rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));
@@ -306,12 +306,17 @@ final class SettingsPreview extends FrameLayout {
         line.updateDate(p, clock.drawsDate());
         line.updateWeather(p);
         MediaController playing = MediaRow.session(c, p);
-        mediaRow.setVisibility(playing != null ? VISIBLE : GONE);
-        if (playing != null) mediaRow.show(playing, p, fg, face, light, null);
+        mediaRow.setVisibility(playing != null ? VISIBLE : INVISIBLE);
+        if (playing == null) mediaRow.look(p);
+        else mediaRow.show(playing, p, fg, face, light, (pkg, size) -> {
+            for (Apps.Item a : items) if (a.info.getComponentName().getPackageName().equals(pkg))
+                return iconView(a, look, fg, accent, size);
+            return null;
+        }, null);
         mediaHolder.look("▶  " + T.t(c, "Media player"), home.size(MediaRow.SPEC), fg, face, light);
-        MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), k -> {
+        MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), (k, size) -> {
             Apps.Item a = resolved(k);
-            return a == null ? null : iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
+            return a == null ? null : iconView(a, look, fg, accent, size);
         });
         eventHolder.look("● " + T.t(c, "Next event"), home.size(EVENT), fg, face, light);
         marks.get(mediaRow).setContentDescription(T.t(c, playing != null ? "Preview: media player" : "Placeholder: Media player"));

@@ -31,7 +31,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public final class MediaBrickFlow {
     /** Where the player is placed: the start column's edge, near the top. */
-    private static final int X = 24, Y = 40;
+    private static final int X = 8, Y = 40;
     /** A place clear of the start's top group, where the clock now starts 16 dp from the top (spec 187; CI 47546924467). */
     private static final int FREE_Y = 300;
     private static final String DESKCLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
@@ -215,14 +215,14 @@ public final class MediaBrickFlow {
         selectPill();
         SettingsPress.openMore();
         onView(SettingsPress.toggle("media_player")).check((v, missing) -> { if (missing != null) throw missing; });
-        onView(SettingsPress.toggle("music_on_headset")).check((v, missing) -> { if (missing != null) throw missing; });
+        onView(withId(R.id.settings_music_apps_enabled)).check((v, missing) -> { if (missing != null) throw missing; });
         SettingsPress.closeMore();
         onView(withId(R.id.settings_brick_line)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_down));
         SettingsPress.openMore();
         onView(SettingsPress.toggle("media_player")).check(doesNotExist());
     }
-    /** Spec 7: the player's box is fixed (297 dp at 15 sp, the prototype's) whatever it plays; the arrows move all of it. */
+    /** Issue 189: the player's box is fixed (336 dp) whatever it plays; the arrows move all of it. */
     @Test public void mediaKeepsItsBoxAndArrowsMoveItsWholeWidth() {
         media = new MediaKit();
         PlaceholderKit.place(ganimede.seed(), "media", X, Y).commit();
@@ -255,28 +255,24 @@ public final class MediaBrickFlow {
         assertEquals("Home width stayed", width, row.getWidth());
     }
 
-    /**
-     * Issue 169 in boxes: the player at 12 sp (238 dp) at the start edge and the events at 12 sp (142 dp) after it, 10 dp
-     * apart, share a height; the arrows bring the player level with the events, which stay put, on the preview and the Home.
-     */
-    @Test public void smallMediaSitsBesideEventsOnPreviewAndHome() {
+    /** The new fixed targets need a full row; even at 12 sp, the events stay above it on both surfaces. */
+    @Test public void playerStaysBelowEventsOnPreviewAndHome() {
         CalendarKit.grantRead();
         calendar = new CalendarKit();
         calendar.events(1);
         media = new MediaKit();
         PlaceholderKit.place(PlaceholderKit.place(ganimede.seed().putBoolean("event_preview", true).putInt("media_size", 12)
-                .putInt("event_size", 12), "media", 4, Y), "event", 252, Y + 20).commit();
+                .putInt("event_size", 12), "media", X, 160), "event", X, Y).commit();
         settings = SettingsPress.openCustomize();
         selectPill();
         View row = WidgetPanelKit.capture(R.id.preview_media), events = WidgetPanelKit.capture(R.id.preview_event);
         MediaKit.awaitPreviewRow(row);
         CalendarKit.awaitRead(events);
-        assertTrue("the small player leaves a separate column for the events", PreviewFrame.bounds(row).right <= PreviewFrame.bounds(events).left);
         int eventTop = PreviewFrame.bounds(events).top;
+        assertTrue("player is below events", PreviewFrame.bounds(row).top >= PreviewFrame.bounds(events).bottom);
         for (int i = 0; i < 5; i++) onView(withId(R.id.settings_position_down)).perform(SettingsPress.tap());
-        assertEquals("five steps down: level with the events", Y + 20, ganimede.prefs().getInt("m_media_y", -1));
-        assertEquals("the events in their own column stay put", eventTop, PreviewFrame.bounds(events).top);
-        assertBeside(row, events);
+        assertEquals("five steps down", 180, ganimede.prefs().getInt("m_media_y", -1));
+        assertEquals("events stay put", eventTop, PreviewFrame.bounds(events).top);
         WidgetPanelKit.destroyForRelaunch(settings);
         settings = null;
         home = WidgetPanelKit.launchHome();
@@ -284,7 +280,7 @@ public final class MediaBrickFlow {
         events = WidgetPanelKit.capture(R.id.home_event_list);
         MediaKit.awaitHomeRow(row);
         CalendarKit.awaitRead(events);
-        assertBeside(row, events);
+        assertTrue("Home also has the player below events", PreviewFrame.bounds(row).top >= PreviewFrame.bounds(events).bottom);
     }
 
     @Test public void longMediaTitleIsCappedAndEllipsizedOnPreviewAndHome() {
@@ -302,19 +298,20 @@ public final class MediaBrickFlow {
         assertCapped(row);
     }
 
-    private static void assertBeside(View row, View events) {
-        android.graphics.Rect r = PreviewFrame.bounds(row), e = PreviewFrame.bounds(events);
-        assertTrue("media and events share a height", r.top < e.bottom && e.top < r.bottom);
-        assertTrue("their horizontal bounds do not overlap", r.right <= e.left || e.right <= r.left);
-    }
-
     private static void assertCapped(View row) {
+        float dp = FavouriteBounds.density(row);
+        assertEquals("approved row height", 56 * dp, row.getHeight(), 1f);
+        for (int id : new int[]{R.id.media_artwork, R.id.media_previous, R.id.media_play_pause, R.id.media_next}) {
+            View target = row.findViewById(id);
+            assertEquals("48 dp width for artwork and targets", 48 * dp, target.getWidth(), 1f);
+            assertEquals("48 dp height for artwork and targets", 48 * dp, target.getHeight(), 1f);
+        }
         View parent = (View) row.getParent();
         assertTrue("a long title stays inside the column", row.getRight() <= parent.getWidth() - parent.getPaddingRight());
         android.view.ViewGroup children = (android.view.ViewGroup) row;
         for (int i = 0; i < children.getChildCount(); i++)
             assertTrue("title and transport controls fit inside the row", children.getChildAt(i).getRight() <= row.getWidth());
-        android.widget.TextView title = (android.widget.TextView) children.getChildAt(0);
+        android.widget.TextView title = row.findViewById(R.id.media_title);
         assertEquals("title is one line", 1, title.getLineCount());
         assertTrue("long title is ellipsized", title.getLayout().getEllipsisCount(0) > 0);
     }

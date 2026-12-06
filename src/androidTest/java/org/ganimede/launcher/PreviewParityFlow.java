@@ -130,7 +130,7 @@ public final class PreviewParityFlow {
         float lineBottom = lineAt[1] + WidgetPanelKit.bounds(homeLine).height() / (float) homeLine.getRootView().getHeight();
         onView(withId(R.id.home_media_row)).check((row, missing) -> {
             if (missing != null) throw missing;
-            assertEquals("fixture: no playback", View.GONE, row.getVisibility());
+            assertEquals("fixture: no playback, reserved player slot", View.INVISIBLE, row.getVisibility());
         });
         onView(withId(R.id.home_event_list)).check((events, missing) -> {
             if (missing != null) throw missing;

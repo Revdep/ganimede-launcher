@@ -327,7 +327,7 @@ final class ItSettings {
         it("Increase", "Aumenta");
         it("Whole screen", "Tutto lo schermo");
         it("Screen", "Schermo");
-        it("Date", "Data");
+        it("Weather", "Meteo");
         it("Line it up", "Allinea");
         it("Left", "Sinistra");
         it("Centre", "Centro");

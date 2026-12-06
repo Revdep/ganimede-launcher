@@ -268,5 +268,9 @@
     <item type="id" name="menu_sheet_title" />
     <item type="id" name="menu_sheet_grip" />
     <item type="id" name="menu_sheet_scrim" />
+    <item name="settings_music_apps_enabled" type="id" />
+    <item name="media_artwork" type="id" />
+    <item name="media_title" type="id" />
+    <item name="media_artist" type="id" />
     <item type="id" name="popup_dim" />
 </resources>

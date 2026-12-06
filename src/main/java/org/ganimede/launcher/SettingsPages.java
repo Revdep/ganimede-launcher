@@ -112,8 +112,6 @@ final class SettingsPages {
                 List<String> on = new ArrayList<>();
                 if (kit.prefs().getBoolean("agenda", true)) on.add(kit.ui.tr("Agenda"));
                 if (kit.prefs().getBoolean("event_preview", true)) on.add(kit.ui.tr("Next event"));
-                if (kit.prefs().getBoolean("media_player", true)) on.add(kit.ui.tr("Media player"));
-                if (kit.prefs().getBoolean("music_on_headset", true)) on.add(kit.ui.tr("Music apps"));
                 yield on.isEmpty() ? kit.ui.tr("All off") : String.join(", ", on);
             }
             case SEARCH -> {
@@ -416,17 +414,15 @@ final class SettingsPages {
         int hiddenCals = kit.prefs().getStringSet("cal_hidden", Set.of()).size();
         kit.row(c, "calendar", kit.ui.tr("Choose calendars"), hiddenCals == 0 ? kit.ui.tr("All calendars shown") : kit.ui.f("%d hidden", hiddenCals), this::chooseCalendars);
 
-        music(kit.card("Music"));
-
         c = kit.card("Smart lists");
         kit.toggle(c, kit.ui.tr("Suggest often-used apps under favourites"), null, "suggest", false, null);
         kit.toggle(c, kit.ui.tr("Sort the app list by usage within each letter"), null, "smart_sort", false, null);
     }
 
-    /** The media player's switches, on its Customize page and here: the player, and the music apps shown with headphones. */
-    void music(LinearLayout c) {
+    /** The player and music-apps controls, only in Customize's More sheet. */
+    void music(LinearLayout c, Runnable resized) {
         perms.mediaPlayerToggle(c);
-        kit.toggle(c, kit.ui.tr("Show music apps when headphones or speakers connect"), null, "music_on_headset", true, null);
+        kit.toggle(c, kit.ui.tr("Show music apps when headphones or speakers connect"), null, "music_on_headset", true, resized).setId(R.id.settings_music_apps_enabled);
         kit.toggle(c, kit.ui.tr("Also for hearing aids"), null, "music_hearing_aids", false, null);
         apps(c, "music", kit.ui.tr("Choose music apps"), "music_apps", false);
     }
