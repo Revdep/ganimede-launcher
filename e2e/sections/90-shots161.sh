@@ -31,13 +31,19 @@ homes161() { # homes161 prefix: the Home with the fixture's badge at 2, 6, 11 an
   done
   A shell am broadcast -n $FIX/.Post --ez cancelAll true >/dev/null
 }
-settings161() { # settings161 prefix: the first Settings page and Benessere
-  pg_settings; wait_until 10 settled; shot "$1-settings"
-  stap "Benessere"; wait_until 10 eval 'rcx settings_breaker_notify >/dev/null || rcx settings_breaker_apps >/dev/null || true'; wait_until 10 settled
+settings161() { # settings161 prefix wellbeing-row-text: the first Settings page scrolled to its Notifiche / Benessere rows, then that page
+  local n
+  pg_settings; wait_until 10 settled
+  for n in 1 2 3; do has "$2" && break; _scroll; rm -f "$SCR"; done
+  wait_until 10 settled; shot "$1-settings"
+  stap "$2"; wait_until 10 settled
   shot "$1-wellbeing"
 }
 
 step "Issue 161 photos: badges on the Home, Settings and Benessere before (main's build) and after; Notifiche and Aspetto del badge after"
+was161=$(A shell cmd uimode night | tr -d '\r' | awk '{print $NF}'); defer "A shell cmd uimode night ${was161:-auto}"
+A shell cmd uimode night no; rm -f "$SCR"
+icons_fixture
 LEGACY_APK="$HERE/legacy/ganimede-main.apk"
 defer "A shell am broadcast -n $FIX/.Post --ez cancelAll true"
 if [ -f "$LEGACY_APK" ]; then
@@ -45,13 +51,14 @@ if [ -f "$LEGACY_APK" ]; then
     || ko "main's build did not install"
   start_home; wait_until 15 bpref line_positions_migrated
   homes161 161-before
-  settings161 161-before
+  settings161 161-before "Notifiche e benessere" # main's one page for both
   A install -r -d "$APK" >/dev/null || ko "this build did not install over main's"
   start_home
 else ko "no $LEGACY_APK"; fi
 homes161 161
-settings161 161
+settings161 161 "Benessere"
 # Notifiche, Aspetto del badge (preview), Modifica fascia of 4–8, the preview with the colour by count off
+A shell input keyevent KEYCODE_BACK; wait_until 10 settled # Benessere closed: the settings home again
 tapid161 settings_notifications || ko "no Notifiche row"
 wait_until 10 eval 'rcx settings_badge_look >/dev/null' && wait_until 10 settled || ko "the Notifiche page did not open"
 shot 161-notifications
