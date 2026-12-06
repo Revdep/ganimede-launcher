@@ -60,6 +60,26 @@ public final class UiThemeFlow {
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
+    /**
+     * Issue 225: the tests' night theme reaches Ganimede alone. The system's configuration, the one the device's own launcher
+     * (HOME while the tests run) receives, keeps its night qualifier: that launcher does not restart while a test closes its
+     * windows, which left every later window undrawn.
+     */
+    @Test
+    public void nightThemeReachesGanimedeAndNotTheSystem() {
+        boolean systemNight = systemNight();
+        ganimede.night(!systemNight);
+        assertEquals("the system's configuration turned " + (systemNight ? "day" : "night")
+                + " with Ganimede's: the device's launcher restarts", systemNight, systemNight());
+    }
+
+    /** The night qualifier of the system's configuration, as `am get-config` prints it ("…-port-night-…" or "…-notnight-…"). */
+    private static boolean systemNight() {
+        String config = Shell.run("am get-config").lines().filter(l -> l.startsWith("config: ")).findFirst()
+                .orElseThrow(() -> new AssertionError("am get-config printed no configuration"));
+        return List.of(config.substring("config: ".length()).split("-")).contains("night");
+    }
+
     @Test
     public void settingsFollowsSystemTheme() throws Exception {
         assertTrue(ganimede.seed().commit());
