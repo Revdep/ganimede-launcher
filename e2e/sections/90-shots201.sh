@@ -6,14 +6,6 @@
 # gh workflow run e2e.yml --ref <branch> --field only=shots201 --field legacy=<local main's commit>.
 # Behaviour belongs to FolderCustomizeFaderFlow, not to shell taps.
 CAL201=com.google.android.calendar/com.android.calendar.AllInOneActivity
-tapid201() { # tapid201 resource-id: taps the view, scrolling the page or sheet up to three times to find it
-  local n x y
-  for n in 0 1 2 3; do
-    read -r x y <<<"$(rcx "$1")" && { A shell input tap "$x" "$y"; return 0; }
-    _scroll
-  done
-  return 1
-}
 seed201() { # the Home with Calendar and the folder "Sette" in the favourites
   local apps; apps=$(launcher_comps | grep -v "^$PK/" | head -7 | sed 's/.*/"&"/' | paste -sd, -)
   seed string folder:sette "{\"name\":\"Sette\",\"where\":\"fav\",\"cols\":3,\"icon\":44,\"alpha\":79,\"apps\":[$apps]}" \
@@ -22,18 +14,17 @@ seed201() { # the Home with Calendar and the folder "Sette" in the favourites
 }
 night201() { A shell cmd uimode night "$1"; rm -f "$SCR"; wait_until 10 settled; } # night201 yes|no
 sheet201() { # sheet201 photo-name: the folder long-pressed, "Personalizza cartella", at rest, photographed, closed by Back
-  local fx fy
-  wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no folder_row for $1"; return 1; }
-  read -r fx fy <<<"$(rcx folder_row)"; A shell input swipe "$fx" "$fy" "$fx" "$fy" 1000
-  wait_until 5 eval 'rcx menu_customize_folder >/dev/null' && tapid201 menu_customize_folder || { ko "no Personalizza cartella for $1"; return 1; }
+  local p
+  wait_until 10 eval 'rcx folder_row >/dev/null' && p=$(rcx folder_row) || { ko "no folder_row for $1"; return 1; }
+  A shell input swipe $p $p 1000
+  wait_until 5 eval 'rcx menu_customize_folder >/dev/null'; tapid menu_customize_folder || return 1
   wait_until 10 eval 'rcx folder_look_content >/dev/null' && wait_until 10 settled || { ko "Personalizza cartella did not open for $1"; return 1; }
   shot "$1"
   A shell input keyevent KEYCODE_BACK; wait_until 10 eval '! rcx folder_look_content >/dev/null'; wait_until 10 settled
 }
 global201() { # global201 photo-name: Impostazioni › Personalizza › Altro › Cartelle (today's page, or the folders' sheet), photographed
   pg_settings; stap "Personalizza"; wait_until 10 settled
-  tapid201 personalize_more && wait_until 10 eval 'rcx settings_folders >/dev/null' && tapid201 settings_folders \
-    || { ko "no Cartelle row for $1"; return 1; }
+  tapid personalize_more && { wait_until 10 eval 'rcx settings_folders >/dev/null'; tapid settings_folders; } || return 1
   wait_until 10 eval 'rcx folder_background_automatic >/dev/null' && wait_until 10 settled || { ko "the folders' values did not open for $1"; return 1; }
   shot "$1" # the next photo restarts the Home (start_home), Settings goes with it
 }

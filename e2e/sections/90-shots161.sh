@@ -12,14 +12,6 @@ SEED161=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font san
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
   boolean line_positions_migrated true boolean badge_by_count true
   string fav "com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;$FIX/$FIX.Open&#10;$FIX/$FIX.Mono&#10;$FIX/$FIX.TwoTone")
-tapid161() { # tapid161 resource-id: taps the view, scrolling the page up to three times to find it
-  local n x y
-  for n in 0 1 2 3; do
-    read -r x y <<<"$(rcx "$1")" && { A shell input tap "$x" "$y"; return 0; }
-    _scroll
-  done
-  return 1
-}
 badge161() { screen | grep -q "text=\"$1\""; } # a node whose text is exactly the count
 shown161() { local pid; pid=$(A shell pidof $PK | tr -d '\r'); [ -n "$pid" ] && A logcat -d -b main --pid="$pid" -s Ganimede:I | grep -q 'badges shown'; } # the new process drew its badges
 homes161() { # homes161 prefix cap seed|update: the Home with the fixture's badge at 2, 6, 11 and 15 (cap: what main's badge says from 10 on, "9+")
@@ -69,10 +61,10 @@ else ko "no $LEGACY_APK"; homes161 161 "" seed; fi
 settings161 161 "Benessere"
 # Notifiche, Aspetto del badge (preview), Modifica fascia of 4–8, the preview with the colour by count off
 A shell input keyevent KEYCODE_BACK; wait_until 10 settled # Benessere closed: the settings home again
-tapid161 settings_notifications || ko "no Notifiche row"
+tapid settings_notifications
 wait_until 10 eval 'rcx settings_badge_look >/dev/null' && wait_until 10 settled || ko "the Notifiche page did not open"
 shot 161-notifications
-tapid161 settings_badge_look
+tapid settings_badge_look
 wait_until 10 eval 'rcx badge_preview >/dev/null' && wait_until 10 settled || ko "Aspetto del badge did not open"
 shot 161-badge-look
 for n in 0 1 2 3; do

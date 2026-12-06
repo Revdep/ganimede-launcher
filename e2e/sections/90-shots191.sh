@@ -41,8 +41,7 @@ popup_shot 192-popup-many-home
 # 4. the folder (not a favourite) opened from the bottom of the A-Z list
 seed "${SEED191[@]}" string folder:fix "$(folder191 Fixture "$big")" string fav "$CAL191"; wait_until 10 settled
 list_bottom
-wait_until 10 eval 'rcx folder_row >/dev/null' || ko "no folder_row at the bottom of the A-Z list"
-read -r fx fy <<<"$(rcx folder_row)"; A shell input tap "$fx" "$fy"
+wait_until 10 eval 'rcx folder_row >/dev/null'; tapid folder_row
 wait_until 10 eval 'rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up from the list did not open"
 shot 192-popup-list
 

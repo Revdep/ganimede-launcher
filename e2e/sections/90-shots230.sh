@@ -10,14 +10,6 @@ SEED230=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font san
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
   boolean line_positions_migrated true
   string fav "com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;$FIX/$FIX.Open&#10;$FIX/$FIX.Mono&#10;$FIX/$FIX.TwoTone")
-tapid230() { # tapid230 resource-id: taps the view, scrolling the page up to three times to find it
-  local n p # not `read <<<"$(rcx)"`: read succeeds on rcx's empty miss, so it tapped nothing and never scrolled
-  for n in 0 1 2 3; do
-    p=$(rcx "$1") && { A shell input tap $p; return 0; }
-    _scroll; wait_until 10 settled
-  done
-  return 1
-}
 badge230() { screen | grep -q "text=\"$1\""; } # a node whose text is exactly the count
 shown230() { local pid; pid=$(A shell pidof $PK | tr -d '\r'); [ -n "$pid" ] && A logcat -d -b main --pid="$pid" -s Ganimede:I | grep -q 'badges shown'; } # the new process drew its badges
 homes230() { # homes230 prefix seed|update: the Home with the fixture's badge at 2, then at 6
@@ -53,9 +45,9 @@ if [ -f "$LEGACY_APK" ]; then
 else ko "no $LEGACY_APK"; homes230 230 seed; fi
 # Notifiche › Aspetto del badge, scrolled to "Colore secondo il numero": off, so its single-colour note and no bands
 pg_settings
-tapid230 settings_notifications || ko "no Notifiche row"
+tapid settings_notifications
 wait_until 10 eval 'rcx settings_badge_look >/dev/null' && wait_until 10 settled || ko "the Notifiche page did not open"
-tapid230 settings_badge_look
+tapid settings_badge_look
 wait_until 10 eval 'rcx badge_preview >/dev/null' && wait_until 10 settled || ko "Aspetto del badge did not open"
 for n in 0 1 2 3; do # the note sits right under the switch: on screen, the switch is too
   rcx badge_single_note >/dev/null && break; _scroll

@@ -26,8 +26,10 @@ case199() { # case199 prefix: the Home's favourite folder, then the empty search
     string folder:alfa "{\"name\":\"Alfa\",\"apps\":[$APPS199]}" string fav "$CAL199&#10;f:zeta"
   wait_until 10 settled
   wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no favourite folder on the Home for $1"; return 1; }
-  read -r fx fy <<<"$(rcx ganimede_button)"; frames199 "$1-button" "$fx" "$fy" # the reference: the Ganimede button's pop-up
-  read -r fx fy <<<"$(rcx folder_row)"; frames199 "$1-home" "$fx" "$fy"
+  local p; p=$(rcx ganimede_button) || { ko "no ganimede_button for $1"; return 1; }
+  frames199 "$1-button" $p # the reference: the Ganimede button's pop-up
+  p=$(rcx folder_row) || { ko "no folder_row for $1"; return 1; }
+  frames199 "$1-home" $p
   open_drawer; wait_until 10 settled
   local alfa; alfa=$(cx desc:Alfa) || { ko "the empty search does not list Alfa for $1"; return 1; }
   read -r fx fy <<<"$alfa"

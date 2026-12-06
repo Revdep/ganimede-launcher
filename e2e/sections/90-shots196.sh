@@ -7,15 +7,6 @@ SEED196=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font san
   boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
   boolean line_positions_migrated true boolean fab true boolean fab_left false float fab_y 0.9 string fab_tap popup string fab_icon colour)
-tapid196() { local x y; read -r x y <<<"$(rcx "$1")" && A shell input tap "$x" "$y"; }
-scrolltap196() {
-  local n
-  for n in 0 1 2 3; do
-    tapid196 "$1" && return 0
-    _scroll
-  done
-  return 1
-}
 page196() {
   seed "${SEED196[@]}"; wait_until 10 settled
   pg_settings; stap "Pulsante Ganimede"; wait_until 10 settled
@@ -30,7 +21,7 @@ if [ -f "$LEGACY_APK" ]; then
   page196
   shot 196-before-page
   # Old page has no More: open Tocco, scrolling the old page until its real row is visible.
-  scrolltap196 settings_button_tap
+  tapid settings_button_tap
   wait_until 5 eval 'rcx menu_sheet >/dev/null'; wait_until 10 settled
   shot 196-before-sheet
 else
@@ -39,7 +30,7 @@ fi
 A install -r -d "$APK" >/dev/null || { ko "this build did not install over local main"; return 1; }
 page196
 shot 196-after-page
-scrolltap196 button_more
+tapid button_more
 wait_until 5 eval 'rcx menu_sheet >/dev/null'; wait_until 10 settled
 shot 196-after-sheet
 A shell input keyevent KEYCODE_BACK

@@ -226,9 +226,9 @@ tapn() { # tapn text max-scrolls: waits for the text (or scrolls to it), then ta
 }
 shot() { A exec-out screencap -p > "$OUT/$1.png"; }
 popup_shot() { # popup_shot photo-name: the Home's folder (its only folder_row) opened, at rest, photographed, closed again
-  local fx fy
-  wait_until 10 eval 'rcx folder_row >/dev/null' || { ko "no folder_row to open for $1"; return 1; }
-  read -r fx fy <<<"$(rcx folder_row)"; A shell input tap "$fx" "$fy"
+  local p
+  wait_until 10 eval 'rcx folder_row >/dev/null' && p=$(rcx folder_row) || { ko "no folder_row to open for $1"; return 1; }
+  A shell input tap $p
   wait_until 10 eval 'rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up of $1 did not open"
   shot "$1"
   A shell input keyevent KEYCODE_BACK
@@ -254,6 +254,14 @@ set_lacks() { prefs_read && ! awk -v k="name=\"$1\"" 'index($0,k) { if ($0 ~ /\/
 rcx() { # centre of the view with this resource id, read fresh: "x y"
   local b; b=$(dump | grep -o "resource-id=\"$PK:id/$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' ')
   [ -n "$b" ] || return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+tapid() { # tapid resource-id: taps the centre of that view, scrolling down up to three times to find it; never found, a ko naming the id
+  local n p
+  for n in 0 1 2 3; do
+    p=$(rcx "$1") && { A shell input tap $p; return 0; }
+    [ $n -lt 3 ] && { _scroll; wait_until 10 settled; }
+  done
+  ko "no view with id $1 to tap"; return 1
 }
 mv_to() { A shell input motionevent MOVE "$1" "$2"; } # a finger already down
 # The A-Z list, opened from the drawn alphabet (a tap on its letters browses, no keyboard), then pulled up until nothing moves.
