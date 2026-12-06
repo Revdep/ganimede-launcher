@@ -99,7 +99,8 @@ final class NotificationKit {
     static void awaitSnapshot(View homeView, String name, Predicate<List<StatusBarNotification>> ready) {
         try (ViewConditionIdlingResource idle = new ViewConditionIdlingResource(name, homeView,
                 view -> ready.test(NotifService.all()))) {
-            SharedPreferences prefs = Prefs.of(InstrumentationRegistry.getInstrumentation().getTargetContext());
+            android.content.Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            SharedPreferences prefs = Prefs.of(app), live = Prefs.live(app); // the summary's count and held keys are in the small file
             SharedPreferences.OnSharedPreferenceChangeListener changed = (p, key) -> idle.isIdleNow();
             Runnable[] previous = new Runnable[1];
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
@@ -109,6 +110,7 @@ final class NotificationKit {
                     idle.isIdleNow();
                 };
                 prefs.registerOnSharedPreferenceChangeListener(changed);
+                live.registerOnSharedPreferenceChangeListener(changed);
             });
             IdlingRegistry.getInstance().register(idle);
             try {
@@ -118,6 +120,7 @@ final class NotificationKit {
                 InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
                     NotifService.listener = previous[0];
                     prefs.unregisterOnSharedPreferenceChangeListener(changed);
+                    live.unregisterOnSharedPreferenceChangeListener(changed);
                 });
             }
         }

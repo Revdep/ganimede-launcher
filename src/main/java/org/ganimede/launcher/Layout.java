@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.IconSet;
+import org.ganimede.launcher.core.Memo;
 import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Suggestions;
@@ -16,8 +17,10 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -28,6 +31,8 @@ import java.util.function.UnaryOperator;
 final class Layout {
     private final Context c;
     private final SharedPreferences prefs;
+    /** Each folder's stored text parsed once while it stays the same (issue 222), for reading only: editors take a {@link #folder} copy. */
+    private final Memo<String, JSONObject> folders = new Memo<>();
 
     Layout(Context c, SharedPreferences prefs) {
         this.c = c;
@@ -67,9 +72,10 @@ final class Layout {
     /** Every shortcut entry we keep: favourites, folders and the gesture/button actions. */
     private List<String> pinnable() {
         List<String> all = new ArrayList<>(favourites());
-        for (String id : folderIds()) all.addAll(folderApps(id));
+        Map<String, ?> stored = prefs.getAll(); // once: the folders and the actions
+        for (String id : folderIds(stored)) all.addAll(folderApps(id));
         List<String> actions = new ArrayList<>();
-        for (Object v : prefs.getAll().values()) if (v instanceof String) actions.add((String) v);
+        for (Object v : stored.values()) if (v instanceof String) actions.add((String) v);
         all.addAll(Pins.fromActions(actions));
         return all;
     }
@@ -129,12 +135,28 @@ final class Layout {
 
     // ---- pop-up folders: "folder:<id>" → {"name", "apps": [...], "widgets": [...]}
 
+    /** The folder as stored, an object of the caller's own to change and {@link #saveFolder}. */
     JSONObject folder(String id) {
+        return parse(prefs.getString("folder:" + id, "{}"));
+    }
+
+    private static JSONObject parse(String stored) {
         try {
-            return new JSONObject(prefs.getString("folder:" + id, "{}"));
+            return new JSONObject(stored);
         } catch (Exception e) {
             return new JSONObject();
         }
+    }
+
+    /** The shared parsed folder: read here only, never handed out (a change to it would outlive the stored text). */
+    private JSONObject read(String id) {
+        JSONObject f = folders.get(id, prefs.getString("folder:" + id, null), Layout::parse);
+        return f != null ? f : new JSONObject();
+    }
+
+    /** The folder's stored name, or {@code fallback} when it has none. */
+    String folderName(String id, String fallback) {
+        return read(id).optString("name", fallback);
     }
 
     boolean hasFolder(String id) {
@@ -154,13 +176,17 @@ final class Layout {
     }
 
     List<String> folderIds() {
+        return folderIds(prefs.getAll());
+    }
+
+    private static List<String> folderIds(Map<String, ?> stored) {
         List<String> ids = new ArrayList<>();
-        for (String k : prefs.getAll().keySet()) if (k.startsWith("folder:")) ids.add(k.substring(7));
+        for (String k : stored.keySet()) if (k.startsWith("folder:")) ids.add(k.substring(7));
         return ids;
     }
 
     List<String> folderApps(String id) {
-        return strings(folder(id).optJSONArray("apps"));
+        return Collections.unmodifiableList(strings(read(id).optJSONArray("apps")));
     }
 
     /** Replaces a folder's list ("apps" or "widgets") by `change` of it and saves; false (nothing saved) if it can't be written. */

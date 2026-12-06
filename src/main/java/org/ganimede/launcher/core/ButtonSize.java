@@ -10,8 +10,12 @@ public final class ButtonSize {
     private ButtonSize() {}
 
     public static int read(Map<String, ?> prefs) {
-        Object value = prefs.get(KEY);
-        return clamp(value instanceof Integer ? (Integer) value : DEFAULT);
+        return of(prefs.get(KEY));
+    }
+
+    /** The size from the one stored value; a wrong type or none reads as the default. */
+    public static int of(Object stored) {
+        return clamp(stored instanceof Integer ? (Integer) stored : DEFAULT);
     }
 
     public static int step(int size, int direction) {

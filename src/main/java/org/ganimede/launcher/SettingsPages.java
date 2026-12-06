@@ -111,7 +111,7 @@ final class SettingsPages {
                     : kit.ui.tr("Tap") + ": " + Actions.name(kit.activity(), kit.prefs().getString("fab_tap", Actions.DEFAULTS[0]));
             case WIDGETS -> kit.ui.tr(Prefs.widgetPanelEnabled(kit.prefs()) ? "On" : "Off");
             case WEATHER -> {
-                JSONObject w = WeatherStore.current(kit.prefs());
+                JSONObject w = WeatherStore.current(kit.activity());
                 yield w == null ? kit.ui.tr("Waiting for Breezy Weather")
                         : Wx.sym(w.optInt("k", 3)) + " " + Wx.temp(w.optDouble("t"), kit.prefs().getBoolean("fahrenheit", false)) + " · " + kit.ui.f("received at %s", kit.time(w.optLong("time")));
             }
@@ -363,7 +363,7 @@ final class SettingsPages {
     }
 
     private long nextSummary() {
-        return Summary.upcoming(kit.prefs().getLong("summary_last", 0), System.currentTimeMillis());
+        return Summary.upcoming(Prefs.live(kit.activity()).getLong("summary_last", 0), System.currentTimeMillis());
     }
 
     private String langName() {
@@ -387,7 +387,7 @@ final class SettingsPages {
     }
 
     void weather() {
-        JSONObject w = WeatherStore.current(kit.prefs());
+        JSONObject w = WeatherStore.current(kit.activity());
         boolean fahr = kit.prefs().getBoolean("fahrenheit", false);
         LinearLayout c = kit.card("Now");
         if (w == null) {
@@ -484,7 +484,7 @@ final class SettingsPages {
         kit.toggle(c, kit.ui.tr("Notification summary"), kit.ui.tr("Non-urgent notifications arrive together, about every six hours"), "summary", false, perms.needNotif("summary", kit::render));
         kit.toggle(c, kit.ui.tr("Notification preview under favourites"), kit.ui.tr("Otherwise slide a favourite sideways to see them"), "notif_preview", false, perms.needNotif("notif_preview", null));
         String info = kit.ui.f("Calls, alarms, reminders and other urgent notifications always come through at once. %d notifications batched so far.",
-                kit.prefs().getInt("summary_count", 0));
+                Prefs.live(kit.activity()).getInt("summary_count", 0));
         if (kit.prefs().getBoolean("summary", false)) info += "\n" + kit.ui.f("Next summary around %s.", kit.time(nextSummary()));
         kit.para(c, info, 14, kit.ui.pal().subText);
         kit.toggle(c, kit.ui.tr("Deliver conversations right away"), null, "summary_skip_chats", true, null);

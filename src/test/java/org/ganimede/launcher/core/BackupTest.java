@@ -123,9 +123,25 @@ public class BackupTest {
         yes(Backup.restorable("panel_bg") && Backup.travels("panel_alpha"), "both come back from a file");
     }
 
-    public static void testLaunchCountsStayOnThePhone() {
-        yes(!Backup.travels("use:com.a/.Main") && !Backup.restorable("use:com.a/.Main"), "how often each app is opened never leaves the phone");
-        yes(Backup.kept(java.util.Map.of("use:com.a/.Main", 7)).get("use:com.a/.Main").equals(7), "a restore keeps this phone's own counts");
+    /**
+     * Issue 222: launch counts, weather and summary state live in the small file (LivePrefs), which a restore never
+     * clears: kept() no longer has to carry them through the clear() of the settings file.
+     */
+    public static void testRestoreLeavesTheLiveFileAlone() {
+        eq(Map.of(), Backup.kept(Map.of("use:com.a/.Main", 7)), "a launch count is not in the settings file to keep");
+        eq(Map.of(), Backup.kept(Map.of("wx", "{\"t\":20}")), "nor the weather");
+        eq(Map.of(), Backup.kept(Map.of("summary_last", 123L, "summary_count", 4, "summary_held", Set.of("k|5"))), "nor the summary's timing and held notifications");
+        eq(Map.of("stack", "7,9", "asked:notif", true), Backup.kept(Map.of("stack", "7,9", "asked:notif", true)),
+                "panel widgets and asked permissions are still in the settings file and still kept");
+    }
+
+    /** Specification 5: a backup file of today restores as it is, and one made after the split restores on today's version. */
+    public static void testBackupFormatUnchangedByTheSplit() {
+        for (String k : new String[]{"use:com.a/.Main", "use:com.b/.Main#10", "wx", "summary_last", "summary_count", "summary_held"}) {
+            yes(LivePrefs.isLive(k), k + " lives in the small file");
+            yes(!Backup.travels(k), k + " was never written to a backup file and is not now");
+            yes(!Backup.restorable(k), k + " in a file (an old version writing it by mistake) is ignored, as today");
+        }
     }
 
     public static void testColoursHaveNoRange() {
@@ -174,8 +190,8 @@ public class BackupTest {
         old.put("fav", "a/.A");
         old.put("folder:1", "{}");
         old.put("onboarded", true);
-        eq(Map.of("stack", "7,9", "wx", "{\"t\":20}", "summary_last", 123L, "summary_count", 4, "asked:notif", true),
-                Backup.kept(old), "panel widgets, weather, summary timing and asked permissions stay; the rest comes from the file");
+        eq(Map.of("stack", "7,9", "asked:notif", true),
+                Backup.kept(old), "panel widgets and asked permissions stay; weather and summary timing are in the small file (issue 222); the rest comes from the file");
         Map<String, Object> wrong = new HashMap<>();
         wrong.put("stack", 7);
         wrong.put("wx", true);
@@ -198,12 +214,6 @@ public class BackupTest {
         eq("101:180,103|102", stored, "the panel's stored form: pages by |, heights by :");
         eq(Map.of("stack", stored), Backup.kept(Map.of("stack", stored, "fav", "a/.A")), "pages and heights come through a restore untouched");
         yes(!Backup.restorable("stack") && !Backup.restorable("stack:2"), "and a file cannot bring a stack in");
-    }
-
-    public static void testHeldNotificationsStayOnThisPhone() {
-        yes(!Backup.travels("summary_held"), "held keys are this phone's: not written to a backup");
-        eq(Map.of("summary_held", java.util.Set.of("k|5")), Backup.kept(Map.of("summary_held", java.util.Set.of("k|5"))), "and kept through a restore");
-        eq(Map.of(), Backup.kept(Map.of("summary_held", "k|5")), "only as a set");
     }
 
     public static void testFabYOutOfRangeRejected() {

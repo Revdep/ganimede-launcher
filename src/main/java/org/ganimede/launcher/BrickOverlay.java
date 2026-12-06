@@ -280,7 +280,7 @@ final class BrickOverlay extends FrameLayout {
                 downY = e.getRawY();
                 buttonX = button.getX();
                 buttonY = button.getY();
-                size0 = ButtonSize.read(p.getAll());
+                size0 = QuickButton.sizeDp(p);
                 getParent().requestDisallowInterceptTouchEvent(true);
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -290,7 +290,7 @@ final class BrickOverlay extends FrameLayout {
                 moved = true;
                 if (sizing) {
                     int size = ButtonSize.pull(size0, dy / d);
-                    if (ButtonSize.read(p.getAll()) != size) {
+                    if (QuickButton.sizeDp(p) != size) {
                         p.edit().putInt(ButtonSize.KEY, size).apply();
                         if (onChange != null) onChange.run();
                     }
