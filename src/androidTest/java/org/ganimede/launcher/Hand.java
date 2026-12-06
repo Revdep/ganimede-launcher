@@ -61,6 +61,13 @@ final class Hand {
         ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
     }
 
+    /** Down at (x, y) on screen, not held: a drag starts there (a handle drawn smaller than its view, in the preview). */
+    void downAt(float x, float y) {
+        at = new float[]{x, y};
+        down = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
+        assertNotNull("Espresso injected DOWN", down);
+    }
+
     /** Waits for the long-press menu: its window added (seen from {@code anchor}'s window), then focused with the row {@code row} shown. */
     void awaitMenu(View anchor, int row) {
         await("the long-press opened a menu", anchor, v -> (menu = menuSheet()) != null);

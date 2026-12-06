@@ -47,6 +47,7 @@ import org.junit.runner.RunWith;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Issue 184 "Magneti", the editor in Customize's preview (spec 1-5, 8, 11, 13), on the start arrangement a fresh install
@@ -304,6 +305,42 @@ public final class MagnetPreviewFlow {
         Rect clock = box(R.id.preview_clock_mark);
         assertFalse("the clock stopped before the line", Rect.intersects(clock, box(R.id.preview_line)));
         assertFalse("and before the events", Rect.intersects(clock, box(R.id.preview_event_mark)));
+    }
+
+    /**
+     * Issue 062 (user, 6/12): a pull of the handle is saved once, when the finger lifts, and Undo takes it back in one step.
+     * While the finger holds, the preview follows it from memory: the clock is drawn smaller, nothing written yet.
+     */
+    @Test public void aPullOfTheHandleIsSavedOnceAtReleaseAndUndoneInOneStep() {
+        ganimede.seed().commit();
+        open();
+        onView(withId(R.id.preview_clock_mark)).perform(SettingsPress.tap());
+        settle();
+        SharedPreferences p = ganimede.prefs();
+        int start = p.getInt("clock_dp", 0);
+        float dp = dpOnScreen();
+        Rect handle = box(R.id.magnet_handle);
+        View clock = WidgetPanelKit.capture(R.id.preview_clock_mark), preview = WidgetPanelKit.capture(R.id.settings_preview);
+        int tall = PreviewFrame.bounds(clock).height();
+        AtomicInteger writes = ganimede.writesOf("clock_dp");
+        onView(withId(R.id.settings_preview)).perform(Hand.gesture("pull the clock's handle in by 20 dp, then lift", hand -> {
+            hand.downAt(handle.exactCenterX(), handle.exactCenterY());
+            hand.moveTo(handle.exactCenterX() - 20 * dp, handle.exactCenterY() - 20 * dp, 600); // up and toward the start: smaller
+            hand.await("the preview laid out under the held finger", preview, v -> !v.getRootView().isLayoutRequested());
+            assertTrue("the preview does not follow the held finger: the clock is still " + tall + " px tall",
+                    PreviewFrame.bounds(clock).height() < tall);
+            assertEquals("clock_dp written while the finger still holds the handle", 0, writes.get());
+            hand.release();
+        }));
+        settle();
+        assertEquals("one write of clock_dp, at release", 1, writes.get());
+        int smaller = p.getInt("clock_dp", 0);
+        assertTrue("the pull made the clock smaller: " + start + " → " + smaller, smaller < start);
+        onView(withId(R.id.magnet_size_value)).check(matches(withText(smaller + " dp")));
+        onView(withId(R.id.settings_undo)).check(matches(isDisplayed())).perform(click());
+        settle();
+        assertEquals("Undo takes the pull back", start, p.getInt("clock_dp", 0));
+        onView(withId(R.id.settings_undo)).check(matches(not(isDisplayed()))); // the pull was the only step
     }
 
     /**

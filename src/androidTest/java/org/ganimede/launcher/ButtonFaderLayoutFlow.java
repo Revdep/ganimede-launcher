@@ -32,6 +32,7 @@ import org.junit.runners.MethodSorters;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Issue 196, approved spec 1-10. Orchestrator + GanimedeRule give each test clean data.
  * First reproduction: SEED194 + fab=true, right at .9, popup, colour (no private image).
@@ -297,6 +298,34 @@ public final class ButtonFaderLayoutFlow {
         ready();
         assertFalse("Undo removes a newly introduced size key", ganimede.prefs().contains("fab_size"));
         assertEquals("and draws the original 60 dp", 60 * density(button()), button().getWidth(), 1);
+    }
+
+    /**
+     * Issue 062 (user, 6/12): a pull of the size dot is saved once, when the finger lifts, and Undo takes it back in one
+     * step. While the finger holds, the preview follows it from memory: the button is drawn bigger, nothing written yet.
+     */
+    @Test public void aPullOfTheSizeDotIsSavedOnceAtReleaseAndUndoneInOneStep() throws Exception {
+        open();
+        View button = button(), preview = WidgetPanelKit.capture(R.id.settings_preview);
+        Rect handle = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.magnet_handle));
+        float dp = density(preview) * PreviewFrame.miniatureScale(preview); // one dp of the Home on the preview's screen
+        int wide = button.getWidth();
+        AtomicInteger writes = ganimede.writesOf("fab_size");
+        onView(withId(R.id.settings_preview)).perform(Hand.gesture("pull the size dot up by 16 dp, then lift", hand -> {
+            hand.downAt(handle.exactCenterX(), handle.exactCenterY());
+            hand.moveTo(handle.exactCenterX(), handle.exactCenterY() - 16 * dp, 600); // up: bigger, 60 → 76
+            hand.await("the preview laid out under the held finger", preview, v -> !v.getRootView().isLayoutRequested());
+            assertTrue("the preview does not follow the held finger: the button is still " + wide + " px wide", button.getWidth() > wide);
+            assertEquals("fab_size written while the finger still holds the dot", 0, writes.get());
+            hand.release();
+        }));
+        ready();
+        assertEquals("one write of fab_size, at release", 1, writes.get());
+        assertTrue("the pull made the button bigger than 60 dp: " + ganimede.prefs().getInt("fab_size", -1), ganimede.prefs().getInt("fab_size", -1) > 60);
+        onView(withId(R.id.settings_undo)).check(matches(isDisplayed())).perform(click());
+        ready();
+        assertFalse("Undo takes the pull back to the 60 dp default", ganimede.prefs().contains("fab_size"));
+        onView(withId(R.id.settings_undo)).check(matches(not(isDisplayed()))); // the pull was the only step
     }
 
     @Test public void previewDragMovesOnlyTheButton() throws Exception {
