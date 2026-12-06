@@ -11,8 +11,8 @@ shot 27-list
 # The drag of a favourite onto another's place is src/androidTest FavouriteDragFlow.
 
 # SearchDefectFlow.moveRowsBelongOnlyToTheFavouritesMenu preserves both menu contexts and the actual move.
-# SearchDefectFlow.aLaunchIsCountedAndContactsRisesAboveCalendarInSearchResults preserves history ordering,
-# the exact launch count, and the changed ordering on reopening search.
+# SearchDefectFlow.aLaunchFromSearchResultsIsCountedOnceInTheLiveFile preserves the exact launch count;
+# ranking by use is core SearchTest.testRankByScoreThenMostUsed.
 
 step "Font: Sottile and Maiuscoletto are chosen in Settings, Monospaziato draws the home and the search"
 # The user's path for each choice: Settings → Personalizza → Altro per Tutto lo schermo → Temi → the font, Back to the home. Its home is set against the
