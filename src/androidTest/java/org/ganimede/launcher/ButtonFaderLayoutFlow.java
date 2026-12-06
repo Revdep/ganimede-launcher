@@ -328,6 +328,30 @@ public final class ButtonFaderLayoutFlow {
         onView(withId(R.id.settings_undo)).check(matches(not(isDisplayed()))); // the pull was the only step
     }
 
+    /**
+     * Issue 062, defect 2 (user, 6/12: "Torna a prima"): a pull of the size dot the system interrupts (ACTION_CANCEL) saves
+     * nothing, and the preview draws the button as before the pull.
+     */
+    @Test public void aCancelledPullOfTheSizeDotSavesNothing() throws Exception {
+        open();
+        View button = button(), preview = WidgetPanelKit.capture(R.id.settings_preview);
+        Rect handle = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.magnet_handle));
+        float dp = density(preview) * PreviewFrame.miniatureScale(preview);
+        int wide = button.getWidth();
+        AtomicInteger writes = ganimede.writesOf("fab_size");
+        onView(withId(R.id.settings_preview)).perform(Hand.gesture("pull the size dot up by 16 dp, then cancel", hand -> {
+            hand.downAt(handle.exactCenterX(), handle.exactCenterY());
+            hand.moveTo(handle.exactCenterX(), handle.exactCenterY() - 16 * dp, 600);
+            hand.await("the preview laid out under the held finger", preview, v -> !v.getRootView().isLayoutRequested());
+            assertTrue("fixture: the held pull drew the button wider than " + wide + " px", button.getWidth() > wide);
+            hand.cancel();
+        }));
+        ready();
+        assertEquals("a cancelled pull writes fab_size no time", 0, writes.get());
+        assertFalse("no size saved: the 60 dp default stays", ganimede.prefs().contains("fab_size"));
+        assertEquals("the preview draws the button as before the pull", wide, button.getWidth());
+    }
+
     @Test public void previewDragMovesOnlyTheButton() throws Exception {
         open();
         Map<String, ?> before = new HashMap<>(ganimede.prefs().getAll());

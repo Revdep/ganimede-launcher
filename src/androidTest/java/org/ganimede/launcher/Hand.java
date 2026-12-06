@@ -112,6 +112,21 @@ final class Hand {
         down = null;
     }
 
+    /** The held finger taken away by the system (ACTION_CANCEL): the gesture is interrupted, it does not end. */
+    void cancel() {
+        assertNotNull("there is a held DOWN", down);
+        MotionEvent cancel = MotionEvent.obtain(down.getDownTime(), SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, at[0], at[1], 0);
+        try {
+            assertTrue("Espresso injected CANCEL", ui.injectMotionEvent(cancel)); // MotionEvents.sendCancel only logs a failure
+        } catch (InjectEventSecurityException e) {
+            throw new AssertionError("Espresso could not inject CANCEL", e);
+        } finally {
+            cancel.recycle();
+        }
+        down.recycle();
+        down = null;
+    }
+
     /** Espresso's window lookup also supports API 26–28 while a ViewAction holds the touch stream. */
     private static View menuSheet() {
         try {
