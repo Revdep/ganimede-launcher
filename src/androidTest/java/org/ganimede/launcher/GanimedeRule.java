@@ -6,6 +6,7 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
+import android.app.UiModeManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.ComponentCallbacks;
@@ -143,7 +144,7 @@ public final class GanimedeRule extends ExternalResource {
     @Override
     protected void after() {
         if (home != null) home.close();
-        if (nightChanged) Shell.run("cmd uimode night auto");
+        if (nightChanged) app.getSystemService(UiModeManager.class).setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO);
         if (densityChanged) Shell.run("wm density reset");
         if (fontScaleBefore != null) applyFontScale(fontScaleBefore);
         if (touchExplored) touchExploration(false);
@@ -156,11 +157,15 @@ public final class GanimedeRule extends ExternalResource {
         for (Uri u : downloads) app.getContentResolver().delete(u, null, null);
     }
 
-    /** Sets the system night mode (restored to auto after the test) and returns once the app's configuration says so, before any activity launches. */
+    /**
+     * Sets Ganimede's own night mode (back to the system's after the test) and returns once the app's configuration says so,
+     * before any activity launches. Never the system's (issue 225): that restarts the device's launcher under the tests.
+     */
     void night(boolean night) {
         nightChanged = true;
+        UiModeManager uiMode = app.getSystemService(UiModeManager.class);
         change("night mode " + night, () -> app.getResources().getConfiguration().isNightModeActive() == night, this::onConfiguration,
-                () -> Shell.run("cmd uimode night " + (night ? "yes" : "no")));
+                () -> uiMode.setApplicationNightMode(night ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO));
     }
 
     /**
