@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -46,8 +45,13 @@ final class FolderFaderKit {
 
     /** The Home's folder at {@code index} (among folder rows): long press, "Personalizza cartella", the sheet at rest. */
     static void customize(int index) {
-        WidgetPanelKit.awaitHomeFocus();
-        onView(FolderLookFlow.at(R.id.folder_row, R.id.home_screen, index)).perform(longClick());
+        View home = WidgetPanelKit.awaitHomeFocus();
+        // held until the menu is up: Espresso's longClick lifts at a fixed time, a slow frame turns it into a tap
+        onView(FolderLookFlow.at(R.id.folder_row, R.id.home_screen, index)).perform(Hand.gesture("hold the folder until its menu opens", hand -> {
+            hand.press();
+            hand.awaitMenu(home, R.id.menu_customize_folder);
+            hand.release();
+        }));
         WidgetPanelKit.inFocusedDialog(R.id.menu_customize_folder).perform(scrollTo(), click()); // a short landscape window at 200 % scrolls the menu
         ready();
     }
