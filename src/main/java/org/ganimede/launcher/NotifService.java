@@ -211,11 +211,12 @@ public class NotifService extends NotificationListenerService {
     private void read() {
         StatusBarNotification[] all;
         long snapshot = System.currentTimeMillis(); // before the read: a note kept after it is not in `all`
+        int connection = link.connection(); // before the read: its failure belongs to this connection, not a newer one
         try {
             all = getActiveNotifications();
         } catch (RuntimeException e) {
-            if (link.readFailed(e)) { // Android no longer recognises the listener: the home says so instead of keeping old badges
-                Log.w("Ganimede", "Notifications not read, listener not recognised: " + e);
+            if (link.readFailed(e, connection)) { // Android no longer recognises the listener: the home says so instead of keeping old badges
+                Log.w("Ganimede", "Notifications not read, listener not recognised: " + e.getClass().getName());
                 lastSeen = "";
                 forget();
             }

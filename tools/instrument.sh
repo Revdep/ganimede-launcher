@@ -46,6 +46,7 @@ trap restore EXIT
 trap 'exit 1' INT TERM # a stopped run puts the animations back too
 for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
 # a class filter leaves the shards without its tests at OK (0 tests); the whole suite must give every shard some
+# the same "OK (N tests)" format is summed by e2e/instrumented-total.sh (the CI total): change both together
 ok='^OK \([1-9][0-9]* tests?\)'; case " $* " in *" -e class "*) ok='^OK \([0-9]+ tests?\)' ;; esac
 for i in $(seq "${REPEAT:-1}"); do
   A logcat -c
