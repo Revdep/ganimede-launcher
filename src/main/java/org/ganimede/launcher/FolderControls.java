@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.widget.LinearLayout;
 
 import java.util.function.IntConsumer;
+import java.util.function.IntUnaryOperator;
 
 /** The folder-look controls shared by the folder sheet (FolderSheet), the Ganimede button's dialog and (without columns) the widget panel. */
 final class FolderControls {
@@ -32,21 +33,9 @@ final class FolderControls {
 
     /** "Background colour": Automatic, white, AMOLED black, dark blue and the accents as tiles, {@code background} picked. */
     static void colours(SettingsKit kit, LinearLayout card, int background, IntConsumer setBackground) {
-        int[] palette = FolderLook.palette(SettingsLook.accents()), colors = new int[palette.length + 1];
-        System.arraycopy(palette, 0, colors, 1, palette.length);
-        String[] names = new String[colors.length];
-        String[] leadingNames = kit.tr(new String[]{"Automatic", "White", "AMOLED black", "Dark blue"});
-        System.arraycopy(leadingNames, 0, names, 0, leadingNames.length);
-        String[] accentNames = kit.tr(SettingsLook.accentNames());
-        System.arraycopy(accentNames, 0, names, leadingNames.length, accentNames.length);
-        names[Choices.index(colors, 0xFFF0F0F0)] = kit.ui.tr("Light grey");
-        SettingsSamples samples = new SettingsSamples(kit);
-
-        kit.sub(card, kit.ui.tr("Background colour"));
-        LinearLayout strip = kit.tiles(card, colors.length, FolderLook.automatic(background) ? 0 : Choices.index(colors, background), names,
-                i -> samples.swatch(FolderLook.resolve(colors[i], 100, 1, FolderLook.DEFAULT_BACKGROUND, 100, 1,
-                        kit.ui.systemDark()).color()),
-                i -> setBackground.accept(colors[i]));
+        int[] colors = colours();
+        LinearLayout strip = swatches(kit, card, kit.ui.tr("Background colour"), colors, colourNames(kit), picked(colors, background),
+                c -> FolderLook.resolve(c, 100, 1, FolderLook.DEFAULT_BACKGROUND, 100, 1, kit.ui.systemDark()).color(), setBackground);
         int[] ids = {R.id.folder_background_automatic, R.id.folder_background_white,
                 R.id.folder_background_amoled, R.id.folder_background_dark_blue};
         for (int i = 0; i < ids.length; i++) strip.getChildAt(i).setId(ids[i]);
@@ -55,6 +44,43 @@ final class FolderControls {
             if (colors[i] == 0xFF8AB4F8) strip.getChildAt(i).setId(R.id.folder_background_sky);
             if (colors[i] == 0xFFF0F0F0) strip.getChildAt(i).setId(R.id.folder_background_theme_light);
         }
+    }
+
+    /** Automatic (0), white, AMOLED black, dark blue and the accents: what a folder's background and the badge's colours choose from. */
+    static int[] colours() {
+        int[] palette = FolderLook.palette(SettingsLook.accents()), colors = new int[palette.length + 1];
+        System.arraycopy(palette, 0, colors, 1, palette.length);
+        return colors;
+    }
+
+    /** The names of colours(), in the language shown. */
+    static String[] colourNames(SettingsKit kit) {
+        int[] colors = colours();
+        String[] names = new String[colors.length];
+        String[] leadingNames = kit.tr(new String[]{"Automatic", "White", "AMOLED black", "Dark blue"});
+        System.arraycopy(leadingNames, 0, names, 0, leadingNames.length);
+        String[] accentNames = kit.tr(SettingsLook.accentNames());
+        System.arraycopy(accentNames, 0, names, leadingNames.length, accentNames.length);
+        names[Choices.index(colors, 0xFFF0F0F0)] = kit.ui.tr("Light grey");
+        return names;
+    }
+
+    /** The tile of colours() a chosen colour picks: 0 for any Automatic value, -1 for a colour of its own. */
+    static int picked(int[] colors, int chosen) {
+        return FolderLook.automatic(chosen) ? 0 : Choices.index(colors, chosen);
+    }
+
+    /**
+     * A titled strip of colour tiles: colors[i] named names[i], drawn as {@code shown} makes it and tagged with it (an
+     * Integer), the tile at {@code at} picked; a tap gives its colour to {@code pick}.
+     */
+    static LinearLayout swatches(SettingsKit kit, LinearLayout card, String title, int[] colors, String[] names, int at,
+            IntUnaryOperator shown, IntConsumer pick) {
+        SettingsSamples samples = new SettingsSamples(kit);
+        kit.sub(card, title);
+        LinearLayout strip = kit.tiles(card, colors.length, at, names, i -> samples.swatch(shown.applyAsInt(colors[i])), i -> pick.accept(colors[i]));
+        for (int i = 0; i < colors.length; i++) strip.getChildAt(i).setTag(colors[i]);
+        return strip;
     }
 
     /** The panel gear and Settings share the same background and opacity controls. */

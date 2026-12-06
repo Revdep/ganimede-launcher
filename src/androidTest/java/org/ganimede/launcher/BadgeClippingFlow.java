@@ -15,7 +15,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -223,8 +222,6 @@ public final class BadgeClippingFlow {
         assertTrue("badge is at least as wide as it is tall", badge.getWidth() >= height);
         assertEquals("text is 60% of the height in dp", Badge.heightDp(iconDp) * 0.6f * density,
                 badge.getTextSize(), 0.01f);
-        assertEquals("pill radius is half its height", height / 2f,
-                ((GradientDrawable) badge.getBackground()).getCornerRadius(), 1f);
     }
 
     /** The designed overhang is 4 dp on each axis, whatever the icon or badge size. */

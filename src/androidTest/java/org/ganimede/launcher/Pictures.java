@@ -140,6 +140,11 @@ final class Pictures {
         return String.format("#%06X", p & 0xFFFFFF);
     }
 
+    /** A colour with its alpha, as a view's state gives it (a fill, a text colour): "FF8AD5A3". */
+    static String argb(int c) {
+        return String.format("%08X", c);
+    }
+
     /**
      * Scrolls every ScrollView and HorizontalScrollView around the view so it sits in their middle, before a tap. Espresso's
      * scrollTo stops as soon as the view is on screen, which can be the bottom edge under the gesture bar (Settings draws

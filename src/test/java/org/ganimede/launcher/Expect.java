@@ -63,6 +63,7 @@ public final class Expect {
 
     private static String show(Object o) {
         if (o instanceof int[]) return java.util.Arrays.toString((int[]) o);
+        if (o instanceof float[]) return java.util.Arrays.toString((float[]) o);
         if (o instanceof Object[]) return java.util.Arrays.toString((Object[]) o);
         return String.valueOf(o);
     }

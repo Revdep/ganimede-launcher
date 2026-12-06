@@ -47,6 +47,7 @@ public final class Backup {
             WidgetPages.BACKGROUND_KEY, "i", WidgetPages.ALPHA_KEY, "i",
             EventList.BACKGROUND_KEY, "i", EventList.ALPHA_KEY, "i",
             Preferences.WIDGET_PANEL_KEY, "b",
+            BadgeLook.SHAPE_KEY, "s", BadgeLook.BUBBLE_KEY, "i", BadgeLook.TEXT_KEY, "i", BadgeLook.BY_COUNT_KEY, "b", BadgeLook.BANDS_KEY, "s",
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
             "label_scale", "i", "show_date", "b",
             "show_battery", "b", "show_weather", "b", "alpha_home", "b", "alpha_tint", "i", "alpha_size", "i",
@@ -97,6 +98,7 @@ public final class Backup {
         if (k.startsWith("icon:") && !((String) v).matches("([\\w.]+|" + IconSet.PACK + ")\\|\\w+")) return false; // "pack|drawable", as the picker saves it
         if (v instanceof String && ((String) v).length() > 64 * 1024) return false; // a real setting is far smaller
         if (v instanceof String && !IconLook.allows(k, (String) v)) return false; // e.g. the removed "cutout"
+        if (v instanceof String && !BadgeLook.allows(k, (String) v)) return false; // a shape or bands the badge can't draw
         return !k.equals("fab_icon") || v.equals("default") || v.equals("gray") || v.equals("colour") || v.equals("custom");
     }
 

@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Badge;
+import org.ganimede.launcher.core.BadgeLook;
 import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
@@ -78,6 +79,7 @@ final class SettingsPreview extends FrameLayout {
     private final Map<String, Apps.Item> all = new HashMap<>();
     private final List<Apps.Item> items = new ArrayList<>();
     private List<Apps.Item> visible = new ArrayList<>();
+    private BadgeLook badge; // the favourites' badges, read once per refresh
     private String pack;
     /** Called after each layout, once positions are fitted (Settings shows the values that really apply). */
     private Runnable afterFit;
@@ -444,6 +446,7 @@ final class SettingsPreview extends FrameLayout {
         Context c = getContext();
         int size = px(layout.iconSize()), gap = p.getInt("fav_gap", 8);
         List<String> favourites = layout.favourites();
+        badge = BadgeLook.read(p.getAll());
         List<String> shown = Favourites.shown(favourites, p.getStringSet("hidden", java.util.Set.of()), k -> layout.entryExists(k, all::containsKey));
         List<String> faint = new ArrayList<>();
         if (p.getBoolean("suggest", false)) {
@@ -476,7 +479,7 @@ final class SettingsPreview extends FrameLayout {
         row.setPadding(0, px(FavouriteRow.topPaddingDp(gapDp)), 0, px(gapDp));
         Apps.Item a = all.get(entry);
         FrameLayout box = Entries.iconBox(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look), size, false);
-        Entries.addBadge(box, Entries.count(entry, a, layout, all::get), layout.iconSize(), accent);
+        Entries.addBadge(box, Entries.count(entry, a, layout, all::get), layout.iconSize(), badge);
         row.addView(box);
         if (labels) {
             TextView name = new TextView(c);
