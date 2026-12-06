@@ -282,7 +282,7 @@ final class ItSettings {
         it("Sixth of %d", "Sesta di %d");
         it("Seventh of %d", "Settima di %d");
         it("Eighth of %d", "Ottava di %d");
-        it("All bands, no gaps", "Tutte le fasce, senza buchi");
+        it("All bands", "Tutte le fasce");
         it("The band before grows up to %d", "La fascia prima si allunga fino a %d");
         it("The band before becomes “and more”", "La fascia prima diventa «e oltre»");
         it("The only band stays", "L'unica fascia resta");

@@ -226,7 +226,7 @@ final class SettingsBadge {
         HorizontalScrollView scroll = new HorizontalScrollView(kit.activity());
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.addView(strip);
-        kit.card("All bands, no gaps").addView(scroll);
+        kit.card("All bands").addView(scroll);
 
         ids(FolderControls.swatches(kit, kit.card(), kit.ui.tr("Band colour"), BAND_COLOURS, bandNames(), Choices.index(BAND_COLOURS, b.color()),
                 v -> v, v -> saveBands(bands[0].setColor(band, v))), R.id.badge_band_color);

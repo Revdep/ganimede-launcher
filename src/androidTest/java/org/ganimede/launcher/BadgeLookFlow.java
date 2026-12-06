@@ -283,7 +283,7 @@ public final class BadgeLookFlow {
     }
 
     /**
-     * Mock 05: "Tutte le fasce, senza buchi", a strip (badge_band_strip) of every band's range (badge_band_chip, in order),
+     * Mock 05: "Tutte le fasce", a strip (badge_band_strip) of every band's range (badge_band_chip, in order),
      * only the one being edited selected.
      */
     @Test
