@@ -35,9 +35,6 @@ final class SettingsBadge {
     private static final int ICON_DP = 48, ROW_ICON_DP = 40;
     /** What a band's colour chooses from: the default bands' colours, then the accents. */
     private static final int[] BAND_COLOURS = bandColours();
-    /** "Seconda di 4": a band's place among them, one line for each of BadgeBands.MAX. */
-    private static final String[] PLACES = {"First of %d", "Second of %d", "Third of %d", "Fourth of %d", "Fifth of %d",
-            "Sixth of %d", "Seventh of %d", "Eighth of %d"};
 
     private final SettingsKit kit;
     private List<Apps.Item> apps; // read off the main thread, again at each onResume
@@ -80,14 +77,7 @@ final class SettingsBadge {
     void page() {
         BadgeLook look = kit.ui.badge;
         LinearLayout c = kit.card();
-        LinearLayout head = new LinearLayout(kit.activity());
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        kit.sub(head, kit.ui.tr("Preview")).setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        TextView live = kit.text(kit.ui.tr("Updates at once"), 13, kit.ui.accentText());
-        live.setId(R.id.badge_preview_live);
-        live.setPadding(0, kit.ui.dp(14), kit.ui.dp(20), kit.ui.dp(6));
-        head.addView(live);
-        c.addView(head);
+        kit.sub(c, kit.ui.tr("Preview"));
         LinearLayout preview = new LinearLayout(kit.activity());
         preview.setId(R.id.badge_preview);
         preview.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(12));
@@ -159,7 +149,7 @@ final class SettingsBadge {
     }
 
     /**
-     * "Modifica fascia" (mock 05): the band and its place, its "Da" as the band before leaves it, its "A" with − and + (none
+     * "Modifica fascia" (mock 05): the band with a sample badge, its "Da" as the band before leaves it, its "A" with − and + (none
      * on the last), every band in a strip, its colour, Delete. − and + save without rebuilding the page (a hold keeps going),
      * so the texts that follow "A" are set again by {@code show}.
      */
@@ -169,7 +159,7 @@ final class SettingsBadge {
         band = Math.min(band, list.size() - 1); // a restore may have left fewer bands
         BadgeBands.Band b = list.get(band);
         TextView name = kit.text("", 17, kit.ui.pal().text);
-        LinearLayout header = kit.row(kit.card(), null, 0, name, kit.summary(kit.ui.f(PLACES[band], list.size())), null);
+        LinearLayout header = kit.row(kit.card(), null, 0, name, null, null);
         header.setId(R.id.badge_band_header);
         header.addView(sample(kit, b.from()));
 
@@ -192,7 +182,7 @@ final class SettingsBadge {
         Runnable show = () -> {
             List<BadgeBands.Band> now = bands[0].list();
             name.setText(kit.ui.f("Band %s", range(now.get(band))));
-            SettingsKit.describe(header, name, header.findViewById(R.id.settings_summary));
+            SettingsKit.describe(header, name, null);
             if (next != null) next.setText(kit.ui.f("The next band starts from %d", now.get(band).to() + 1));
             for (int i = 0; i < chips.size(); i++) chips.get(i).setText(range(now.get(i)));
             gone.setText(now.size() == 1 ? kit.ui.tr("The only band stays") : band == 0 ? kit.ui.f("The next band starts from %d", 1) : band == now.size() - 1
@@ -205,7 +195,6 @@ final class SettingsBadge {
             show.run();
             return bands[0].list().get(band).to();
         }).setId(R.id.badge_band_to);
-        kit.para(c, kit.ui.tr("The last band has no “To”: it means “and more”."), 14, kit.ui.pal().subText).setId(R.id.badge_band_last_note);
 
         LinearLayout strip = new LinearLayout(kit.activity());
         strip.setId(R.id.badge_band_strip);

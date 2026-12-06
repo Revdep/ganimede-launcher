@@ -206,13 +206,6 @@ public final class BadgeLookFlow {
 
     // Lot 161, one red pass for CI and the reviews (rule 22): the parts of mocks 03-05 still missing, and the names.
 
-    /** Mock 03: beside "Anteprima" the preview says it follows every change at once (badge_preview_live). */
-    @Test
-    public void previewSaysItUpdatesAtOnce() throws Exception {
-        open(ganimede.seed());
-        onView(withId(R.id.badge_preview_live)).check(text("the preview's note", "Si aggiorna subito"));
-    }
-
     /** Mock 04: with "Colore secondo il numero" off, a note under it says the colour goes to every badge (badge_single_note); on, none. */
     @Test
     public void switchOffSaysTheColourGoesToEveryBadge() throws Exception {
@@ -248,7 +241,7 @@ public final class BadgeLookFlow {
 
     /**
      * Mock 05: "Modifica fascia" opens on a header (badge_band_header): "Fascia 4–8" (its TalkBack description starts with
-     * it), its line (settings_summary) "Seconda di 4", and a sample badge (entry_badge) counting a number of that band, in its colour.
+     * it) and a sample badge (entry_badge) counting a number of that band, in its colour. No line under the title (user, 6/12).
      */
     @Test
     public void bandHeaderNamesTheBandAndShowsASample() throws Exception {
@@ -258,7 +251,6 @@ public final class BadgeLookFlow {
             if (missing != null) throw missing;
             assertTrue("the header names the band: " + header.getContentDescription(),
                     String.valueOf(header.getContentDescription()).startsWith("Fascia 4–8"));
-            assertEquals("which band of how many", "Seconda di 4", ((TextView) header.findViewById(R.id.settings_summary)).getText().toString());
             TextView sample = header.findViewById(R.id.entry_badge);
             assertTrue("the header has a sample badge", sample != null);
             int n = Integer.parseInt(sample.getText().toString());
@@ -324,14 +316,6 @@ public final class BadgeLookFlow {
             assertTrue("the row has a title", title != null);
             assertEquals("“Elimina fascia” in the warning red", Pictures.argb(SettingsKit.BAD), Pictures.argb(title.getCurrentTextColor()));
         });
-    }
-
-    /** Mock 05: the note on the last band (badge_band_last_note) is there on every band's page, not only the last's. */
-    @Test
-    public void theLastBandsNoteIsOnEveryBand() throws Exception {
-        open(ganimede.seed());
-        edit(1);
-        onView(withId(R.id.badge_band_last_note)).check(text("the note under “A”", "L'ultima fascia non ha «A»: vale «e oltre»."));
     }
 
     /** Platform review, P2: TalkBack says what − and + of "A" change: "Fine della fascia: Diminuisci / Aumenta". */

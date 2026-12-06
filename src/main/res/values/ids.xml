@@ -296,8 +296,6 @@
     <item type="id" name="badge_band_header" />
     <item type="id" name="badge_band_strip" />
     <item type="id" name="badge_band_chip" />
-    <item type="id" name="badge_band_last_note" />
-    <item type="id" name="badge_preview_live" />
     <item type="id" name="badge_single_note" />
     <item type="id" name="badge_shape_sample" />
 </resources>

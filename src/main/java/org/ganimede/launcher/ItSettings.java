@@ -256,7 +256,6 @@ final class ItSettings {
         it("Badge look", "Aspetto del badge");
         it("Shape and colours", "Forma e colori");
         it("Preview", "Anteprima");
-        it("Updates at once", "Si aggiorna subito");
         it("The chosen colour applies to every badge.", "Il colore scelto si applica a tutti i badge.");
         it("Shape", "Forma");
         it("Round", "Tonda");
@@ -274,19 +273,10 @@ final class ItSettings {
         it("The next band starts from %d", "La fascia dopo parte da %d");
         it("End of band", "Fine della fascia");
         it("Band %s", "Fascia %s");
-        it("First of %d", "Prima di %d");
-        it("Second of %d", "Seconda di %d");
-        it("Third of %d", "Terza di %d");
-        it("Fourth of %d", "Quarta di %d");
-        it("Fifth of %d", "Quinta di %d");
-        it("Sixth of %d", "Sesta di %d");
-        it("Seventh of %d", "Settima di %d");
-        it("Eighth of %d", "Ottava di %d");
         it("All bands", "Tutte le fasce");
         it("The band before grows up to %d", "La fascia prima si allunga fino a %d");
         it("The band before becomes “and more”", "La fascia prima diventa «e oltre»");
         it("The only band stays", "L'unica fascia resta");
-        it("The last band has no “To”: it means “and more”.", "L'ultima fascia non ha «A»: vale «e oltre».");
         it("Band colour", "Colore della fascia");
         it("Green", "Verde");
         it("Yellow", "Giallo");
