@@ -54,14 +54,13 @@ public final class FolderLookFlow {
     private final float dp = InstrumentationRegistry.getInstrumentation().getTargetContext().getResources().getDisplayMetrics().density;
     private ActivityScenario<Activity> home, settings;
 
-    @After public void closeWindowsAndRestoreTheme() {
+    @After public void closeWindows() {
         if (settings != null) settings.close();
         if (home != null) home.close();
-        Shell.run("cmd uimode night auto");
     }
 
     @Test public void defaultsThenOneFolderLookThenChangedDefaults() throws Exception {
-        Shell.run("cmd uimode night yes");
+        ganimede.night(true);
         ganimede.seed().putString("fav", "f:look\nf:other")
                 .putString("folder:look", folder("Tre", APPS)).putString("folder:other", folder("Altra", APPS)).commit();
         launchHome();

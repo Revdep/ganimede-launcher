@@ -196,7 +196,7 @@ public final class BadgeFlow {
         homeView = WidgetPanelKit.capture(R.id.home_screen);
         Notifications.listenerOn();
         ViewConditionIdlingResource.await("notification listener binding", homeView,
-                view -> NotifService.connected);
+                view -> NotifService.link.connected());
     }
 
     private TextView awaitBadge(String text) {

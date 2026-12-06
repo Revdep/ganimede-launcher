@@ -196,6 +196,23 @@ public final class MediaBrickFlow {
         assertEquals("the Home's media row is 4 dp lower (px)", 4 * dp, WidgetPanelKit.bounds(row).top - homeBefore, 1f);
     }
 
+    /**
+     * Issue 224, the user's decision of 6/12 ("Il lettore resta"): access granted but the listener not recognised (its reads
+     * refused, so the link is not connected) takes the badges away, not the player: getActiveSessions asks for access, not
+     * for the binding. That state needs an app update and quick force-stops, which the emulator cannot give: the link is put
+     * where a refused read leaves it, the access and the session stay real.
+     */
+    @Test public void playerStaysWhileAccessIsOnAndTheListenerIsNotRecognised() {
+        media = new MediaKit();
+        PlaceholderKit.place(ganimede.seed(), "media", X, Y).commit();
+        home = WidgetPanelKit.launchHome();
+        MediaKit.awaitHomeRow(WidgetPanelKit.capture(R.id.home_media_row)); // shown, so the listener's own connect() has run
+        WidgetPanelKit.destroyForRelaunch(home);
+        NotifService.link.disconnect(); // what a refused read leaves: not connected, access still on
+        home = WidgetPanelKit.launchHome();
+        MediaKit.awaitHomeRow(WidgetPanelKit.capture(R.id.home_media_row));
+    }
+
     @Test public void textSizeIsOnTheSheet() {
         PlaceholderKit.place(ganimede.seed(), "media", X, Y).commit();
         settings = SettingsPress.openCustomize();

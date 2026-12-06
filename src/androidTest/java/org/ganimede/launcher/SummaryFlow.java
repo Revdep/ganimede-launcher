@@ -118,7 +118,7 @@ public final class SummaryFlow {
         awaitCopies();
         if (NotificationKit.kept() > 0) {
             Notifications.listenerOff();
-            awaitSnapshot(homeView, "listener disconnected", all -> !NotifService.connected);
+            awaitSnapshot(homeView, "listener disconnected", all -> !NotifService.link.connected());
             awaitCopies();
             assertEquals("kept notes removed after access off", 0, NotificationKit.kept());
             Notifications.listenerOn();

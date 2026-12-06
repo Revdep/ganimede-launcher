@@ -68,9 +68,9 @@ final class MediaRow extends LinearLayout {
         requestLayout();
     }
 
-    /** The playing (or last paused) session, while the player and notification access are on. */
+    /** The playing (or last paused) session, while the player and notification access are on (granted, not bound: 224). */
     static MediaController session(Context c, SharedPreferences p) {
-        return p.getBoolean("media_player", true) && NotifService.connected ? NotifService.media(c) : null;
+        return p.getBoolean("media_player", true) && Ui.notifAllowed(c) ? NotifService.media(c) : null;
     }
 
     /** Null open: the preview draws the real session, without taking touches from its editor. */
