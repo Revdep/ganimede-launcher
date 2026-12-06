@@ -13,12 +13,12 @@ public record BadgeLook(String shape, int bubble, int text, boolean byCount, Bad
     /** Tonda, Quadrata, Goccia; the first is the default. */
     public static final String[] SHAPES = {"round", "square", "teardrop"};
 
-    /** The saved look; anything missing or unknown as the default: round, Automatic colours, by count, default bands. */
+    /** The saved look; anything missing or unknown as the default: round, Automatic colours, one colour (by count only when saved on, issue 230), default bands. */
     public static BadgeLook read(Map<String, ?> prefs) {
         Object shape = prefs.get(SHAPE_KEY), bubble = prefs.get(BUBBLE_KEY), text = prefs.get(TEXT_KEY), bands = prefs.get(BANDS_KEY);
         return new BadgeLook(Arrays.asList(SHAPES).contains(shape) ? (String) shape : SHAPES[0],
                 bubble instanceof Integer ? (Integer) bubble : 0, text instanceof Integer ? (Integer) text : 0,
-                !Boolean.FALSE.equals(prefs.get(BY_COUNT_KEY)), BadgeBands.decode(bands instanceof String ? (String) bands : null));
+                Boolean.TRUE.equals(prefs.get(BY_COUNT_KEY)), BadgeBands.decode(bands instanceof String ? (String) bands : null));
     }
 
     /** The five values as saved. */

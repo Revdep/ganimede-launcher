@@ -3,7 +3,10 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
+import static androidx.test.espresso.matcher.ViewMatchers.isNotChecked;
+import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
@@ -19,6 +22,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.hamcrest.Matcher;
@@ -34,7 +38,7 @@ import java.util.function.Function;
  * Issue 161, Specifica approvata (mock issues/img/161-mock.png, screens 03-05): Settings > Notifiche > "Aspetto del badge"
  * and "Modifica fascia". The rules (bands, colours, contrast, corners) are core's BadgeBandsTest and BadgeLookTest; here the
  * page's controls save them and the live preview follows. Prefs: BadgeLook's badge_shape, badge_bubble, badge_text,
- * badge_by_count (default on), badge_bands (BadgeBands.encode, default "3:ff8ad5a3;8:fff3d779;12:fff5ad70;+:fff28f98").
+ * badge_by_count (default off, issue 230: the tests of the bands turn it on, byCount()), badge_bands (BadgeBands.encode, default "3:ff8ad5a3;8:fff3d779;12:fff5ad70;+:fff28f98").
  * Ids (res/values/ids.xml, on the real views):
  * <pre>
  * settings_notifications       the "Notifiche" row on the settings home
@@ -76,9 +80,27 @@ public final class BadgeLookFlow {
         });
     }
 
+    /**
+     * Issue 230, Specifica approvata: at a clean state "Colore secondo il numero" is off, the page lists no band and no
+     * "+ Aggiungi fascia", and every preview badge is the Automatico bubble red. Turning it on saves it and lists the default
+     * bands and "+ Aggiungi fascia".
+     */
     @Test
-    public void previewOnTheUsersSetupShowsOneBadgePerDefaultBand() throws Exception {
+    public void cleanStateHasColourByCountOffAndNoBands() throws Exception {
         open(ganimede.seed());
+        onView(allOf(withId(R.id.settings_toggle_switch), isDescendantOfA(SettingsPress.toggle("badge_by_count"))))
+                .check(matches(isNotChecked()));
+        onView(withId(R.id.badge_band)).check(doesNotExist());
+        onView(withId(R.id.badge_band_add)).check(doesNotExist());
+        expect("nothing saved: every badge the Automatico bubble red", String.join(" ", RED, RED, RED, RED), d -> shown(d, b -> Pictures.argb(fill(b))));
+        ganimede.changes("badge_by_count", true, () -> tap(SettingsPress.toggle("badge_by_count")));
+        expect("the switch on: the default bands' rows", "1–3 4–8 9–12 13+", BadgeLookFlow::ranges);
+        onView(withId(R.id.badge_band_add)).check(matches(withEffectiveVisibility(Visibility.VISIBLE))); // may sit below the fold
+    }
+
+    @Test
+    public void previewWithColourByCountShowsOneBadgePerDefaultBand() throws Exception {
+        open(byCount());
         expect("the preview's counts, one per default band", "2 6 11 15", d -> shown(d, b -> b.getText().toString()));
         expect("their fills: the bands' green, yellow, orange, red", String.join(" ", GREEN, YELLOW, ORANGE, RED), d -> shown(d, b -> Pictures.argb(fill(b))));
         expect("Automatic text on each: black", String.join(" ", BLACK, BLACK, BLACK, BLACK), d -> shown(d, b -> Pictures.argb(b.getCurrentTextColor())));
@@ -94,7 +116,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void switchOffHidesTheBandsAndPaintsEveryBadgeTheAutomaticRed() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         ganimede.changes("badge_by_count", false, () -> tap(SettingsPress.toggle("badge_by_count")));
         expect("the switch off, Automatico: every badge the bands' fixed red", String.join(" ", RED, RED, RED, RED), d -> shown(d, b -> Pictures.argb(fill(b))));
         onView(withId(R.id.badge_band)).check(doesNotExist());
@@ -103,7 +125,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void aBubbleColourSavesAndPaintsEveryBadgeWithTheSwitchOff() throws Exception {
-        open(ganimede.seed().putBoolean("badge_by_count", false));
+        open(ganimede.seed());
         int color = firstChosenColour(R.id.badge_bubble);
         ganimede.changes("badge_bubble", color, () -> tap(allOf(withId(R.id.badge_bubble), withTagValue(is((Object) color)))));
         String c = Pictures.argb(color);
@@ -121,27 +143,27 @@ public final class BadgeLookFlow {
 
     @Test
     public void theDefaultBandsAreListedWithTheirRanges() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         expect("the bands' rows", "1–3 4–8 9–12 13+", BadgeLookFlow::ranges);
     }
 
     @Test
     public void addBandClosesTheLastAtFourNumbersAndAddsAnOpenOneInItsColour() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         ganimede.changes("badge_bands", "3:ff8ad5a3;8:fff3d779;12:fff5ad70;16:fff28f98;+:fff28f98", () -> tap(withId(R.id.badge_band_add)));
         expect("13+ became 13–16, a red 17+ after it", "1–3 4–8 9–12 13–16 17+", BadgeLookFlow::ranges);
     }
 
     @Test
     public void theBinRemovesABandAndTheOneBeforeTakesItsNumbers() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         ganimede.changes("badge_bands", "8:ff8ad5a3;12:fff5ad70;+:fff28f98", () -> tap(inBand(1, R.id.badge_band_delete)));
         expect("4–8 gone, the green band runs to 8", "1–8 9–12 13+", BadgeLookFlow::ranges);
     }
 
     @Test
     public void theOnlyBandsBinIsOff() throws Exception {
-        open(ganimede.seed().putString("badge_bands", "+:fff28f98"));
+        open(byCount().putString("badge_bands", "+:fff28f98"));
         expect("one band, from 1 on", "1+", BadgeLookFlow::ranges);
         onView(inBand(0, R.id.badge_band_delete)).check((bin, missing) -> {
             if (missing != null) throw missing;
@@ -151,7 +173,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void editBandShowsItsFromFixedAndItsTo() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         onView(withId(R.id.badge_band_from)).check((from, missing) -> {
             if (missing != null) throw missing;
@@ -163,7 +185,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void plusOnToMovesTheNextBandsFrom() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         ganimede.changes("badge_bands", "3:ff8ad5a3;9:fff3d779;12:fff5ad70;+:fff28f98",
                 () -> onView(SettingsPress.control(R.id.badge_band_to, R.id.settings_slider_more)).perform(SettingsPress.tap()));
@@ -174,7 +196,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void theLastBandHasNoTo() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(3);
         onView(withId(R.id.badge_band_from)).check(text("the 13+ band's “Da”", "13"));
         onView(withId(R.id.badge_band_to)).check(doesNotExist());
@@ -182,7 +204,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void aBandColourSaves() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         int[] other = new int[1];
         onView(withId(R.id.badge_band_from)).check((from, missing) -> {
@@ -198,7 +220,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void deleteBandOnItsPageLengthensTheOneBefore() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         ganimede.changes("badge_bands", "8:ff8ad5a3;12:fff5ad70;+:fff28f98", () -> tap(withId(R.id.badge_band_remove)));
         expect("back on “Aspetto del badge”, the green band runs to 8", "1–8 9–12 13+", BadgeLookFlow::ranges);
@@ -209,7 +231,7 @@ public final class BadgeLookFlow {
     /** Mock 04: with "Colore secondo il numero" off, a note under it says the colour goes to every badge (badge_single_note); on, none. */
     @Test
     public void switchOffSaysTheColourGoesToEveryBadge() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         onView(withId(R.id.badge_single_note)).check(doesNotExist());
         ganimede.changes("badge_by_count", false, () -> tap(SettingsPress.toggle("badge_by_count")));
         SettingsPress.awaitReady(withId(R.id.badge_single_note));
@@ -245,7 +267,7 @@ public final class BadgeLookFlow {
      */
     @Test
     public void bandHeaderNamesTheBandAndShowsASample() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         onView(withId(R.id.badge_band_header)).check((header, missing) -> {
             if (missing != null) throw missing;
@@ -262,7 +284,7 @@ public final class BadgeLookFlow {
     /** Mock 05: the "A" row's line (settings_summary in badge_band_to) says where the next band starts, and follows a +. */
     @Test
     public void toSaysWhereTheNextBandStarts() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         Matcher<View> line = SettingsPress.control(R.id.badge_band_to, R.id.settings_summary);
         onView(line).check(text("under “A” 8", "La fascia dopo parte da 9"));
@@ -280,7 +302,7 @@ public final class BadgeLookFlow {
      */
     @Test
     public void stripShowsEveryBandWithTheEditedOneMarked() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         onView(withId(R.id.badge_band_strip)).check((strip, missing) -> {
             if (missing != null) throw missing;
@@ -298,7 +320,7 @@ public final class BadgeLookFlow {
     /** Mock 05: "Elimina fascia" says how far the band before grows (its settings_summary). */
     @Test
     public void deleteSaysHowFarTheBandBeforeGrows() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         onView(SettingsPress.control(R.id.badge_band_remove, R.id.settings_summary)).check(text("Elimina fascia's line", "La fascia prima si allunga fino a 8"));
     }
@@ -306,7 +328,7 @@ public final class BadgeLookFlow {
     /** Platform review, P1: "Elimina fascia" is drawn in the app's warning red (SettingsKit.BAD), as in mock 05. */
     @Test
     public void deleteIsInTheWarningRed() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         onView(withId(R.id.badge_band_remove)).check((row, missing) -> {
             if (missing != null) throw missing;
@@ -321,7 +343,7 @@ public final class BadgeLookFlow {
     /** Platform review, P2: TalkBack says what − and + of "A" change: "Fine della fascia: Diminuisci / Aumenta". */
     @Test
     public void toSteppersAreDescribedAsTheBandsEnd() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         onView(SettingsPress.control(R.id.badge_band_to, R.id.settings_slider_less)).check(described("Fine della fascia: Diminuisci"));
         onView(SettingsPress.control(R.id.badge_band_to, R.id.settings_slider_more)).check(described("Fine della fascia: Aumenta"));
@@ -333,7 +355,7 @@ public final class BadgeLookFlow {
      */
     @Test
     public void theBandsRedIsRossoChiaroApartFromTheAccentsRed() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         onView(inBand(3, R.id.settings_summary)).check(text("the 13+ row's colour", "Rosso chiaro"));
         edit(1);
         onView(allOf(withId(R.id.badge_band_color), withTagValue(is((Object) 0xFFF28F98)))).check(described("Rosso chiaro"));
@@ -349,7 +371,7 @@ public final class BadgeLookFlow {
     /** Review: "Modifica fascia" is built again by Android (a font size change, as a rotation) on the same band. */
     @Test
     public void bandPageOutlivesARebuild() throws Exception {
-        open(ganimede.seed());
+        open(byCount());
         edit(1);
         ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.fontScale(1.15f)); // the rule puts the font size back
         SettingsPress.awaitReady(withId(R.id.badge_band_from));
@@ -362,6 +384,11 @@ public final class BadgeLookFlow {
             if (missing != null) throw missing;
             assertEquals("TalkBack's description", want, String.valueOf(view.getContentDescription()));
         };
+    }
+
+    /** The clean seed with "Colore secondo il numero" turned on (off by default since issue 230): the bands' tests. */
+    private SharedPreferences.Editor byCount() {
+        return ganimede.seed().putBoolean("badge_by_count", true);
     }
 
     /** Settings > Notifiche > Aspetto del badge, once these prefs are written; the page's window kept to wait on. */

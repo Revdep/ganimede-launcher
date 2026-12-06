@@ -109,7 +109,7 @@ final class SettingsBadge {
                 v -> FolderLook.automatic(v) ? automaticText : v, v -> kit.redraw(BadgeLook.TEXT_KEY, v)), R.id.badge_text);
 
         c = kit.card();
-        kit.toggle(c, kit.ui.tr("Colour by count"), look.byCount() ? null : kit.ui.tr("Uses the bubble colour"), BadgeLook.BY_COUNT_KEY, true, kit::render);
+        kit.toggle(c, kit.ui.tr("Colour by count"), look.byCount() ? null : kit.ui.tr("Uses the bubble colour"), BadgeLook.BY_COUNT_KEY, false, kit::render);
         if (!look.byCount()) {
             kit.para(c, kit.ui.tr("The chosen colour applies to every badge."), 14, kit.ui.pal().subText).setId(R.id.badge_single_note);
             return;

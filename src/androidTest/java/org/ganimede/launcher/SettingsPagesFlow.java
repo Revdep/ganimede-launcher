@@ -281,7 +281,7 @@ public final class SettingsPagesFlow {
     @Test
     public void notifications() throws Exception {
         Notifications.listenerOn(); // access granted: the toggles turn on with no explanation
-        settings(ganimede.seed().putStringSet("breaker_apps", Set.of(CHROME)));
+        settings(ganimede.seed().putStringSet("breaker_apps", Set.of(CHROME)).putBoolean("badge_by_count", true)); // off by default since issue 230
         open(withId(R.id.settings_notifications), withId(R.id.settings_badge_look));
         List<Matcher<View>> order = new ArrayList<>(List.of(withId(R.id.settings_badge_look), SettingsPress.toggle("summary"),
                 SettingsPress.toggle("summary_skip_chats"), SettingsPress.toggle("summary_silent"), withId(R.id.settings_summary_apps),
@@ -299,7 +299,7 @@ public final class SettingsPagesFlow {
             assertEquals("the sample badge on “Aspetto del badge”", "6", ((TextView) badge).getText().toString());
             android.graphics.drawable.Drawable bubble = badge.getBackground();
             assertTrue("the sample's background is a GradientDrawable: " + bubble, bubble instanceof android.graphics.drawable.GradientDrawable);
-            assertEquals("the sample follows the look: 6 in the default 4–8 band, yellow", Pictures.argb(0xFFF3D779),
+            assertEquals("the sample follows the look: colour by count on, 6 in the default 4–8 band, yellow", Pictures.argb(0xFFF3D779),
                     Pictures.argb(((android.graphics.drawable.GradientDrawable) bubble).getColor().getDefaultColor()));
         });
         ganimede.changes("summary", true, () -> tap(SettingsPress.toggle("summary")));

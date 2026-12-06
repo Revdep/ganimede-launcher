@@ -52,7 +52,7 @@ import java.util.regex.Pattern;
  * Issue 161, the badge's look on the home (the rules: core's BadgeLookTest and BadgeBandsTest), read from the badge's own
  * state: its background a GradientDrawable (fill getColor(), corners getCornerRadii(), or getCornerRadius() when all are
  * one), its text colour getCurrentTextColor(). The user's setup has no badge setting saved (the defaults: round, colour by
- * count, Automatic text): homeBadgeOnTheUsersSetup; the chosen shape and colours: homeBadgeTakesTheChosenShapeAndColours.
+ * count off since issue 230, Automatic bubble and text): homeBadgeOnTheUsersSetup; the chosen shape and colours: homeBadgeTakesTheChosenShapeAndColours.
  */
 @RunWith(AndroidJUnit4.class)
 public final class BadgeFlow {
@@ -143,17 +143,20 @@ public final class BadgeFlow {
         says(0);
     }
 
-    /** Issue 161, the user's setup (no badge setting saved): 2 notifications are the 1-3 band's green, round, black text. */
+    /**
+     * Issues 161 and 230, the user's setup (no badge setting saved): "Colore secondo il numero" is off by default, so 2
+     * notifications are the Automatico bubble's red, round, black text.
+     */
     @Test
-    public void homeBadgeOnTheUsersSetupIsAGreenPillWithBlackText() {
+    public void homeBadgeOnTheUsersSetupIsARedPillWithBlackText() {
         start(ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open"));
         Notifications.fixture("--ei id 1");
         Notifications.fixture("--ei id 2");
         TextView badge = awaitBadge("2");
         GradientDrawable bubble = bubble(badge);
-        assertEquals("2 notifications take the 1-3 band's green, 0xFF8AD5A3 (was the accent)",
-                Pictures.argb(0xFF8AD5A3), Pictures.argb(bubble.getColor().getDefaultColor()));
-        assertEquals("Automatic text on that green: black, the one that reads at 4.5:1", Pictures.argb(0xFF000000), Pictures.argb(badge.getCurrentTextColor()));
+        assertEquals("colour by count off by default: 2 notifications take the Automatico bubble red 0xFFF28F98, not the 1-3 band's green",
+                Pictures.argb(0xFFF28F98), Pictures.argb(bubble.getColor().getDefaultColor()));
+        assertEquals("Automatic text on that red: black, the one that reads at 4.5:1", Pictures.argb(0xFF000000), Pictures.argb(badge.getCurrentTextColor()));
         float half = badge.getHeight() / 2f;
         assertEquals("Tonda: every corner half the badge's height", java.util.Arrays.toString(new float[]{half, half, half, half, half, half, half, half}),
                 java.util.Arrays.toString(corners(bubble)));

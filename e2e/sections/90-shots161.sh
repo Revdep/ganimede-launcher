@@ -1,5 +1,6 @@
 # Issue 161, rule 26: photos of the badge and the Notifiche page on the user's configuration (the 184 seed, no badge_* key: the
-# default look), no personal data. The fixture app (three launcher entries, one package) is among the favourites and posts n
+# default look, but for "Colore secondo il numero", off by default since issue 230 and turned on here so the photos keep the
+# bands), no personal data. The fixture app (three launcher entries, one package) is among the favourites and posts n
 # notifications, so its badge counts n: 2, 6, 11 and 15, one photo each (one package has one count). Before and after: the Home
 # at each count, the first Settings page, Benessere. After only: Notifiche, Aspetto del badge with the preview, the same with
 # "Colore secondo il numero" off, Modifica fascia of the 4–8 band.
@@ -9,7 +10,7 @@
 SEED161=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font sans-serif-condensed string clock_style dayofweek int alpha_size 12
   boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
-  boolean line_positions_migrated true
+  boolean line_positions_migrated true boolean badge_by_count true
   string fav "com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;$FIX/$FIX.Open&#10;$FIX/$FIX.Mono&#10;$FIX/$FIX.TwoTone")
 tapid161() { # tapid161 resource-id: taps the view, scrolling the page up to three times to find it
   local n x y
