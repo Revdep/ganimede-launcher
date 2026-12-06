@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the APK users already have, main's (the merge-base of HEAD with origin/main, or the commit given), signed with the
-# same debug key, into e2e/legacy/ganimede-main.apk. 20-appicon's upgrade step installs it, then this build over it.
+# same debug key, into e2e/legacy/ganimede-main.apk. The 90-shots sections install it as "before", then this build over it.
 # The CI build job runs it beside the other APKs; locally run it before the suite (it rebuilds only when main moved: the
-# commit of the APK is written beside it, e2e/legacy/ganimede-main.commit, and 20-appicon refuses an APK of another commit).
+# commit of the APK is written beside it, e2e/legacy/ganimede-main.commit, and the 90-shots sections print it).
 # Usage: e2e/build-legacy.sh [commit]   (a commit of this repository, whose history it needs: CI checks out with fetch-depth 0)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

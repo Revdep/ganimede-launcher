@@ -129,4 +129,27 @@ public class PreferencesTest {
             org.ganimede.launcher.Expect.yes(theme.contains(k), k + ": a copied theme carries it");
         }
     }
+
+    /**
+     * Issue 233 (was the e2e 20-appicon upgrade step): a 0.0.14 user's file, upgraded, keeps what the user chose (the gray
+     * button, the condensed font, the favourites) and drops the column Home's layout and its migration mark; its icons keep
+     * the old 56 dp size. A 0.0.15 file has nothing to upgrade.
+     */
+    public static void testAnUpgradeKeepsTheChosenSettingsAndDropsTheOldLayout() {
+        Map<String, Object> old = new java.util.HashMap<>(Map.of("fab_icon", "gray", "font", "sans-serif-condensed",
+                "list_apps_y", -8, "line_positions_migrated", true, "fav", "a"));
+        Map<String, Object> edits = new java.util.HashMap<>();
+        edits.put("list_apps_y", null);
+        edits.put("line_positions_migrated", null);
+        edits.put("icon_size", 56);
+        Map<String, Object> got = Preferences.upgrade(old);
+        eq(edits, got, "the edits a 0.0.14 file gets (null removes)");
+
+        got.forEach((k, v) -> { if (v == null) old.remove(k); else old.put(k, v); });
+        eq(Map.of("fab_icon", "gray", "font", "sans-serif-condensed", "fav", "a", "icon_size", 56), old,
+                "the upgraded file: gray button and condensed font kept, list_apps_y gone");
+
+        eq(Map.of(), Preferences.upgrade(Map.of("fab_icon", "gray", "font", "sans-serif-condensed", "fav", "a", "icon_size", 44)),
+                "a 0.0.15 file is left as it is");
+    }
 }

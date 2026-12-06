@@ -152,7 +152,7 @@ final class Motion extends Dialog {
                 tree.removeOnPreDrawListener(this);
                 drawnAt = SystemClock.uptimeMillis();
                 wait = Morph.startDelay(Build.VERSION.SDK_INT, card.isHardwareAccelerated());
-                if (wait == 0) {
+                if (wait == 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { // startDelay is 0 only from Q; said here for lint
                     tree.registerFrameCommitCallback(Motion.this::delivered); // once this frame is handed to the screen
                     card.postDelayed(Motion.this::open, Morph.DELIVERY_MS); // a dropped callback never leaves it folded and invisible
                 } else delivered = true;
@@ -382,7 +382,7 @@ final class Motion extends Dialog {
             gone();
         };
         // where a frame-commit callback tells (the openings' case without a fixed delay), else the next frame
-        if (Morph.startDelay(Build.VERSION.SDK_INT, receiver.isHardwareAccelerated()) == 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Morph.startDelay(Build.VERSION.SDK_INT, receiver.isHardwareAccelerated()) == 0)
             receiver.getViewTreeObserver().registerFrameCommitCallback(after);
         else receiver.postOnAnimation(after);
     }

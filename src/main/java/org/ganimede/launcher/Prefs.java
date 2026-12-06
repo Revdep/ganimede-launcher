@@ -7,7 +7,6 @@ import org.ganimede.launcher.core.Preferences;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -76,12 +75,7 @@ final class Prefs {
         stale |= Preferences.pendingForClassic(p.getString("pending_widget_for", null));
         for (String k : Preferences.OLD_LAYOUT_KEYS) stale |= p.contains(k);
         if (!stale) return; // the common case: no full copy of the settings
-        Map<String, ?> all = p.getAll();
-        Map<String, Object> additions = new HashMap<>(IconLook.migrate(all));
-        additions.putAll(Preferences.oldDefaults(all.keySet())); // an old install keeps the icons it had
-        additions.putAll(Preferences.layoutDiscard(all)); // issue 184: the column's layout is dropped, the parts start again
-        additions.putAll(Preferences.classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
-        apply(p, additions);
+        apply(p, Preferences.upgrade(p.getAll()));
     }
 
     /** Writes a patch in one step, each value under its own type; null removes the setting. */

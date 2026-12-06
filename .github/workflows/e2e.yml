@@ -86,9 +86,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       # release too: apk-size.sh measures it (debug APK icons.bin, release APK). The fixture is built here and fixture_install (e2e/lib.sh) finds it done: a build beside the emulator took adb offline
       - run: ./gradlew assembleDebug assembleRelease assembleDebugAndroidTest && ./gradlew -Pe2e :fixture:assembleDebug
+      - run: ./gradlew lintDebug # as on main's CI: a lot never merges with a call above minSdk (0.0.15 shipped Stream.toList, API 34)
       - name: APK size (icons.bin < 3 MB, release APK < 4 MB)
         run: e2e/apk-size.sh
-      # main's APK, which 20-appicon upgrades from: built here like the fixture, so a shard pays nothing for it
+      # main's APK, the 90-shots sections' "before": built here like the fixture, so a shard pays nothing for it
       - run: bash e2e/build-legacy.sh ${LEGACY:+"$LEGACY"} # the photos' "before" can be local main, which GitHub's main is not (it is the last release)
         env: { LEGACY: "${{ inputs.legacy }}" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

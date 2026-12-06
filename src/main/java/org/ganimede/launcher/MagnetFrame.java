@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * The Home area with its parts at absolute places (issue 184): each part is a fixed box (its largest footprint) at the
@@ -306,7 +307,7 @@ final class MagnetFrame extends FrameLayout {
         }
         int height = on("media") ? MediaRow.geometry(p).height(p.getBoolean("music_on_headset", true)) : 0;
         return Magnets.reflow(before, "media", height, area).stream()
-                .filter(b -> !b.id().equals(Magnets.BUTTON)).toList();
+                .filter(b -> !b.id().equals(Magnets.BUTTON)).collect(Collectors.toList()); // Stream.toList is API 34
     }
 
     /**

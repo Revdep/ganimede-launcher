@@ -45,7 +45,7 @@ import java.util.zip.DeflaterOutputStream;
 /** F39 / issue 196: the same four button icons, now in one row in More.
  * Rule 23: inspect the view's drawable state (the bundled gray bitmap or the saved custom bitmap),
  * never screenshot pixels; asynchronous import completion is an event-driven IdlingResource.
- * The launcher-alias upgrade guard remains in 20-appicon.sh.
+ * The launcher-alias guard is core ManifestTest (issue 233).
  */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 29) // MediaStore.Downloads

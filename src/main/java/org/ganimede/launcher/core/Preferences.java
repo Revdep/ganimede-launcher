@@ -132,5 +132,14 @@ public final class Preferences {
         return old && !keys.contains(IconLook.SIZE_KEY) ? Map.of(IconLook.SIZE_KEY, OLD_ICON_SIZE) : Map.of();
     }
 
+    /** The edits an old install or an old file needs before it is read (null removes): issue 233. */
+    public static Map<String, Object> upgrade(Map<String, ?> all) {
+        Map<String, Object> edits = new HashMap<>(IconLook.migrate(all));
+        edits.putAll(oldDefaults(all.keySet())); // an old install keeps the icons it had
+        edits.putAll(layoutDiscard(all)); // issue 184: the column's layout is dropped, the parts start again
+        edits.putAll(classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
+        return edits;
+    }
+
     private Preferences() {}
 }
