@@ -8,13 +8,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 S=$1; shift
-# adb shell parses the arguments again on the device: each -e class value is validated, then single-quoted ($ of an inner
-# class stays literal; the filter refuses quotes)
+# adb shell parses the arguments again on the device: each -e class value (the workflow's input) is validated, its
+# characters leave the device shell nothing to expand. The other arguments reach it raw: only local callers pass them
 args=("$@")
 for ((i = 2; i < ${#args[@]}; i++)); do
   [ "${args[i-2]}" = -e ] && [ "${args[i-1]}" = class ] || continue
+  [ -n "${args[i]}" ] || { echo "instrument.sh: empty -e class value (omit -e class to run all)" >&2; exit 1; }
   bash tools/class-filter.sh "${args[i]}"
-  args[i]="'${args[i]}'"
 done
 A() { adb -s "$S" "$@"; }
 A install -r -t -d Ganimede-Launcher-debug.apk >/dev/null # the copy assembleDebug leaves here, as run.sh installs

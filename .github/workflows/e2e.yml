@@ -159,6 +159,7 @@ jobs:
     if: github.event_name == 'push' || inputs.only == '' || inputs.only == '.*' || inputs.tests != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}" }
     strategy:
       fail-fast: false
       matrix: { shard: [0, 1, 2, 3, 4, 5] }
@@ -173,10 +174,9 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { key: avd-35-playstore-pixel9-2, path: "~/.android/avd/*\n~/.android/adb*", fail-on-cache-miss: true }
       - name: Class filter (input tests) is a Java class name, before the emulator boots (issue 228)
-        env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}" }
         run: bash tools/class-filter.sh "$CLASS"
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}", REPEAT: "${{ inputs.repeat || '1' }}" }
+        env: { REPEAT: "${{ inputs.repeat || '1' }}" }
         with:
           api-level: 35
           target: google_apis_playstore
