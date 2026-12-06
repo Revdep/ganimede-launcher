@@ -21,10 +21,15 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.Adapter;
 import android.widget.AdapterView;
+import android.widget.GridView;
+import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -40,6 +45,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -190,6 +197,52 @@ public final class IconPickerFlow {
                     && !v.getRootView().isLayoutRequested());
             onView(withId(R.id.icon_picker_search)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withId(R.id.ask_negative)).inRoot(isDialog()).check(text("Annulla")).check(matches(isDisplayed()));
+        });
+    }
+
+    /**
+     * Issue 062: icons are decoded off the main thread while the grid scrolls. The grid jumps to its end in one layout
+     * (GridView.setSelection, as onData scrolls): the cells that layout binds carry no icon yet, none decoded by getView on
+     * the main thread, nor one left from a recycled cell; each gets its own once decoded, waited for by the grid's redraws.
+     */
+    @Test
+    public void scrolledCellsGetTheirIconsOffTheMainThread() throws Exception {
+        assertTrue(ganimede.seed().commit());
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        onView(firstFavourite()).perform(longClick());
+        WidgetPanelKit.tapInSheet(R.id.menu_app_icon);
+        WidgetPanelKit.tapInSheet(R.id.menu_icon_builtin);
+        onView(withId(R.id.icon_picker_search)).inRoot(isDialog()).perform(replaceText("")); // every icon of the set
+        GridView grid = (GridView) WidgetPanelKit.captureInDialog(R.id.icon_picker_grid);
+        ViewConditionIdlingResource.await("the built-in set never filled the grid", grid, g -> grid.getCount() > 4000 && !g.isLayoutRequested());
+        List<String> decoded = new ArrayList<>();
+        onView(withId(R.id.icon_picker_grid)).inRoot(isDialog()).perform(new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "jump to the last icon in one layout, reading the cells it binds"; }
+            @Override public void perform(UiController ui, View view) {
+                int last = grid.getCount() - 1;
+                ViewTreeObserver.OnGlobalLayoutListener bound = new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override public void onGlobalLayout() {
+                        if (grid.getLastVisiblePosition() != last) return;
+                        grid.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                        for (int i = 0; i < grid.getChildCount(); i++) {
+                            ImageView cell = (ImageView) grid.getChildAt(i);
+                            if (cell.getDrawable() != null) decoded.add(String.valueOf(cell.getContentDescription()));
+                        }
+                    }
+                };
+                grid.getViewTreeObserver().addOnGlobalLayoutListener(bound);
+                grid.setSelection(last);
+                ui.loopMainThreadUntilIdle();
+                grid.getViewTreeObserver().removeOnGlobalLayoutListener(bound);
+            }
+        });
+        assertEquals("cells bound with an icon already there (decoded on the main thread, or a recycled cell's)", "[]", decoded.toString());
+        ViewConditionIdlingResource.await("the cells scrolled to never got their icons", grid, g -> {
+            if (grid.getLastVisiblePosition() != grid.getCount() - 1 || grid.getChildCount() == 0) return false;
+            for (int i = 0; i < grid.getChildCount(); i++) if (((ImageView) grid.getChildAt(i)).getDrawable() == null) return false;
+            return true;
         });
     }
 
