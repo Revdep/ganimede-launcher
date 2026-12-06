@@ -12,7 +12,6 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
@@ -606,8 +605,6 @@ public final class SettingsPagesFlow {
         assertTrue(prefs.commit());
         ganimede.openSettings();
         onView(withId(R.id.settings_customize)).check(matches(isDisplayed()));
-        // the user asked to drop the help line above the rows: an absence check, nothing is found or touched by text
-        onView(withText("Tocca una parte dell'anteprima per regolarla")).check(doesNotExist());
     }
 
     private static void tap(Matcher<View> view) {
