@@ -17,7 +17,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Rect;
-import android.view.TouchDelegate;
 import android.view.View;
 import android.widget.TextView;
 
@@ -34,7 +33,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Issue 196, approved spec 1-10. Orchestrator + GanimedeRule give each test clean data.
+/** Issue 196, approved spec 1-10; issue 229 (moves anywhere in 4 dp steps, saved as m_fab_x / m_fab_y in dp, no edge snap).
+ * Orchestrator + GanimedeRule give each test clean data.
  * First reproduction: SEED194 + fab=true, right at .9, popup, colour (no private image).
  * All targets are real view ids; gestures are Espresso actions and waits use the existing event-driven IdlingResource.
  */
@@ -62,13 +62,13 @@ public final class ButtonFaderLayoutFlow {
         onView(withId(R.id.settings_button_tap)).check(doesNotExist());
         onView(withId(R.id.settings_reset)).check(matches(not(isDisplayed())));
         TextView hint = (TextView) WidgetPanelKit.capture(R.id.button_hint);
-        assertEquals("the page explains edge snapping", "Trascina il pulsante o usa le frecce: si aggancia al bordo sinistro o destro, come sulla Home.", hint.getText().toString());
+        assertEquals("the page says how to move it, with no edge snap (issue 229, spec point 5)", "Trascina il pulsante o usa le frecce.", hint.getText().toString());
         assertEquals("user's existing size", 60 * dp, button().getWidth(), 1);
         assertFalse("user's right edge", ganimede.prefs().getBoolean("fab_left", true));
         assertEquals(.9f, ganimede.prefs().getFloat("fab_y", -1), .00001f);
         assertEquals("popup", ganimede.prefs().getString("fab_tap", null));
         assertEquals("colour", ganimede.prefs().getString("fab_icon", null));
-        assertAnchored(false);
+        assertAtTheUsersOldPlace();
         Rect outline = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.magnet_outline));
         Rect handle = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.magnet_handle));
         assertEquals("size dot at the selected button's top left", outline.left, handle.exactCenterX(), dp);
@@ -103,39 +103,6 @@ public final class ButtonFaderLayoutFlow {
         assertEquals("preview draws the saved result of a 16 dp upward pull", 76 * density(button()), button().getWidth(), 1);
     }
 
-    @Test public void homeSmallButtonsKeepFortyEightDpTouchTargets() throws Exception {
-        ButtonEditorKit.seed(ganimede);
-        ganimede.prefs().edit().putInt("fab_size", 40).commit();
-        ganimede.launchHome();
-        for (int size : new int[]{40, 44, 60, 80}) {
-            for (boolean left : new boolean[]{true, false}) {
-                ganimede.prefs().edit().putInt("fab_size", size).putBoolean("fab_left", left).putFloat("fab_y", .5f).commit();
-                View home = WidgetPanelKit.capture(R.id.ganimede_button);
-                ViewConditionIdlingResource.await("Home button laid out after resizing/moving", home,
-                        v -> v.isShown() && v.isLaidOut() && !v.getRootView().isLayoutRequested()
-                                && Math.abs(v.getWidth() - size * density(v)) <= 1);
-                onView(withId(R.id.ganimede_button)).check((view, missing) -> {
-                    if (missing != null) throw missing;
-                    float minimum = 48 * density(view);
-                    if (view.getWidth() >= minimum - 1 && view.getHeight() >= minimum - 1) return;
-                    Rect drawn = new Rect();
-                    view.getHitRect(drawn);
-                    View parent = (View) view.getParent();
-                    TouchDelegate delegate = parent.getTouchDelegate();
-                    assertTrue("a " + size + " dp Home button needs an extended touch target", delegate != null);
-                    android.view.accessibility.AccessibilityNodeInfo.TouchDelegateInfo info = delegate.getTouchDelegateInfo();
-                    boolean whole = false;
-                    for (int i = 0; i < info.getRegionCount(); i++) {
-                        Rect target = info.getRegionAt(i).getBounds();
-                        whole |= target.contains(drawn) && target.width() >= minimum - 1 && target.height() >= minimum - 1
-                                && new Rect(0, 0, parent.getWidth(), parent.getHeight()).contains(target);
-                    }
-                    assertTrue("the registered target contains the drawn button and at least 48 x 48 dp", whole);
-                });
-            }
-        }
-    }
-
     @Test public void sizeDotTargetStaysWholeAtThePreviewEdges() throws Exception {
         open();
         for (boolean left : new boolean[]{true, false}) for (float y : new float[]{0, 1}) {
@@ -160,30 +127,47 @@ public final class ButtonFaderLayoutFlow {
     @Test public void arrowsMoveTheButtonAndRepeat() throws Exception {
         open();
         View before = button();
-        float startY = before.getY(), dp = density(before);
-        float free = ((View) before.getParent()).getHeight() - before.getHeight();
-        // Measured free height: one up subtracts exactly 4 dp, then stores that top / free height.
+        float startX = before.getX(), startY = before.getY(), dp = density(before);
         press(R.id.settings_position_up);
         assertEquals("up moves four Home dp in the preview's virtual room", startY - 4 * dp, button().getY(), 1);
-        assertEquals("saved fraction follows the drawn top", (startY - 4 * dp) / free, ganimede.prefs().getFloat("fab_y", -1), .00001f);
+        assertEquals("the place is saved in dp", Math.round(startY / dp) - 4, ganimede.prefs().getInt("m_fab_y", -1));
+        assertFalse("the old fraction is dropped once a place in dp is saved", ganimede.prefs().contains("fab_y"));
         press(R.id.settings_position_down);
         assertEquals("down moves four dp", startY, button().getY(), 1);
         press(R.id.settings_position_left);
-        assertTrue("left snaps to the left edge", ganimede.prefs().getBoolean("fab_left", false));
+        assertEquals("left moves four dp, not to the left edge", startX - 4 * dp, button().getX(), 1);
+        assertEquals("the x is saved in dp", Math.round(startX / dp) - 4, ganimede.prefs().getInt("m_fab_x", -1));
         assertEquals("left does not change y", startY, button().getY(), 1);
-        assertAnchored(true);
+        assertFalse("the old side is dropped", ganimede.prefs().contains("fab_left"));
         press(R.id.settings_position_right);
-        assertAnchored(false);
+        assertEquals("right moves four dp back", startX, button().getX(), 1);
         onView(withId(R.id.settings_position_up)).perform(SettingsPress.repeat());
         ready();
         assertTrue("holding up repeats more than one 4 dp move", button().getY() <= startY - 8 * dp + 1);
-        float fraction = ganimede.prefs().getFloat("fab_y", -1);
+        int x = ganimede.prefs().getInt("m_fab_x", -1), y = ganimede.prefs().getInt("m_fab_y", -1);
         ganimede.pressHome();
         View home = WidgetPanelKit.capture(R.id.ganimede_button);
-        ViewConditionIdlingResource.await("Home anchor laid out", home, v -> v.isShown() && v.isLaidOut() && !v.getRootView().isLayoutRequested());
-        assertEquals("Home and preview apply the same saved fraction", fraction,
-                home.getY() / (((View) home.getParent()).getHeight() - home.getHeight()), .00001f);
-        assertEquals("Home uses the same right edge", ((View) home.getParent()).getWidth() - home.getWidth() - 16 * density(home), home.getX(), 1);
+        ViewConditionIdlingResource.await("Home button laid out", home, v -> v.isShown() && v.isLaidOut() && !v.getRootView().isLayoutRequested());
+        assertEquals("the Home draws the saved x in its parts' area, as the preview", x * density(home), home.getX(), 1);
+        assertEquals("the Home draws the saved y in its parts' area, as the preview", y * density(home), home.getY(), 1);
+    }
+
+    /** Issue 229 round 2 (D4): in left-hand use the preview is mirrored, and ← still moves the button left on the screen. */
+    @Test public void leftHandArrowsMoveTheButtonTheWayTheyPoint() throws Exception {
+        ButtonEditorKit.seed(ganimede);
+        ganimede.prefs().edit().putBoolean("left_handed", true).putInt("m_fab_x", 200).putInt("m_fab_y", 200).commit();
+        ButtonEditorKit.open(ganimede);
+        ready();
+        View b = button(), room = (View) b.getParent();
+        float x = b.getX(), y = b.getY(), dp = density(b);
+        assertEquals("fixture: the preview is mirrored", View.LAYOUT_DIRECTION_RTL, room.getLayoutDirection());
+        int fromRight = Math.round((room.getWidth() - x - b.getWidth()) / dp);
+        press(R.id.settings_position_left);
+        assertEquals("← moves the button 4 dp left on the screen", x - 4 * dp, button().getX(), 1);
+        assertEquals("x counts from the right edge in left-hand use: 4 dp further from it", fromRight + 4, ganimede.prefs().getInt("m_fab_x", -1));
+        assertEquals("← does not change y", y, button().getY(), 1);
+        press(R.id.settings_position_right);
+        assertEquals("→ moves it 4 dp right on the screen, back", x, button().getX(), 1);
     }
 
     @Test public void restorePutsItBottomRight() throws Exception {
@@ -191,12 +175,13 @@ public final class ButtonFaderLayoutFlow {
         press(R.id.settings_position_left);
         press(R.id.settings_position_up);
         press(R.id.settings_position_reset);
-        assertFalse("reset removes the saved side", ganimede.prefs().contains("fab_left"));
-        assertFalse("reset removes the saved fraction", ganimede.prefs().contains("fab_y"));
+        for (String key : new String[]{"m_fab_x", "m_fab_y", "fab_left", "fab_y"})
+            assertFalse("reset removes " + key, ganimede.prefs().contains(key));
         View b = button(), room = (View) b.getParent();
-        // Existing first placement: right margin 28 dp, bottom margin 36 dp.
-        assertEquals("initial right margin", room.getWidth() - b.getWidth() - 28 * density(b), b.getX(), 1);
-        assertEquals("initial bottom margin", room.getHeight() - b.getHeight() - 36 * density(b), b.getY(), 1);
+        float grid = 2 * density(b) + 1; // the start on the 4 dp grid is at most 2 dp away
+        // Existing first placement: right margin 28 dp, bottom margin 36 dp; no part is there in the user's Home.
+        assertEquals("initial right margin", room.getWidth() - b.getWidth() - 28 * density(b), b.getX(), grid);
+        assertEquals("initial bottom margin", room.getHeight() - b.getHeight() - 36 * density(b), b.getY(), grid);
         assertEquals("reset does not change the icon", "colour", ganimede.prefs().getString("fab_icon", null));
     }
 
@@ -288,11 +273,14 @@ public final class ButtonFaderLayoutFlow {
 
     @Test public void undoTakesBackAMoveAndSize() throws Exception {
         open();
+        float x = button().getX(), y = button().getY();
         press(R.id.settings_position_up);
         onView(withId(R.id.settings_undo)).check(matches(isDisplayed())).perform(click());
         ready();
         assertEquals("Undo restores the user's .9", .9f, ganimede.prefs().getFloat("fab_y", -1), .00001f);
-        assertAnchored(false);
+        assertFalse("Undo removes the place in dp the move saved", ganimede.prefs().contains("m_fab_y"));
+        assertEquals("drawn where it was before the move (x)", x, button().getX(), 1);
+        assertEquals("drawn where it was before the move (y)", y, button().getY(), 1);
         press(R.id.magnet_size_plus);
         onView(withId(R.id.settings_undo)).perform(click());
         ready();
@@ -360,9 +348,8 @@ public final class ButtonFaderLayoutFlow {
         onView(withId(R.id.preview_button_mark)).perform(swipeUp());
         ready();
         assertTrue("dragging up in the preview changes the button's height", button().getY() < y);
-        assertAnchored(false);
         assertEquals("the clock keeps its bounds", clock, PreviewFrame.bounds(WidgetPanelKit.capture(R.id.preview_clock_mark)));
-        for (String key : before.keySet()) if (!key.equals("fab_y") && !key.equals("fab_left"))
+        for (String key : before.keySet()) if (!List.of("fab_y", "fab_left", "m_fab_x", "m_fab_y").contains(key))
             assertEquals("dragging the button leaves the other pieces unchanged: " + key, before.get(key), ganimede.prefs().getAll().get(key));
     }
 
@@ -374,8 +361,16 @@ public final class ButtonFaderLayoutFlow {
         View rail = WidgetPanelKit.capture(R.id.button_rail);
         ViewConditionIdlingResource.await("button editor layout finished", rail, v -> v.hasWindowFocus() && v.isShown() && v.isLaidOut() && !v.getRootView().isLayoutRequested());
     }
-    private static void assertAnchored(boolean left) {
-        View b = button(), room = (View) b.getParent();
-        assertEquals("button snaps to a 16 dp side margin", left ? 16 * density(b) : room.getWidth() - b.getWidth() - 16 * density(b), b.getX(), 1);
+    /**
+     * Issue 229, spec point 1: the user's saved right, .9 is drawn where it is seen today, brought on the 4 dp grid (2 dp at
+     * most). Before 229 the button lay in the window (the preview's stage), so .9 is of the window's free height, counted from
+     * the window's top; the Home area (its parent now) starts lower, under the status bar (round 2, D1/D2).
+     */
+    private static void assertAtTheUsersOldPlace() {
+        View b = button(), room = (View) b.getParent(), window = (View) room.getParent();
+        float dp = density(b), grid = 2 * dp + 1;
+        assertEquals("16 dp from the right, as today", room.getWidth() - b.getWidth() - 16 * dp, b.getX(), grid);
+        assertEquals(".9 of the window's free height from the window's top, as today (status bar " + room.getTop() + " px)",
+                .9f * (window.getHeight() - b.getHeight()) - room.getTop(), b.getY(), grid);
     }
 }

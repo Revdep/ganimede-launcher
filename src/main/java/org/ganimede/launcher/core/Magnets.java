@@ -26,6 +26,8 @@ public final class Magnets {
     public static final String CENTRE = "centre", BORDER = "edge";
     /** The parts, top to bottom as they start. */
     public static final List<String> IDS = List.of("clock", "line", "event", "media", "apps", "alpha");
+    /** The Ganimede button's box (issue 229): a wall, never moved by the parts; it keeps off the letters too. */
+    public static final String BUTTON = "fab";
 
     /** One part's box. */
     public record Box(String id, int x, int y, int w, int h) {
@@ -42,9 +44,9 @@ public final class Magnets {
     public static int down(int v) { return Math.floorDiv(v, GRID) * GRID; }
     public static int round(int v) { return Math.floorDiv(v + GRID / 2, GRID) * GRID; }
 
-    /** The alphabet may lie under the clock, the date and weather line and the events: a tap goes to them, a swipe to it. */
+    /** The alphabet may lie under the clock, the date and weather line and the events (a tap goes to them, a swipe to it), never under the button. */
     public static boolean solid(String a, String b) {
-        return !a.equals(b) && !a.equals("alpha") && !b.equals("alpha");
+        return !a.equals(b) && (!a.equals("alpha") && !b.equals("alpha") || a.equals(BUTTON) || b.equals(BUTTON));
     }
 
     /** The parts that keep out of the alphabet's band. */
@@ -213,11 +215,21 @@ public final class Magnets {
             List<Box> neighbours = media ? reflow(parts, "media", b.h(), a) : parts;
             Area limits = media ? new Area(a.w(), Math.max(a.h(), b.bottom() + EDGE)) : a;
             String stop = refuses(neighbours, box, b, limits);
+            if (stop == null && media && pushesOntoButton(parts, neighbours)) stop = BUTTON;
             if (stop != null) return new Sized(size, box, stop);
             size = next;
             box = b;
         }
         return new Sized(size, box, null);
+    }
+
+    /** Whether the player's reflow ({@code after}, from {@code before}) brings a piece closer onto the button, a wall (spec 229 point 3). */
+    private static boolean pushesOntoButton(List<Box> before, List<Box> after) {
+        Box wall = find(before, BUTTON).orElse(null);
+        if (wall == null) return false;
+        for (Box b : after)
+            if (!b.id().equals("media") && contact(b, wall) > contact(find(before, b.id()).orElse(b), wall)) return true;
+        return false;
     }
 
     /**
@@ -350,12 +362,14 @@ public final class Magnets {
     /**
      * Boxes read from the settings may touch once their footprints changed outside the editor (a font, a style, more
      * favourites): each part, in order, that touches one already placed or is out of its limits goes to the nearest
-     * free place. The rest stay. Returns the boxes as they are to be drawn.
+     * free place. The rest stay; the button, a wall, never moves. Returns the boxes as they are to be drawn.
      */
     public static List<Box> settle(List<Box> boxes, Area a) {
         Box media = find(boxes, "media").orElse(null);
         List<Box> placed = new ArrayList<>(), below = new ArrayList<>();
+        find(boxes, BUTTON).ifPresent(placed::add);
         for (Box b : boxes) {
+            if (b.id().equals(BUTTON)) continue;
             if (media != null && !b.id().equals("media") && solid(b.id(), "media") && b.y() >= media.bottom()) {
                 below.add(b);
                 continue;
@@ -373,8 +387,8 @@ public final class Magnets {
         for (Box b : below) {
             b = b.at(clamp(b.x(), begin(b.id(), a), Math.max(begin(b.id(), a), end(b.id(), a) - b.w())), b.y());
             int top = EDGE;
-            for (Box o : placed)
-                if (solid(o.id(), b.id()) && o.x() < b.right() + CONTACT && b.x() < o.right() + CONTACT)
+            for (Box o : placed) // the button is not above them: it is a wall anywhere, not a piece of the column
+                if (!o.id().equals(BUTTON) && solid(o.id(), b.id()) && o.x() < b.right() + CONTACT && b.x() < o.right() + CONTACT)
                     top = Math.max(top, o.bottom() + CONTACT);
             int y = Math.max(top, Math.min(b.y(), a.h() - EDGE - b.h()));
             placed.add(b.at(b.x(), y).sized(b.w(), Math.min(b.h(), Math.max(0, a.h() - EDGE - y))));
@@ -383,14 +397,14 @@ public final class Magnets {
                 .collect(java.util.stream.Collectors.toList());
     }
 
-    /** A piece changes height: anchor it and shift only the solid pieces originally below it. */
+    /** A piece changes height: anchor it and shift only the solid pieces originally below it, never the button. */
     public static List<Box> reflow(List<Box> boxes, String id, int height, Area a) {
         Box was = find(boxes, id).orElse(null);
         if (was == null || was.h() == height) return boxes;
         List<Box> shifted = new ArrayList<>();
         for (Box b : boxes) {
             if (b.id().equals(id)) b = b.sized(b.w(), height);
-            else if (solid(b.id(), id) && b.y() >= was.bottom()) b = b.at(b.x(), b.y() + height - was.h());
+            else if (!b.id().equals(BUTTON) && solid(b.id(), id) && b.y() >= was.bottom()) b = b.at(b.x(), b.y() + height - was.h());
             shifted.add(b);
         }
         return settle(shifted, a);

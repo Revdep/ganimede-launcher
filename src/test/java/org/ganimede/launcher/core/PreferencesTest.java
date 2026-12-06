@@ -62,7 +62,7 @@ public class PreferencesTest {
     public static void testRebuildsHomeOnlyForDrawnKeys() {
         org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome(Backup.WEATHER, true, true),
                 "a Breezy update only redraws the weather text, never the whole Home");
-        for (String k : new String[]{"fab_left", "fab_y"})
+        for (String k : new String[]{"fab_left", "fab_y", "m_fab_x", "m_fab_y"})
             org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome(k, true, true), k + ": QuickButton.style moves the button, the Home stays");
         org.ganimede.launcher.Expect.yes(!Preferences.rebuildsHome("use:com.a/com.a.Main", true, true),
                 "an app opened with smart sort and suggestions on: no rebuild at the next return");
@@ -70,6 +70,12 @@ public class PreferencesTest {
             org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(k, false, false), k + " is drawn by the Home");
         org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome("a_new_key", false, false), "an unknown key rebuilds by default");
         org.ganimede.launcher.Expect.yes(Preferences.rebuildsHome(null, false, false), "clear() passes no key (a restore)");
+    }
+
+    /** Issue 229: Undo takes back a move of the button, saved in dp, as it took back the old side and fraction. */
+    public static void testTheButtonsPlaceIsAnUndoStep() {
+        for (String k : new String[]{"m_fab_x", "m_fab_y", "fab_left", "fab_y"})
+            org.ganimede.launcher.Expect.yes(Preferences.UNDO_KEYS.contains(k), k + " is taken back by Undo");
     }
 
     /** Issue 220: the open counts only order the list (smart sort) and pick the suggestions, refreshed lazily instead. */

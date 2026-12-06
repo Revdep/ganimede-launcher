@@ -54,11 +54,6 @@ public final class Gestures {
         return Math.min(3, taps) - 1;
     }
 
-    /** Whether a button at x, w wide, rests nearer the left edge of a parent parentW wide. */
-    public static boolean leftEdge(float x, float w, float parentW) {
-        return x + w / 2f < parentW / 2f;
-    }
-
     /** Whether x is inside the same reach from either physical side of the screen. */
     public static boolean atEitherEdge(float x, float width, float reach) {
         return Math.min(x, width - x) <= reach;

@@ -32,7 +32,7 @@ public final class Preferences {
             "event_preview", "m_event_x", "m_event_y", "event_size", EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, "media_player",
             "m_apps_x", "m_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
             "alpha_home", "m_alpha_x", "m_alpha_y", "alpha_size", "alpha_tint", "left_handed", "fab",
-            "fab_left", "fab_y", ButtonSize.KEY, "fab_icon", "fab_tap", "fab_double", "fab_triple", "fab_long",
+            ButtonPlace.X, ButtonPlace.Y, "fab_left", "fab_y", ButtonSize.KEY, "fab_icon", "fab_tap", "fab_double", "fab_triple", "fab_long",
             "hide_status_bar", "rotate", "dim", "dim_home", "blur_home", "blur_on", "blur",
             "font", "text_color", "accent", "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_pack", "icon_category",
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
@@ -97,7 +97,8 @@ public final class Preferences {
      * the Ganimede button's place (QuickButton.style moves it). A change in these needs no rebuild.
      */
     private static final Set<String> NOT_DRAWN = Set.of("summary_held", "summary_last", "summary_count", "icon_pack_loaded",
-            "return_to_settings", "pending_widget", "pending_widget_for", "stack", Backup.WEATHER, "fab_left", "fab_y");
+            "return_to_settings", "pending_widget", "pending_widget_for", "stack", Backup.WEATHER, ButtonPlace.X, ButtonPlace.Y,
+            "fab_left", "fab_y");
 
     /** Whether a written setting changes what the home draws. Unknown keys do, so a forgotten one costs a rebuild, never a stale screen. */
     public static boolean rebuildsHome(String key, boolean smartSort, boolean suggest) {

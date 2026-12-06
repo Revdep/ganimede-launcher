@@ -38,12 +38,6 @@ public class GesturesTest {
         eq(2, Gestures.action(7), "more taps are still the triple");
     }
 
-    public static void testTheButtonSnapsToTheNearerEdge() {
-        yes(Gestures.leftEdge(100, 50, 1000), "centre at 125: left half");
-        yes(!Gestures.leftEdge(475, 50, 1000), "centre at 500 exactly: right");
-        yes(!Gestures.leftEdge(900, 50, 1000), "right half");
-    }
-
     public static void testADrawerDragMustBeClearlyVertical() {
         yes(Gestures.startsDrag(20, 15, 16), "twice as far as sideways");
         yes(!Gestures.startsDrag(20, 21, 16), "a diagonal is not a drawer drag");

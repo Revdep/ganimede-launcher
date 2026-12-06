@@ -81,9 +81,14 @@ final class Prefs {
         additions.putAll(Preferences.oldDefaults(all.keySet())); // an old install keeps the icons it had
         additions.putAll(Preferences.layoutDiscard(all)); // issue 184: the column's layout is dropped, the parts start again
         additions.putAll(Preferences.classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
-        if (additions.isEmpty()) return;
+        apply(p, additions);
+    }
+
+    /** Writes a patch in one step, each value under its own type; null removes the setting. */
+    static void apply(SharedPreferences p, Map<String, ?> patch) {
+        if (patch.isEmpty()) return;
         SharedPreferences.Editor e = p.edit();
-        for (Map.Entry<String, Object> addition : additions.entrySet()) put(e, addition.getKey(), addition.getValue());
+        patch.forEach((k, v) -> put(e, k, v));
         e.apply();
     }
 

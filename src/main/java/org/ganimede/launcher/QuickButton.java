@@ -3,9 +3,8 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
-import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Gestures;
-import org.ganimede.launcher.core.Morph;
+import org.ganimede.launcher.core.Magnets;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -14,6 +13,7 @@ import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Handler;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -24,11 +24,12 @@ import android.view.ViewOutlineProvider;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
-import java.util.Map;
+import java.util.List;
 
 /**
  * The quick button in a bottom corner: tap, double tap, triple tap and long press each run the action chosen in
- * settings (Actions). Drag it anywhere: on release it glides to the nearest side edge and stays anchored there.
+ * settings (Actions). It is a box among the Home's parts (MagnetFrame, issue 229): dragged, it clings like a part and
+ * stays where it is released, on the nearest free place.
  */
 final class QuickButton {
     private final Ui ui;
@@ -66,40 +67,46 @@ final class QuickButton {
             return true;
         });
         float slop = ui.slop();
-        float[] down = new float[4];
+        float[] down = new float[2];
         boolean[] dragging = new boolean[1];
+        Magnets.Box[] from = new Magnets.Box[1];
         //noinspection ClickableViewAccessibility: only a drag is taken; taps and long-presses reach their listeners
         view.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     ui.touchHasGesture = true;
-                    down[0] = e.getRawX(); down[1] = e.getRawY(); down[2] = v.getX(); down[3] = v.getY();
+                    down[0] = e.getRawX(); down[1] = e.getRawY();
+                    from[0] = ((MagnetFrame) v.getParent()).buttonBox();
                     dragging[0] = false;
                     return false;
                 case MotionEvent.ACTION_MOVE: {
                     float dx = e.getRawX() - down[0], dy = e.getRawY() - down[1];
-                    if (!dragging[0] && Math.hypot(dx, dy) > slop * 2) {
+                    if (!dragging[0] && from[0] != null && Math.hypot(dx, dy) > slop * 2) {
                         dragging[0] = true;
                         v.cancelLongPress();
                         v.setPressed(false);
                     }
-                    if (dragging[0]) {
-                        drag(v, down[2] + dx, down[3] + dy);
-                        return true;
-                    }
-                    return false;
+                    if (dragging[0]) drag(v, from[0], dx, dy);
+                    return dragging[0];
                 }
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_UP: // dropped where the finger lifts: the last move can be short of it (CI 47663587703)
                     if (!dragging[0]) return false;
-                    drop(v, ui.prefs, true);
                     dragging[0] = false;
+                    drop(v, ui.prefs, drag(v, from[0], e.getRawX() - down[0], e.getRawY() - down[1]));
+                    return true;
+                case MotionEvent.ACTION_CANCEL: // the system took the gesture: not a release, nothing saved
+                    if (!dragging[0]) return false;
+                    dragging[0] = false;
+                    v.setTranslationX(0);
+                    v.setTranslationY(0);
                     return true;
             }
             return false;
         });
         view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (!dragging[0]) anchor(v, ui.prefs, (View) v.getParent(), false);
+            target();
+            // a drag from 4 dp off a side edge is the button's, not the system Back gesture's
+            if (Build.VERSION.SDK_INT >= 29) v.setSystemGestureExclusionRects(List.of(new Rect(0, 0, r - l, b - t)));
         });
     }
 
@@ -107,7 +114,7 @@ final class QuickButton {
     void show(boolean homeShown) {
         this.homeShown = homeShown;
         view.setVisibility(ui.prefs.getBoolean("fab", false) && homeShown && !covered ? View.VISIBLE : View.GONE);
-        target(view);
+        target();
     }
 
     void covered(boolean covered) {
@@ -115,20 +122,26 @@ final class QuickButton {
         show(homeShown);
     }
 
-    /** The accent's colour, and where it was last anchored. */
+    /** The accent's colour, the saved size and place. */
     void style(boolean homeShown) {
-        size(view, ui.prefs);
         paint(view, ui.prefs, ui.accent);
         view.setElevation(ui.dp(6));
         show(homeShown);
-        view.post(() -> anchor(view, ui.prefs, (View) view.getParent(), false));
+        if (view.getParent() instanceof MagnetFrame home) home.moveButton(); // a setting written before the Home is built
     }
 
-    /** The same bounded drag and edge snap for the Home and its miniature. */
-    static void drag(View view, float x, float y) {
-        View parent = (View) view.getParent();
-        view.setX(Math.max(0, Math.min(parent.getWidth() - view.getWidth(), x)));
-        view.setY(Math.max(0, Math.min(parent.getHeight() - view.getHeight(), y)));
+    /**
+     * The same drag for the Home and its miniature: the button picked up at {@code from}, moved by dx, dy px of its area,
+     * shown where {@link Magnets#drag} puts it among the parts (on the grid, clinging, inside the edges).
+     */
+    static Magnets.Drag drag(View view, Magnets.Box from, float dx, float dy) {
+        MagnetFrame home = (MagnetFrame) view.getParent();
+        float d = view.getResources().getDisplayMetrics().density;
+        int mirror = home.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -1 : 1; // x counts from the start edge
+        Magnets.Drag drag = Magnets.drag(home.boxes, from, Math.round(mirror * dx / d), Math.round(dy / d), home.area);
+        view.setTranslationX(mirror * (drag.at().x() - from.x()) * d);
+        view.setTranslationY((drag.at().y() - from.y()) * d);
+        return drag;
     }
 
     /** The saved button size in dp, read alone (issue 222: getAll() copied every setting for it). */
@@ -136,55 +149,36 @@ final class QuickButton {
         return ButtonSize.of(prefs.getInt(ButtonSize.KEY, ButtonSize.DEFAULT));
     }
 
-    static void drop(View view, SharedPreferences prefs, boolean glide) {
-        View parent = (View) view.getParent();
-        float d = view.getResources().getDisplayMetrics().density;
-        int size = sizeDp(prefs);
-        float[] room = room(view, parent, size);
-        SharedPreferences.Editor saved = prefs.edit();
-        ButtonPlace.drop(view.getX() / d, view.getY() / d, room[0], room[1], size)
-                .forEach((key, value) -> Prefs.put(saved, key, value));
-        saved.apply();
-        anchor(view, prefs, parent, glide);
+    /** The release: saved where the drag lands, no glide, and drawn there at once. */
+    static void drop(View view, SharedPreferences prefs, Magnets.Drag drag) {
+        Prefs.apply(prefs, ButtonPlace.save(drag.land()));
+        view.setTranslationX(0);
+        view.setTranslationY(0);
+        ((MagnetFrame) view.getParent()).moveButton();
     }
 
-    /** Preserve the measured free room: at densities such as 2.625, a 60 dp button rounds to 158 px. */
-    static float[] room(View view, View parent, int sizeDp) {
-        float d = view.getResources().getDisplayMetrics().density;
-        return new float[]{(parent.getWidth() - view.getWidth()) / d + sizeDp,
-                (parent.getHeight() - view.getHeight()) / d + sizeDp};
+    /** The touch target in the window root's px, null while there is none. */
+    private Rect target;
+
+    /**
+     * The drawn diameter can be smaller than the Home's touch target (ButtonPlace.target). It is the window root's: the
+     * root hands it the touch first (MainActivity), before the alphabet's layer and the Home area's own row targets.
+     * Again at every layout of the button or of its area (the bars' room changed, a rotation).
+     */
+    void target() {
+        if (!(view.getParent() instanceof MagnetFrame area) || !(area.getParent() instanceof View root)) return;
+        Magnets.Box b = area.buttonBox();
+        target = view.getVisibility() != View.VISIBLE || b == null ? null : area.px(ButtonPlace.target(b, area.area), area.getWidth());
+        if (target != null) target.offset(area.getLeft(), area.getTop());
+        root.setTouchDelegate(target == null ? null : new TouchDelegate(target, view));
     }
 
-    /** Applies the same saved dp size to the Home and its miniature. */
-    static void size(View view, SharedPreferences prefs) {
-        int px = Math.round(sizeDp(prefs) * view.getResources().getDisplayMetrics().density);
-        android.view.ViewGroup.LayoutParams lp = view.getLayoutParams();
-        if (lp.width == px && lp.height == px) return;
-        lp.width = lp.height = px;
-        view.setLayoutParams(lp);
-    }
-
-    /** The single placement point for the Home and preview, including the first bottom-right placement. */
-    static void anchor(View view, SharedPreferences prefs, View parent, boolean glide) {
-        if (parent == null || parent.getWidth() == 0) return;
-        float d = view.getResources().getDisplayMetrics().density;
-        Map<String, ?> all = prefs.getAll(); // once: the size and the place
-        int size = ButtonSize.read(all);
-        float[] room = room(view, parent, size);
-        float[] at = ButtonPlace.anchor(all, room[0], room[1], size);
-        if (glide) Anim.to(view, Morph.SNAP_MS).x(at[0] * d).y(at[1] * d).withEndAction(() -> target(view)).start();
-        else { view.setX(at[0] * d); view.setY(at[1] * d); target(view); }
-    }
-
-    /** The drawn diameter can be smaller than the Home's touch target. */
-    private static void target(View view) {
-        if (view.getId() != R.id.ganimede_button || !(view.getParent() instanceof View parent)) return;
-        if (view.getVisibility() != View.VISIBLE) { parent.setTouchDelegate(null); return; }
-        float d = view.getResources().getDisplayMetrics().density;
-        int side = Math.round(Bricks.target(Math.round(view.getWidth() / d)) * d);
-        int x = Math.max(0, Math.min(parent.getWidth() - side, Math.round(view.getX() + (view.getWidth() - side) / 2f)));
-        int y = Math.max(0, Math.min(parent.getHeight() - side, Math.round(view.getY() + (view.getHeight() - side) / 2f)));
-        parent.setTouchDelegate(new TouchDelegate(new Rect(x, y, x + side, y + side), view));
+    /** Whether a touch at this point of the screen falls in the button's target. */
+    boolean takes(float rawX, float rawY) {
+        if (target == null || !view.isShown()) return false;
+        int[] at = new int[2];
+        ((View) view.getParent().getParent()).getLocationOnScreen(at);
+        return target.contains(Math.round(rawX) - at[0], Math.round(rawY) - at[1]);
     }
 
     /** The one rule for the button's icon (star, gray, colours or the custom image), shared by the home and the preview. */

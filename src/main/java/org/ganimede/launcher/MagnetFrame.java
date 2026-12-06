@@ -2,6 +2,8 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.ButtonPlace;
+import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Magnets;
@@ -12,12 +14,14 @@ import org.ganimede.launcher.core.Wave;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +61,60 @@ final class MagnetFrame extends FrameLayout {
         addView(v, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT)); // left margins, mirrored by apply()
     }
 
+    /** The Ganimede button (issue 229), placed after the parts and drawn over them; its box is null while it is off. */
+    private View button;
+    private Magnets.Box buttonBox;
+
+    void button(View v) {
+        button = v;
+        addView(v, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
+    }
+
+    Magnets.Box buttonBox() { return buttonBox; }
+
+    /** What Customize may not overlap: the parts and the button, a wall. */
+    List<Magnets.Box> walls() {
+        if (buttonBox == null) return boxes;
+        List<Magnets.Box> all = new ArrayList<>(boxes);
+        all.add(buttonBox);
+        return all;
+    }
+
+    /** The button's place or size changed (a drop, an arrow, a restore, Undo): placed again among the parts as they are. */
+    void moveButton() {
+        if (placeButton(getWidth(), getHeight())) requestLayout();
+    }
+
+    /** Among the parts already settled, so a part that grew on its own moves the button, never the reverse; whether it moved. */
+    private boolean placeButton(int widthPx, int heightPx) {
+        if (button == null || area.w() == 0) return false;
+        buttonBox = p.getBoolean("fab", false) ? ButtonPlace.place(buttonPrefs(), boxes, area, window(heightPx)) : null;
+        return put(button, buttonBox, widthPx);
+    }
+
+    /** The button's place settings alone (issue 222: no copy of every setting at each preview measure). */
+    private Map<String, Object> buttonPrefs() {
+        Map<String, Object> m = new HashMap<>();
+        m.put(ButtonSize.KEY, QuickButton.sizeDp(p));
+        if (p.contains(ButtonPlace.X)) m.put(ButtonPlace.X, p.getInt(ButtonPlace.X, 0));
+        if (p.contains(ButtonPlace.Y)) m.put(ButtonPlace.Y, p.getInt(ButtonPlace.Y, 0));
+        if (p.contains("fab_left")) m.put("fab_left", p.getBoolean("fab_left", false));
+        if (p.contains("fab_y")) m.put("fab_y", p.getFloat("fab_y", 0));
+        return m;
+    }
+
+    /**
+     * Where this frame lies in its parent, the window (the Home's root, or the preview's stage, which stands for it): this
+     * frame fills it but for the bars' room, its padding or this frame's margins.
+     */
+    private ButtonPlace.Window window(int heightPx) {
+        View parent = (View) getParent();
+        MarginLayoutParams lp = (MarginLayoutParams) getLayoutParams();
+        int top = parent.getPaddingTop() + lp.topMargin, bottom = lp.bottomMargin + parent.getPaddingBottom();
+        return new ButtonPlace.Window(Math.round(top / d), Math.round((top + heightPx + bottom) / d),
+                getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+    }
+
     @Override
     protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w), height = MeasureSpec.getSize(h);
@@ -65,7 +123,7 @@ final class MagnetFrame extends FrameLayout {
             PlacementKey key = built < 0 ? null : PlacementKey.of(a, built, letters, lettersRead);
             if (key == null || !key.equals(placedFor)) { // a clock tick, a badge or the player row measure again: same places
                 placedFor = key;
-                place(a, width);
+                place(a, width, height);
             }
         }
         super.onMeasure(w, h);
@@ -179,7 +237,7 @@ final class MagnetFrame extends FrameLayout {
      * part switched on later or an area that changed (a rotation, the keyboard) are settled for the drawing, and the saved
      * places stay as the user left them; only Customize writes them (review 184 D2).
      */
-    private void place(Magnets.Area a, int widthPx) {
+    private void place(Magnets.Area a, int widthPx, int heightPx) {
         area = a;
         Bricks.Spec[] specs = Bricks.of();
         List<Magnets.Box> placed;
@@ -208,6 +266,7 @@ final class MagnetFrame extends FrameLayout {
         }
         boxes = placed;
         apply(widthPx);
+        placeButton(widthPx, heightPx);
     }
 
     /**
@@ -239,13 +298,15 @@ final class MagnetFrame extends FrameLayout {
     /** The boxes once the player takes its height in the settings now, from {@code boxes}: only the parts below it move. */
     List<Magnets.Box> mediaReflow(List<Magnets.Box> boxes) {
         List<Magnets.Box> before = new ArrayList<>(boxes);
+        if (buttonBox != null) before.add(buttonBox); // the button, a wall: settled around, never moved
         if (Magnets.find(before, "media").isEmpty() && on("media")) {
             Bricks.Spec s = Bricks.find("media");
             Magnets.Box at = Magnets.find(start(area, false).boxes(), "media").orElse(null);
             if (at != null) before.add(new Magnets.Box("media", p.getInt(s.kx(), at.x()), p.getInt(s.ky(), at.y()), at.w(), 0));
         }
         int height = on("media") ? MediaRow.geometry(p).height(p.getBoolean("music_on_headset", true)) : 0;
-        return Magnets.reflow(before, "media", height, area);
+        return Magnets.reflow(before, "media", height, area).stream()
+                .filter(b -> !b.id().equals(Magnets.BUTTON)).toList();
     }
 
     /**
@@ -299,22 +360,32 @@ final class MagnetFrame extends FrameLayout {
      * up: rows and badges laid out in whole pixels never lose one.
      */
     private void apply(int widthPx) {
-        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-        for (Map.Entry<String, View> e : parts.entrySet()) {
-            Magnets.Box b = find(e.getKey());
-            LayoutParams lp = (LayoutParams) e.getValue().getLayoutParams();
-            lp.width = b == null ? 0 : (int) Math.ceil(b.w() * d);
-            lp.height = b == null ? 0 : (int) Math.ceil(b.h() * d);
-            int x = b == null ? 0 : Math.round(b.x() * d);
-            lp.leftMargin = rtl ? widthPx - x - lp.width : x;
-            lp.topMargin = b == null ? 0 : Math.round(b.y() * d);
-        }
+        for (Map.Entry<String, View> e : parts.entrySet()) put(e.getValue(), find(e.getKey()), widthPx);
         if (alpha != null) {
             Magnets.Box b = find("alpha");
             float was = alpha.topPx;
             alpha.topPx = b == null ? Float.NaN : b.y() * d;
             if (Float.compare(was, alpha.topPx) != 0) alpha.invalidate();
         }
+    }
+
+    /** A view on its box (none: 0 by 0); whether it changed. */
+    private boolean put(View v, Magnets.Box b, int widthPx) {
+        LayoutParams lp = (LayoutParams) v.getLayoutParams();
+        Rect r = b == null ? new Rect() : px(b, widthPx);
+        if (lp.width == r.width() && lp.height == r.height() && lp.leftMargin == r.left && lp.topMargin == r.top) return false;
+        lp.width = r.width();
+        lp.height = r.height();
+        lp.leftMargin = r.left;
+        lp.topMargin = r.top;
+        return true;
+    }
+
+    /** A box in px of this frame, {@code widthPx} wide: x counts from the start edge, so left-hand use mirrors it. */
+    Rect px(Magnets.Box b, int widthPx) {
+        int w = (int) Math.ceil(b.w() * d), h = (int) Math.ceil(b.h() * d), x = Math.round(b.x() * d), y = Math.round(b.y() * d);
+        int left = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? widthPx - x - w : x;
+        return new Rect(left, y, left + w, y + h);
     }
 
     /** Whether a part that may lie on the alphabet (Magnets.solid) shows at this point of the screen. */

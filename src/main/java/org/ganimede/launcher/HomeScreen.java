@@ -151,6 +151,8 @@ final class HomeScreen {
         home.setTouchDelegate(new RowTargets(favBox, target).and(media.media, home));
         favScroll.addView(favBox);
         home.part("apps", favScroll);
+        home.button(fab.view); // in the parts' area, over them (issue 229)
+        home.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> fab.target()); // the bars' room moved the area alone
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
 
         root.addView(list.pane, new FrameLayout.LayoutParams(-1, -1));
@@ -165,12 +167,6 @@ final class HomeScreen {
         FrameLayout.LayoutParams dbl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         dbl.setMargins(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         root.addView(drag.bar, dbl);
-
-        int buttonSize = ui.dp(QuickButton.sizeDp(prefs));
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
-        root.addView(fab.view, fp);
-        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                QuickButton.anchor(fab.view, prefs, root, false));
 
         gestures = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
             boolean listAtTop; // on touch-down: a downward fling then closes the list instead of scrolling it

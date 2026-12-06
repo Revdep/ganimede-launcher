@@ -2,7 +2,6 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.Choices;
-import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Bricks;
@@ -516,21 +515,24 @@ final class SettingsBricks {
 
     /** The button keeps its own page, with the same column and More sheet as Customize. */
     void button() {
-        TextView hint = kit.text(kit.ui.tr("Drag the button or use the arrows: it snaps to the left or right edge, as on Home."), 13, kit.ui.pal().veilText);
+        TextView hint = kit.text(kit.ui.tr("Drag the button or use the arrows."), 13, kit.ui.pal().veilText);
         hint.setId(R.id.button_hint);
         hint.setPadding(kit.ui.dp(16), kit.ui.dp(4), kit.ui.dp(16), kit.ui.dp(8));
+        // the button's steps and drags say what they did here, as the parts' (a refused one: who stopped it)
+        hint.setLines(2); // always two: a second line coming would move the preview under a drag
+        hint.setEllipsize(TextUtils.TruncateAt.END);
+        hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        hintView = hint;
         kit.pinned.addView(hint, new LinearLayout.LayoutParams(-1, -2));
         kit.toggle(kit.box, kit.ui.tr("Show the Ganimede button"), null, "fab", false, kit::render).setId(R.id.settings_button_toggle);
         moreRow(kit.box, R.id.button_more, kit.ui.tr("Ganimede button"), kit.ui.tr("Icon · Gestures"),
                 () -> more(kit.ui.tr("Ganimede button"), look::button));
-        rail(R.id.button_rail, kit.ui.tr("Ganimede button") + ": ", false,
+        rail(R.id.button_rail, kit.ui.tr("Ganimede button") + ": ", kit.prefs().getBoolean("left_handed", false),
                 () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), 1)),
                 () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), -1)),
-                () -> preview.buttonChange(ButtonPlace.reset()), preview::buttonNudge, () -> {
-                    if (preview.fab.getVisibility() != View.VISIBLE || preview.fab.getWidth() == 0) return null;
-                    float d = kit.activity().getResources().getDisplayMetrics().density;
-                    return new RailValue("Size", preview.buttonSizeDp(), " dp",
-                            Math.round(preview.fab.getX() / d), Math.round(preview.fab.getY() / d));
+                preview::buttonReset, preview::buttonNudge, () -> {
+                    Magnets.Box b = preview.home.buttonBox();
+                    return preview.fab.getVisibility() != View.VISIBLE || b == null ? null : new RailValue("Size", b.w(), " dp", b.x(), b.y());
                 }, "x –\ny –");
         if (more != null && more.isShowing()) options(look::button);
     }

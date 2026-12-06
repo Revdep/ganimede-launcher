@@ -5,7 +5,10 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
-/** Issue 196: SEED194 plus the user's button, without the private image. Each test seeds its own clean process. */
+/**
+ * Issue 196: SEED194 plus the user's button, without the private image. Each test seeds its own clean process. The place stays
+ * the old fab_left / fab_y on purpose: it is what the user's phone holds, drawn as it is seen today (issue 229, spec point 1).
+ */
 final class ButtonEditorKit {
     static void seed(GanimedeRule app) {
         app.seed().putInt("icon_size", 32).putInt("fav_gap", 0).putBoolean("hide_labels", true)

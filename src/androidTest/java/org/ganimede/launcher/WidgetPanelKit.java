@@ -249,6 +249,26 @@ final class WidgetPanelKit implements AutoCloseable {
         return night == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 0xFFFFFFFF : 0xFF000000;
     }
 
+    /** Down on the view's centre, moves it by dy pixels, then the system cancels the gesture (a swipe from the edge takes it). */
+    static ViewAction dragThenCancel(float dy) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "drag, then cancel"; }
+            @Override public void perform(UiController ui, View view) {
+                float[] from = GeneralLocation.CENTER.calculateCoordinates(view);
+                MotionEvent down = MotionEvents.sendDown(ui, from, Press.FINGER.describePrecision()).down;
+                assertNotNull("the view received DOWN", down);
+                try {
+                    assertTrue("the view received MOVE", MotionEvents.sendMovement(ui, down,
+                            new float[]{from[0], from[1] + dy}));
+                } finally {
+                    MotionEvents.sendCancel(ui, down);
+                    down.recycle();
+                }
+            }
+        };
+    }
+
     static View capture(int id) {
         return capture(withId(id));
     }

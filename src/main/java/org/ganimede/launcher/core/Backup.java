@@ -35,6 +35,10 @@ public final class Backup {
             TYPES.put(s.kx(), "i");
             TYPES.put(s.ky(), "i");
         }
+        for (String place : new String[]{ButtonPlace.X, ButtonPlace.Y}) { // the button's place, as the parts' (issue 229)
+            RANGES.put(place, new int[]{0, 4000});
+            TYPES.put(place, "i");
+        }
         RANGES.put(Bricks.CLOCK_CHOSEN, RANGES.get(Bricks.find("clock").ksize()));
         TYPES.put(Bricks.CLOCK_CHOSEN, "i");
         RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});

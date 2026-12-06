@@ -350,4 +350,23 @@ public class BackupTest {
         yes(!Backup.fits("blur_on", "true") && !Backup.fits("blur_on", 1), "text or a number is not the blur switch");
         yes(!Backup.fits("blur", "50") && !Backup.fits("blur_home", 50f), "a percentage as text or a fraction is refused");
     }
+    /**
+     * Issue 229: the button's place in dp travels like the parts' places (m_<id>_x / _y, 0 to 4000 dp: any phone up to a
+     * tablet; the restoring Home brings it inside its own 4 dp edge), and an old file's side and fraction still come back.
+     */
+    public static void testTheButtonsPlaceTravelsInDpAndAnOldOneStillRestores() {
+        for (String k : new String[]{"m_fab_x", "m_fab_y"}) {
+            yes(Backup.travels(k), k + " goes into the backup");
+            eq("i", Backup.typeOf(k), k + " is read back as whole dp");
+            yes(Backup.fits(k, 0) && Backup.fits(k, 336) && Backup.fits(k, 4000), k + " from 0 to 4000 dp comes back");
+            yes(!Backup.fits(k, -4) && !Backup.fits(k, 4001), k + " outside any Home area is refused");
+            yes(!Backup.fits(k, Float.NaN) && !Backup.fits(k, 336f), k + " as NaN or a fraction is refused");
+        }
+        eq(Map.of("m_fab_x", 152, "m_fab_y", 372), roundTrip(Map.of("m_fab_x", 152, "m_fab_y", 372)), "a new file brings the place back");
+        Map<String, Object> old = roundTrip(Map.of("fab_left", true, "fab_y", .5f));
+        eq(Map.of("fab_left", true, "fab_y", .5f), old, "an old file still brings its side and fraction back");
+        eq(new Magnets.Box(Magnets.BUTTON, 16, 372, 60, 60), ButtonPlace.place(old, List.of(), new Magnets.Area(400, 800),
+                        new ButtonPlace.Window(0, 800, false)),
+                "and the Home draws it as an old place: 16 dp from the left, .5 x 740 = 370, 372 on the grid");
+    }
 }

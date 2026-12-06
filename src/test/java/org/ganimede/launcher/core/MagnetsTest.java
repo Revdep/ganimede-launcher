@@ -585,4 +585,75 @@ public class MagnetsTest {
         }
     }
 
+    /**
+     * Issue 229, spec point 3: the Ganimede button is a wall. A part sized or moved toward it stops against it (the hint
+     * names it), one dropped on it lands on the nearest free place, and the button itself never moves; the alphabet too.
+     */
+    public static void testTheButtonIsAWall() {
+        Magnets.Box button = box(Magnets.BUTTON, 300, 600, 60, 60);
+        yes(Magnets.contact(button, box("alpha", 354, 560, 58, 157)) > 0, "the button and the letters may not overlap: 354..360 is shared");
+        // The player at 520 grows 4 dp a step (12 sp: 48 dp); 297 wide, it reaches over the button's 300..360.
+        Magnets.Box media = box("media", 16, 520, 297, 48);
+        Magnets.Sized grown = Magnets.size(List.of(media, button), media, 12, 24, 12, 24, 1, v -> new int[]{297, 4 * v}, PHONE);
+        eq(new Magnets.Sized(19, media.sized(297, 76), Magnets.BUTTON), grown,
+                "19 sp ends at 596, 4 dp over the button; 20 would end on it: stopped and named, the button not pushed down");
+        Magnets.Box alpha = box("alpha", 354, 300, 58, 157);
+        Magnets.Drag d = Magnets.drag(List.of(alpha, button), alpha, 0, 260, PHONE);
+        eq(List.of(button), d.blockers(), "the letters dropped at 560..717 lie on the button");
+        eq(alpha.at(354, 668), d.land(), "they land 8 dp under it, 660 + 8 = 668 (108 dp); over it, 432, is 128 dp");
+        eq(Magnets.BUTTON, Magnets.refuses(List.of(button), alpha.at(354, 664), alpha.at(354, 660), PHONE),
+                "an arrow taking the letters from 4 dp under the button onto its margin is refused by the button");
+    }
+
+    /** Issue 229 round 2 (D5), the repro on 400 x 800: the favourites 12 dp over the button, the player above them. */
+    private static final Magnets.Area HOME = new Magnets.Area(400, 800);
+    private static final Magnets.Box PLAYER = box("media", 16, 300, 326, 100), FAVOURITES = box("apps", 60, 408, 282, 300),
+            WALL = box(Magnets.BUTTON, 16, 720, 60, 60);
+
+    /** Spec point 3: a growth made by hand stops against the button, also when it is the player's reflow that would reach it. */
+    public static void testThePlayerGrowingByHandStopsWhenItsReflowWouldReachTheButton() {
+        Magnets.Sized grown = Magnets.size(List.of(PLAYER, FAVOURITES, WALL), PLAYER, 100, 120, 48, 200, 4, v -> new int[]{326, v}, HOME);
+        eq(new Magnets.Sized(108, PLAYER.sized(326, 108), Magnets.BUTTON), grown,
+                "108 moves the favourites 8 dp, to end at 716, 4 dp over the button (720); 112 would end on its margin:"
+                        + " stopped at 108 and the button named, not the favourites pushed under the button");
+    }
+
+    /** settle moves only a piece that touches: the button never counts as a piece above the ones under the player. */
+    public static void testSettleLeavesAPieceThatTouchesNothingWhereItIs() {
+        eq(List.of(PLAYER, FAVOURITES, WALL), Magnets.settle(List.of(PLAYER, FAVOURITES, WALL), HOME),
+                "the favourites end at 708, 12 dp over the button at 720, and touch nothing: they stay at 408, 300 dp tall"
+                        + " (not pushed under the button to 784, 12 dp tall)");
+    }
+
+    /**
+     * Issue 229, CI 47669439510 (MediaBrickFlow.textSizeIsOnTheSheet, moved here by rule 27): the CI's 411 x 851 Home, the
+     * player placed at 8, 40 (15 sp: two 56 dp rows), the favourites at their start, 87 dp free under them.
+     */
+    private static final Magnets.Area CI = new Magnets.Area(411, 851);
+    private static final Magnets.Box CI_PLAYER = box("media", 8, 40, 336, 112), CI_FAVOURITES = box("apps", 60, 464, 282, 300);
+
+    private static Magnets.Sized onePlus(List<Magnets.Box> parts) {
+        Bricks.Spec s = Bricks.find("media");
+        return Magnets.size(parts, CI_PLAYER, s.sdef(), s.sdef() + s.sstep(), s.smin(), s.smax(), s.sstep(),
+                v -> new int[]{336, MediaLayout.at(v).height(true)}, CI);
+    }
+
+    /** The sheet's + on the player: one sp from the 15 sp start, the favourites far under it moved along (8 dp). */
+    public static void testOnePlusGrowsThePlayerOneSpFromItsStart() {
+        Magnets.Sized grown = onePlus(List.of(CI_PLAYER, CI_FAVOURITES));
+        eq(new Magnets.Sized(16, CI_PLAYER.sized(336, 120), null), grown, "16 sp: two 60 dp rows, nothing in the way");
+        eq("16 sp", grown.size() + Bricks.find("media").unit(), "what the sheet shows");
+    }
+
+    /**
+     * The same + with the button on at its start, as GanimedeRule.seed() has it: the start (324, 756) lies on the favourites,
+     * so the button goes 8 dp under them, and the 8 dp the favourites move would put them on its margin: spec point 3 (D5).
+     */
+    public static void testWithTheButtonAtItsStartOnePlusIsStoppedByTheButton() {
+        Magnets.Box button = ButtonPlace.place(java.util.Map.of(), List.of(CI_PLAYER, CI_FAVOURITES), CI, new ButtonPlace.Window(0, 851, false));
+        eq(box(Magnets.BUTTON, 324, 772, 60, 60), button, "8 dp under the favourites (764)");
+        eq(new Magnets.Sized(15, CI_PLAYER, Magnets.BUTTON), onePlus(List.of(CI_PLAYER, CI_FAVOURITES, button)),
+                "the favourites 8 dp down would end on the button's margin: 15 sp kept and the button named");
+    }
+
 }

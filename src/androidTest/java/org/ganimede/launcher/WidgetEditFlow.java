@@ -306,7 +306,7 @@ public final class WidgetEditFlow {
         String stack = ganimede.prefs().getString("stack", null);
         onView(widget(id)).perform(longClick());
 
-        onView(withId(R.id.widget_panel_handle)).perform(dragThenCancel(41 * density()));
+        onView(withId(R.id.widget_panel_handle)).perform(WidgetPanelKit.dragThenCancel(41 * density()));
         assertEquals("the height on screen after the cancel", natural, heightDp(id));
         assertEquals("the cancel saved a height", stack, ganimede.prefs().getString("stack", null));
     }
@@ -506,26 +506,6 @@ public final class WidgetEditFlow {
                 assertTrue("the lift was not injected", MotionEvents.sendUp(ui, finger, to));
                 finger.recycle();
                 finger = null;
-            }
-        };
-    }
-
-    /** Down on the handle, moves it by dy pixels, then the system cancels the gesture (a swipe from the edge takes it). */
-    private static ViewAction dragThenCancel(float dy) {
-        return new ViewAction() {
-            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
-            @Override public String getDescription() { return "handle drag, then cancel"; }
-            @Override public void perform(UiController ui, View view) {
-                float[] from = GeneralLocation.CENTER.calculateCoordinates(view);
-                MotionEvent down = MotionEvents.sendDown(ui, from, Press.FINGER.describePrecision()).down;
-                assertNotNull("the handle received DOWN", down);
-                try {
-                    assertTrue("the handle received MOVE", MotionEvents.sendMovement(ui, down,
-                            new float[]{from[0], from[1] + dy}));
-                } finally {
-                    MotionEvents.sendCancel(ui, down);
-                    down.recycle();
-                }
             }
         };
     }

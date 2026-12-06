@@ -49,7 +49,6 @@ final class BrickOverlay extends FrameLayout {
     /** The button is edited on its own page, using the same outline and size grip. */
     View button;
     private boolean buttonHeld;
-    private float buttonX, buttonY;
 
     /** The settings the preview draws: a pulled size is held there while the finger is down, and saved at its lift. */
     private final HeldPrefs p;
@@ -131,8 +130,17 @@ final class BrickOverlay extends FrameLayout {
     /** Where a box is in this layer, in px: x counts from the start edge, so left-hand use mirrors it. */
     private RectF rect(Magnets.Box b) {
         float l = rtl() ? getWidth() - (b.x() + b.w()) * d : b.x() * d;
-        float top = b.y() * d + (mode == BUTTON ? home.getTop() : 0);
+        float top = b.y() * d + areaTop();
         return new RectF(l, top, l + b.w() * d, top + b.h() * d);
+    }
+
+    /** px from this layer's top to the Home area's: on the button's page the layer covers the status bar too. */
+    private float areaTop() { return home.getTop() - getTop(); }
+
+    /** The button as drawn (it is a child of the Home area), in this layer. */
+    private RectF buttonRect() {
+        float l = home.getLeft() - getLeft() + button.getX(), t = areaTop() + button.getY();
+        return new RectF(l, t, l + button.getWidth(), t + button.getHeight());
     }
 
     private boolean rtl() { return getLayoutDirection() == LAYOUT_DIRECTION_RTL; }
@@ -161,7 +169,7 @@ final class BrickOverlay extends FrameLayout {
                 handle.setVisibility(GONE);
                 return;
             }
-            RectF r = grown(new RectF(button.getX(), button.getY(), button.getX() + button.getWidth(), button.getY() + button.getHeight()), px(6));
+            RectF r = grown(buttonRect(), px(6));
             put(outline, r);
             placeHandle(r.left, r.top);
             return;
@@ -207,7 +215,7 @@ final class BrickOverlay extends FrameLayout {
     public boolean onTouchEvent(MotionEvent e) {
         if (mode == OFF) return false;
         if (mode == BUTTON && (buttonHeld || e.getActionMasked() == MotionEvent.ACTION_DOWN && (buttonGrip(e) ||
-                new RectF(button.getX(), button.getY(), button.getX() + button.getWidth(), button.getY() + button.getHeight()).contains(e.getX(), e.getY()))))
+                buttonRect().contains(e.getX(), e.getY()))))
             return buttonTouch(e, buttonGrip(e));
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
@@ -276,7 +284,7 @@ final class BrickOverlay extends FrameLayout {
 
     /** Raw deltas work both on the miniature and on its unscaled, accessible button mark. */
     boolean buttonTouch(MotionEvent e, boolean grip) {
-        if (button.getVisibility() != VISIBLE) return false;
+        if (button.getVisibility() != VISIBLE || home.buttonBox() == null) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 sizing = grip;
@@ -284,9 +292,8 @@ final class BrickOverlay extends FrameLayout {
                 moved = false;
                 downX = e.getRawX();
                 downY = e.getRawY();
-                buttonX = button.getX();
-                buttonY = button.getY();
-                size0 = QuickButton.sizeDp(p);
+                from = home.buttonBox();
+                size0 = from.w();
                 getParent().requestDisallowInterceptTouchEvent(true);
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -295,13 +302,11 @@ final class BrickOverlay extends FrameLayout {
                 if (!moved && Math.hypot(dx, dy) < px(6) / scale) return true;
                 moved = true;
                 if (sizing) {
-                    int size = ButtonSize.pull(size0, dy / d);
-                    if (QuickButton.sizeDp(p) != size) {
-                        p.hold(ButtonSize.KEY, size); // drawn now, saved once at the lift
-                        if (onChange != null) onChange.run();
-                    }
+                    int want = ButtonSize.pull(size0, dy / d);
+                    if (want != QuickButton.sizeDp(p)) button(ButtonPlace.resize(home.buttonBox(), want, home.boxes, home.area));
                 } else {
-                    QuickButton.drag(button, buttonX + dx, buttonY + dy);
+                    drag = QuickButton.drag(button, from, dx, dy);
+                    marks(drag.at());
                     placed();
                 }
                 return true;
@@ -309,12 +314,13 @@ final class BrickOverlay extends FrameLayout {
             case MotionEvent.ACTION_CANCEL: { // as for the parts, a gesture cancelled saves nothing: the button goes back (user, 6/12)
                 if (!buttonHeld) return false;
                 boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
-                if (up && moved && !sizing) QuickButton.drop(button, p, false);
+                if (up && moved && !sizing && drag != null) QuickButton.drop(button, p, drag);
                 SharedPreferences.Editor kept = up && p.holds() ? p.into(p.edit()) : null;
                 p.drop();
                 if (kept != null) kept.apply(); // while still held: one undo step, at onEnd
                 boolean changed = moved;
-                buttonHeld = moved = sizing = false; // sizing left on, Customize's − and + (resize) would only hold their size
+                buttonHeld = false;
+                end(); // sizing off too: left on, Customize's − and + (resize) would only hold their size
                 if (onChange != null) onChange.run();
                 if (changed && onEnd != null) onEnd.run();
                 if (!changed && up) performClick();
@@ -335,7 +341,7 @@ final class BrickOverlay extends FrameLayout {
     }
 
     private void move(int dx, int dy) {
-        drag = Magnets.drag(home.boxes, from, dx, dy, home.area);
+        drag = Magnets.drag(home.walls(), from, dx, dy, home.area);
         Magnets.Box me = drag.at();
         View v = view(me.id());
         if (v != null) {
@@ -343,6 +349,11 @@ final class BrickOverlay extends FrameLayout {
             v.setTranslationY(baseY + (me.y() - from.y()) * d);
             v.setAlpha(drag.blockers().isEmpty() ? .8f : .45f);
         }
+        marks(me);
+    }
+
+    /** What a drag shows (a part's or the button's): the guides, the parts in the way in red, the landing place and the hint. */
+    private void marks(Magnets.Box me) {
         guides(me);
         for (View r : red) r.setVisibility(GONE);
         for (int i = 0; i < drag.blockers().size(); i++) put(redMark(i), grown(rect(drag.blockers().get(i)), px(3)));
@@ -360,15 +371,15 @@ final class BrickOverlay extends FrameLayout {
     private void guides(Magnets.Box me) {
         guideX.setVisibility(GONE);
         guideY.setVisibility(GONE);
-        Magnets.Box o = drag.to() == null || drag.to().equals(Magnets.CENTRE) ? null : home.find(drag.to());
+        Magnets.Box o = drag.to() == null || drag.to().equals(Magnets.CENTRE) ? null : wall(drag.to());
         float w = px(2);
         if (drag.guideX() != Magnets.NONE) {
             float at = rtl() ? getWidth() - drag.guideX() * d : drag.guideX() * d;
-            float top = o == null ? 0 : (Math.min(me.y(), o.y()) - 8) * d, bottom = o == null ? getHeight() : (Math.max(me.bottom(), o.bottom()) + 8) * d;
+            float top = o == null ? 0 : (Math.min(me.y(), o.y()) - 8) * d + areaTop(), bottom = o == null ? getHeight() : (Math.max(me.bottom(), o.bottom()) + 8) * d + areaTop();
             put(guideX, new RectF(at - w / 2, top, at + w / 2, bottom));
         }
         if (drag.guideY() != Magnets.NONE) {
-            float at = drag.guideY() * d;
+            float at = drag.guideY() * d + areaTop();
             RectF a = rect(me), b = o == null ? new RectF(0, 0, getWidth(), 0) : rect(o);
             put(guideY, new RectF(Math.min(a.left, b.left) - px(8), at - w / 2, Math.max(a.right, b.right) + px(8), at + w / 2));
         }
@@ -412,7 +423,7 @@ final class BrickOverlay extends FrameLayout {
     void resize(Bricks.Spec s, int want) {
         Magnets.Box b = home.find(s.id());
         if (b == null) return;
-        Magnets.Sized r = Magnets.size(home.boxes, b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
+        Magnets.Sized r = Magnets.size(home.walls(), b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
         if (r.size() != home.size(s)) {
             hold(s, r.size(), sizing ? down : home.boxes);
             if (!sizing) save(s);
@@ -476,7 +487,7 @@ final class BrickOverlay extends FrameLayout {
     boolean busy() { return (held != null || buttonHeld) && moved; }
 
     private void moveTo(Magnets.Box b, Magnets.Box to) {
-        String stop = Magnets.refuses(home.boxes, b, to, home.area);
+        String stop = Magnets.refuses(home.walls(), b, to, home.area);
         if (stop != null) { blocked(stop); return; }
         Bricks.Spec s = Bricks.find(to.id());
         home.keep().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
@@ -484,11 +495,20 @@ final class BrickOverlay extends FrameLayout {
         if (onChange != null) onChange.run();
     }
 
+    /** A step of the button (an arrow, + or −, the dot): saved and drawn, or refused and said as a part's. */
+    void button(ButtonPlace.Change c) {
+        if (c.stop() != null) blocked(c.stop());
+        if (c.patch().isEmpty()) return;
+        if (buttonHeld && sizing) c.patch().forEach((k, v) -> p.hold(k, (Integer) v)); // the dot pulled: drawn now, saved once at the lift
+        else Prefs.apply(p, c.patch());
+        if (onChange != null) onChange.run();
+    }
+
     /** A change refused: the part that stopped it flashes red for 700 ms and the hint names it. */
     private void blocked(String by) {
         if (by.equals(Magnets.BORDER)) { hint(tr("Blocked: edge of the screen.")); return; }
         hint(String.format(tr("Blocked: it would touch «%s». Nothing overlaps."), name(by)));
-        Magnets.Box b = home.find(by);
+        Magnets.Box b = wall(by);
         if (b == null) return;
         View v = redMark(0);
         put(v, grown(rect(b), px(3)));
@@ -520,6 +540,11 @@ final class BrickOverlay extends FrameLayout {
     }
 
     private String name(String id) {
-        return tr(Bricks.find(id).title());
+        return tr(id.equals(Magnets.BUTTON) ? "Ganimede button" : Bricks.find(id).title());
+    }
+
+    /** A part's box or the button's, null when there is none. */
+    private Magnets.Box wall(String id) {
+        return Magnets.find(home.walls(), id).orElse(null);
     }
 }

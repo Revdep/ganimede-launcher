@@ -106,7 +106,7 @@ public class MainActivity extends Activity implements Actions.Home {
         if (Preferences.rebuildsHome(key, smartSort, suggest)) prefChanges++;
         else if (Preferences.reordersList(key, smartSort, suggest)) usesMoved = true;
         if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
-        else if (key != null && key.startsWith("fab")) handler.post(() -> fab.style(!listMode)); // live size, position, import or restore
+        else if (key != null && (key.startsWith("fab") || key.startsWith("m_fab"))) handler.post(() -> fab.style(!listMode)); // live size, position, import or restore
     };
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
         @Override public void onPackageRemoved(String p, UserHandle u) { IconPacks.forget(p); forgetApp(p, u); loadAppsSoon(p, u); }
@@ -333,7 +333,8 @@ public class MainActivity extends Activity implements Actions.Home {
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             clearAlphabetEdgeDrag();
-            if (screen.alpha.isShown() && inOppositeAlphabetEdgeGap(e.getRawX()))
+            // a drag that starts on the button (a legal place in the band, issue 229) is the button's
+            if (screen.alpha.isShown() && inOppositeAlphabetEdgeGap(e.getRawX()) && !fab.takes(e.getRawX(), e.getRawY()))
                 alphabetEdgeDown = MotionEvent.obtain(e);
             return false;
         }

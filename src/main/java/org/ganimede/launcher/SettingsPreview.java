@@ -4,7 +4,6 @@ import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.BadgeLook;
 import org.ganimede.launcher.core.Blur;
 import org.ganimede.launcher.core.ButtonPlace;
-import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
@@ -12,6 +11,7 @@ import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
+import org.ganimede.launcher.core.Magnets;
 import org.ganimede.launcher.core.Search;
 
 import android.app.Activity;
@@ -161,9 +161,7 @@ final class SettingsPreview extends FrameLayout {
         fab.setText("✳");
         fab.setTextSize(24);
         fab.setGravity(Gravity.CENTER);
-        int buttonSize = px(QuickButton.sizeDp(p));
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
-        stage.addView(fab, fp);
+        home.button(fab); // in the parts' area, as on the Home
         fabMark = new View(c);
         fabMark.setId(R.id.preview_button_mark);
         fabMark.setOnClickListener(v -> { if (onButton != null) onButton.run(); });
@@ -370,7 +368,6 @@ final class SettingsPreview extends FrameLayout {
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
         WindowBlur.behind(((Activity) c).getWindow(), Blur.home(Build.VERSION.SDK_INT, p.getInt("blur_home", 0))); // and blurred
         Motion.refreshAll(); // the open "More for" sheet previews the pop-ups' blur
-        QuickButton.size(fab, p);
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);
         setContentDescription(T.t(c, "Preview of your home screen"));
@@ -378,24 +375,23 @@ final class SettingsPreview extends FrameLayout {
         invalidate();
     }
 
-    void buttonChange(Map<String, Object> patch) {
-        SharedPreferences.Editor e = p.edit();
-        patch.forEach((key, value) -> Prefs.put(e, key, value));
-        e.apply();
-        refresh();
+    /** Restore position: the button back to the start. */
+    void buttonReset() {
+        edit.button(new ButtonPlace.Change(ButtonPlace.reset(), null));
     }
 
     /** The button's size in dp as drawn: while a finger pulls its dot, the size it holds. */
     int buttonSizeDp() { return QuickButton.sizeDp(p); }
 
+    /** + and −, from the button as drawn: refused where it would touch a part or pass an edge. */
     void buttonSize(int size) {
-        if (QuickButton.sizeDp(p) != size) buttonChange(Map.of(ButtonSize.KEY, size));
+        Magnets.Box b = home.buttonBox();
+        if (b != null) edit.button(ButtonPlace.resize(b, size, home.boxes, home.area));
     }
 
     void buttonNudge(int dx, int dy) {
-        Map<String, ?> all = p.getAll(); // once: the size and the place
-        int size = ButtonSize.read(all);
-        buttonChange(ButtonPlace.nudge(all, dx, dy, QuickButton.room(fab, stage, size)[1], size));
+        Magnets.Box b = home.buttonBox();
+        if (b != null) edit.button(ButtonPlace.nudge(b, dx, dy, home.boxes, home.area));
     }
 
     /** A part's content with its faint box over it, shown while the content has nothing to show. */
@@ -523,12 +519,11 @@ final class SettingsPreview extends FrameLayout {
         return v;
     }
 
-    /** After each layout: the faint boxes, the button, the marks and the editing layer follow the parts' boxes. */
+    /** After each layout: the faint boxes, the marks and the editing layer follow the parts' boxes. */
     private void fit() {
         applyInsets();
         if (home.getHeight() == 0) return;
         if (holders()) { home.requestLayout(); return; } // a faint box that came or went is laid out first
-        if (!edit.busy()) QuickButton.anchor(fab, p, stage, false); // where the home has it
         placeMarks();
         reach();
         edit.placed();

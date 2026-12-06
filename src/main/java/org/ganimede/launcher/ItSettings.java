@@ -373,8 +373,7 @@ final class ItSettings {
                 "oppure tira il pallino");
         it("More for %s", "Altro per %s");
         it("Icon · Gestures", "Icona · Gesti");
-        it("Drag the button or use the arrows: it snaps to the left or right edge, as on Home.",
-                "Trascina il pulsante o usa le frecce: si aggancia al bordo sinistro o destro, come sulla Home.");
+        it("Drag the button or use the arrows.", "Trascina il pulsante o usa le frecce.");
         it("Height of the column (%)", "Altezza della colonna (%)");
         it("Hand · Status bar · Wallpaper", "Mano · Barra di stato · Sfondo");
         it("Style · Align · 24-hour clock", "Stile · Allinea · 24 ore");

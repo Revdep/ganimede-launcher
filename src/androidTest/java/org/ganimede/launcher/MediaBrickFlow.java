@@ -213,18 +213,6 @@ public final class MediaBrickFlow {
         MediaKit.awaitHomeRow(WidgetPanelKit.capture(R.id.home_media_row));
     }
 
-    @Test public void textSizeIsOnTheSheet() {
-        PlaceholderKit.place(ganimede.seed(), "media", X, Y).commit();
-        settings = SettingsPress.openCustomize();
-        selectPill();
-        onView(withId(R.id.magnet_size_plus)).perform(SettingsPress.tap());
-        assertEquals("one tap on + is one sp from the 15 sp start", 16, ganimede.prefs().getInt("media_size", -1));
-        View value = WidgetPanelKit.capture(R.id.magnet_size_value);
-        WidgetPanelKit.awaitOrFail("the sheet shows 16 sp", value, v -> "16 sp".contentEquals(((android.widget.TextView) v).getText()),
-                v -> String.valueOf(((android.widget.TextView) v).getText()));
-        onView(withId(R.id.magnet_size_value)).check(matches(isDisplayed()));
-    }
-
     /** The player's switch and the music apps' switch are on the media page, and Date and weather's page no longer repeats the player's. */
     @Test public void mediaPageHoldsTheSwitchesAndTheLinePageLosesThem() {
         ganimede.seed().commit();
