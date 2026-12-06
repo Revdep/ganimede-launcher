@@ -190,7 +190,8 @@ jobs:
             bash .github/quiet-emulator.sh
             mkdir -p e2e/out/instrumented
             # timeout 24m, under the job's 30 with the ~2 min boot: a shard out of time still pulls its outputs and logcat
-            bash -c 'timeout -k 1m 24m bash tools/instrument.sh emulator-5554 -e numShards 6 -e shardIndex ${{ matrix.shard }} ${CLASS:+-e class "$CLASS"}; s=$?; adb pull /sdcard/googletest/test_outputfiles e2e/out/instrumented/; adb logcat -d > e2e/out/instrumented/logcat.txt; exit $s'
+            # am.log: the result job sums the tests run over all shards (e2e/instrumented-total.sh); s is instrument.sh's status, not tee's
+            bash -c 'timeout -k 1m 24m bash tools/instrument.sh emulator-5554 -e numShards 6 -e shardIndex ${{ matrix.shard }} ${CLASS:+-e class "$CLASS"} 2>&1 | tee e2e/out/instrumented/am.log; s=${PIPESTATUS[0]}; adb pull /sdcard/googletest/test_outputfiles e2e/out/instrumented/; adb logcat -d > e2e/out/instrumented/logcat.txt; exit $s'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "instrumented-${{ matrix.shard }}", path: e2e/out/instrumented/, if-no-files-found: ignore, retention-days: 1 } # logcat inside: kept a day, like the APKs
@@ -205,20 +206,31 @@ jobs:
           sparse-checkout: |
             e2e/ci-times
             e2e/summary.sh
+            e2e/instrumented-total.sh
           sparse-checkout-cone-mode: false
       # One artifact (a run of a single section) unpacks into the path itself, several into one directory each: e2e/summary.sh and the
       # times below look for run.log and times wherever they are, so neither layout gives an empty summary (47 of 50 runs did)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: 'e2e-shard-*', path: shards } # not the apks artifact
+      - if: needs.instrumented.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'instrumented-*', path: instrumented }
       - name: Sum of the shards' Result lines
-        env: { SHARDS: "${{ needs.shard.result }}", INSTRUMENTED: "${{ needs.instrumented.result }}" }
+        env:
+          SHARDS: "${{ needs.shard.result }}"
+          INSTRUMENTED: "${{ needs.instrumented.result }}"
+          CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}"
         run: |
           rc=0; bash e2e/summary.sh shards > summary.md || rc=$?
           tee -a "$GITHUB_STEP_SUMMARY" < summary.md
           echo "Instrumented tests: $INSTRUMENTED" | tee -a "$GITHUB_STEP_SUMMARY"
+          # every instrumented shard is green at OK (0 tests) under a class filter: only the total over the shards tells a misspelt class
+          irc=0; if [ "$INSTRUMENTED" = success ]; then
+            bash e2e/instrumented-total.sh instrumented "$CLASS" > instrumented.md || irc=$?; tee -a "$GITHUB_STEP_SUMMARY" < instrumented.md
+          fi
           # red when a shard failed or stopped before its Result line, a FAIL line is in no Result (a ko outside the count),
-          # or the instrumented job failed (skipped only on a one-section rerun)
-          [ "$SHARDS" = success ] && [ $rc = 0 ] && { [ "$INSTRUMENTED" = success ] || [ "$INSTRUMENTED" = skipped ]; }
+          # the instrumented job failed or its class filter ran no test (skipped only on a one-section rerun)
+          [ "$SHARDS" = success ] && [ $rc = 0 ] && { { [ "$INSTRUMENTED" = success ] && [ $irc = 0 ]; } || [ "$INSTRUMENTED" = skipped ]; }
       # e2e/ci-times from this run: the shards' measured seconds over the checked-in ones (a section not run keeps its own),
       # so PLAN balances on today's times. Refresh after a green full run: gh run download <id> -n ci-times -D e2e, then commit.
       - run: find shards -name times -print0 | xargs -0 -r cat | cat e2e/ci-times - | awk 'NF == 2 { t[$1] = $2 } END { for (n in t) print n, t[n] }' | sort > ci-times

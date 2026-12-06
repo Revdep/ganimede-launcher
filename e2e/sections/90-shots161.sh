@@ -40,7 +40,10 @@ homes161() { # homes161 prefix cap seed|update: the Home with the fixture's badg
 }
 settings161() { # settings161 prefix wellbeing-row-text: the first Settings page scrolled to its Notifiche / Benessere rows, then that page
   local n
-  pg_settings; wait_until 10 settled
+  if [ "$1" = 161-before ]; then # main's build (the last release) may predate the settings_customize id pg_settings waits for (f7f4ebbf): its settings home by the Personalizza row
+    home_menu; tap "Impostazioni Ganimede"; expect "Personalizza"
+  else pg_settings; fi
+  wait_until 10 settled
   for n in 1 2 3; do has "$2" && break; _scroll; rm -f "$SCR"; done
   wait_until 10 settled; shot "$1-settings"
   stap "$2"; wait_until 10 settled

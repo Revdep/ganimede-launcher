@@ -92,7 +92,7 @@ final class NotificationKit {
     static void listener(View homeView, boolean enabled) {
         Shell.run("cmd notification " + (enabled ? "allow_listener " : "disallow_listener ") + Notifications.LISTENER);
         ViewConditionIdlingResource.await("notification listener connected=" + enabled, homeView,
-                view -> NotifService.connected == enabled);
+                view -> NotifService.link.connected() == enabled);
     }
 
     /** Any notification/summary condition, woken by snapshot and preference changes as well as view events. */
