@@ -193,7 +193,7 @@ final class Actions {
             main.postDelayed(() -> { if (torch.timedOut(id)) switchTorch(app, cm, id, torch.target(id)); }, 500);
             return;
         }
-        Log.i("Ganimede", "torch unavailable: no flash"); // the e2e suite reads the torch lines (11-gestures)
+        Log.i("Ganimede", "torch unavailable: no flash"); // HomeGesturesFlow reads the torch result
         Ui.toast(c, T.t(c, "This phone has no flashlight"), Toast.LENGTH_SHORT);
     }
 

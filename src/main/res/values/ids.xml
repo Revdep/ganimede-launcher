@@ -204,6 +204,7 @@
     <item type="id" name="forecast_scroll" />
     <item type="id" name="home_weather" />
     <item type="id" name="settings_toggle" />
+    <item type="id" name="settings_toggle_switch" />
     <item type="id" name="settings_choice" />
     <item type="id" name="settings_preset" />
     <item type="id" name="settings_weather" />

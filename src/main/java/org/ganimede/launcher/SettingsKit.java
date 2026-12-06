@@ -455,6 +455,7 @@ final class SettingsKit {
     /** A row with a switch on the right; the whole row toggles. */
     LinearLayout toggle(LinearLayout card, String title, String summary, String key, boolean def, Runnable after) {
         Switch sw = new Switch(a);
+        sw.setId(R.id.settings_toggle_switch);
         sw.setChecked(p.getBoolean(key, def));
         sw.setClickable(false);
         sw.setFocusable(false);
