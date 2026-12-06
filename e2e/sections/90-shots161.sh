@@ -20,9 +20,15 @@ tapid161() { # tapid161 resource-id: taps the view, scrolling the page up to thr
   return 1
 }
 badge161() { screen | grep -q "text=\"$1\""; } # a node whose text is exactly the count
-homes161() { # homes161 prefix cap: the Home with the fixture's badge at 2, 6, 11 and 15 (cap: what main's badge says from 10 on, "9+")
+shown161() { local pid; pid=$(A shell pidof $PK | tr -d '\r'); [ -n "$pid" ] && A logcat -d -b main --pid="$pid" -s Ganimede:I | grep -q 'badges shown'; } # the new process drew its badges
+homes161() { # homes161 prefix cap seed|update: the Home with the fixture's badge at 2, 6, 11 and 15 (cap: what main's badge says from 10 on, "9+")
   local have=0 n i want
-  seed "${SEED161[@]}"; notif_on; A shell am broadcast -n $FIX/.Post --ez cancelAll true >/dev/null
+  if [ "$3" = seed ]; then seed "${SEED161[@]}"; notif_on
+  else # the user's path after an update: no force-stop, Android re-binds the listener by itself
+    A shell input keyevent KEYCODE_HOME; wait_until 20 notif_bound || ko "the listener was not re-bound after the update"
+    wait_until 20 shown161 || ko "the new process showed no badges"; wait_until 10 settled
+  fi
+  A shell am broadcast -n $FIX/.Post --ez cancelAll true >/dev/null
   for n in 2 6 11 15; do
     for i in $(seq $((have + 1)) $n); do A shell am broadcast -n $FIX/.Post --ei id "$i" --ez quiet true >/dev/null; done
     have=$n
@@ -51,12 +57,11 @@ if [ -f "$LEGACY_APK" ]; then
   A install -r -d "$LEGACY_APK" >/dev/null && ok "before: main's build at $(head -c 8 "$HERE/legacy/ganimede-main.commit" 2>/dev/null)" \
     || ko "main's build did not install"
   start_home; wait_until 15 bpref line_positions_migrated
-  homes161 161-before "9+" # main's badge stops at 9+
+  homes161 161-before "9+" seed # main's badge stops at 9+
   settings161 161-before "Notifiche e benessere" # main's one page for both
   A install -r -d "$APK" >/dev/null || ko "this build did not install over main's"
-  start_home
-else ko "no $LEGACY_APK"; fi
-homes161 161
+  homes161 161 "" update
+else ko "no $LEGACY_APK"; homes161 161 "" seed; fi
 settings161 161 "Benessere"
 # Notifiche, Aspetto del badge (preview), Modifica fascia of 4–8, the preview with the colour by count off
 A shell input keyevent KEYCODE_BACK; wait_until 10 settled # Benessere closed: the settings home again
