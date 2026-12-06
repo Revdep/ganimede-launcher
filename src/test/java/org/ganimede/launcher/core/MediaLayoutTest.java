@@ -7,37 +7,54 @@ import static org.ganimede.launcher.Expect.near;
 public class MediaLayoutTest {
     /** The user's 12 and 24 sp screenshots, plus the approved default geometry. */
     public static void testWholeRowScalesAtMinimumDefaultAndMaximum() {
-        geometry(12, 48, 38.4f, 48, 48, 48, 48, 12.8f, 10.4f, 12.8f, 9.6f);
-        geometry(15, 56, 48, 48, 48, 48, 60, 16, 13, 16, 6);
-        geometry(24, 90, 76.8f, 48, 58, 77, 96, 25.6f, 20.8f, 25.6f, .2f);
+        geometry(12, 48, 38.4f, 48, 48, 48, 12.8f, 10.4f, 12.8f, 9.6f);
+        geometry(15, 56, 48, 48, 48, 60, 16, 13, 16, 6);
+        geometry(24, 90, 76.8f, 58, 77, 96, 25.6f, 20.8f, 25.6f, 0.2f);
     }
 
-    private static void geometry(int size, int row, float icon, int previous, int play, int music, int pitch,
+    private static void geometry(int size, int row, float icon, int control, int music, int pitch,
                                  float title, float artist, float labelGap, float playInset) {
         MediaLayout.Geometry g = MediaLayout.at(size);
         eq(row, g.row(), size + ": measured row includes the minimum touch target");
         eq(row, g.height(false), size + ": only the player when music apps are off");
         eq(2 * row, g.height(true), size + ": second row reserved even when idle or empty");
         near(icon, g.scaled(MediaLayout.ICON), size + ": artwork and music apps");
-        eq(previous, g.control(false), size + ": previous/next targets, never below 48 dp");
-        eq(play, g.control(true), size + ": play target contains its scaled circle and ring");
+        eq(control, g.control(true), size + ": play target grows with its glyph, never below 48 dp");
         eq(music, g.iconTarget(), size + ": music app targets contain the scaled artwork");
         near(pitch, g.scaled(MediaLayout.PITCH), size + ": music apps pitch");
         near(title, g.scaled(16), size + ": title");
         near(artist, g.scaled(13), size + ": artist");
         near(labelGap, g.artworkGap(), size + ": artwork to text gap");
         near(2 * size / 15f, g.scaled(2), size + ": measured lines gap");
-        near(4 * size / 15f, g.scaled(4), size + ": text to controls gap");
         near(playInset, g.controlInset(true), size + ": circle and ring scale inside the touch target");
         near(24 * size / 15f, g.control(false) - 2 * g.controlInset(false), size + ": previous and next glyphs");
         near(36 * size / 15f, g.control(true) - 2 * g.controlInset(true), size + ": play glyph including its ring and stroke");
     }
 
-    public static void testUsersMaximumSizeLeavesRoomForTitleAndArtist() {
-        MediaLayout.Geometry g = MediaLayout.at(24);
-        float words = 336 - 2 * g.margin() - g.scaled(MediaLayout.ICON) - g.artworkGap()
-                - g.scaled(4) - 2 * g.control(false) - g.control(true);
-        eq(true, words >= 48, "24 sp must leave readable text inside the user's 336 dp piece");
+    public static void testUsers12SpControlsReserveOnlyThreeTouchingTargets() {
+        packedControls(12);
+    }
+
+    public static void testControlsStayPackedAtEveryMediaSize() {
+        for (int size = 13; size <= 24; size++) packedControls(size);
+    }
+
+    private static void packedControls(int size) {
+        MediaLayout.Geometry g = MediaLayout.at(size);
+        int[] target = {Math.max(48, (int) Math.ceil(24 * size / 15f)), Math.max(48, (int) Math.ceil(36 * size / 15f)), 0};
+        target[2] = target[0];
+        for (int i = 0; i < 3; i++) eq(target[i], g.control(i == 1), size + ": control targets follow their glyph, never below 48 dp");
+        for (int piece : new int[]{336, 312, 411}) for (float dp : new float[]{1, 2.625f, 3}) {
+            int width = Math.round(piece * dp);
+            int[] px = {Math.round(target[0] * dp), Math.round(target[1] * dp), Math.round(target[2] * dp)};
+            int text = Math.max(0, width - 2 * Math.round(4 * dp)
+                    - Math.round(48 * size / 15f * dp) - Math.round(16 * size / 15f * dp) - px[0] - px[1] - px[2]);
+            eq(text, g.textWidth(width, dp), size + ": title and artist receive all remaining pixels");
+            eq(width - Math.round(4 * dp), g.controlStart(width, dp, 2) + px[2], "next ends at the piece's margin");
+            for (int i = 0; i < 2; i++)
+                eq(g.controlStart(width, dp, i) + px[i], g.controlStart(width, dp, i + 1), "control targets touch");
+            eq(true, size < 24 || g.textWidth(width, dp) >= Math.round(60 * dp) || piece < 336, size + ": the title keeps room at the largest size");
+        }
     }
 
     public static void testSavedSizesAreClampedAndMusicTargetsNeverOverlap() {

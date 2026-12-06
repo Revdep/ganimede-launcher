@@ -137,12 +137,21 @@ public final class MediaGeometryFlow {
             assertTrue("measured title and artist never overlap", title.getBottom() <= artist.getTop());
             assertEquals("text block centred on artwork", artwork.getTop() + artwork.getHeight() / 2f,
                     words.getTop() + (title.getTop() + artist.getBottom()) / 2f, 1);
-            assertTrue("title and artist retain readable space", words.getWidth() >= Math.round(48 * dp));
+            int target = Math.round(Math.max(48, Math.round(48 * factor)) * dp);
+            assertEquals("all remaining width belongs to title and artist",
+                    Math.max(0, row.getWidth() - 2 * Math.round(4 * dp) - artwork.getWidth()
+                            - Math.round(16 * factor * dp) - 3 * target), words.getWidth());
+            View previous = row.findViewById(R.id.media_previous), play = row.findViewById(R.id.media_play_pause),
+                    next = row.findViewById(R.id.media_next);
+            assertEquals("previous touches play", previous.getRight(), play.getLeft());
+            assertEquals("play touches next", play.getRight(), next.getLeft());
+            assertEquals("controls end at the piece's margin", row.getWidth() - Math.round(4 * dp), next.getRight());
+            if (words.getWidth() > 0) assertEquals("text touches controls", words.getRight(), previous.getLeft());
             ImageView image = (ImageView) ((ViewGroup) artwork).getChildAt(0);
             assertTrue("artwork or fallback icon is present", image.getDrawable() != null);
             for (int id : new int[]{R.id.media_previous, R.id.media_play_pause, R.id.media_next}) {
                 View control = row.findViewById(id);
-                assertEquals("scaled control target", Math.max(48, (int) Math.ceil((id == R.id.media_play_pause ? 36 : 24) * factor)) * dp, control.getWidth(), 1);
+                assertEquals("scaled 48 dp control target", target, control.getWidth());
                 assertTrue("touch targets remain at least 48 dp", control.getWidth() >= Math.round(48 * dp));
                 assertEquals("square control target", control.getWidth(), control.getHeight());
                 assertTrue("controls fit inside the piece", control.getRight() <= row.getWidth());

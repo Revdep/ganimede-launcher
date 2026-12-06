@@ -142,9 +142,8 @@ final class MediaRow extends LinearLayout {
             words.setOnClickListener(launch);
             cover.setOnClickListener(launch);
         }
-        LayoutParams names = new LayoutParams(0, px(g.row()), 1);
+        LayoutParams names = new LayoutParams(0, px(g.row()));
         names.setMarginStart(px(g.artworkGap()));
-        names.setMarginEnd(px(g.scaled(4)));
         addView(words, names);
         for (int i = 0; i < 3; i++) {
             ImageView b = new ImageView(getContext());
@@ -226,6 +225,20 @@ final class MediaRow extends LinearLayout {
     }
 
     @Override protected void onMeasure(int w, int h) {
+        if (getChildCount() == 5)
+            getChildAt(1).getLayoutParams().width = geometry.textWidth(MeasureSpec.getSize(w), dp);
         super.onMeasure(w, MeasureSpec.makeMeasureSpec(px(geometry.row()), MeasureSpec.EXACTLY));
+    }
+
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (getChildCount() != 5) return;
+        // Keep the controls at the end even when scaled artwork and targets exhaust the text space.
+        for (int i = 0; i < 3; i++) {
+            android.view.View control = getChildAt(i + 2);
+            int start = geometry.controlStart(getWidth(), dp, i);
+            int left = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - start - control.getMeasuredWidth() : start;
+            control.layout(left, control.getTop(), left + control.getMeasuredWidth(), control.getBottom());
+        }
     }
 }
