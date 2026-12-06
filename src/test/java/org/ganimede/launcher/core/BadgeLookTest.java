@@ -16,12 +16,48 @@ public class BadgeLookTest {
         eq(new String[]{"round", "square", "teardrop"}, BadgeLook.SHAPES, "Tonda, Quadrata, Goccia, in the order of the page");
     }
 
-    public static void testNothingSavedIsARoundBadgeColouredByCount() {
+    public static void testNothingSavedIsARoundBadgeInTheBubbleColour() {
         BadgeLook d = BadgeLook.read(Map.of());
         eq("round", d.shape(), "today's round badge stays the default");
-        eq(true, d.byCount(), "\"Colore secondo il numero\" is on by default");
-        eq(BadgeBands.defaults().list(), d.bands().list(), "with the default bands");
+        eq(false, d.byCount(), "\"Colore secondo il numero\" is off by default (issue 230)");
+        eq(BadgeBands.defaults().list(), d.bands().list(), "with the default bands, ready for when it is turned on");
+        yes(FolderLook.automatic(d.bubble()), "the bubble colour is Automatic by default");
         yes(FolderLook.automatic(d.text()), "the text colour is Automatic by default");
+    }
+
+    /** Issue 230: whoever never touched the switch sees every bubble in the bubble colour, Automatico: the fixed red. */
+    public static void testNothingSavedPaintsEveryCountTheAutomaticRed() {
+        BadgeLook d = BadgeLook.read(Map.of());
+        for (int n : new int[]{1, 2, 3, 4, 6, 8, 9, 11, 12, 13, 15, 99, 150})
+            eq(RED, d.fill(n), "nothing saved, " + n + " notifications: the Automatico bubble red 0xFFF28F98, no band colour");
+    }
+
+    /** Issue 230: the new default does not override a choice; whoever turned the switch on finds it on. */
+    public static void testASavedOnStaysOn() {
+        BadgeLook on = BadgeLook.read(Map.of(BadgeLook.BY_COUNT_KEY, true));
+        eq(true, on.byCount(), "badge_by_count saved true: still on");
+        eq(GREEN, on.fill(2), "and 2 notifications still take the 1-3 band's green");
+    }
+
+    /**
+     * Issue 230: a backup file without badge_by_count (one written before the switch was touched) comes back off, even on a
+     * phone where it was on: the restore keeps only this phone's own state (Backup.kept), the file's settings and the old
+     * file's defaults (Preferences.oldDefaults), as SettingsBackup.restore does.
+     */
+    public static void testABackupWithoutTheSwitchRestoresItOff() {
+        Map<String, Object> phone = Map.of(BadgeLook.BY_COUNT_KEY, true, BadgeLook.SHAPE_KEY, "square");
+        Map<String, Object> file = Map.of(BadgeLook.SHAPE_KEY, "teardrop", BadgeLook.BUBBLE_KEY, LAVENDER, "fav", "");
+        Map<String, Object> restored = new HashMap<>(Backup.kept(phone));
+        for (Map.Entry<String, Object> e : file.entrySet()) {
+            Object v = Backup.untag(Backup.tag(e.getValue()), e.getValue());
+            yes(Backup.fits(e.getKey(), v), e.getKey() + " = " + v + " comes back from the backup file");
+            restored.put(e.getKey(), v);
+        }
+        Preferences.oldDefaults(file.keySet()).forEach(restored::putIfAbsent);
+        BadgeLook back = BadgeLook.read(restored);
+        eq("teardrop", back.shape(), "the file's shape replaces the phone's");
+        eq(false, back.byCount(), "no badge_by_count in the file: \"Colore secondo il numero\" comes back off, not the phone's on");
+        eq(LAVENDER, back.fill(2), "so 2 notifications take the file's lavender bubble, not the band's green");
     }
 
     public static void testAnUnknownShapeReadsAsRound() {
