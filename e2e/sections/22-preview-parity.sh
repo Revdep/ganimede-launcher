@@ -1,10 +1,11 @@
-# The Settings preview draws what the home draws: same favourites (folders included), same places, and a block that is on but
-# empty (next event, media player) is a marked dashed outline that takes no room. Fictional data only.
-# nx / ny: a point as thousandths of its own frame (the whole screen for the home, the miniature's phone for the preview).
+# The Settings preview draws the Home on the same boxes (issue 184): an empty part keeps its box, faint in the preview and
+# blank on the Home. Fictional data only.
+# Full bounds parity in the empty state: PreviewParityFlow.favouritesClockAndDateSitWhereTheHomeHasThem.
+# The faint boxes, whatever pill is picked: MediaBrickFlow and CalendarBrickFlow (instrumented).
+# nx: a point as thousandths of its own frame (the whole screen for the home, the miniature's phone for the preview).
 FAV="com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;f:alpha"
 FOLDER='{&quot;name&quot;:&quot;Folder Alpha&quot;,&quot;where&quot;:&quot;fav&quot;,&quot;apps&quot;:[&quot;com.google.android.contacts/com.android.contacts.activities.PeopleActivity&quot;]}'
 nx() { echo $((($1 - FX) * 1000 / FW)); }
-ny() { echo $((($1 - FY) * 1000 / FH)); }
 # parity "what" home-value preview-value: within 15 thousandths (1.5 %) of the frame
 parity() { [ -n "$2" ] && [ -n "$3" ] && near "$2" "$3" 15 && ok "$1: home $2, preview $3" || ko "$1: home $2, preview $3 (thousandths of the frame)"; }
 # frame home: the whole screen
@@ -15,9 +16,7 @@ preview_frame() {
   set -- $b
   FY=$(($2 + $(dp 4))); FH=$(($4 - $(dp 8) - FY)); FW=$((FH * W / H)); FX=$((($1 + $3 - FW) / 2))
 }
-# top/bottom/left of a node by description, as thousandths of the current frame
-top_of() { local b; b=$(bounds "$1"); [ -n "$b" ] && { set -- $b; ny "$2"; }; }
-bottom_of() { local b; b=$(bounds "$1"); [ -n "$b" ] && { set -- $b; ny "$4"; }; }
+# left of a node by description, as thousandths of the current frame
 left_of() { local b; b=$(bounds "$1"); [ -n "$b" ] && { set -- $b; nx "$1"; }; }
 
 step "Preview parity: the miniature matches the home"
@@ -25,21 +24,14 @@ seed string fav "$FAV" string "folder:alpha" "$FOLDER" boolean event_preview tru
 wait_until 10 has "Folder Alpha" && ok "the home shows the folder" || ko "no Folder Alpha on the home"
 hasnt "Prossimo evento" && hasnt "Lettore musicale" && ok "the empty blocks are not on the home" || ko "an empty block shows on the home"
 home_frame
-h_apps_top=$(top_of "desc:Calendar"); h_apps_bottom=$(bottom_of "desc:Folder Alpha"); h_apps_left=$(left_of "desc:Calendar")
-h_clock_top=$(top_of "desc:Orologio, tocca per le sveglie")
+h_apps_left=$(left_of "desc:Calendar")
 pg_settings; stap "Personalizza"
 wait_until 10 settled
 preview_frame || ko "no preview"
 wait_until 5 has "Calendar" # the miniature reads the apps off the main thread
 pill "Alfabeto"; tap "Alfabeto"; wait_until 5 settled; preview_frame
-p_apps_top=$(top_of "desc:Anteprima: preferiti"); p_apps_bottom=$(bottom_of "desc:Anteprima: preferiti"); p_apps_left=$(left_of "desc:Anteprima: preferiti")
-p_clock_top=$(top_of "desc:Anteprima: orologio")
-parity "favourites top" "$h_apps_top" "$p_apps_top"
-parity "favourites bottom (the folder row is there)" "$h_apps_bottom" "$p_apps_bottom"
+p_apps_left=$(left_of "desc:Anteprima: preferiti")
 parity "favourites start" "$h_apps_left" "$p_apps_left"
-parity "clock top" "$h_clock_top" "$p_clock_top"
-hasd "Segnaposto: Prossimo evento" && hasd "Segnaposto: Lettore musicale" && ok "empty blocks are marked placeholders in the preview" || ko "placeholders not marked"
-nod "Segnaposto: App musicali" && ok "no music placeholder without chosen apps" || ko "music apps placeholder with no apps chosen"
 shot 22-preview
 A shell input keyevent KEYCODE_HOME; wait_until 5 focus
 setp del fav del "folder:alpha"

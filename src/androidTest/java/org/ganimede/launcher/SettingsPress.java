@@ -1,12 +1,24 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.content.Intent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.ViewAssertion;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.InjectEventSecurityException;
 import androidx.test.espresso.ViewAction;
@@ -30,6 +42,44 @@ final class SettingsPress {
                     return false;
             return true;
         });
+    }
+
+    /** Settings > Customize, with the caller's preferences already written. */
+    static ActivityScenario<Activity> openCustomize() {
+        ActivityScenario<Activity> settings = ActivityScenario.launch(
+                new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
+        onView(withId(R.id.settings_customize))
+                .perform(scrollTo(), click());
+        return settings;
+    }
+
+    /** "More for <part>" opens the part's options in a sheet from the bottom: the controls found next are the sheet's. */
+    static void openMore() {
+        onView(withId(R.id.personalize_more)).perform(click());
+        awaitReady(withId(R.id.menu_sheet));
+    }
+
+    /** Back closes that sheet; the page is ready again once its window has the focus back. */
+    static void closeMore() {
+        androidx.test.espresso.Espresso.pressBack();
+        awaitReady(withId(R.id.personalize_more));
+    }
+
+    /** Customize's tabs show the picked one by their one state, selected (issue 194: a tab, not a checkable pill). */
+    static ViewAssertion selected(boolean expected) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the tab's selected state", expected, view.isSelected());
+        };
+    }
+
+    /** A part's place as the column shows it: x and y on two lines. */
+    static String position(int x, int y) {
+        return "x " + x + "\ny " + y;
+    }
+
+    static Matcher<View> toggle(String key) {
+        return allOf(withId(R.id.settings_toggle), withTagValue(is((Object) key)));
     }
 
     static ViewAction tap() { return pressFor(20); }

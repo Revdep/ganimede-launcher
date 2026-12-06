@@ -10,9 +10,10 @@ public final class Colors {
         return (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 255_000f;
     }
 
-    /** Readable text on a colour: ink on light ones, white on dark ones (perceived brightness). */
+    /** Readable text on a colour: ink on light ones, white on dark ones (perceived brightness), the other when that one does not reach 4.5:1 and the other reads better. */
     public static int on(int c) {
-        return luminance(c) > 150_000 / 255_000f ? INK : WHITE;
+        int usual = luminance(c) > 150_000 / 255_000f ? INK : WHITE, other = usual == INK ? WHITE : INK;
+        return contrast(other, c) > Math.max(4.5, contrast(usual, c)) ? other : usual;
     }
 
     /** An accent as text on a dark sheet: mixed toward white until its brightness is at least 0.4. */
@@ -23,6 +24,16 @@ public final class Colors {
             c = 0xFF000000 | Math.min(r, 255) << 16 | Math.min(g, 255) << 8 | Math.min(b, 255);
         }
         return c;
+    }
+
+    /** The accents a user can pick. */
+    public static int[] accents() {
+        return new int[]{ACCENT, 0xFF8AB4F8, 0xFF9FD3C7, 0xFFA8D672, 0xFFF6C177, 0xFFF28B82, 0xFFE01010, 0xFFF0F0F0};
+    }
+
+    /** An accent readable on a pop-up card (its opaque colour). */
+    public static int cardAccent(int accent, int cardColor) {
+        return readableOn(accent, cardColor);
     }
 
     /** An accent as text on a light sheet: mixed toward black until it reads at 4.6:1 (the sheet is 0xF6F2FB or lighter). */

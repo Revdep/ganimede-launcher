@@ -1,0 +1,323 @@
+package org.ganimede.launcher.core;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.IntFunction;
+
+/**
+ * "Magneti" (issue 184): the parts of the Home as solid boxes at absolute places, all in dp from the top start corner of
+ * the Home area. A dragged part clings to its neighbours' edges, sits 8 dp beside them or on a centre of the screen; one
+ * dropped on another lands on the nearest free spot; nothing else ever moves. A change is taken when it makes no new
+ * contact and no existing contact bigger, so the editor never locks (design/anteprima-magneti.html).
+ */
+public final class Magnets {
+    public static final int GRID = 4, REACH = 6, BESIDE = 8, CONTACT = 4, NEAR = 24, EDGE = 4;
+    /** The alphabet's column at the end edge: the favourites and the player keep out of it. */
+    public static final int BAND = Gestures.ALPHABET_ZONE_DP;
+    /** dp kept free under the favourites at the start, for the Home's long-press. */
+    public static final int FREE_BELOW = 87;
+    /** The start column's distance from the start edge, as the prototype's. */
+    public static final int START_X = 24;
+    /** What a guide or a blocker is when it is not a part. */
+    public static final String CENTRE = "centre", BORDER = "edge";
+    /** The parts, top to bottom as they start. */
+    public static final List<String> IDS = List.of("clock", "line", "event", "media", "apps", "alpha");
+
+    /** One part's box. */
+    public record Box(String id, int x, int y, int w, int h) {
+        public int right() { return x + w; }
+        public int bottom() { return y + h; }
+        public Box at(int nx, int ny) { return new Box(id, nx, ny, w, h); }
+        public Box sized(int nw, int nh) { return new Box(id, x, y, nw, nh); }
+    }
+
+    /** The Home area, w by h dp. */
+    public record Area(int w, int h) {}
+
+    public static int up(int v) { return Math.floorDiv(v + GRID - 1, GRID) * GRID; }
+    public static int down(int v) { return Math.floorDiv(v, GRID) * GRID; }
+    public static int round(int v) { return Math.floorDiv(v + GRID / 2, GRID) * GRID; }
+
+    /** The alphabet may lie under the clock, the date and weather line and the events: a tap goes to them, a swipe to it. */
+    public static boolean solid(String a, String b) {
+        return !a.equals(b) && !a.equals("alpha") && !b.equals("alpha");
+    }
+
+    /** The parts that keep out of the alphabet's band. */
+    public static boolean keepsOut(String id) {
+        return id.equals("apps") || id.equals("media");
+    }
+
+    /**
+     * The nearest the start of this part may come: the favourites keep out of the opposite 58 dp gesture zone too
+     * (issue 102), on the grid; the alphabet stays in its band at the end edge, so only its height moves.
+     */
+    public static int begin(String id, Area a) {
+        return id.equals("alpha") ? a.w() - BAND : id.equals("apps") ? up(BAND) : EDGE;
+    }
+
+    /** The furthest the end of this part may reach. */
+    public static int end(String id, Area a) {
+        return id.equals("alpha") ? a.w() : a.w() - (keepsOut(id) ? BAND : EDGE);
+    }
+
+    /** Where a part starts in the start column: 24 dp in, or less where it would pass its end limit, never before its start limit. */
+    private static int columnX(String id, int w, Area a) {
+        return Math.max(begin(id, a), Math.min(START_X, down(end(id, a) - w)));
+    }
+
+    /** How much two boxes touch: the area they share once each is grown by the contact margin; 0 when apart. */
+    public static long contact(Box a, Box b) {
+        if (!solid(a.id(), b.id())) return 0;
+        long ox = Math.min(a.right(), b.right()) - Math.max(a.x(), b.x()) + CONTACT;
+        long oy = Math.min(a.bottom(), b.bottom()) - Math.max(a.y(), b.y()) + CONTACT;
+        return ox > 0 && oy > 0 ? ox * oy : 0;
+    }
+
+    /** How far a box is outside its limits, added over the four sides; 0 inside. */
+    public static int outside(Box b, Area a) {
+        return Math.abs(Math.min(0, b.x() - begin(b.id(), a))) + Math.max(0, EDGE - b.y())
+                + Math.max(0, b.right() - end(b.id(), a)) + Math.max(0, b.bottom() - (a.h() - EDGE));
+    }
+
+    /** The parts a box touches, nearest first in the order given. */
+    public static List<Box> blockers(List<Box> parts, Box me) {
+        List<Box> out = new ArrayList<>();
+        for (Box o : parts) if (!o.id().equals(me.id()) && contact(me, o) > 0) out.add(o);
+        return out;
+    }
+
+    /**
+     * Whether a part may go from {@code was} to {@code now}: null when it may, else who stops it (a part's id, or
+     * {@link #BORDER}). It may when it touches nothing new, no contact grows and it goes no further out of its limits.
+     */
+    public static String refuses(List<Box> parts, Box was, Box now, Area a) {
+        for (Box o : parts) {
+            if (o.id().equals(now.id())) continue;
+            if (contact(now, o) > contact(was, o)) return o.id();
+        }
+        return outside(now, a) > outside(was, a) ? BORDER : null;
+    }
+
+    /** What a drag shows: where the part is, the guides (NONE when off) and who it clings to, who is in the way and where it lands. */
+    public record Drag(Box at, int guideX, int guideY, String to, List<Box> blockers, Box land) {}
+
+    public static final int NONE = Integer.MIN_VALUE;
+
+    /** The part {@code from} (its box when the drag began) dragged by dx, dy among the others. */
+    public static Drag drag(List<Box> parts, Box from, int dx, int dy, Area a) {
+        int hi = down(end(from.id(), a) - from.w()), lo = a.h() - EDGE - from.h();
+        int x = clamp(round(from.x() + dx), begin(from.id(), a), hi), y = clamp(round(from.y() + dy), EDGE, down(lo));
+        Pull px = new Pull(x), py = new Pull(y);
+        px.offer(round((a.w() - from.w()) / 2), a.w() / 2, CENTRE);
+        py.offer(round((a.h() - from.h()) / 2), a.h() / 2, CENTRE);
+        for (Box o : parts) {
+            if (o.id().equals(from.id()) || !solid(o.id(), from.id())) continue;
+            boolean nearY = y < o.bottom() + NEAR && o.y() < y + from.h() + NEAR;
+            boolean nearX = x < o.right() + NEAR && o.x() < x + from.w() + NEAR;
+            px.offer(o.x(), o.x(), o.id());
+            px.offer(round(o.right() - from.w()), o.right(), o.id());
+            py.offer(o.y(), o.y(), o.id());
+            py.offer(round(o.bottom() - from.h()), o.bottom(), o.id());
+            if (nearY) {
+                px.offer(up(o.right() + BESIDE), o.right() + BESIDE / 2, o.id());
+                px.offer(down(o.x() - BESIDE - from.w()), o.x() - BESIDE / 2, o.id());
+            }
+            if (nearX) {
+                py.offer(up(o.bottom() + BESIDE), o.bottom() + BESIDE / 2, o.id());
+                py.offer(down(o.y() - BESIDE - from.h()), o.y() - BESIDE / 2, o.id());
+            }
+        }
+        Box me = from.at(clamp(px.v, begin(from.id(), a), hi), clamp(py.v, EDGE, down(lo)));
+        String to = px.to != null && !px.to.equals(CENTRE) ? px.to : py.to != null && !py.to.equals(CENTRE) ? py.to
+                : px.to != null ? px.to : py.to;
+        List<Box> in = blockers(parts, me);
+        Box land = in.isEmpty() ? me : free(parts, me, a);
+        if (land == null) land = from;
+        return new Drag(me, me.x() == px.v ? px.line : NONE, me.y() == py.v ? py.line : NONE, to, in, land);
+    }
+
+    /**
+     * Whether a finger down at dx, dy from the picked part's handle takes the handle rather than what lies there: inside
+     * its square touch area (half a side {@code half}), but on a part ({@code onPart}) only on the dot drawn there
+     * (radius {@code dot}), so the 48 dp area never covers a small part's body. Any one unit.
+     */
+    public static boolean grips(float dx, float dy, float half, float dot, boolean onPart) {
+        return Math.abs(dx) <= half && Math.abs(dy) <= half && (!onPart || Math.hypot(dx, dy) <= dot);
+    }
+
+    /** The nearest snap within reach on one axis. */
+    private static final class Pull {
+        final int start;
+        int v, line = NONE, k = REACH + 1;
+        String to;
+
+        Pull(int start) { this.start = start; v = start; }
+
+        void offer(int value, int at, String who) {
+            int d = Math.abs(value - start);
+            if (d < k) { k = d; v = value; line = at; to = who; }
+        }
+    }
+
+    /**
+     * The nearest place for {@code me} around the parts in its way (and around those that hold those places, a few
+     * deep) that is inside its limits and touches nothing; null when there is none.
+     */
+    public static Box free(List<Box> parts, Box me, Area a) {
+        Set<String> seen = new HashSet<>();
+        ArrayDeque<Box> q = new ArrayDeque<>(blockers(parts, me));
+        Box best = null;
+        double bestD = Double.MAX_VALUE;
+        for (int n = 0; !q.isEmpty() && n < 12; n++) {
+            Box o = q.poll();
+            if (!seen.add(o.id())) continue;
+            for (Box r : new Box[]{me.at(up(o.right() + BESIDE), me.y()), me.at(down(o.x() - BESIDE - me.w()), me.y()),
+                    me.at(me.x(), up(o.bottom() + BESIDE)), me.at(me.x(), down(o.y() - BESIDE - me.h()))}) {
+                List<Box> b = blockers(parts, r);
+                if (outside(r, a) == 0 && b.isEmpty()) {
+                    double d = Math.hypot(r.x() - me.x(), r.y() - me.y());
+                    if (d < bestD) { bestD = d; best = r; }
+                } else q.addAll(b);
+            }
+        }
+        return best;
+    }
+
+    /** A size change, one step at a time toward {@code want}: the size reached, and who stopped it (null when nothing did). */
+    public record Sized(int size, Box box, String stop) {}
+
+    /**
+     * Sizes part {@code was} (now at {@code size}) toward {@code want} in {@code step}s inside [min, max]; foot gives the
+     * box's {w, h} at a size. The box keeps its top start corner. Each step is taken only if {@link #refuses} lets it.
+     */
+    public static Sized size(List<Box> parts, Box was, int size, int want, int min, int max, int step,
+                             IntFunction<int[]> foot, Area a) {
+        want = clamp(want, min, max);
+        Box box = was;
+        while (size != want) {
+            int next = clamp(size + Integer.signum(want - size) * step, min, max);
+            int[] f = foot.apply(next);
+            Box b = box.sized(f[0], f[1]);
+            String stop = refuses(parts, box, b, a);
+            if (stop != null) return new Sized(size, box, stop);
+            size = next;
+            box = b;
+        }
+        return new Sized(size, box, null);
+    }
+
+    /**
+     * The start arrangement (spec 10): the clock, the date and weather line beside the events, the player and the
+     * favourites from the start edge, 8 dp apart, ending {@link #FREE_BELOW} dp above the bottom; the alphabet in the
+     * middle of its band. Absent parts take no room (null footprint). While the column is too tall, the tallest part
+     * but the favourites and the alphabet goes one step smaller. Returns the boxes and the sizes.
+     *
+     * @param sizes current size of each part of {@link #IDS} (same order); mins and steps its limits
+     * @param foot  footprint {w, h} of a part at a size, or null when the part is off
+     */
+    public static Start start(Area a, int[] sizes, int[] mins, int[] steps, Foot foot) {
+        int[] s = sizes.clone();
+        int cut = 0;
+        while (true) {
+            List<Box> boxes = column(a, s, foot, cut);
+            int top = boxes.stream().filter(b -> !b.id().equals("alpha")).mapToInt(Box::y).min().orElse(EDGE);
+            if (top >= EDGE) return new Start(boxes, s);
+            int tallest = -1, th = 0;
+            for (Box b : boxes) {
+                int i = IDS.indexOf(b.id());
+                if (b.id().equals("apps") || b.id().equals("alpha") || s[i] - steps[i] < mins[i]) continue;
+                if (b.h() > th) { th = b.h(); tallest = i; }
+            }
+            if (tallest >= 0) { s[tallest] -= steps[tallest]; continue; }
+            // Nothing left to shrink: the favourites' box gives the room; its rows scroll (review 184 D8).
+            Box apps = boxes.stream().filter(b -> b.id().equals("apps")).findFirst().orElse(null);
+            int more = up(EDGE - top);
+            if (apps == null || apps.h() - more < TARGET) return new Start(boxes, s);
+            cut += more;
+        }
+    }
+
+    public record Start(List<Box> boxes, int[] sizes) {}
+
+    /**
+     * Whether the start arrangement is saved now: in a portrait area (a landscape one only draws it), and once the
+     * alphabet's rows are known. Before the apps are read it is the star alone, 1 row, and its box would be saved
+     * for good at the wrong height (CI 47212109595: y 532 for 1 row against 460 for 11).
+     */
+    public static boolean keepsStart(Area a, boolean rowsKnown) {
+        return a.h() > a.w() && rowsKnown;
+    }
+
+    /** A part's {w, h} at a size, null while it is off. */
+    public interface Foot { int[] at(String id, int size); }
+
+    /** dp: the least height of a box that is touched, the smallest touch target. */
+    private static final int TARGET = 48;
+
+    private static List<Box> column(Area a, int[] s, Foot foot, int cut) {
+        int[][] f = new int[IDS.size()][];
+        for (int i = 0; i < f.length; i++) f[i] = foot.at(IDS.get(i), s[i]);
+        List<Box> out = new ArrayList<>();
+        int bottom = a.h() - FREE_BELOW;
+        int[] apps = f[4] == null ? null : new int[]{f[4][0], f[4][1] - cut}, media = f[3], line = f[1], event = f[2], clock = f[0];
+        if (apps != null) { out.add(new Box("apps", columnX("apps", apps[0], a), down(bottom - apps[1]), apps[0], apps[1])); bottom = down(bottom - apps[1]) - BESIDE; }
+        if (media != null) { out.add(new Box("media", columnX("media", media[0], a), down(bottom - media[1]), media[0], media[1])); bottom = down(bottom - media[1]) - BESIDE; }
+        boolean beside = line != null && event != null && START_X + line[0] + BESIDE + event[0] <= end("event", a);
+        if (beside) {
+            int h = Math.max(line[1], event[1]), y = down(bottom - h);
+            out.add(new Box("line", START_X, y, line[0], line[1]));
+            out.add(new Box("event", up(START_X + line[0] + BESIDE), y, event[0], event[1]));
+            bottom = y - BESIDE;
+        } else {
+            if (event != null) { out.add(new Box("event", columnX("event", event[0], a), down(bottom - event[1]), event[0], event[1])); bottom = down(bottom - event[1]) - BESIDE; }
+            if (line != null) { out.add(new Box("line", columnX("line", line[0], a), down(bottom - line[1]), line[0], line[1])); bottom = down(bottom - line[1]) - BESIDE; }
+        }
+        if (clock != null) out.add(new Box("clock", columnX("clock", clock[0], a), down(bottom - clock[1]), clock[0], clock[1]));
+        if (f[5] != null) out.add(new Box("alpha", a.w() - BAND, down(Math.round(Wave.top(a.h(), f[5][1], 1))), f[5][0], f[5][1])); // the letters' own place
+        return out;
+    }
+
+    /**
+     * Boxes read from the settings may touch once their footprints changed outside the editor (a font, a style, more
+     * favourites): each part, in order, that touches one already placed or is out of its limits goes to the nearest
+     * free place. The rest stay. Returns the boxes as they are to be drawn.
+     */
+    public static List<Box> settle(List<Box> boxes, Area a) {
+        List<Box> placed = new ArrayList<>();
+        for (Box b : boxes) {
+            Box in = b.at(clamp(b.x(), begin(b.id(), a), Math.max(begin(b.id(), a), end(b.id(), a) - b.w())), clamp(b.y(), EDGE, Math.max(EDGE, a.h() - EDGE - b.h())));
+            if (!blockers(placed, in).isEmpty()) {
+                Box f = free(placed, in, a);
+                if (f != null) in = f;
+            }
+            placed.add(in);
+        }
+        return placed;
+    }
+
+    /**
+     * A part that grew on its own (more favourites: one more row) stops short of the part under it, or of the bottom, and
+     * keeps its place; its content scrolls. Never under {@code least} dp tall.
+     */
+    public static List<Box> clip(List<Box> boxes, String id, int least, Area a) {
+        List<Box> out = new ArrayList<>(boxes);
+        for (int i = 0; i < out.size(); i++) {
+            Box b = out.get(i);
+            if (!b.id().equals(id)) continue;
+            int room = a.h() - EDGE - b.y();
+            for (Box o : out)
+                if (solid(o.id(), id) && o.y() >= b.y() + least && o.x() < b.right() + CONTACT && b.x() < o.right() + CONTACT)
+                    room = Math.min(room, o.y() - CONTACT - b.y());
+            if (b.h() > room) out.set(i, b.sized(b.w(), Math.max(least, room)));
+        }
+        return out;
+    }
+
+    static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    private Magnets() {}
+}

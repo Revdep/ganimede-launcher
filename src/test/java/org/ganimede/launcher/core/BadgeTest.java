@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.ganimede.launcher.Expect.eq;
-import static org.ganimede.launcher.Expect.yes;
 
 /** The unread counter on an icon. */
 public class BadgeTest {
@@ -44,15 +43,19 @@ public class BadgeTest {
         eq("99+", Badge.text(123), "far above the cap");
     }
 
-    public static void testStaysReadableOnTheSmallestIcon() {
-        yes(Badge.TEXT_SP >= 10, "text of at least 10 sp");
-        eq(20, Badge.HEIGHT_DP, "the counter keeps its size");
+    public static void testOverhangIsFourDpAtEveryIconSize() {
+        eq(4, Badge.OVERHANG_DP, "above the icon and past its end edge");
     }
 
-    public static void testSmallIconsLetItStickOut() {
-        eq(8, Badge.overhangDp(Bricks.ICON_MIN), "on a 20 dp icon the counter sticks out by 8 dp");
-        eq(0, Badge.overhangDp(32), "from 32 dp up it sits inside, as before");
-        eq(0, Badge.overhangDp(48), "a usual icon");
-        for (int d = Bricks.ICON_MIN; d < Bricks.ICON_MAX; d++) yes(Badge.overhangDp(d) >= Badge.overhangDp(d + 1), "never grows with the icon: " + d);
+    public static void testHeightFollowsHalfTheIconInFourDpStepsWithinTwelveToTwentyFour() {
+        eq(12, Badge.heightDp(20), "smallest icon: minimum badge height");
+        eq(16, Badge.heightDp(32), "half a 32 dp icon");
+        eq(20, Badge.heightDp(44), "half a 44 dp icon: ties round down");
+        eq(24, Badge.heightDp(56), "56 dp icon: maximum badge height");
+        eq(24, Badge.heightDp(80), "largest icon: maximum badge height");
+        eq(12, Badge.heightDp(28), "14 dp rounds down to 12");
+        eq(16, Badge.heightDp(29), "14.5 dp rounds up to 16");
+        eq(20, Badge.heightDp(43), "21.5 dp rounds down to 20");
+        eq(24, Badge.heightDp(45), "22.5 dp rounds up to 24");
     }
 }

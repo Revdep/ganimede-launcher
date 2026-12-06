@@ -1,28 +1,37 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.withHint;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.Surface;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
+import android.widget.TextView;
 
+import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.hamcrest.Matcher;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -40,53 +49,18 @@ import java.util.Set;
  *   Customize opens its Themes pill                                   Temi tapped, “TEMI” present
  *   look: theme preset: clock_style = vertical (not before)           changes(clock_style, vertical): Bosco nebbioso
  *   look: font choice: font = monospace (not before)                  changes(font, monospace): Monospaziato
- *   back on the settings home (×3)                                    back(): the hint of the settings home displayed
+ *   back on the settings home (×3)                                    back(): the Customize row of the settings home displayed
  *   Customize has a Cartelle pill with the folder controls            Cartelle tapped; Colore dello sfondo, Opacità…, Colonne present
  *   Temi no longer shows the folder controls                          Temi tapped: Colonne, Colore dello sfondo doesNotExist (whole page)
- * Customize links to the Ganimede button page; the button page toggles and its double tap   customizeLinksTheButtonPage
+ * Customize has no Ganimede button link or switch (issue 172); the button page toggles and its double tap   customizeHasNoButtonLink, buttonPageFromSettings
  *   “Personalizza” opens its page (“Tutto lo schermo”)             open("Personalizza", "Tutto lo schermo")
  *   sees “Uso con la mano sinistra (specchiato)”                      Tutto lo schermo tapped, the row present
  *   Customize has no second switch for the button                     Mostra il pulsante Ganimede, Pulsante rapido doesNotExist (whole page)
- *   Customize's “Pulsante Ganimede” link opens the button page        link tapped, Mostra il pulsante Ganimede present
- *   Back returns to the settings home                                 backHome()
- *   “Pulsante Ganimede” opens its page                                open("Pulsante Ganimede", "Mostra il pulsante Ganimede")
+ *   Customize has no “Pulsante Ganimede” link                         only known screen controls, no extra clickable row
+ *   “Pulsante Ganimede” opens its page from the settings home         open("Pulsante Ganimede", "Mostra il pulsante Ganimede")
  *   button: toggle: fab = true (not before)                           changes(fab, true)
  *   sees “Doppio tocco”; button: double-tap gesture: fab_double = popup   changes(fab_double, popup): Doppio tocco, Apri il pop-up del pulsante
- *   back on the settings home                                         back()
- * Weather, calendar, gestures and wellbeing pages: one control each changes its pref   weather, calendar, gestures, wellbeing
- *   “Meteo” opens its page; weather: unit: fahrenheit = true          weather: open, changes(fahrenheit, true), back()
- *   “Calendario e produttività” opens; calendar: event_preview = false   calendar: open, changes(event_preview, false), back()
- *   “Gesti” opens; gestures: vibration: haptics = false               gestures: open, changes(haptics, false), back()
- *   “Notifiche e benessere” opens (access granted)                    wellbeing: listener on, open
- *   wellbeing: summary = true; preview under favourites: notif_preview = true   changes(summary, true), changes(notif_preview, true), back()
- * Search page: the shortcuts page and its form survive a font-scale rebuild   searchShortcutsSurviveAFontScaleRebuild
- *   “Ricerca e scorciatoie” opens its page                            open(...)
- *   search: engine = Brave Search (not before)                        changes(engine, Brave Search)
- *   search → Le mie scorciatoie opens the shortcuts page              Aggiungi una scorciatoia present
- *   font scale 1.15 / back: still on the shortcuts page (×2)          rebuilt(): a new Settings resumed, Aggiungi una scorciatoia present
- *   the shortcut form keeps its typed name across a rebuild           Rotta typed, two rebuilds, Rotta present
- *   (the form closes with Back)                                       Rotta doesNotExist after Back
- *   Back from the shortcuts returns to the search page                Scorri in su… present
- *   back on the settings home                                         back()
- * Hidden apps, Privacy rows and the language page                     hiddenApps, privacyRows, language
- *   “App nascoste” opens; Chrome listed; Unhide empties the list      Chrome present; Mostra di nuovo tapped; Nessuna app nascosta present
- *   “Privacy e permessi” opens; sees Accesso alle notifiche, Calendario, Contatti, Info app   each present
- *   “Lingua” opens; language: English: lang = en; the page switched   changes(lang, en); The whole launcher… present
- *   language: back to Italian: lang = it; and back to Italian         changes(lang, it); Tutto il launcher… present
- *   back on the settings home (×3)                                    back()
- * Backup page: the restore confirmation survives a rotation (issue 063)   backupRestoreConfirmationSurvivesARotation
- *   “Backup e ripristino” opens its page                              open(...)
- *   (no restore confirmation to rotate / the screen did not turn)     Ripristinare il backup? shown; the display turned (rotation 90/270)
- *   the restore confirmation survives a rotation                      Ripristinare il backup? shown on the rebuilt Settings
- *   back on the settings home                                         back()
- * About: redo the guided setup opens the wizard                        aboutRedoesTheGuidedSetup
- *   “Informazioni” opens; the wizard opens, the settings hint gone    Benvenuto present, Tocca una parte… doesNotExist
- * Settings home: its rows outlive the preview's icons arriving         settingsHomeRowsOutliveThePreviewIcons
- * Settings home: no notification-access row on first run              settingsHomeHasNoNotificationAccessRow
- *   no “Accesso alle notifiche” row on the settings home              doesNotExist on the whole page, access off
- * Media player: its buttons have a content description                mediaPlayerButtonsAreDescribed
- *   fixture app built and installed                                   tools/instrument.sh installs it
- *   the playing session shows a Pause button with a description       Pausa described on the home
+ *   a tap on the button drawn in Customize's preview opens its page   previewButtonOpensItsPage
  *   Previous and Next are described too                               Precedente, Avanti described
  * </pre>
  * A whole page is checked at once here (its views, scrolled out or not): the shell's page_top/absent_on_page scrolling is gone.
@@ -102,44 +76,141 @@ public final class SettingsPagesFlow {
     @Test
     public void customizeThemesFontsAndFolderPill() throws Exception {
         settings(ganimede.seed());
-        open("Personalizza", "Tutto lo schermo");
-        Tap.text("Temi");
-        present("TEMI");
-        changes("clock_style", "vertical", () -> Tap.text("Bosco nebbioso"));
-        changes("font", "monospace", () -> Tap.text("Monospaziato"));
-        back();
+        open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
+        SettingsPress.openMore();
+        tap(withId(R.id.settings_themes));
+        present(withId(R.id.settings_themes_title));
+        changes("clock_style", "vertical", () -> tap(allOf(withId(R.id.settings_preset), withTagValue(is((Object) "Misty forest")))));
+        changes("font", "monospace", () -> tap(choice("monospace")));
+        pressBack(); // the Themes page is under Customize: back to it
 
-        Tap.text("Personalizza");
-        Tap.text("Cartelle");
-        for (String control : new String[]{"Colore dello sfondo", "Opacità dello sfondo (%)", "Colonne"}) present(control);
-        back();
-        Tap.text("Personalizza");
-        Tap.text("Temi");
-        present("TEMI");
-        onView(withText("Colonne")).check(doesNotExist());
-        onView(withText("Colore dello sfondo")).check(doesNotExist());
-        back();
+        SettingsPress.openMore();
+        tap(withId(R.id.settings_folders));
+        for (int control : new int[]{R.id.folder_background_automatic, R.id.folder_alpha_control, R.id.folder_columns_control}) present(withId(control));
+        pressBack();
+        SettingsPress.openMore();
+        tap(withId(R.id.settings_themes));
+        present(withId(R.id.settings_themes_title));
+        onView(withId(R.id.folder_columns_control)).check(doesNotExist());
+        onView(withId(R.id.folder_background_automatic)).check(doesNotExist());
+        backHome();
+    }
+
+    /** Issue 171: the strip of pills, read in the order it is drawn; "Tutto lo schermo" first, the rest sorted by the Italian names. */
+    @Test
+    public void customizePillsAreAlphabetical() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
+        int[] expected = {R.id.settings_brick_screen, R.id.settings_brick_alpha, R.id.settings_brick_apps,
+                R.id.settings_brick_line, R.id.settings_brick_media, R.id.settings_brick_clock, R.id.settings_brick_event};
+        onView(withId(R.id.settings_brick_screen)).check((first, missing) -> {
+            if (missing != null) throw missing;
+            ViewGroup strip = (ViewGroup) first.getParent();
+            int[] shown = new int[strip.getChildCount()];
+            for (int i = 0; i < shown.length; i++) {
+                shown[i] = strip.getChildAt(i).getId();
+                assertEquals("only the picked tab is underlined (selected)", shown[i] == R.id.settings_brick_screen, strip.getChildAt(i).isSelected());
+            }
+            assertEquals("Tutto lo schermo, Alfabeto, App, Data e meteo, Lettore musicale, Orologio, Prossimi eventi",
+                    java.util.Arrays.toString(expected), java.util.Arrays.toString(shown));
+        });
     }
 
     @Test
-    public void customizeLinksTheButtonPage() throws Exception {
+    public void customizeHasNoButtonLink() throws Exception {
         settings(ganimede.seed().putBoolean("fab", false));
-        open("Personalizza", "Tutto lo schermo");
-        Tap.text("Tutto lo schermo");
-        present("Uso con la mano sinistra (specchiato)");
-        onView(withText("Mostra il pulsante Ganimede")).check(doesNotExist());
-        onView(withText("Pulsante rapido")).check(doesNotExist());
-        Tap.text("Pulsante Ganimede");
-        present("Mostra il pulsante Ganimede");
-        backHome();
-
-        open("Pulsante Ganimede", "Mostra il pulsante Ganimede");
-        changes("fab", true, () -> Tap.text("Mostra il pulsante Ganimede"));
-        changes("fab_double", "popup", () -> {
-            Tap.text("Doppio tocco");
-            onView(withText("Apri il pop-up del pulsante")).perform(click());
+        open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
+        tap(withId(R.id.settings_brick_screen));
+        SettingsPress.openMore();
+        present(SettingsPress.toggle("left_handed"));
+        onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
+        // The real screen controls' card: a link is a clickable row, sliders/toggles have existing ids.
+        onView(SettingsPress.toggle("left_handed")).check((view, missing) -> {
+            if (missing != null) throw missing;
+            ViewGroup card = (ViewGroup) view.getParent();
+            ViewGroup page = (ViewGroup) card.getParent();
+            assertEquals("the sheet's body: the Themes and Folders links, the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows", 9, card.getChildCount());
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            for (View row : WidgetPanelKit.<View>descendantsWithId(page, R.id.settings_toggle))
+                keys.add(String.valueOf(row.getTag()));
+            assertEquals("only the whole-screen switches", Set.of("left_handed", "hide_status_bar", "rotate"), keys);
+            for (View child : WidgetPanelKit.descendants(page, View.class)) {
+                if (!child.isClickable()) continue;
+                assertTrue("Customize has an unexpected clickable row: " + child,
+                        child.getId() == R.id.settings_toggle || child.getId() == R.id.settings_themes || child.getId() == R.id.settings_folders
+                        || child.getId() == R.id.settings_slider_less
+                        || child.getId() == R.id.settings_slider_more || child.getId() == R.id.settings_slider_value
+                        || child.getId() == R.id.settings_tile || child.getId() == R.id.settings_slider);
+            }
         });
+    }
+
+    @Test
+    public void buttonPageFromSettings() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", false));
+        open(withId(R.id.settings_button), withId(R.id.settings_button_toggle));
+        changes("fab", true, () -> tap(withId(R.id.settings_button_toggle)));
+        ButtonEditorKit.more();
+        changes("fab_double", "popup", () -> {
+            tap(withId(R.id.settings_button_double));
+            WidgetPanelKit.tapInSheet(R.id.settings_action_popup);
+        });
+        pressBack();
+        SettingsPress.awaitReady(withId(R.id.button_more));
         back();
+    }
+
+    /** Issue 172: the button stays drawn in the preview (where the Home has it); a tap on its mark opens its page. Id: preview_button_mark. */
+    @Test
+    public void previewButtonOpensItsPage() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", true));
+        tap(withId(R.id.settings_customize));
+        onView(withId(R.id.preview_button_mark)).perform(click()); // the miniature is scaled: the mark takes the tap, as preview_event_mark
+        present(withId(R.id.settings_button_toggle));
+        onView(withId(R.id.settings_button_toggle)).check(matches(isDisplayed()));
+    }
+
+    @Test public void previewButtonHasACentred48dpTouchTarget() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", true));
+        tap(withId(R.id.settings_customize));
+        View button = WidgetPanelKit.capture(R.id.settings_preview_button);
+        View mark = WidgetPanelKit.capture(R.id.preview_button_mark);
+        SettingsPress.awaitReady(withId(R.id.preview_button_mark));
+        android.graphics.Rect target = PreviewFrame.bounds(mark), drawing = PreviewFrame.bounds(button);
+        float dp = FavouriteBounds.density(mark);
+        assertTrue("button target is at least 48 dp wide", target.width() + 1 >= 48 * dp);
+        assertTrue("button target is at least 48 dp tall", target.height() + 1 >= 48 * dp);
+        assertEquals("target centred horizontally", drawing.exactCenterX(), target.exactCenterX(), 1f);
+        assertEquals("target centred vertically", drawing.exactCenterY(), target.exactCenterY(), 1f);
+        onView(withId(R.id.preview_button_mark)).perform(click());
+        present(withId(R.id.settings_button_toggle));
+    }
+
+    @Test public void previewButtonCannotStackItsOwnPage() throws Exception {
+        settings(ganimede.seed().putBoolean("fab", true));
+        tap(withId(R.id.settings_button));
+        for (int i = 0; i < 2; i++) {
+            SettingsPress.awaitReady(withId(R.id.preview_button_mark));
+            onView(withId(R.id.preview_button_mark)).perform(click());
+        }
+        pressBack();
+        onView(withId(R.id.settings_customize)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
+    }
+
+    @Test public void previewButtonCannotLeaveTheWizard() throws Exception {
+        assertTrue(ganimede.seed().putBoolean("fab", true).putBoolean("onboarded", false).commit());
+        ganimede.startAndAwait(new android.content.Intent().setClassName(GanimedeRule.PKG,
+                GanimedeRule.PKG + ".SettingsActivity").putExtra("wizard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        for (int i = 0; i < 3; i++) onView(withId(R.id.wizard_next)).perform(click());
+        // Every wizard page with a preview, from W_FAVS through W_BUTTON, keeps its wizard navigation.
+        for (int step = 3; step <= 7; step++) {
+            SettingsPress.awaitReady(withId(R.id.preview_button_mark));
+            onView(withId(R.id.preview_button_mark)).perform(click());
+            onView(withId(R.id.wizard_next)).check(matches(isDisplayed())).perform(click());
+        }
+        onView(withId(R.id.wizard_event_enabled)).perform(androidx.test.espresso.action.ViewActions.scrollTo())
+                .check(matches(isDisplayed()));
     }
 
     /**
@@ -152,43 +223,48 @@ public final class SettingsPagesFlow {
         assertTrue(ganimede.seed().commit());
         View[] row = {null};
         boolean[] iconsAtFirstLayout = {false};
-        ganimede.openSettings(a -> { // the page's first layout: shown, and before anything posted meanwhile has run
+        Activity settings = ganimede.openSettings(a -> { // the page's first layout: shown, and before anything posted meanwhile has run
             View page = a.getWindow().getDecorView();
             page.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
                 @Override public void onGlobalLayout() {
                     page.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                    Windows.texts(page, "Personalizza").forEach(v -> row[0] = v); // here a throw would kill the app: checked below
-                    iconsAtFirstLayout[0] = !Windows.texts(page, "Calendar").isEmpty(); // a favourite of the seed: shown once its app is read
+                    row[0] = page.findViewById(R.id.settings_customize);
+                    iconsAtFirstLayout[0] = previewHasFavourites(page); // a favourite of the seed: shown once its app is read
                 }
             });
         });
-        Windows.until(() -> "no Personalizza row on the first layout of Settings", () -> row[0] != null);
+        View page = settings.getWindow().getDecorView();
+        ViewConditionIdlingResource.await("no Personalizza row on the first layout of Settings", page, v -> row[0] != null);
         assertTrue("the preview already had its apps on the first layout", !iconsAtFirstLayout[0]);
-        Windows.until(() -> "the preview never showed the favourite Calendar", () -> !Windows.texts(Windows.activityWindow(), "Calendar").isEmpty());
-        assertTrue("the settings home was built again when the preview got its icons", Windows.onMain(() -> row[0].isAttachedToWindow()));
+        ViewConditionIdlingResource.await("the preview never showed the favourite Calendar", page, SettingsPagesFlow::previewHasFavourites);
+        onView(withId(R.id.settings_customize)).check((now, missing) -> {
+            if (missing != null) throw missing;
+            assertSame("the settings home was built again when the preview got its icons", row[0], now);
+            assertTrue("the settings home row left the window", now.isAttachedToWindow());
+        });
     }
 
     @Test
     public void weather() throws Exception {
         settings(ganimede.seed());
-        open("Meteo", "Mostra °F invece di °C");
-        changes("fahrenheit", true, () -> Tap.text("Mostra °F invece di °C"));
+        open(withId(R.id.settings_weather), SettingsPress.toggle("fahrenheit"));
+        changes("fahrenheit", true, () -> tap(SettingsPress.toggle("fahrenheit")));
         back();
     }
 
     @Test
     public void calendar() throws Exception {
         settings(ganimede.seed());
-        open("Calendario e produttività", "Mostra il prossimo evento nella schermata Home");
-        changes("event_preview", false, () -> Tap.text("Mostra il prossimo evento nella schermata Home"));
+        open(withId(R.id.settings_calendar), SettingsPress.toggle("event_preview"));
+        changes("event_preview", false, () -> tap(SettingsPress.toggle("event_preview")));
         back();
     }
 
     @Test
     public void gestures() throws Exception {
         settings(ganimede.seed());
-        open("Gesti", "Vibrazione al tocco");
-        changes("haptics", false, () -> Tap.text("Vibrazione al tocco"));
+        open(withId(R.id.settings_gestures), SettingsPress.toggle("haptics"));
+        changes("haptics", false, () -> tap(SettingsPress.toggle("haptics")));
         back();
     }
 
@@ -196,86 +272,84 @@ public final class SettingsPagesFlow {
     public void wellbeing() throws Exception {
         Notifications.listenerOn(); // access granted: the toggles turn on with no explanation
         settings(ganimede.seed());
-        open("Notifiche e benessere", "Riepilogo notifiche");
-        changes("summary", true, () -> Tap.text("Riepilogo notifiche"));
-        changes("notif_preview", true, () -> Tap.text("Anteprima delle notifiche sotto i preferiti"));
+        open(withId(R.id.settings_wellbeing), SettingsPress.toggle("summary"));
+        changes("summary", true, () -> tap(SettingsPress.toggle("summary")));
+        changes("notif_preview", true, () -> tap(SettingsPress.toggle("notif_preview")));
         back();
     }
 
     @Test
     public void searchShortcutsSurviveAFontScaleRebuild() throws Exception {
         settings(ganimede.seed());
-        open("Ricerca e scorciatoie", "Scorri in su nella schermata Home per cercare");
-        changes("engine", "Brave Search", () -> Tap.text("Brave Search"));
-        Tap.text("Le mie scorciatoie");
-        present("Aggiungi una scorciatoia");
+        open(withId(R.id.settings_search), SettingsPress.toggle("swipe_search"));
+        changes("engine", "Brave Search", () -> tap(choice("Brave Search")));
+        tap(withId(R.id.settings_shortcuts));
+        present(withId(R.id.settings_shortcut_add));
         String scale = Shell.run("settings get system font_scale").trim();
+        Activity page;
         try {
             // a configuration change makes Android build the settings again: they reopen where they were
             rebuilt("settings put system font_scale 1.15");
-            present("Aggiungi una scorciatoia");
+            present(withId(R.id.settings_shortcut_add));
             rebuilt(restore(scale));
-            present("Aggiungi una scorciatoia");
+            present(withId(R.id.settings_shortcut_add));
             // the add form, and what is typed in it, outlive a rebuild of the screen (issue 063)
-            Tap.text("Aggiungi una scorciatoia");
-            onView(withHint("Nome, per esempio Casa")).perform(typeText("Rotta"));
+            tap(withId(R.id.settings_shortcut_add));
+            WidgetPanelKit.inFocusedDialog(R.id.shortcut_name).perform(typeText("Rotta"));
             rebuilt("settings put system font_scale 1.15");
-            rebuilt(restore(scale));
-            present("Rotta");
+            page = rebuilt(restore(scale));
+            formShown();
+            onView(withId(R.id.shortcut_name)).check(text("Rotta"));
         } finally {
             Shell.run(restore(scale));
         }
-        // the form rebuilt by Android is a window Espresso doesn't pick as its root: Back by key, once the form has the focus
-        Finger finger = new Finger();
-        View[] form = {null};
-        Windows.until(() -> "the shortcut form never got the focus", () -> {
-            form[0] = Windows.popupWith("Rotta");
-            return form[0] != null && form[0].hasWindowFocus();
-        });
-        // Back hides the keyboard if it is up, else closes the form: each Back is followed by the state it led to (insets can
-        // still say the keyboard is up when it no longer takes the Back: a second Back then left the page too)
-        finger.back();
-        Windows.until(() -> "Back neither hid the keyboard nor closed the form", () -> !form[0].isAttachedToWindow() || !imeShown(form[0]));
-        if (Windows.onMain(() -> form[0].isAttachedToWindow())) {
-            Windows.until(() -> "the form never got the focus back", form[0]::hasWindowFocus);
-            finger.back();
-        }
-        Windows.until(() -> "the shortcut form did not close", () -> !form[0].isAttachedToWindow());
-        Windows.until(() -> "Settings never got the focus back", Windows::activityFocused);
+        // The keyboard comes back on its own after a rebuild, at a moment nothing in the form tells: a Back sent before it was up
+        // closed the form, one sent as it came up only hid it and left the form open. So the keyboard is closed first, by
+        // Espresso, which waits for it to be gone; the Back after that can only be the form's.
+        View form = WidgetPanelKit.captureInDialog(R.id.shortcut_name);
+        onView(withId(R.id.shortcut_name)).inRoot(isDialog()).perform(closeSoftKeyboard());
+        ViewConditionIdlingResource.await("the keyboard stayed up over the form", form, v -> !imeShown(v));
+        pressBack();
+        ViewConditionIdlingResource.await("the shortcut form did not close", form, v -> !v.isAttachedToWindow());
+        View settings = page.getWindow().getDecorView();
+        ViewConditionIdlingResource.await("Settings never got the focus back", settings, View::hasWindowFocus);
         // the keyboard goes with the form's field: once it is gone, Back is the page's (a Back sent while it was still
         // leaving went to the page, and the next one left the search page too)
-        Windows.until(() -> "the keyboard stayed up after the form closed", () -> !imeShown(Windows.activityWindow()));
-        finger.back();
-        present("Scorri in su nella schermata Home per cercare");
+        ViewConditionIdlingResource.await("the keyboard stayed up after the form closed", settings, v -> !imeShown(v));
+        pressBack();
+        present(SettingsPress.toggle("swipe_search"));
         back();
     }
 
     @Test
     public void hiddenApps() throws Exception {
         settings(ganimede.seed().putStringSet("hidden", Set.of(CHROME)));
-        open("App nascoste", "Mostra di nuovo");
-        present("Chrome");
-        onView(withText("Mostra di nuovo")).perform(click());
-        present("Nessuna app nascosta");
+        open(withId(R.id.settings_hidden_apps), withId(R.id.settings_unhide));
+        onView(withId(R.id.settings_hidden_app)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            CharSequence name = WidgetPanelKit.descendants(row, TextView.class).get(0).getText(); // the row's title, before its Unhide pill
+            assertTrue("Chrome is not listed: " + name, name.toString().startsWith("Chrome"));
+        });
+        tap(withId(R.id.settings_unhide));
+        present(withId(R.id.settings_hidden_none));
         back();
     }
 
     @Test
     public void privacyRows() throws Exception {
         settings(ganimede.seed());
-        open("Privacy e permessi", "App Home predefinita");
-        for (String row : new String[]{"Accesso alle notifiche", "Calendario", "Contatti", "Info app"}) present(row);
+        open(withId(R.id.settings_privacy), withId(R.id.settings_permission_home));
+        for (int row : new int[]{R.id.settings_permission_notifications, R.id.settings_permission_calendar,
+                R.id.settings_permission_contacts, R.id.settings_app_info}) present(withId(row));
         back();
     }
 
     @Test
     public void language() throws Exception {
         settings(ganimede.seed());
-        open("Lingua", "Tutto il launcher cambia lingua all'istante.");
-        changes("lang", "en", () -> Tap.text("English"));
-        present("The whole launcher switches language right away.");
-        changes("lang", "it", () -> Tap.text("Italiano"));
-        present("Tutto il launcher cambia lingua all'istante.");
+        open(withId(R.id.settings_language), withId(R.id.settings_language_note));
+        languageNote("en", "The whole launcher switches language right away.");
+        languageNote("it", "Tutto il launcher cambia lingua all'istante.");
         back();
     }
 
@@ -303,29 +377,62 @@ public final class SettingsPagesFlow {
             Shell.run(put("accelerometer_rotation", auto, "1"));
         }
         // turned back, Settings and its dialog are built again: Espresso picks the dialog's root only once it has the focus
-        Windows.until(() -> "the confirmation is not back after the turn back", () -> {
-            View t = Windows.text("Ripristinare il backup?");
-            return t != null && t.hasWindowFocus();
-        });
-        onView(withText("Annulla")).inRoot(isDialog()).perform(click());
-        onView(withText("Ripristinare il backup?")).check(doesNotExist());
+        restoreAsked();
+        View title = WidgetPanelKit.captureInDialog(android.R.id.message);
+        onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+        ViewConditionIdlingResource.await("the restore confirmation closed", title, v -> !v.isAttachedToWindow());
+        onView(withId(android.R.id.message)).check(doesNotExist());
         back();
+    }
+
+    /**
+     * Issue 204 (was e2e/sections/16-backup.sh, "a bad file leaves the first step in place" and "onboarded still absent
+     * after a bad file"): a file that is not JSON, chosen and confirmed on the wizard's first step, goes through the real
+     * restore and fails there; the wizard stays on its first step and no setting is written, onboarded included.
+     */
+    @Test
+    public void aBrokenBackupFromTheWizardsFirstStepChangesNothing() throws Exception {
+        ganimede.download("ganimede-bad.json", "application/json", out -> out.write("{broken".getBytes(StandardCharsets.UTF_8)));
+        assertTrue(ganimede.prefs().edit().clear().putString("lang", "it").commit()); // a fresh install, Italiano chosen
+        ganimede.startAndAwait(new android.content.Intent().setClassName(GanimedeRule.PKG, ganimede.settingsClass())
+                .putExtra("wizard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        firstWizardStep("fixture: the wizard opens on its first step");
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> {
+            tap(withId(R.id.settings_backup_restore));
+            Picker.pick("ganimede-bad.json");
+        });
+        restoreAsked();
+        java.util.Map<String, ?> before = new java.util.HashMap<>(ganimede.prefs().getAll());
+        View question = WidgetPanelKit.captureInDialog(android.R.id.message);
+        Shell.run("logcat -c");
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // starts the restore on its own thread
+        awaitFileJobEnded();
+        ViewConditionIdlingResource.await("the restore confirmation closed", question, v -> !v.isAttachedToWindow());
+        onView(withId(android.R.id.message)).check(doesNotExist());
+        // the restore did run and failed on the file: without this the checks below would pass with no restore at all
+        Shell.run("log -t RestoreBarrier done"); // the log is in arrival order: once this line is read, the job's line is before it
+        Notifications.awaitSystem(() -> "the log never showed the barrier", () -> Shell.run("logcat -d -s RestoreBarrier:I").contains("done"));
+        String log = Shell.run("logcat -d -s Ganimede:W");
+        assertTrue("the restore did not fail on the broken file: " + log, log.contains("File job failed: org.json.JSONException"));
+        firstWizardStep("a broken file leaves the wizard on its first step");
+        assertEquals("a broken file writes no setting", before, ganimede.prefs().getAll());
+        assertTrue("a broken file does not mark the wizard done", !ganimede.prefs().contains("onboarded"));
     }
 
     @Test
     public void aboutRedoesTheGuidedSetup() throws Exception {
         settings(ganimede.seed());
-        open("Informazioni", "Rifai la configurazione guidata");
-        Tap.text("Rifai la configurazione guidata");
-        present("Benvenuto");
-        onView(withText(HINT)).check(doesNotExist());
+        open(withId(R.id.settings_about), withId(R.id.settings_wizard_restart));
+        tap(withId(R.id.settings_wizard_restart));
+        firstWizardStep("the wizard opens on its first step");
+        onView(withId(R.id.settings_customize)).check(doesNotExist());
     }
 
     @Test
     public void settingsHomeHasNoNotificationAccessRow() throws Exception {
         Notifications.listenerOff();
         settings(ganimede.seed());
-        onView(withText("Accesso alle notifiche")).check(doesNotExist());
+        onView(withId(R.id.settings_permission_notifications)).check(doesNotExist());
     }
 
     @Test
@@ -335,22 +442,44 @@ public final class SettingsPagesFlow {
         try {
             Shell.run("am broadcast -n " + Notifications.FIXTURE + "/.Media");
             ganimede.launchHome();
-            Windows.until(() -> "no media button described “Pausa”", () -> described("Pausa"));
-            assertTrue("Precedente is not described", Windows.onMain(() -> described("Precedente")));
-            assertTrue("Avanti is not described", Windows.onMain(() -> described("Avanti")));
+            ViewConditionIdlingResource.await("no media button described “Pausa”", WidgetPanelKit.awaitHomeFocus(),
+                    home -> described(home, R.id.media_play_pause, "Pausa"));
+            onView(withId(R.id.media_previous)).check(described("Precedente is not described", "Precedente"));
+            onView(withId(R.id.media_next)).check(described("Avanti is not described", "Avanti"));
         } finally {
             Notifications.listenerOff();
             Shell.run("am force-stop " + Notifications.FIXTURE);
         }
     }
 
-    /** Main thread: the first texts of the windows on screen, for a failure. */
-    private static String shownTexts() {
-        StringBuilder out = new StringBuilder();
-        for (View root : Windows.roots())
-            for (View v : Windows.all(root, x -> x instanceof android.widget.TextView && ((android.widget.TextView) x).length() > 0))
-                if (out.length() < 400) out.append('“').append(((android.widget.TextView) v).getText()).append("” ");
-        return out.toString();
+    /** The row of a choice among radio rows, by the value it stores. */
+    private static Matcher<View> choice(String value) {
+        return allOf(withId(R.id.settings_choice), withTagValue(is((Object) value)));
+    }
+
+    private static ViewAssertion text(String expected) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals(expected, ((TextView) view).getText().toString());
+        };
+    }
+
+    private static ViewAssertion described(String failure, String description) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals(failure, description, String.valueOf(view.getContentDescription()));
+        };
+    }
+
+    /** Main thread: that view of the home carries this description. */
+    private static boolean described(View home, int id, String description) {
+        return WidgetPanelKit.descendantsWithId(home, id).stream().anyMatch(v -> description.contentEquals(String.valueOf(v.getContentDescription())));
+    }
+
+    /** Main thread: the preview's list of favourites holds rows. */
+    private static boolean previewHasFavourites(View page) {
+        View rows = page.findViewById(R.id.settings_preview_favourite_rows);
+        return rows instanceof ViewGroup group && group.getChildCount() > 0;
     }
 
     /** Main thread: the keyboard is over the window (no insets yet: none). */
@@ -359,40 +488,57 @@ public final class SettingsPagesFlow {
         return in != null && in.isVisible(WindowInsets.Type.ime());
     }
 
-    /** Main thread: a shown view of the home carries this description. */
-    private static boolean described(String description) {
-        android.view.View home = Windows.activityWindow();
-        return home != null && !Windows.all(home, v -> description.contentEquals(String.valueOf(v.getContentDescription()))).isEmpty();
+    /** The shortcut form built again by Android, once its own window has the focus. */
+    private static void formShown() {
+        ViewConditionIdlingResource.await("the shortcut form never got the focus", WidgetPanelKit.captureInDialog(R.id.shortcut_name),
+                View::hasWindowFocus);
+    }
+
+    /** The restore question, shown in a focused window. */
+    private static void restoreAsked() {
+        onView(withId(android.R.id.message)).inRoot(isDialog()).check(text(T.t(InstrumentationRegistry.getInstrumentation().getTargetContext(), "This replaces your current setup and can't be undone.")));
+    }
+
+    /** The language page after choosing that language: built again, its note said in it. */
+    private void languageNote(String lang, String note) throws InterruptedException {
+        View old = WidgetPanelKit.capture(R.id.settings_language_note);
+        changes("lang", lang, () -> tap(choice(lang)));
+        ViewConditionIdlingResource.await("the page is built again", old, v -> !v.isAttachedToWindow());
+        onView(withId(R.id.settings_language_note)).check(text(note));
     }
 
     /** Settings opened fresh on the settings home, once these prefs are written. */
     private void settings(android.content.SharedPreferences.Editor prefs) throws InterruptedException {
         assertTrue(prefs.commit());
         ganimede.openSettings();
-        onView(withText(HINT)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_customize)).check(matches(isDisplayed()));
+    }
+
+    private static void tap(Matcher<View> view) {
+        IconsCardFlow.tap(view);
     }
 
     /** Opens the page from its row on the settings home and checks something only the page has. */
-    private static void open(String row, String content) throws InterruptedException {
-        Tap.text(row);
+    private static void open(Matcher<View> row, Matcher<View> content) {
+        tap(row);
         present(content);
     }
 
-    /** A shown text starts so (the shell suite's `has`) on the page showing now or a dialog over it, scrolled into view or not. */
-    private static void present(String text) throws InterruptedException {
-        Windows.until(() -> "“" + text + "” is not on the page, which shows " + shownTexts(), () -> Windows.popupWhere(v -> v instanceof android.widget.TextView
-                && ((android.widget.TextView) v).getText().toString().startsWith(text)) != null
-                || Windows.hasPrefix(Windows.activityWindow(), text));
+    /** The view is on the page showing now or a dialog over it, scrolled into view or not. */
+    private static void present(Matcher<View> view) {
+        onView(view).check((found, missing) -> {
+            if (missing != null) throw missing;
+        });
     }
 
-    /** Back, one level up: the settings home, its title. */
-    private static void back() throws InterruptedException {
+    /** Back, one level up: the settings home, at the scroll it was left at, its Customize row scrolled to. */
+    private static void back() {
         pressBack();
-        Windows.until(() -> "Back did not return to the settings home", () -> !Windows.texts(Windows.activityWindow(), "Impostazioni").isEmpty());
+        onView(withId(R.id.settings_customize)).perform(Pictures.centred()).check(matches(isDisplayed()));
     }
 
     /** Back from a page opened from another page: twice, the settings home again. */
-    private static void backHome() throws InterruptedException {
+    private static void backHome() {
         pressBack();
         back();
     }

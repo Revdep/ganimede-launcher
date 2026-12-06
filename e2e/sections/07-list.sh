@@ -1,19 +1,11 @@
 SETTINGS=com.android.settings/com.android.settings.Settings
 
-step "List mode: favourites, positions, reorder"
+step "List mode: favourites"
 seed
 expect "Calendar"
-# The limits and the saved stop are core's (FitTest.testStackBoundaries, testSaveBack): here the home applies the offsets.
-read -r lx ly <<<"$(lx Calendar)"; read -r _ day <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-setp int apps_offset 80 int list_apps_y -8 int list_clock_y -60
-read -r lx2 ly2 <<<"$(lx Calendar)"; read -r _ day2 <<<"$(cx "desc:Orologio, tocca per le sveglie")"
-if [ -n "$lx$ly$day$lx2$ly2$day2" ] && [ -n "$lx" ] && [ -n "$ly" ] && [ -n "$day" ] && [ -n "$lx2" ] && [ -n "$ly2" ] && [ -n "$day2" ]; then
-  # The apps start at 58 dp, outside the alphabet zone (issue 102), so an offset of 80 moves them 22 dp further in.
-  moved "apps" x "$lx" "$lx2" "$(dp 22)"; moved "apps" y "$ly" "$ly2" "-$(dp 8)"; moved "clock" y "$day" "$day2" "-$(dp 60)"
-else ko "list positions unread (apps $lx,$ly → $lx2,$ly2; clock $day → $day2)"; fi
-setp int home_bottom 112   # +48 dp: the full-height favourites panel leaves less room above
-read -r _ ly3 <<<"$(cx Calendar)"
-[ -n "$ly3" ] && moved "everything (bottom edge)" y "$ly2" "$ly3" "-$(dp 48)" || ko "Calendar missing after home_bottom"
+# Where the parts go is issue 184's (Magneti), instrumented: the start arrangement (MagnetStartFlow), the saved places on the
+# Home (ClockArrowsFlow.homeClockMovesByTheArrows, clockAndLineMoveIndependentlyOnHome, CalendarHomeFlow, MediaBrickFlow,
+# AlphabetZonesFlow). The old offsets and the bottom edge are gone (spec 0 and 11).
 shot 27-list
 
 step "List mode: drag a favourite to reorder"
@@ -70,7 +62,7 @@ open_drawer; expect "Contacts"
 A shell input keyevent KEYCODE_BACK
 
 step "Font: Sottile and Maiuscoletto are chosen in Settings, Monospaziato draws the home and the search"
-# The user's path for each choice: Settings → Personalizza → Temi → the font, Back to the home. Its home is set against the
+# The user's path for each choice: Settings → Personalizza → Altro per Tutto lo schermo → Temi → the font, Back to the home. Its home is set against the
 # Default's, written right after (setp) in the same minute: the clock draws the time, a turning minute would change it too.
 # Date, label and alphabet don't follow the time: every two choices must draw them apart as well (issue 092: on a phone
 # whose system font replaces Roboto, choices fall back to the same font in silence).
@@ -78,7 +70,7 @@ FONT_OPTS=("Sottile:sans-serif-thin" "Maiuscoletto:sans-serif-smallcaps")
 acrop="$(dp 58)x1100+$((W - $(dp 58)))+1000" # the alphabet's letters
 font_pick() { # font_pick label value: the choice made in Settings (the saved pref proves the right row was tapped), then Back home
   FV=$2; picked() { [ "$(pref font)" = "$FV" ]; }
-  pg_settings && stap "Personalizza" && pill "Temi" && tap "Temi" && tapn "$1" 12 || { ko "$1: not found in Settings"; return 1; }
+  pg_settings && stap "Personalizza" && tap "Altro per Tutto lo schermo" && tap "Temi" && tapn "$1" 12 || { ko "$1: not found in Settings"; return 1; }
   wait_until 5 picked || { ko "$1: tapped, font saved as “$(pref font)”, not $2"; return 1; }
   local n; for n in 1 2 3 4; do A shell input keyevent KEYCODE_BACK; wait_until 3 focus && return 0; done
   ko "$1: Back did not reach the home"; return 1
@@ -113,7 +105,6 @@ sgeo=
 # RobotoMono asset, the search text). The label does not draw the time: no wait for the minute, one Default picture.
 seed
 fshot def-monospace
-ref="$OUT/font-def-monospace" # the Default home's drawing, taken first like a fresh start: the way back is compared with it
 setp string font monospace
 fsearch mono; fshot monospace
 setp string font sans-serif; fsearch def
@@ -121,7 +112,8 @@ apart "$OUT/font-monospace-label.png" "$OUT/font-def-monospace-label.png" && ok 
   || ko "Monospaziato (monospace) draws its label like Default"
 s=$(fdiff "$OUT/font-search-def.png" "$OUT/font-search-mono.png")
 [ "${s:-0}" -gt 300 ] && ok "the search text follows the font ($s px differ)" || ko "the search text ignores the font (${s:-0} px differ)" # the cursor blinks: a few dozen px are noise
-for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, then Settings → Predefinito
+for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, then Settings → Predefinito (saved as sans-serif; that it draws
+  # the fresh Default is FontsTest.testPredefinitoIsTheFreshDefault, rule 27: pixel-exact pictures differed by 1-2 levels, CI 47637633057)
   name=${o%%:*}; val=${o#*:}
     for try in 1 2; do
     font_pick "$name" "$val" || continue 2
@@ -138,10 +130,6 @@ for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, th
   done
   [ -z "$same_as" ] && ok "$name ($val): clock, date, label and alphabet all differ from Default" \
     || ko "$name ($val) draws like Default:$same_as"
-  back=
-  for part in date label alpha; do apart "$OUT/font-def-$val-$part.png" "$ref-$part.png" && back="$back $part"; done
-  [ -s "$OUT/font-def-$val-label.png" ] && [ -z "$back" ] && ok "Predefinito in Settings brings the default home back (after $name)" \
-    || ko "after Predefinito the home is not the default one (after $name):${back:- no picture}"
 done
 
 step "Breezy weather broadcast: only its own action is read"

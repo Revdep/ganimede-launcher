@@ -14,10 +14,9 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
-import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Bricks;
+import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Gestures;
 
 /** Builds and owns the home screen's view tree and touch wiring. */
@@ -33,10 +32,12 @@ final class HomeScreen {
     final DragDrop drag;
     final FrameLayout root;
 
-    LinearLayout home, favBox;
+    MagnetFrame home;
+    LinearLayout favBox, mediaBox;
     ScrollView favScroll;
     ClockView clock;
-    TextView date, weather, eventLine;
+    DateWeatherLine line;
+    EventSection events;
     AlphabetView alpha;
     GestureDetector gestures;
     Outlook outlook;
@@ -70,8 +71,8 @@ final class HomeScreen {
             return ins;
         });
 
-        // Home column, low on the screen so a thumb reaches everything.
-        home = new LinearLayout(activity);
+        // The Home area: each part on the box Customize gave it (issue 184).
+        home = new MagnetFrame(activity, prefs);
         home.setId(R.id.home_screen);
         home.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
@@ -86,9 +87,6 @@ final class HomeScreen {
                 return true;
             }
         });
-        home.setOrientation(LinearLayout.VERTICAL);
-        home.setGravity(Gravity.BOTTOM);
-        home.setPaddingRelative(ui.dp(40), 0, ui.dp(72), ui.dp(64)); // start 40dp, end 72dp, bottom 64dp
         ui.onLongPress(home, v -> { menus.home(); return true; });
         GestureDetector homeTaps = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
@@ -107,41 +105,36 @@ final class HomeScreen {
         });
 
         clock = new ClockView(activity);
-        home.addView(clock, new LinearLayout.LayoutParams(-1, -2));
+        clock.setId(R.id.home_clock);
+        home.clock = clock;
+        home.part("clock", clock);
 
-        LinearLayout line = new LinearLayout(activity);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        date = ui.text(18, true);
-        weather = ui.text(18, true);
-        weather.setPaddingRelative(ui.dp(14), ui.dp(4), ui.dp(8), ui.dp(4));
-        line.addView(date);
-        line.addView(weather);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(ui.dp(4), ui.dp(6), 0, ui.dp(6));
-        home.addView(line, lp);
+        line = new DateWeatherLine(activity);
+        line.weather.setId(R.id.home_weather);
+        home.line = line;
+        home.part("line", line);
 
-        eventLine = ui.text(15, false);
-        eventLine.setPaddingRelative(ui.dp(4), ui.dp(2), 0, ui.dp(6));
-        home.addView(eventLine);
-        outlook = new Outlook(ui, handler, weather, eventLine);
+        events = new EventSection(ui.a, R.id.home_event_list);
+        home.events = events;
+        home.part("event", events);
+
+        mediaBox = new LinearLayout(activity); // the player and the music apps: one part
+        mediaBox.setOrientation(LinearLayout.VERTICAL);
+        mediaBox.addView(media.media, new LinearLayout.LayoutParams(-1, -2));
+        mediaBox.addView(media.music, new LinearLayout.LayoutParams(-2, -2));
+        home.part("media", mediaBox);
+        outlook = new Outlook(ui, handler, events);
         clock.setClockTapListener(ui, outlook);
-        date.setOnClickListener(v -> outlook.onDateTap());
-        weather.setOnClickListener(v -> outlook.onWeatherTap());
-        eventLine.setOnClickListener(v -> outlook.showAgenda());
-
-        home.addView(media.media);
-        home.addView(media.music);
+        line.date.setOnClickListener(v -> outlook.onDateTap());
+        line.weather.setOnClickListener(v -> outlook.onWeatherTap());
 
         favBox = new LinearLayout(activity);
+        favBox.setId(R.id.home_favourites);
         favBox.setOrientation(LinearLayout.VERTICAL);
         // The favourites panel keeps its chosen height whatever it holds; past that it scrolls.
-        favScroll = new ScrollView(activity) {
-            @Override
-            protected void onMeasure(int w, int h) {
-                int max = Layout.appsHeight(prefs, getResources().getDisplayMetrics().heightPixels); // chosen in Settings
-                super.onMeasure(w, Positions.fixedHeightSpec(h, max));
-            }
-        };
+        favScroll = new ScrollView(activity); // its box holds every row up to the share of the screen chosen; past that it scrolls
+        favScroll.setId(R.id.home_favourites_panel);
+        favScroll.setSaveEnabled(false); // an id would otherwise restore its scroll position into a rebuilt panel
         // The panel's empty part is the home too: the list fills the panel so a long-press there reaches it
         // (a scroll view itself never reports long-presses).
         favScroll.setFillViewport(true);
@@ -151,24 +144,20 @@ final class HomeScreen {
         favScroll.setFadingEdgeLength(ui.dp(24));
         favScroll.setVerticalFadingEdgeEnabled(true);
         favScroll.setClipChildren(false);
-        favBox.setClipChildren(false); // a small icon's counter sticks out of its row
-        int room = ui.dp(Badge.overhangDp(Bricks.ICON_MIN)); // the first row's counter sticks out above it: room inside the panel, not outside
-        favScroll.setPadding(0, room, 0, 0);
-        favScroll.setClipToPadding(false);
-        RowTargets targets = new RowTargets(favBox, ui.dp(Bricks.TARGET)); // rows can be shorter than the touch target
-        favBox.setTouchDelegate(targets); // below the last row, in the panel
-        home.setTouchDelegate(targets); // above the first
+        int target = ui.dp(Bricks.TARGET); // rows can be shorter than the touch target
+        favBox.setTouchDelegate(new RowTargets(favBox, target)); // below the last row, in the panel
+        // Above the first; and the player's buttons, as tall as their glyphs (spec 184 point 14), around their row.
+        home.setTouchDelegate(new RowTargets(favBox, target).and(media.media, home));
         favScroll.addView(favBox);
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
-        flp.topMargin = ui.dp(12) - room; // the rows stay where they were
-        home.addView(favScroll, flp);
+        home.part("apps", favScroll);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
-        home.getViewTreeObserver().addOnGlobalLayoutListener(activity::fitMoves); // after every layout: keep parts in bounds
 
         root.addView(list.pane, new FrameLayout.LayoutParams(-1, -1));
 
         alpha = new AlphabetView(activity);
         alpha.setId(R.id.home_alphabet);
+        home.alpha = alpha;
+        alpha.passTo = home;
         alpha.listener = activity::onLetter;
         alpha.onDoubleTap = activity::quickLock;
         root.addView(alpha, new FrameLayout.LayoutParams(-1, -1)); // full width: the wave can reach the screen centre
@@ -176,10 +165,11 @@ final class HomeScreen {
         dbl.setMargins(ui.dp(16), ui.dp(8), ui.dp(16), 0);
         root.addView(drag.bar, dbl);
 
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ui.dp(60), ui.dp(60), Gravity.BOTTOM | Gravity.END);
-        fp.bottomMargin = ui.dp(36);
-        fp.setMarginEnd(ui.dp(28));
+        int buttonSize = ui.dp(ButtonSize.read(prefs.getAll()));
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         root.addView(fab.view, fp);
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                QuickButton.anchor(fab.view, prefs, root, false));
 
         gestures = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
             boolean listAtTop; // on touch-down: a downward fling then closes the list instead of scrolling it

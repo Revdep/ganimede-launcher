@@ -47,4 +47,14 @@ public class HistoryTest {
         eq(1, h.undo(9100), "the one before");
         yes(!h.canUndo(), "the oldest was dropped");
     }
+
+    /** Issue 184: Reset right after a drag is still a step of its own. */
+    public static void testACutMakesTheNextChangeAStepOfItsOwn() {
+        History<String> h = new History<>("a", 30, 700);
+        h.changed("b", 1000);
+        h.cut();
+        h.changed("c", 1100);
+        org.ganimede.launcher.Expect.eq("b", h.undo(1200), "only the change after the cut goes back");
+        org.ganimede.launcher.Expect.eq("a", h.undo(1300), "then the one before");
+    }
 }

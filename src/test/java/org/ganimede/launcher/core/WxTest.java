@@ -1,6 +1,8 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.inZone;
+import static org.ganimede.launcher.Expect.local;
 
 /** Weather codes, words and dates. */
 public class WxTest {
@@ -27,21 +29,10 @@ public class WxTest {
         for (int[] c : cases) eq(c[1], Wx.owmKind(c[0]), "OpenWeatherMap " + c[0]);
     }
 
-    /** Runs a body with the default time zone changed, and puts it back even when the body throws. */
-    private static void in(String zone, Runnable body) {
-        java.util.TimeZone was = java.util.TimeZone.getDefault();
-        try {
-            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone));
-            body.run();
-        } finally {
-            java.util.TimeZone.setDefault(was);
-        }
-    }
-
     public static void testAllDayEventStartsAtLocalMidnightInAnyZone() {
         // Stored at UTC midnight of 21 Nov 2026: local midnight of 21 Nov, in any time zone.
         for (String tz : new String[]{"America/Los_Angeles", "Europe/Rome", "Pacific/Auckland"})
-            in(tz, () -> {
+            inZone(tz, () -> {
                 java.util.Calendar l = java.util.Calendar.getInstance();
                 l.setTimeInMillis(Wx.allDayToLocal(1795219200000L)); // 2026-11-21T00:00Z
                 eq(21, l.get(java.util.Calendar.DAY_OF_MONTH), tz + " day");
@@ -49,29 +40,17 @@ public class WxTest {
             });
     }
 
-    private static long rome(int month, int day, int h) {
-        java.util.Calendar c = java.util.Calendar.getInstance();
-        c.clear();
-        c.set(2026, month, day, h, 0, 0);
-        return c.getTimeInMillis();
-    }
-
     public static void testDaysBetweenAcrossDst() {
-        in("Europe/Rome", () -> {
+        inZone("Europe/Rome", () -> {
             // Clocks go forward on 2026-03-29 (a 23-hour day) and back on 2026-10-25 (25 hours).
-            eq(2, Wx.daysBetween(rome(java.util.Calendar.MARCH, 28, 0), rome(java.util.Calendar.MARCH, 30, 0)), "over the spring change");
-            eq(2, Wx.daysBetween(rome(java.util.Calendar.OCTOBER, 24, 0), rome(java.util.Calendar.OCTOBER, 26, 0)), "over the autumn change");
-            eq(1, Wx.daysBetween(rome(java.util.Calendar.MARCH, 29, 0), rome(java.util.Calendar.MARCH, 29, 23) + 3_600_000L), "the 23-hour day");
-            eq(2, Wx.dayShift(rome(java.util.Calendar.OCTOBER, 24, 20), rome(java.util.Calendar.OCTOBER, 26, 8)), "forecast shift over the change");
+            eq(2, Wx.daysBetween(local(java.util.Calendar.MARCH, 28, 0, 0), local(java.util.Calendar.MARCH, 30, 0, 0)), "over the spring change");
+            eq(2, Wx.daysBetween(local(java.util.Calendar.OCTOBER, 24, 0, 0), local(java.util.Calendar.OCTOBER, 26, 0, 0)), "over the autumn change");
+            eq(1, Wx.daysBetween(local(java.util.Calendar.MARCH, 29, 0, 0), local(java.util.Calendar.MARCH, 29, 23, 0) + 3_600_000L), "the 23-hour day");
+            eq(2, Wx.dayShift(local(java.util.Calendar.OCTOBER, 24, 20, 0), local(java.util.Calendar.OCTOBER, 26, 8, 0)), "forecast shift over the change");
         });
     }
 
-    private static long at(int day, int h) {
-        java.util.Calendar c = java.util.Calendar.getInstance();
-        c.clear();
-        c.set(2026, java.util.Calendar.MARCH, day, h, 0, 0);
-        return c.getTimeInMillis();
-    }
+    private static long at(int day, int h) { return local(java.util.Calendar.MARCH, day, h, 0); }
 
     public static void testDaysCountCalendarDaysNotHours() {
         org.ganimede.launcher.Expect.eq(1, Wx.daysBetween(at(5, 23), at(6, 1)), "two hours apart, next day");
@@ -113,26 +92,11 @@ public class WxTest {
         org.ganimede.launcher.Expect.yes(Wx.stale(now - 3 * hour - 1, now), "just over three hours");
     }
 
-    public static void testAllDayEventShowsOnceItsDayHasBegun() {
-        long now = at(5, 12), hour = 3_600_000L;
-        org.ganimede.launcher.Expect.yes(!Wx.showsNow(true, now + 2 * hour, now), "an all-day event of tomorrow");
-        org.ganimede.launcher.Expect.yes(Wx.showsNow(true, now - 3 * hour, now), "an all-day event of today");
-        org.ganimede.launcher.Expect.yes(Wx.showsNow(false, now + 3 * hour, now), "a timed event later today");
-    }
-
     public static void testForecastShowsOnlyHoursStillAhead() {
         long now = at(5, 15), hour = 3_600_000L;
         org.ganimede.launcher.Expect.eq(java.util.List.of(2, 3, 4),
                 Wx.hoursAhead(new long[]{now - 7 * hour, now - 2 * hour, now - hour, now, now + hour}, now),
                 "data from eight, opened at three: seven and two hours ago are out, one hour ago stays");
-    }
-
-    public static void testEventLabelIsTodayNowOrTheTimeOfDay() {
-        long now = at(5, 15), hour = 3_600_000L;
-        org.ganimede.launcher.Expect.eq("Today", Wx.eventWhen(true, now - 3 * hour, now), "all-day event of today");
-        org.ganimede.launcher.Expect.eq("Now", Wx.eventWhen(false, now - hour, now), "event already started");
-        org.ganimede.launcher.Expect.eq("Now", Wx.eventWhen(false, now, now), "event starting this instant");
-        org.ganimede.launcher.Expect.yes(Wx.eventWhen(false, now + hour, now) == null, "later today: the caller shows the time");
     }
 
     public static void testDayIndexSkipsPastAndBeyondTheForecast() {

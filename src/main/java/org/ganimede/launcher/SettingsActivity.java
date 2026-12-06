@@ -8,6 +8,7 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -71,11 +72,21 @@ public class SettingsActivity extends Activity implements Ui.Owner {
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 | (Ui.night(this) ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
 
-        LinearLayout root = new LinearLayout(this);
+        LinearLayout root = new LinearLayout(this) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                super.onMeasure(w, h);
+                if (slot.findViewById(R.id.settings_preview) == null || kit.pinned.getVisibility() == GONE) return;
+                // The controls pinned under the preview stay whole (spec 184, a 360 dp phone at the largest font): the
+                // preview gives them what they lack, measured at their full height, and takes back what the page leaves.
+                int got = kit.pinned.getMeasuredHeight();
+                kit.pinned.measure(MeasureSpec.makeMeasureSpec(kit.pinned.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED);
+                if (preview.makeRoom(sv.getMeasuredHeight(), kit.pinned.getMeasuredHeight() - got)) super.onMeasure(w, h);
+            }
+        };
         root.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = topBar = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setBackgroundColor(kit.ui.pal().scrim);
         back = new TextView(this);
         back.setText("←");
         back.setTextSize(24);
@@ -90,16 +101,18 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView undo = kit.pill("", () -> bricks.undo());
+        undo.setId(R.id.settings_undo);
         top.addView(undo);
+        TextView reset = kit.pill("", () -> bricks.reset());
+        reset.setId(R.id.settings_reset);
+        top.addView(reset);
         root.addView(top, new LinearLayout.LayoutParams(-1, -2));
 
         slot = new FrameLayout(this); // the preview sits here, over the bare wallpaper
         root.addView(slot, new LinearLayout.LayoutParams(-1, -2));
-        kit.pinned.setBackgroundColor(kit.ui.pal().scrim); // stays in view under the preview while the page scrolls
         root.addView(kit.pinned, new LinearLayout.LayoutParams(-1, -2));
 
         sv = new ScrollView(this);
-        sv.setBackgroundColor(kit.ui.pal().scrim);
         sv.setClipToPadding(false);
         kit.box.setOrientation(LinearLayout.VERTICAL);
         sv.addView(kit.box);
@@ -142,7 +155,10 @@ public class SettingsActivity extends Activity implements Ui.Owner {
 
         preview = new SettingsPreview(this);
         preview.edit.onPicked = this::pick;
-        bricks = new SettingsBricks(kit, perms, look, samples, preview, undo);
+        preview.onButton = () -> {
+            if (stack.peek() != Page.BUTTON && stack.peek().step() < 0) open(Page.BUTTON);
+        };
+        bricks = new SettingsBricks(kit, pages, look, samples, preview, undo, reset);
         if (kept != null) bricks.adopt(kept.undo);
         if (b == null) start(getIntent().getBooleanExtra("wizard", false) ? Page.W_LANG : Page.HOME);
         else { // rebuilt by Android (rotation): back where it was
@@ -191,10 +207,15 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         super.onDestroy();
     }
 
-    /** A brick was touched in the preview: show its controls (opening the home-screen page from anywhere else). */
+    /**
+     * A brick was touched in the preview: show its controls, back on the home-screen page when it lies under this one
+     * (the button's page opened from it), else opening it.
+     */
     private void pick(String brick) {
         bricks.pick(brick);
-        if (stack.peek() == Page.HOMESCREEN) render(); else open(Page.HOMESCREEN);
+        if (!stack.contains(Page.HOMESCREEN)) { open(Page.HOMESCREEN); return; }
+        while (stack.peek() != Page.HOMESCREEN) scrolls.remove(stack.pop().name());
+        render();
     }
 
     @Override
@@ -204,6 +225,12 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         // Already in the wizard (e.g. Android recreated the home screen after "set as default"): carry on, don't restart.
         if (!stack.isEmpty() && stack.peek().step() >= 0) return;
         if (i.getBooleanExtra("wizard", false)) start(Page.W_LANG); // onResume, next, shows it
+        else { // opened anew from the launcher: the first page, and Customize on the whole screen
+            start(Page.HOME);
+            bricks.pick(Brick.SCREEN);
+            scrolls.clear();
+            shown = "";
+        }
     }
 
     /**
@@ -267,31 +294,46 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         wizNext.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), kit.round(kit.ui.accent, 26), null));
         // The wizard is a full-screen flow of its own: no settings header, a deep scrim so text reads on any wallpaper.
         topBar.setVisibility(wiz ? View.GONE : View.VISIBLE);
-        sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Colors.alpha(kit.ui.pal().sheet, 0xF0), kit.ui.pal().sheet}) : new ColorDrawable(kit.ui.pal().scrim));
+        // Both editors stand on the sheet's solid ground; the other pages on the veil over the wallpaper.
+        boolean editor = page == Page.HOMESCREEN || page == Page.BUTTON;
+        int ground = editor ? kit.ui.pal().sheet : kit.ui.pal().scrim;
+        topBar.setBackgroundColor(ground);
+        kit.pinned.setBackgroundColor(ground); // stays in view under the preview while the page scrolls
+        slot.setBackgroundColor(editor ? ground : Color.TRANSPARENT);
+        sv.setBackground(wiz ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Colors.alpha(kit.ui.pal().sheet, 0xF0), kit.ui.pal().sheet}) : new ColorDrawable(ground));
         int side = kit.ui.dp(wiz ? 20 : 16), top = kit.ui.dp(!wiz ? 12 : page.preview ? 16 : 20);
         kit.box.setPadding(side, top, side, kit.ui.dp(24));
         back.setContentDescription(kit.ui.tr("Back"));
-        bricks.track(page == Page.HOMESCREEN);
+        bricks.track(editor || page == Page.THEMES || page == Page.FOLDERS, page == Page.HOMESCREEN); // shared Undo, Reset only on Customize
         title.setText(kit.ui.tr(page.title));
         slot.removeAllViews();
         kit.pinned.removeAllViews();
         if (page.preview) {
             int screen = getResources().getDisplayMetrics().heightPixels;
             // At most half the screen, less where the controls need the room: the settings get the rest.
-            preview.setHeight(wiz || page == Page.HOMESCREEN ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
-            // The preview is the way in: touch a brick on the settings home to open its controls, move it on its page.
-            preview.edit.mode = page == Page.HOMESCREEN ? BrickOverlay.EDIT : page == Page.HOME ? BrickOverlay.PICK : BrickOverlay.OFF;
+            preview.setHeight(editor ? customizeHeight() : wiz ? screen * 2 / 5 : screen / 2 - kit.ui.dp(16));
+            // The preview is the way in: touch a brick on any settings page to open its controls, move it on its page.
+            // The wizard keeps its own flow: a touch there never leaves it.
+            preview.edit.mode = page == Page.BUTTON ? BrickOverlay.BUTTON : page == Page.HOMESCREEN ? BrickOverlay.EDIT : wiz ? BrickOverlay.OFF : BrickOverlay.PICK;
             preview.refresh();
             if (preview.getParent() != null) ((android.view.ViewGroup) preview.getParent()).removeView(preview);
             if (page == Page.HOME) kit.box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
-            else slot.addView(preview, new FrameLayout.LayoutParams(-1, -2));
+            else if (editor) { // on the left, in a row: the controls' column (SettingsBricks) joins it on the right
+                LinearLayout row = new LinearLayout(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.setMarginStart(kit.ui.dp(16));
+                row.addView(preview, lp);
+                slot.addView(row, new FrameLayout.LayoutParams(-1, -2));
+            } else slot.addView(preview, new FrameLayout.LayoutParams(-1, -2));
         }
         slot.setVisibility(slot.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         slot.setPadding(0, wiz ? kit.ui.dp(8) : 0, 0, 0);
         switch (page) {
             case HOME -> pages.home();
             case HOMESCREEN -> bricks.page();
-            case BUTTON -> look.button();
+            case THEMES -> look.themes();
+            case FOLDERS -> look.folders();
+            case BUTTON -> bricks.button();
             case WIDGETS -> pages.widgets();
             case WEATHER -> pages.weather();
             case CALENDAR -> pages.calendar();
@@ -309,6 +351,14 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         kit.pinned.setVisibility(kit.pinned.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         sv.scrollTo(0, y);
         SettingsKit.afterLayout(sv, () -> sv.scrollTo(0, y));
+    }
+
+    /** Customize's preview height (px): 268 dp wide, less where the 96 dp column and the 16 dp margins need the width of this window. */
+    private int customizeHeight() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        int window = getWindow().getDecorView().getWidth();
+        int wide = Math.min(kit.ui.dp(268), (window > 0 ? window : m.widthPixels) - kit.ui.dp(144));
+        return Math.round((float) wide * m.heightPixels / m.widthPixels);
     }
 
     @Override

@@ -1,13 +1,15 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Badge;
+import org.ganimede.launcher.core.ButtonPlace;
+import org.ganimede.launcher.core.ButtonSize;
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.ClockText;
 import org.ganimede.launcher.core.Colors;
-import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
-import org.ganimede.launcher.core.HomeColumn;
 import org.ganimede.launcher.core.Search;
 
 import android.content.Context;
@@ -16,8 +18,10 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.media.session.MediaController;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
@@ -35,20 +39,30 @@ import java.util.Map;
 
 /**
  * A miniature of the real home screen: laid out at the phone's own size with the same pieces, paddings, positions and
- * limits as MainActivity (same prefs, same Positions), then drawn shrunk over the real wallpaper. refresh() re-reads
+ * limits as MainActivity (same prefs, the same MagnetFrame), then drawn shrunk over the real wallpaper. refresh() re-reads
  * the settings at once, so every change shows here as it will on the home screen.
  */
 final class SettingsPreview extends FrameLayout {
+    private static final Bricks.Spec EVENT = Bricks.find("event");
     private final SharedPreferences p;
     private final float dp;
     private final int screenW, screenH;
     private final ClockView clock;
-    private final TextView status, line, fab;
-    /** Blocks switched on but with nothing to show (next event, media player, music apps): dashed outlines over the miniature that take no room. */
-    private final TextView[] holders = new TextView[3];
+    private final TextView status;
+    final TextView fab;
+    private final DateWeatherLine line;
+    /** Real media content participates in the same layout as on the Home; empty parts have overlay labels. */
+    private final MediaRow mediaRow;
+    private final LinearLayout musicRow;
+    /** The calendar section, the home's own class: the same rows from the same events and settings. */
+    private final EventSection event;
+    /** A part switched on with nothing to show (no event, no music): a faint box at its place (issue 184, spec 8). */
+    private final Placeholder eventHolder, mediaHolder;
     /** See-through views over the miniature that name its parts: it is hidden from accessibility, they are not (the e2e reads their bounds). */
     private final Map<View, View> marks = new LinkedHashMap<>();
-    private final LinearLayout home, favs;
+    /** The miniature Home area: the same MagnetFrame as the Home, so every part is on the same box. */
+    final MagnetFrame home;
+    private final LinearLayout favs;
     private final FrameLayout stage;
     private final SettingsZoom zoom;
     private final AlphabetView alpha;
@@ -59,6 +73,8 @@ final class SettingsPreview extends FrameLayout {
     private String pack;
     /** Called after each layout, once positions are fitted (Settings shows the values that really apply). */
     private Runnable afterFit;
+    /** A tap on the button drawn in the preview: its page. */
+    Runnable onButton;
 
     /** The layer on top that picks, moves and sizes the bricks of the home screen (off unless Settings turns it on). */
     final BrickOverlay edit;
@@ -68,6 +84,7 @@ final class SettingsPreview extends FrameLayout {
 
     SettingsPreview(Context c) {
         super(c);
+        setId(R.id.settings_preview);
         p = Prefs.of(c);
         layout = new Layout(c, p);
         dp = getResources().getDisplayMetrics().density;
@@ -81,29 +98,34 @@ final class SettingsPreview extends FrameLayout {
         status.setPadding(px(40), 0, px(40), 0); // clear of the rounded corners, as a real status bar
         int[] in = insets();
         stage.addView(status, new FrameLayout.LayoutParams(-1, in[0]));
-        home = new LinearLayout(c);
-        home.setOrientation(LinearLayout.VERTICAL);
+        home = new MagnetFrame(c, p);
         FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(-1, -1);
         hl.topMargin = in[0];
         hl.bottomMargin = in[1];
         stage.addView(home, hl);
         clock = new ClockView(c);
-        home.addView(clock, new LinearLayout.LayoutParams(-1, -2));
-        line = new TextView(c);
-        line.setTextSize(18);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(px(4), px(6), 0, px(6));
-        home.addView(line, lp);
-        favs = new LinearLayout(c) { // as tall as its apps, up to the chosen share of the screen (then it scrolls)
-            @Override
-            protected void onMeasure(int w, int h) {
-                super.onMeasure(w, Positions.fixedHeightSpec(h, Layout.appsHeight(p, screenH)));
-            }
-        };
+        home.clock = clock;
+        home.part("clock", clock);
+        line = new DateWeatherLine(c);
+        line.setId(R.id.preview_line);
+        home.line = line;
+        home.part("line", line);
+        event = new EventSection(c, R.id.preview_event);
+        home.events = event;
+        eventHolder = new Placeholder(c);
+        home.part("event", withHolder(event, eventHolder));
+        mediaRow = new MediaRow(c, R.id.preview_media);
+        musicRow = new LinearLayout(c);
+        LinearLayout rows = new LinearLayout(c);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));
+        rows.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
+        mediaHolder = new Placeholder(c);
+        home.part("media", withHolder(rows, mediaHolder));
+        favs = new LinearLayout(c);
+        favs.setId(R.id.settings_preview_favourite_rows);
         favs.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
-        flp.topMargin = px(12);
-        home.addView(favs, flp);
+        home.part("apps", favs);
         alpha = new AlphabetView(c); // the home's own alphabet, drawn with the home's own geometry
         alpha.setEnabled(false);
         alpha.setContentDescription(null);
@@ -111,26 +133,43 @@ final class SettingsPreview extends FrameLayout {
         al.topMargin = in[0];
         al.bottomMargin = in[1];
         stage.addView(alpha, al);
-        for (int i = 0; i < holders.length; i++) {
-            holders[i] = new TextView(c);
-            holders[i].setGravity(Gravity.CENTER_VERTICAL);
-            holders[i].setPadding(px(12), 0, px(12), 0);
-            holders[i].setTextSize(15);
-            stage.addView(holders[i], new FrameLayout.LayoutParams(-2, px(32), Gravity.TOP | Gravity.LEFT));
-            marks.put(holders[i], new View(c));
-        }
+        home.alpha = alpha;
+        View eventMark = new View(c); // on the section, or on its outline while there is nothing to list
+        eventMark.setId(R.id.preview_event_mark);
+        marks.put(event, eventMark);
         marks.put(favs, new View(c));
+        marks.get(favs).setId(R.id.settings_preview_favourites);
         marks.put(clock, new View(c));
+        marks.get(clock).setId(R.id.preview_clock_mark);
+        marks.put(mediaRow, new View(c));
+        marks.get(mediaRow).setId(R.id.preview_media_mark);
+        marks.put(musicRow, new View(c));
+        marks.get(musicRow).setId(R.id.preview_music_mark);
         fab = new TextView(c);
+        fab.setId(R.id.settings_preview_button);
         fab.setText("✳");
         fab.setTextSize(24);
         fab.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(px(60), px(60), Gravity.BOTTOM | Gravity.END);
-        fp.setMargins(0, 0, px(28), px(36));
+        int buttonSize = px(ButtonSize.read(p.getAll()));
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.TOP | Gravity.LEFT);
         stage.addView(fab, fp);
-        edit = new BrickOverlay(c, p);
+        View fabMark = new View(c);
+        fabMark.setId(R.id.preview_button_mark);
+        fabMark.setOnClickListener(v -> { if (onButton != null) onButton.run(); });
+        marks.put(fab, fabMark);
+        edit = new BrickOverlay(c, p, home);
+        edit.button = fab;
+        fabMark.setOnTouchListener((v, e) -> {
+            if (edit.mode != BrickOverlay.BUTTON) return false;
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && !edit.busy()) v.performClick();
+            return edit.buttonTouch(e, edit.buttonGrip(e));
+        });
         edit.onChange = this::refresh;
-        stage.addView(edit, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(-1, -1);
+        el.topMargin = in[0];
+        el.bottomMargin = in[1];
+        stage.addView(edit, el); // over the Home area: its coordinates are the boxes'
+
 
         zoom = new SettingsZoom(c, stage, 0.5f, screenW, screenH);
         zoom.setOutlineProvider(new ViewOutlineProvider() {
@@ -155,6 +194,7 @@ final class SettingsPreview extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        applyInsets(); // the real bars before the first measure: the parts start on the Home's own area
         getViewTreeObserver().addOnGlobalLayoutListener(fitter);
     }
 
@@ -169,6 +209,23 @@ final class SettingsPreview extends FrameLayout {
 
     /** How tall the miniature is on screen: it keeps the phone's shape. */
     void setHeight(int px) {
+        want = px;
+        scaleTo(px);
+    }
+
+    /** The height asked for and the one drawn (px): less while the controls pinned under the preview need the room. */
+    private int want, now;
+
+    /** Gives the controls pinned under the preview the room they lack, takes back what the page leaves free; true when it changed. */
+    boolean makeRoom(int free, int lack) {
+        int px = Bricks.previewHeight(want, now, free, lack);
+        if (px == now) return false;
+        scaleTo(px);
+        return true;
+    }
+
+    private void scaleTo(int px) {
+        now = px;
         zoom.setScale(Math.max(0.02f, (float) px / screenH));
         edit.scale = zoom.getScaleOf();
         frame.setCornerRadius(radius());
@@ -229,11 +286,10 @@ final class SettingsPreview extends FrameLayout {
         int fg = dark ? Colors.INK : Colors.WHITE, accent = Ui.accent(p);
         Typeface face = Ui.font(c, p.getString("font", "sans-serif"));
         IconLook look = Icons.look(p);
-        if (edit.bricks.length == 0) edit.bricks = Brick.of();
 
         clock.look(p.getString("clock_style", "overlap"), Prefs.clock24(c, p), fg, accent, face);
         clock.locale = T.locale(c);
-        clock.scale = ClockText.scale(p.getInt("list_clock_size", 100));
+        clock.scale = ClockText.scale(home.size(Bricks.find("clock")));
         clock.requestLayout();
         clock.invalidate();
 
@@ -242,27 +298,23 @@ final class SettingsPreview extends FrameLayout {
         status.setText(Prefs.time(c, System.currentTimeMillis()) + (battery > 0 ? "        " + battery + "%" : ""));
         status.setVisibility(p.getBoolean("hide_status_bar", false) ? INVISIBLE : VISIBLE);
 
-        StringBuilder s = new StringBuilder(Outlook.dateLine(c, p, clock.drawsDate()));
-        boolean showWeather = p.getBoolean("show_weather", true);
-        if (showWeather)
-            s.append(s.length() > 0 ? "     " : "").append(Outlook.weatherText(c, WeatherStore.current(p), p.getBoolean("fahrenheit", false)));
-        style(line, fg, face, true);
-        line.setPaddingRelative(0, showWeather ? px(4) : 0, 0, showWeather ? px(4) : 0);
-        line.setText(s.length() == 0 ? " " : s); // keep an otherwise empty line brick pickable
-        String[][] blocks = {{"Next event", "● "}, {"Media player", "▶  "}, {"Music apps", ""}};
-        boolean[] on = {p.getBoolean("event_preview", true), p.getBoolean("media_player", true),
-                p.getBoolean("music_on_headset", true) && !p.getStringSet("music_apps", java.util.Set.of()).isEmpty()};
-        for (int i = 0; i < holders.length; i++) {
-            style(holders[i], fg, face, false);
-            holders[i].setText(blocks[i][1] + T.t(c, blocks[i][0]));
-            GradientDrawable outline = new GradientDrawable();
-            outline.setCornerRadius(px(8));
-            outline.setStroke(px(1.5f), Colors.alpha(fg, 0x66), px(6), px(4));
-            holders[i].setBackground(outline);
-            holders[i].setAlpha(0.5f);
-            holders[i].setVisibility(on[i] ? VISIBLE : GONE);
-            marks.get(holders[i]).setContentDescription(T.t(c, "Placeholder: " + blocks[i][0]));
-        }
+        boolean light = fg == Colors.WHITE;
+        line.look(p, fg, face, light);
+        line.updateDate(p, clock.drawsDate());
+        line.updateWeather(p);
+        MediaController playing = MediaRow.session(c, p);
+        mediaRow.setVisibility(playing != null ? VISIBLE : GONE);
+        if (playing != null) mediaRow.show(playing, p, fg, face, light, null);
+        mediaHolder.look("▶  " + T.t(c, "Media player"), home.size(MediaRow.SPEC), fg, face, light);
+        MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), k -> {
+            Apps.Item a = resolved(k);
+            return a == null ? null : iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
+        });
+        eventHolder.look("● " + T.t(c, "Next event"), home.size(EVENT), fg, face, light);
+        marks.get(mediaRow).setContentDescription(T.t(c, playing != null ? "Preview: media player" : "Placeholder: Media player"));
+        marks.get(musicRow).setContentDescription(T.t(c, musicRow.getVisibility() == VISIBLE ? "Music apps" : "Placeholder: Music apps"));
+        event.look(p, fg, Typeface.create(face, Typeface.NORMAL), fg == Colors.WHITE, Ui.night(c));
+        event.update(p, null);
         marks.get(favs).setContentDescription(T.t(c, "Preview: favourites"));
         marks.get(clock).setContentDescription(T.t(c, "Preview: clock"));
 
@@ -270,28 +322,16 @@ final class SettingsPreview extends FrameLayout {
         favs.removeAllViews();
         buildList(fg, accent, face, look, labels);
 
-        // Same paddings and edge distances as HomeLook.apply.
-        int[] col = HomeColumn.list(p.getInt("home_bottom", 64),
-                p.getInt("clock_offset", 40), p.getInt("line_offset", 40), p.getInt("apps_offset", 40));
-        home.setGravity(Gravity.BOTTOM);
-        home.setPaddingRelative(0, 0, px(col[0]), px(col[1]));
-        int clockStart = col[2];
-        startMargin(clock, px(clockStart));
-        startMargin(line, px(col[3]));
-        for (View v : new View[]{clock, line}) v.setTranslationX(0);
-        startMargin(favs, px(col[4]));
-
         int tint = p.getInt("alpha_tint", 0);
         alpha.color = tint == 0 ? fg : tint;
         alpha.accent = accent;
-        alpha.sizeSp = p.getInt("alpha_size", 16);
-        alpha.offsetDp = Gestures.alphabetOffsetDp(p.getInt("alpha_offset", 0));
-        alpha.setLetters(Search.sections(visible.stream().map(ap -> Apps.label(p, ap)).collect(java.util.stream.Collectors.toList())));
+        alpha.sizeSp = home.size(Bricks.find("alpha"));
+        home.letters(Search.sections(visible.stream().map(ap -> Apps.label(p, ap)).collect(java.util.stream.Collectors.toList())), !items.isEmpty());
         alpha.setVisibility(p.getBoolean("alpha_home", true) ? VISIBLE : GONE);
-        alpha.setTranslationY(px(p.getInt("alpha_y", 0)));
         // Left-hand use mirrors the whole preview, like the home screen.
-        stage.setLayoutDirection(Ui.handDirection(p));
+        stage.setLayoutDirection(Ui.handDirection(p, getContext()));
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
+        QuickButton.size(fab, p);
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);
         setContentDescription(T.t(c, "Preview of your home screen"));
@@ -299,11 +339,28 @@ final class SettingsPreview extends FrameLayout {
         invalidate();
     }
 
-    /** Set again on the view, or a changed start margin isn't taken up until the view is next attached. */
-    private static void startMargin(View v, int px) {
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
-        lp.setMarginStart(px);
-        v.setLayoutParams(lp);
+    void buttonChange(Map<String, Object> patch) {
+        SharedPreferences.Editor e = p.edit();
+        patch.forEach((key, value) -> Prefs.put(e, key, value));
+        e.apply();
+        refresh();
+    }
+
+    void buttonSize(int size) {
+        if (ButtonSize.read(p.getAll()) != size) buttonChange(Map.of(ButtonSize.KEY, size));
+    }
+
+    void buttonNudge(int dx, int dy) {
+        int size = ButtonSize.read(p.getAll());
+        buttonChange(ButtonPlace.nudge(p.getAll(), dx, dy, QuickButton.room(fab, stage, size)[1], size));
+    }
+
+    /** A part's content with its faint box over it, shown while the content has nothing to show. */
+    private static FrameLayout withHolder(View content, Placeholder holder) {
+        FrameLayout box = new FrameLayout(content.getContext());
+        box.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        box.addView(holder, new FrameLayout.LayoutParams(-1, -1));
+        return box;
     }
 
     /** The status bar's and navigation bar's room, as the home screen's own insets (the system's, or its dimensions before attach). */
@@ -322,11 +379,13 @@ final class SettingsPreview extends FrameLayout {
 
     private void applyInsets() {
         int[] in = insets();
-        for (View v : new View[]{home, alpha}) {
+        for (View v : new View[]{home, alpha, edit}) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-            if (lp.topMargin == in[0] && lp.bottomMargin == in[1]) continue;
-            lp.topMargin = in[0];
-            lp.bottomMargin = in[1];
+            int top = v == edit && edit.mode == BrickOverlay.BUTTON ? 0 : in[0];
+            int bottom = v == edit && edit.mode == BrickOverlay.BUTTON ? 0 : in[1];
+            if (lp.topMargin == top && lp.bottomMargin == bottom) continue;
+            lp.topMargin = top;
+            lp.bottomMargin = bottom;
             v.setLayoutParams(lp);
         }
         if (status.getLayoutParams().height != in[0]) {
@@ -375,10 +434,11 @@ final class SettingsPreview extends FrameLayout {
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(px(FavouriteRow.rowHeightDp(layout.iconSize(), gapDp))); // as the home's row (Entries.view)
-        row.setPadding(0, px(gapDp), 0, px(gapDp));
+        row.setPadding(0, px(FavouriteRow.topPaddingDp(gapDp)), 0, px(gapDp));
         Apps.Item a = all.get(entry);
-        row.addView(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look),
-                new LinearLayout.LayoutParams(size + px(4), size + px(FavouriteRow.CELL_EXTRA_DP)));
+        FrameLayout box = Entries.iconBox(a != null ? iconView(a, look, fg, accent, size) : tile(entry, size, fg, accent, look), size, false);
+        Entries.addBadge(box, Entries.count(entry, a, layout, all::get), layout.iconSize(), accent);
+        row.addView(box);
         if (labels) {
             TextView name = new TextView(c);
             name.setTextSize(22 * p.getInt("label_scale", 100) / 100f);
@@ -386,7 +446,7 @@ final class SettingsPreview extends FrameLayout {
             name.setEllipsize(TextUtils.TruncateAt.END);
             style(name, fg, face, true);
             name.setText(a != null ? Apps.label(p, a) : entryName(entry));
-            name.setPaddingRelative(px(22), 0, 0, 0);
+            name.setPaddingRelative(px(14), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         }
         return row;
@@ -417,89 +477,76 @@ final class SettingsPreview extends FrameLayout {
         return v;
     }
 
-    /** Positions, exactly as MainActivity.fitMoves does them. */
+    /** After each layout: the faint boxes, the button, the marks and the editing layer follow the parts' boxes. */
     private void fit() {
         applyInsets();
         if (home.getHeight() == 0) return;
-        List<View[]> blocks = new ArrayList<>();
-        List<String> keys = new ArrayList<>();
-        Positions.listBlocks(blocks, keys, new View[]{clock}, new View[]{line}, new View[]{favs});
-        List<int[]> spans = new ArrayList<>();
-        for (View[] b : blocks) spans.add(span(b, true));
-        Positions.fitBlocks(p, blocks, keys, spans, px(4), home.getHeight() - px(4), dp);
-        // Where each brick is now, for the editing layer.
-        for (Brick b : edit.bricks) {
-            switch (b.id) {
-                case "clock": box(b, clock); break;
-                case "line": box(b, new View[]{line}); break;
-                case "apps": box(b, favs); break;
-                default: { // the alphabet: only as tall as its letters, in its 58 dp column
-                    b.shown = alpha.getVisibility() == VISIBLE;
-                    float left = alpha.columnStart(), column = px(Gestures.ALPHABET_ZONE_DP);
-                    float top = alpha.getTop() + alpha.top() + alpha.getTranslationY();
-                    b.at.set(left, top, left + column, top + alpha.height());
-                }
-            }
-        }
-        // Sideways, the column ends before the alphabet.
-        edit.area.set(Math.max(px(4), home.getPaddingLeft()), home.getTop() + px(4),
-                screenW - Math.max(px(4), home.getPaddingRight()), home.getBottom() - px(4));
-        edit.invalidate();
-        placeHolders();
+        if (holders()) { home.requestLayout(); return; } // a faint box that came or went is laid out first
+        if (!edit.busy()) QuickButton.anchor(fab, p, stage, false); // where the home has it
+        placeMarks();
+        edit.placed();
         if (afterFit != null) afterFit.run();
     }
 
-    /** The favourites panel keeps its chosen height whatever it holds; the rows end where the last one does. */
+    /** The favourites keep their box whatever they hold; the rows end where the last one does. */
     private static int contentHeight(LinearLayout panel) {
         int n = panel.getChildCount();
         return n == 0 ? panel.getHeight() : Math.min(panel.getHeight(), panel.getChildAt(n - 1).getBottom());
     }
 
-    /** The empty blocks' outlines hang under the text line over whatever is below: they never move another part. */
-    private void placeHolders() {
-        float y = home.getTop() + line.getBottom() + line.getTranslationY();
-        for (TextView h : holders) {
-            if (h.getVisibility() != VISIBLE) continue;
-            h.setTranslationX(home.getLeft() + line.getLeft());
-            h.setTranslationY(y);
-            y += px(36);
-        }
+    /** An empty player or events, switched on, shows as a faint box at its place. */
+    private boolean holders() {
+        boolean changed = setShown(eventHolder, home.on("event") && event.getVisibility() != VISIBLE);
+        changed |= setShown(mediaHolder, home.on("media") && mediaRow.getVisibility() != VISIBLE && musicRow.getVisibility() != VISIBLE);
+        return changed;
+    }
+
+    private static boolean setShown(View v, boolean on) {
+        int now = on ? VISIBLE : GONE;
+        if (v.getVisibility() == now) return false;
+        v.setVisibility(now);
+        return true;
+    }
+
+    /** Whether a view shows: it and every parent up to the stage, with some height. */
+    private boolean shown(View v) {
+        for (View c = v; c != stage; c = (View) c.getParent()) if (c.getVisibility() != VISIBLE) return false;
+        return v.getHeight() > 0;
+    }
+
+    /** A view's place in the stage, before the miniature's scale. */
+    private android.graphics.RectF inStage(View v) {
+        float x = 0, y = 0;
+        for (View c = v; c != stage; c = (View) c.getParent()) { x += c.getLeft() + c.getTranslationX(); y += c.getTop() + c.getTranslationY(); }
+        return new android.graphics.RectF(x, y, x + v.getWidth(), y + v.getHeight());
+    }
+
+    /** The marks over the miniature follow their part, or its faint box while it has nothing to show. */
+    private void placeMarks() {
         float s = zoom.getScaleOf();
         for (Map.Entry<View, View> e : marks.entrySet()) {
             View t = e.getKey(), m = e.getValue();
-            boolean on = t.getVisibility() == VISIBLE && t.getHeight() > 0;
+            if (t == event && !shown(event)) t = eventHolder;
+            if (t == mediaRow && !shown(mediaRow)) t = mediaHolder;
+            if (e.getKey() == event) m.setContentDescription(T.t(getContext(), t == event ? "Preview: next events" : "Placeholder: Next event"));
+            boolean on = shown(t);
             m.setVisibility(on ? VISIBLE : GONE);
             if (!on) continue;
-            boolean inHome = t.getParent() == home;
+            android.graphics.RectF r = inStage(t);
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) m.getLayoutParams();
-            int l = zoom.getLeft() + Math.round(((inHome ? home.getLeft() : 0) + t.getLeft() + t.getTranslationX()) * s),
-                    tp = zoom.getTop() + Math.round(((inHome ? home.getTop() : 0) + t.getTop() + t.getTranslationY()) * s),
-                    w = Math.round(t.getWidth() * s), h = Math.round((t == favs ? contentHeight(favs) : t.getHeight()) * s);
+            int l = zoom.getLeft() - getPaddingLeft() + Math.round(r.left * s),
+                    tp = zoom.getTop() - getPaddingTop() + Math.round(r.top * s),
+                    w = Math.round(r.width() * s), h = Math.round((t == favs ? contentHeight(favs) : r.height()) * s);
+            if (t == fab) {
+                int target = px(Bricks.TARGET);
+                l -= (Math.max(target, w) - w) / 2;
+                tp -= (Math.max(target, h) - h) / 2;
+                w = Math.max(target, w);
+                h = Math.max(target, h);
+            }
             if (lp.leftMargin == l && lp.topMargin == tp && lp.width == w && lp.height == h) continue;
             lp.leftMargin = l; lp.topMargin = tp; lp.width = w; lp.height = h;
             m.setLayoutParams(lp);
         }
-    }
-
-    private void box(Brick b, View... vs) {
-        int[] h = span(vs, false), v = span(vs, true);
-        b.shown = h != null && v != null;
-        if (b.shown) b.at.set(h[0] + vs[0].getTranslationX(), home.getTop() + v[0] + vs[0].getTranslationY(),
-                h[1] + vs[0].getTranslationX(), home.getTop() + v[1] + vs[0].getTranslationY());
-    }
-
-    private int[] span(View[] vs, boolean vertical) {
-        int a = Integer.MAX_VALUE, b = Integer.MIN_VALUE;
-        for (View v : vs) {
-            if (v.getVisibility() != VISIBLE || v.getHeight() == 0) continue;
-            if (vertical) { a = Math.min(a, v.getTop()); b = Math.max(b, v.getBottom()); continue; }
-            int l = v.getLeft(), r = v.getRight();
-            if (v == clock) {
-                int w = Math.round(clock.drawnWidth());
-                if (clock.getLayoutDirection() == LAYOUT_DIRECTION_RTL) l = r - w; else r = l + w;
-            }
-            a = Math.min(a, l + home.getLeft()); b = Math.max(b, r + home.getLeft());
-        }
-        return a == Integer.MAX_VALUE ? null : new int[]{a, b};
     }
 }

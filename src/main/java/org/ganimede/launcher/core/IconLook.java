@@ -158,7 +158,7 @@ public record IconLook(String glyph, String container, String fill, String color
 
     /** The general icon size setting, the one Look's "Icon size" sets, and its default in dp. */
     public static final String SIZE_KEY = "icon_size";
-    public static final int DEFAULT_SIZE = 56;
+    public static final int DEFAULT_SIZE = 44;
 
     /** A saved icon size as the slider and the home both show it: on the slider's 4 dp steps, inside its range. */
     public static int size(int saved) {

@@ -140,6 +140,9 @@ system_check() { # 0 while the system server the run started with (or the last o
 PASS=0; FAIL=0; SKIPS=0
 DENS=$(A shell wm density | grep -o '[0-9]*' | tail -1)
 read -r W H <<<"$(A shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')" # real screen size in px
+# An empty spot of the Home, for its long-press and its swipe up: the band of about 87 dp the start arrangement keeps free
+# under the favourites (issue 184, spec 10). 60 dp above the screen's bottom is in it with a 24 or 48 dp navigation bar, or none.
+FREE_Y=$((H - 60 * DENS / 160))
 
 # wait_until <timeout_s> <command…>: run the command every 0.2 s until it succeeds; fails when the time is up.
 wait_until() {
@@ -276,7 +279,7 @@ pill() {
     prev=
     for n in 1 2 3 4 5 6; do
       has "$1" && return 0
-      row=$(screen | grep -oE "text=\"(Tutto lo schermo|Orologio|Temi|Cartelle|Data e meteo|Alfabeto)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]")
+      row=$(screen | grep -oE "text=\"(Schermo|Orologio|Data|Alfabeto)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]")
       [ "$row" = "$prev" ] && break # the strip did not move: that end is reached, go the other way
       prev=$row
       y=$(echo "$row" | head -1 | sed -E 's/.*\[[0-9]+,([0-9]+)\]\[[0-9]+,([0-9]+)\]/\1 \2/' | awk '{print int(($1+$2)/2)}')
@@ -315,7 +318,7 @@ put_prefs() {
   A shell "run-as $PK sh -c 'mkdir -p shared_prefs && cat > shared_prefs/e2e.tmp && rm -f shared_prefs/ganimede.xml.bak && mv shared_prefs/e2e.tmp shared_prefs/ganimede.xml'" < "$1" \
     || { ko "put_prefs: the prefs were not written"; return 1; }
 }
-# edit_prefs file int|boolean|string|set|del key [value] ...: the settings written into the file the way the app stores
+# edit_prefs file int|float|boolean|string|set|del key [value] ...: the settings written into the file the way the app stores
 # them (del takes no value; a set holds the one item value).
 edit_prefs() {
   local f="$1" v; shift
@@ -325,7 +328,7 @@ edit_prefs() {
     # @: keys hold "/" (use:package/class). A set is deleted whole: its items sit on lines of their own up to </set>
     sed -i -e "\\@^ *<set name=\"$2\">\$@,\\@</set>@d" -e "\\@ name=\"$2\"@d" "$f"
     case $1 in
-      int|boolean) sed -i "s@</map>@    <$1 name=\"$2\" value=\"$3\" />\n</map>@" "$f" ;;
+      int|float|boolean) sed -i "s@</map>@    <$1 name=\"$2\" value=\"$3\" />\n</map>@" "$f" ;;
       string) sed -i "s@</map>@    <string name=\"$2\">$v</string>\n</map>@" "$f" ;;
       set) sed -i "s@</map>@    <set name=\"$2\"><string>$v</string></set>\n</map>@" "$f" ;;
     esac
@@ -412,25 +415,23 @@ clock_bounds() {
     && [ "$3" -gt "$1" ] && [ "$4" -gt "$2" ] || return 1
   echo "$b"
 }
-# home_menu [row]: long-presses an empty spot (1900) until the home menu shows that row (default Impostazioni Ganimede).
+# home_menu [row]: long-presses an empty spot (FREE_Y) until the home menu shows that row (default Impostazioni Ganimede).
 # Issue 067: in the appicon run of 27 Nov, both emulators loaded by parallel runs, `setp` → HOME → `focus` → long-press
 # lost the press 3 of 3 times; the same sequence later passed 3/3 and the whole section passed,
 # so the cause is the load-dependent timing after a restart.
 home_menu() { # one place for the retry (pg_settings uses it too); the WARN lets lost presses be counted across runs
   local n; for n in 1 2 3; do
-    A shell input swipe 540 1900 540 1900 1500; rm -f "$SCR"; wait_until 3 has "${1:-Impostazioni Ganimede}" && return 0
+    A shell input swipe 540 "$FREE_Y" 540 "$FREE_Y" 1500; rm -f "$SCR"; wait_until 3 has "${1:-Impostazioni Ganimede}" && return 0
     echo "  WARN: long press $n lost (section ${CUR:-?}): the home menu did not open"
   done; return 1; }
 # open_drawer: swipes up from an empty spot until the search shows, for steps that need the drawer open; a step that
 # tests the swipe itself (02-drawer's first ones, 17-anim) keeps its single swipe. Same lost-input cause as home_menu.
-open_drawer() { local _; for _ in 1 2; do A shell input swipe 540 1900 540 600 150; wait_until 3 has "Cerca app" && return 0; done; A shell input swipe 540 1900 540 600 150; expect "Cerca app"; }
-# pg_settings [menu row] [hint]: the home's long-press menu (1900 is an empty spot of the list home) → Ganimede settings, which
-# shows its hint (Italian by default). For a fresh start (after seed or setp): a running Settings comes back on its last page.
+open_drawer() { local _; for _ in 1 2; do A shell input swipe 540 "$FREE_Y" 540 600 150; wait_until 3 has "Cerca app" && return 0; done; A shell input swipe 540 "$FREE_Y" 540 600 150; expect "Cerca app"; }
+# pg_settings [menu row]: the home's long-press menu (at FREE_Y, an empty spot of the home) → Ganimede settings, recognised by its
+# Customize row's id (settings_customize), which only the settings home has. For a fresh start (after seed or setp): a running Settings comes back on its last page.
 pg_settings() {
-  local hint="${2:-}"
-  [ -n "$hint" ] || hint="Tocca una parte dell'anteprima per regolarla"
   home_menu "${1:-}"; tap "${1:-Impostazioni Ganimede}"
-  expect "$hint"
+  wait_until 10 eval 'rcx settings_customize >/dev/null' && { ok "settings home open"; return 0; }; ko "settings home not open"; return 1
 }
 # one node (the dialog message is one) whose text holds all the fragments in order (the dump wraps a text holding " in single quotes)
 shows() { local f re='text=["'"'"'][^>]*'; for f in "$@"; do re="$re$f[^>]*"; done; screen | grep -q "$re"; }

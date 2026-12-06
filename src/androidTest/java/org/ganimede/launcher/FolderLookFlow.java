@@ -49,7 +49,7 @@ import java.util.List;
 @SdkSuppress(minSdkVersion = 30)
 public final class FolderLookFlow {
     private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
-    private static final String APPS = "\"" + CALENDAR + "\","
+    static final String APPS = "\"" + CALENDAR + "\","
             + "\"com.google.android.deskclock/com.android.deskclock.DeskClock\","
             + "\"com.google.android.contacts/com.android.contacts.activities.PeopleActivity\"";
     private static final int LAVENDER = 0xFFB9A8F5, SKY = 0xFF8AB4F8;
@@ -72,7 +72,6 @@ public final class FolderLookFlow {
                 v -> (v.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                         == android.content.res.Configuration.UI_MODE_NIGHT_YES);
         folderSettings();
-        onView(withId(R.id.settings_folders)).check(target48());
         onView(control(R.id.folder_columns_control, R.id.settings_slider_less)).perform(scrollTo()).check(target48());
         onView(control(R.id.folder_columns_control, R.id.settings_slider_more)).check(target48());
         onView(control(R.id.folder_columns_control, R.id.settings_slider)).check((v, missing) -> {
@@ -151,15 +150,8 @@ public final class FolderLookFlow {
         closePopup();
     }
 
-    @Test public void untouchedFolderKeeps24dpMarginsAndWraps() {
-        List<String> apps = launcherApps(40);
-        assertTrue("enough installed activities for a tall folder", apps.size() >= 15);
-        String many = new org.json.JSONArray(apps).toString();
-        many = many.substring(1, many.length() - 1);
-        ganimede.seed().putString("fav", "f:big\nf:few\nf:two")
-                .putString("folder:big", folder("Grande", many)).putString("folder:few", folder("Pochi", APPS))
-                .putString("folder:two", folder("Doppia", many).replace("\"apps\"", "\"cols\":2,\"apps\"")).commit();
-        launchHome();
+    /** The window: {status bar's bottom, navigation bar's top, width} in px, as the pop-up has to fit them. */
+    static int[] bars() {
         int[] bars = new int[3];
         onView(withId(R.id.home_screen)).check((v, e) -> {
             if (e != null) throw e;
@@ -169,17 +161,42 @@ public final class FolderLookFlow {
             bars[1] = root.getHeight() - in.getInsets(WindowInsets.Type.navigationBars()).bottom;
             bars[2] = root.getWidth();
         });
+        return bars;
+    }
+
+    /**
+     * Issue 173 (was untouchedFolderKeeps24dpMarginsAndWraps): an untouched folder is 80 % of the screen wide in one column
+     * and in two, tall or short, and at most 60 % of the usable height tall; a short one is still as tall as its content;
+     * the 24 dp clear of the bars of a tall one still holds.
+     */
+    @Test public void untouchedFolderIsEightyPercentWideAndAtMostSixtyPercentTall() {
+        List<String> apps = launcherApps(40);
+        assertTrue("enough installed activities for a tall folder", apps.size() >= 15);
+        String many = new org.json.JSONArray(apps).toString();
+        many = many.substring(1, many.length() - 1);
+        ganimede.seed().putString("fav", "f:big\nf:few\nf:two")
+                .putString("folder:big", folder("Grande", many)).putString("folder:few", folder("Pochi", APPS))
+                .putString("folder:two", folder("Doppia", many).replace("\"apps\"", "\"cols\":2,\"apps\"")).commit();
+        launchHome();
+        int[] bars = bars();
+        int wide = Math.round(0.8f * bars[2]), cap = Math.round(0.6f * (bars[1] - bars[0])) + 1;
         int gap = Math.round(24 * dp) - 2;
         open(0); Rect tall = card();
+        assertEquals("a tall folder is 80 % of the screen wide (px)", wide, tall.width(), 1f);
+        assertTrue("a tall folder is at most 60 % of the usable height: " + tall.height() + " > " + cap, tall.height() <= cap);
         assertTrue("top margin of a tall folder", tall.top - bars[0] >= gap);
         assertTrue("bottom margin of a tall folder", bars[1] - tall.bottom >= gap);
         closePopup();
         assertTrue("enough activities for a tall two-column folder", apps.size() >= 20);
         open(2); Rect two = card();
+        assertEquals("a two-column folder is as wide (px)", wide, two.width(), 1f);
+        assertTrue("a tall two-column folder is at most 60 % of the usable height: " + two.height() + " > " + cap, two.height() <= cap);
         assertTrue("top margin of a tall two-column folder", two.top - bars[0] >= gap);
         assertTrue("bottom margin of a tall two-column folder", bars[1] - two.bottom >= gap);
         closePopup(); open(1);
-        assertTrue("short folder wraps its content", card().width() < bars[2] - 48 * dp - 8 * dp);
+        Rect few = card();
+        assertEquals("a short folder is as wide too (px)", wide, few.width(), 1f);
+        assertEquals("and as tall as its content: its card (px)", WidgetPanelKit.bounds(WidgetPanelKit.capture(R.id.folder_card)).height(), few.height(), 1f);
         closePopup();
     }
 
@@ -251,10 +268,14 @@ public final class FolderLookFlow {
         });
     }
 
-    private static String folder(String name, String apps) { return "{\"name\":\"" + name + "\",\"where\":\"fav\",\"apps\":[" + apps + "]}"; }
+    static String folder(String name, String apps) { return "{\"name\":\"" + name + "\",\"where\":\"fav\",\"apps\":[" + apps + "]}"; }
     private void launchHome() {
         if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         home = WidgetPanelKit.launchHome();
+        awaitCatalogue();
+    }
+    /** The Home loaded the app catalogue, which builds its rows again, and laid them out: a tap now reaches a row that stays. */
+    static void awaitCatalogue() {
         ListView list = (ListView) WidgetPanelKit.capture(R.id.app_list);
         Matcher<Object> calendar = calendar();
         ViewConditionIdlingResource.await("Home loaded the app catalogue and laid out its rows", WidgetPanelKit.awaitHomeFocus(), v -> {
@@ -266,10 +287,12 @@ public final class FolderLookFlow {
     private void folderSettings() {
         settings = ActivityScenario.launch(new Intent().setClassName(GanimedeRule.PKG, GanimedeRule.PKG + ".SettingsActivity"));
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
-        onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
+        SettingsPress.openMore();
+        onView(withId(R.id.settings_folders)).check(target48()).perform(scrollTo(), click());
         onView(control(R.id.folder_alpha_control, R.id.settings_slider_title)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
     }
-    private void leaveSettings() { WidgetPanelKit.backFromSettingsPage(settings); settings = null; }
+    /** Back from the Folders page to Customize, then the usual way out of Settings. */
+    private void leaveSettings() { pressBack(); WidgetPanelKit.backFromSettingsPage(settings); settings = null; }
     private void open(int index) {
         WidgetPanelKit.awaitHomeFocus();
         onView(at(R.id.folder_row, R.id.home_screen, index)).perform(click());
@@ -312,7 +335,7 @@ public final class FolderLookFlow {
     private static Matcher<View> label(int index) { return allOf(withId(R.id.entry_label), isDescendantOfA(entry(index))); }
 
     /** Logical occurrence among views with the same id; independent of labels and grid parent structure. */
-    private static Matcher<View> at(int id, int ancestor, int index) {
+    static Matcher<View> at(int id, int ancestor, int index) {
         return allOf(withId(id), new TypeSafeMatcher<View>() {
             @Override protected boolean matchesSafely(View view) {
                 View root = view;
@@ -324,7 +347,7 @@ public final class FolderLookFlow {
             @Override public void describeTo(Description d) { d.appendText("id " + id + " occurrence " + index + " within id " + ancestor); }
         });
     }
-    private static boolean entriesLaidOut(View popup) {
+    static boolean entriesLaidOut(View popup) {
         View card = popup.findViewById(R.id.folder_card);
         if (card == null || !card.isAttachedToWindow() || card.isLayoutRequested()
                 || card.getWidth() == 0 || card.getHeight() == 0) return false;

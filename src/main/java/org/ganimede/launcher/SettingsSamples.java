@@ -35,6 +35,8 @@ final class SettingsSamples {
         for (int i = 2; i < pr.length; i += 2) on &= pr[i + 1].equals(all.get((String) pr[i]));
 
         LinearLayout c = new LinearLayout(kit.activity());
+        c.setId(R.id.settings_preset);
+        c.setTag(pr[0]);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(kit.ui.dp(14), kit.ui.dp(12), kit.ui.dp(14), kit.ui.dp(14));
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, dark
@@ -81,9 +83,9 @@ final class SettingsSamples {
         }
         ClockView clock = new ClockView(kit.activity());
         clock.look(style, Prefs.clock24(kit.activity(), kit.prefs()), fg, acc, face);
-        clock.measure(View.MeasureSpec.makeMeasureSpec(kit.ui.dp(300), View.MeasureSpec.EXACTLY),
+        clock.measure(View.MeasureSpec.makeMeasureSpec(kit.ui.dp(300), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        return new SettingsZoom(kit.activity(), clock, scale, kit.ui.dp(300), clock.getMeasuredHeight());
+        return new SettingsZoom(kit.activity(), clock, scale, clock.getMeasuredWidth(), clock.getMeasuredHeight());
     }
 
     View clockTile(String style, Typeface face, int fg, boolean dark) {

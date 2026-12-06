@@ -6,19 +6,31 @@ import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Gives every row of a column a touch target of at least {@code targetPx} each way without making the row bigger: a touch
  * that lands on no row, near one, goes to the nearest row (by its centre), clamped inside it. Set on the column's parent.
+ * A target never reaches outside its panel: the column's parent, or the one given with {@link #and}.
  */
 final class RowTargets extends TouchDelegate {
-    private final ViewGroup column;
+    private final List<ViewGroup> columns = new ArrayList<>();
+    private final List<View> panels = new ArrayList<>();
     private final int targetPx;
     private View grabbed;
 
     RowTargets(ViewGroup column, int targetPx) {
         super(new Rect(), column); // the bounds are unused: the rows' own, widened, are looked up on every touch
-        this.column = column;
         this.targetPx = targetPx;
+        and(column, null); // its parent, read on touch: the column may not be attached yet (crash of 8d654e0)
+    }
+
+    /** One more column (or row) of targets, each kept inside {@code panel} (null: the column's parent). */
+    RowTargets and(ViewGroup column, View panel) {
+        columns.add(column);
+        panels.add(panel);
+        return this;
     }
 
     @Override
@@ -42,15 +54,19 @@ final class RowTargets extends TouchDelegate {
         View best = null;
         float bestDistance = Float.MAX_VALUE;
         Rect r = new Rect(), panel = new Rect();
-        if (!((View) column.getParent()).getGlobalVisibleRect(panel)) return null;
-        for (int i = 0; i < column.getChildCount(); i++) {
-            View row = column.getChildAt(i);
-            if (!row.isClickable() || !row.getGlobalVisibleRect(r)) continue;
-            if (r.width() == row.getWidth() && r.height() == row.getHeight()) // a row scrolled partly out keeps what shows of it
-                r.inset(-Math.max(0, (targetPx - r.width()) / 2), -Math.max(0, (targetPx - r.height()) / 2));
-            if (!r.intersect(panel)) continue; // the target never reaches outside the panel
-            float distance = Math.abs(y - r.centerY());
-            if (r.contains((int) x, (int) y) && distance < bestDistance) { best = row; bestDistance = distance; }
+        for (int c = 0; c < columns.size(); c++) {
+            ViewGroup column = columns.get(c);
+            View within = panels.get(c) != null ? panels.get(c) : (View) column.getParent();
+            if (within == null || !within.getGlobalVisibleRect(panel)) continue;
+            for (int i = 0; i < column.getChildCount(); i++) {
+                View row = column.getChildAt(i);
+                if (!row.isClickable() || !row.getGlobalVisibleRect(r)) continue;
+                if (r.width() == row.getWidth() && r.height() == row.getHeight()) // a row scrolled partly out keeps what shows of it
+                    r.inset(-Math.max(0, (targetPx - r.width()) / 2), -Math.max(0, (targetPx - r.height()) / 2));
+                if (!r.intersect(panel)) continue; // the target never reaches outside the panel
+                float distance = Math.abs(y - r.centerY());
+                if (r.contains((int) x, (int) y) && distance < bestDistance) { best = row; bestDistance = distance; }
+            }
         }
         return best;
     }

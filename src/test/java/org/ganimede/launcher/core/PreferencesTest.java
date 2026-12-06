@@ -16,33 +16,6 @@ public class PreferencesTest {
                 "off gates both the Home swipe and the widgets action");
     }
 
-    public static void testFreshInstallOnlyRecordsTheMigration() {
-        eq(Map.of(Preferences.LINE_MIGRATED, true), Preferences.lineMigration(Map.of()),
-                "a fresh install has no clock positions to copy");
-    }
-
-    public static void testLinePositionStartsWhereTheClockWas() {
-        eq(Map.of("line_offset", 76, "list_line_y", -28, Preferences.LINE_MIGRATED, true),
-                Preferences.lineMigration(Map.of("clock_offset", 76, "list_clock_y", -28)),
-                "an existing List layout keeps its clock and line together after the update");
-    }
-
-    public static void testLineMigrationNeverOverwritesItsOwnPosition() {
-        eq(Map.of(Preferences.LINE_MIGRATED, true), Preferences.lineMigration(Map.of(
-                        "clock_offset", 76, "list_clock_y", -28,
-                        "line_offset", 120, "list_line_y", 44)),
-                "a line already moved independently stays where it was");
-        eq(Map.of("list_line_y", -28, Preferences.LINE_MIGRATED, true), Preferences.lineMigration(Map.of(
-                        "clock_offset", 76, "list_clock_y", -28, "line_offset", 120)),
-                "each missing line axis is migrated independently");
-    }
-
-    public static void testLineMigrationRunsOnlyOnce() {
-        eq(Map.of(), Preferences.lineMigration(Map.of(
-                        "clock_offset", 76, "list_clock_y", -28, Preferences.LINE_MIGRATED, true)),
-                "resetting either line axis later is not mistaken for an old installation");
-    }
-
     public static void testThemeCarriesTheIconModel() {
         java.util.List<String> keys = java.util.List.of(Preferences.THEME_KEYS);
         for (String k : new String[]{"icon_glyph", "icon_container", "icon_fill", "icon_color"})
@@ -121,5 +94,16 @@ public class PreferencesTest {
         org.ganimede.launcher.Expect.yes(drop.containsKey("pending_widget") && drop.containsKey("pending_widget_for"), "no orphan folder is made for it");
         eq(Map.<String, Object>of(), Preferences.classicDiscard(Map.<String, Object>of("pending_widget", 12, "pending_widget_for", "stack")),
                 "a widget pending for the stack or a folder is kept");
+    }
+
+    /** Issue 184: no translator. The column Home's positions and its migration marks are dropped; the parts start again. */
+    public static void testTheOldLayoutIsDroppedNotTranslated() {
+        Map<String, Object> drop = Preferences.layoutDiscard(Map.of("clock_offset", 76, "list_clock_y", -28, "home_bottom", 64,
+                "last_moved", "list_clock_y", "list_clock_size", 120, "line_positions_migrated", true, "icon_size", 32, "font", "x"));
+        java.util.Set<String> gone = new java.util.HashSet<>(java.util.Arrays.asList("clock_offset", "list_clock_y", "home_bottom",
+                "last_moved", "list_clock_size", "line_positions_migrated"));
+        eq(gone, drop.keySet(), "each old layout key is removed");
+        org.ganimede.launcher.Expect.yes(drop.values().stream().allMatch(java.util.Objects::isNull), "as removals");
+        eq(Map.of(), Preferences.layoutDiscard(Map.of("icon_size", 32, "alpha_size", 12, "m_clock_x", 24)), "sizes and new places stay");
     }
 }

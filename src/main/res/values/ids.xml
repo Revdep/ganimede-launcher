@@ -4,11 +4,24 @@
     <item type="id" name="settings_button_tap" />
     <item type="id" name="settings_action_widgets" />
     <item type="id" name="settings_customize" />
+    <item type="id" name="settings_calendar" />
+    <item type="id" name="folder_hint" />
     <item type="id" name="settings_folders" />
     <item type="id" name="settings_brick_clock" />
     <item type="id" name="settings_brick_line" />
     <item type="id" name="settings_brick_apps" />
     <item type="id" name="settings_brick_alpha" />
+    <item type="id" name="settings_brick_event" />
+    <item type="id" name="settings_position_left" />
+    <item type="id" name="settings_position_right" />
+    <item type="id" name="settings_event_alpha" />
+    <item type="id" name="preview_event" />
+    <item type="id" name="preview_event_mark" />
+    <item type="id" name="settings_event_enabled" />
+    <item type="id" name="agenda_event_row" />
+    <item type="id" name="home_event_list" />
+    <item type="id" name="home_event_row" />
+    <item type="id" name="wizard_event_enabled" />
     <item type="id" name="settings_position_value" />
     <item type="id" name="settings_position_up" />
     <item type="id" name="settings_position_down" />
@@ -57,7 +70,9 @@
     <item type="id" name="folder_row" />
     <item type="id" name="folder_popup" />
     <item type="id" name="folder_card" />
+    <item type="id" name="folder_edit" />
     <item type="id" name="folder_entry" />
+    <item type="id" name="entry_key" />
     <item type="id" name="folder_widget" />
     <item type="id" name="menu_sheet" />
     <item type="id" name="menu_add_widget" />
@@ -90,4 +105,123 @@
     <item type="id" name="widget_panel_handle" />
     <item type="id" name="ask_positive" />
     <item type="id" name="ask_negative" />
+    <item type="id" name="folder_title" />
+    <item type="id" name="notification_clear_all" />
+    <item type="id" name="notification_app_name" />
+    <item type="id" name="notification_title" />
+    <item type="id" name="notification_card" />
+    <item type="id" name="notification_card_title" />
+    <item type="id" name="home_favourites" />
+    <item type="id" name="settings_preview" />
+    <item type="id" name="settings_preview_favourites" />
+    <item type="id" name="settings_preview_favourite_rows" />
+    <item type="id" name="menu_settings" />
+    <item type="id" name="home_favourites_panel" />
+    <item type="id" name="app_hidden_section" />
+    <item type="id" name="menu_favourite" />
+    <item type="id" name="menu_hide" />
+    <item type="id" name="menu_notifications" />
+    <item type="id" name="settings_hidden_apps" />
+    <item type="id" name="settings_hidden_app" />
+    <item type="id" name="settings_unhide" />
+    <item type="id" name="home_notice_title" />
+    <item type="id" name="notification_card_body" />
+    <item type="id" name="notification_dismiss" />
+    <item type="id" name="notification_detail" />
+    <item type="id" name="notification_open_link" />
+    <item type="id" name="voice_player" />
+    <item type="id" name="voice_player_button" />
+    <item type="id" name="voice_player_time" />
+    <item type="id" name="settings_themes" />
+    <item type="id" name="settings_folders_title" />
+    <item type="id" name="settings_icon_glyph" />
+    <item type="id" name="settings_icon_container" />
+    <item type="id" name="settings_icon_fill" />
+    <item type="id" name="settings_icon_color" />
+    <item type="id" name="settings_icon_category" />
+    <item type="id" name="settings_pack_none" />
+    <item type="id" name="settings_pack_builtin" />
+    <item type="id" name="settings_button_toggle" />
+    <item type="id" name="settings_button_icon_title" />
+    <item type="id" name="settings_button_icons_1" />
+    <item type="id" name="settings_button_icons_2" />
+    <item type="id" name="settings_preview_button" />
+    <item type="id" name="settings_search" />
+    <item type="id" name="settings_shortcuts" />
+    <item type="id" name="settings_shortcut_row" />
+    <item type="id" name="wizard_page_icon" />
+    <item type="id" name="menu_app_icon" />
+    <item type="id" name="menu_icon_builtin" />
+    <item type="id" name="icon_picker_search" />
+    <item type="id" name="icon_picker_grid" />
+    <item type="id" name="menu_choose_apps" />
+    <item type="id" name="menu_rename" />
+    <item type="id" name="ask_input" />
+    <item type="id" name="ask_list" />
+    <item type="id" name="forecast_day" />
+    <item type="id" name="home_weather" />
+    <item type="id" name="settings_toggle" />
+    <item type="id" name="settings_choice" />
+    <item type="id" name="settings_preset" />
+    <item type="id" name="settings_weather" />
+    <item type="id" name="settings_gestures" />
+    <item type="id" name="settings_wellbeing" />
+    <item type="id" name="settings_privacy" />
+    <item type="id" name="settings_backup" />
+    <item type="id" name="settings_language" />
+    <item type="id" name="settings_about" />
+    <item type="id" name="settings_themes_title" />
+    <item type="id" name="settings_brick_screen" />
+    <item type="id" name="settings_button_double" />
+    <item type="id" name="settings_action_popup" />
+    <item type="id" name="settings_shortcut_add" />
+    <item type="id" name="shortcut_name" />
+    <item type="id" name="settings_backup_create" />
+    <item type="id" name="settings_backup_restore" />
+    <item type="id" name="settings_wizard_restart" />
+    <item type="id" name="settings_language_note" />
+    <item type="id" name="settings_hidden_none" />
+    <item type="id" name="settings_permission_calendar" />
+    <item type="id" name="settings_permission_contacts" />
+    <item type="id" name="settings_permission_home" />
+    <item type="id" name="settings_permission_notifications" />
+    <item type="id" name="settings_app_info" />
+    <item type="id" name="wizard_title" />
+    <item type="id" name="media_previous" />
+    <item type="id" name="media_play_pause" />
+    <item type="id" name="media_next" />
+    <item type="id" name="home_media_row" />
+    <item type="id" name="preview_media" />
+    <item type="id" name="preview_media_mark" />
+    <item type="id" name="preview_music_mark" />
+    <item type="id" name="settings_brick_media" />
+    <item type="id" name="preview_line" />
+    <item type="id" name="home_clock" />
+    <item type="id" name="preview_clock_mark" />
+    <item type="id" name="preview_button_mark" />
+    <item type="id" name="folder_scroll" />
+    <!-- Issue 184, Magneti: the editing marks over the preview and the sheet under it. -->
+    <item type="id" name="magnet_outline" />
+    <item type="id" name="magnet_handle" />
+    <item type="id" name="magnet_land" />
+    <item type="id" name="magnet_guide_x" />
+    <item type="id" name="magnet_guide_y" />
+    <item type="id" name="magnet_red" />
+    <item type="id" name="magnet_hint" />
+    <item type="id" name="magnet_title" />
+    <item type="id" name="magnet_size_minus" />
+    <item type="id" name="magnet_size_plus" />
+    <item type="id" name="magnet_size_value" />
+    <item type="id" name="settings_reset" />
+    <item type="id" name="settings_undo" />
+    <item type="id" name="personalize_rail" />
+    <item type="id" name="personalize_more" />
+    <!-- Issue 196: real button editor controls and sheet heading. -->
+    <item type="id" name="button_rail" />
+    <item type="id" name="button_more" />
+    <item type="id" name="button_hint" />
+    <item type="id" name="settings_button_triple" />
+    <item type="id" name="settings_button_long" />
+    <item type="id" name="menu_sheet_title" />
+    <item type="id" name="menu_sheet_scrim" />
 </resources>

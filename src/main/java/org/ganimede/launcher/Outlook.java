@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.ClockText;
+import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.Wx;
 
 import android.Manifest;
@@ -38,15 +39,13 @@ final class Outlook {
 
     private final Ui ui;
     private final Handler handler;
-    private final TextView weather, event;
-    private boolean eventReading, eventAgain;
+    private final EventSection event;
     /** The calendar is read on one background thread: refreshes queue up there instead of piling up threads. */
-    private static final ExecutorService CALENDAR = Executors.newSingleThreadExecutor();
+    static final ExecutorService CALENDAR = Executors.newSingleThreadExecutor();
 
-    Outlook(Ui ui, Handler handler, TextView weather, TextView event) {
+    Outlook(Ui ui, Handler handler, EventSection event) {
         this.ui = ui;
         this.handler = handler;
-        this.weather = weather;
         this.event = event;
     }
 
@@ -76,17 +75,6 @@ final class Outlook {
     /** The weather next to the date (shared with the settings' preview), or a hint to set it up. */
     static String weatherText(Context c, JSONObject w, boolean fahrenheit) {
         return w == null ? "☁ " + T.t(c, "set weather") : Wx.sym(w.optInt("k", 3)) + " " + Wx.temp(w.optDouble("t"), fahrenheit);
-    }
-
-    void updateWeather() {
-        JSONObject w = WeatherStore.current(ui.prefs);
-        weather.setVisibility(ui.prefs.getBoolean("show_weather", true) ? View.VISIBLE : View.GONE);
-        String t = weatherText(ui.a, w, fahrenheit());
-        // Older than three hours: say when it's from, so an old reading isn't taken for now.
-        if (w != null && Wx.stale(w.optLong("time"), System.currentTimeMillis()))
-            t += " · " + Prefs.time(ui.a, w.optLong("time"));
-        weather.setText(t);
-        weather.setContentDescription(w == null ? null : ui.tr(Wx.txt(w.optInt("k", 3))) + ", " + t);
     }
 
     /** Index of today in the weather's "days" (it may have come days ago). */
@@ -154,6 +142,7 @@ final class Outlook {
             JSONObject d = days.optJSONObject(i);
             if (d == null) { c.add(Calendar.DAY_OF_MONTH, 1); continue; } // a day Breezy sent broken
             TextView t = popupText();
+            t.setId(R.id.forecast_day);
             t.setTextSize(16);
             t.setPaddingRelative(0, ui.dp(5), 0, ui.dp(5));
             t.setText((i == today ? ui.tr("Today") : dayName.format(c.getTime())) + "     " + Wx.sym(d.optInt("k", 3)) + "     "
@@ -179,45 +168,9 @@ final class Outlook {
 
     // ---- calendar
 
-    /** The next event under the clock, read from the calendar on a background thread (the provider can be slow). */
+    /** The next events under the clock: the section reads the calendar itself, and a tap on it opens the agenda. */
     void updateEvent() {
-        if (!ui.prefs.getBoolean("event_preview", true) || !Agenda.allowed(ui.a)) {
-            eventAgain = false;
-            event.setVisibility(View.GONE);
-            return;
-        }
-        if (eventReading) { eventAgain = true; return; }
-        eventReading = true;
-        Set<String> hidden = ui.prefs.getStringSet("cal_hidden", Set.of());
-        CALENDAR.execute(() -> {
-            if (ui.a.isDestroyed()) return;
-            List<Agenda.Event> next = Agenda.upcoming(ui.a, 1, hidden);
-            handler.post(() -> {
-                if (ui.a.isDestroyed()) return;
-                eventReading = false;
-                if (eventAgain) {
-                    eventAgain = false;
-                    updateEvent();
-                } else if (ui.prefs.getBoolean("event_preview", true) && Agenda.allowed(ui.a)) {
-                    showEvent(next);
-                }
-            });
-        });
-    }
-
-    private void showEvent(List<Agenda.Event> next) {
-        event.setVisibility(View.GONE);
-        long now = System.currentTimeMillis();
-        for (Agenda.Event e : next) {
-            if (!Wx.showsNow(e.allDay, e.begin, now)) continue; // all-day events are in local days (Agenda): this one is tomorrow
-            String label = Wx.eventWhen(e.allDay, e.begin, now);
-            String when = label == null ? Prefs.time(ui.a, e.begin) : ui.tr(label);
-            SpannableString s = new SpannableString("● " + when + "  " + e.title);
-            s.setSpan(new ForegroundColorSpan(e.color), 0, 1, 0);
-            event.setText(s);
-            event.setVisibility(View.VISIBLE);
-            return;
-        }
+        event.update(ui.prefs, this::showAgenda);
     }
 
     /** Whether a tap on the date shows Ganimede's agenda (else the calendar app). */
@@ -249,7 +202,7 @@ final class Outlook {
         Set<String> hidden = ui.prefs.getStringSet("cal_hidden", Set.of());
         CALENDAR.execute(() -> { // the calendar provider can be slow: never on the main thread
             if (ui.a.isDestroyed()) return;
-            List<Agenda.Event> events = Agenda.upcoming(ui.a, 14, hidden);
+            List<Agenda.Event> events = Agenda.upcoming(ui.a, EventList.DAYS, hidden);
             handler.post(() -> { if (!ui.a.isDestroyed()) showAgenda(events); });
         });
     }
@@ -286,6 +239,7 @@ final class Outlook {
                 box.addView(h);
             }
             TextView t = popupText();
+            t.setId(R.id.agenda_event_row);
             t.setTextSize(16);
             String when = e.allDay ? ui.tr("All day") : Prefs.time(ui.a, e.begin)
                     + "–" + Prefs.time(ui.a, e.end);

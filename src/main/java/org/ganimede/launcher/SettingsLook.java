@@ -37,7 +37,7 @@ import java.util.Map;
 
 /** The look: themes, clock, font, colours, icons and the Ganimede button, with the choosers the wizard and bricks reuse. */
 final class SettingsLook {
-    private static final int[] ACCENTS = {Colors.ACCENT, 0xFF8AB4F8, 0xFF9FD3C7, 0xFFA8D672, 0xFFF6C177, 0xFFF28B82, 0xFFE01010, 0xFFF0F0F0};
+    private static final int[] ACCENTS = Colors.accents();
     private static final String[] ACCENT_NAMES = {"Lavender", "Sky", "Mint", "Leaf", "Amber", "Coral", "Red", "White"};
     private static final int[] BUTTON_ICONS = {0, R.drawable.ganimede_gray, R.drawable.ganimede_colour, 0}; // 0: star, own image
 
@@ -63,7 +63,8 @@ final class SettingsLook {
 
     /** Folder controls: the Customize page's Folders pill. */
     void folders() {
-        LinearLayout c = kit.card("Folders");
+        kit.label("Folders").setId(R.id.settings_folders_title);
+        LinearLayout c = kit.card();
         int[] d = FolderControls.defaults(kit.prefs(), kit.ui.light());
         FolderControls.add(kit, c, d[0], d[1], d[2],
                 v -> kit.put(FolderLook.BACKGROUND_KEY, v), v -> kit.save(FolderLook.ALPHA_KEY, v),
@@ -73,11 +74,12 @@ final class SettingsLook {
                     kit.prefs().edit().remove(FolderLook.ICON_KEY).apply();
                     kit.render();
                 });
+        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, kit.ui.pal().subText).setId(R.id.folder_hint);
     }
 
     /** Theme controls reused by the Customize page's Themes pill. */
     void themes() {
-        kit.label("Themes");
+        kit.label("Themes").setId(R.id.settings_themes_title);
         LinearLayout grid = null;
         for (int i = 0; i < Preferences.PRESETS.length; i++) {
             if (i % 2 == 0) {
@@ -108,7 +110,6 @@ final class SettingsLook {
         // The preview follows the finger.
         kit.slider(c, kit.ui.tr("Icon size"), IconLook.SIZE_KEY, Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.DEFAULT_SIZE, Bricks.STEP);
         kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
-        kit.slider(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100);
 
         iconPacks(kit.card("Icon pack"));
 
@@ -133,7 +134,7 @@ final class SettingsLook {
             samples[i] = "12:30 · Aa Bb Cc 123";
         }
         String selected = kit.prefs().getString("font", "sans-serif");
-        kit.radios(c, kit.tr(Fonts.NAMES), Choices.index(Fonts.FAMILIES, selected), faces, samples,
+        kit.radios(c, kit.tr(Fonts.NAMES), Fonts.FAMILIES, Choices.index(Fonts.FAMILIES, selected), faces, samples,
                 i -> kit.put("font", Fonts.FAMILIES[i]));
     }
 
@@ -142,40 +143,41 @@ final class SettingsLook {
         SharedPreferences p = kit.prefs();
         IconLook l = IconLook.read(k -> p.getString(k, null));
         kit.sub(c, kit.ui.tr("Icon style"));
-        iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph",
+        iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph", R.id.settings_icon_glyph,
                 v -> IconLook.of(v, l.container(), l.fill(), l.color()));
         kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow change the stroke only for Arcticons (built-in) icons; the others take the same colour and plate."),
                 13, kit.ui.pal().subText);
         EnumSet<IconLook.Row> rows = l.rows(IconSet.PACK.equals(p.getString("icon_pack", "")));
         if (rows.contains(IconLook.Row.PLATE)) {
             kit.sub(c, kit.ui.tr("Plate"));
-            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container",
+            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container", R.id.settings_icon_container,
                     v -> IconLook.of(l.glyph(), v, l.fill(), l.color()));
         }
         if (rows.contains(IconLook.Row.FILL)) {
             kit.sub(c, kit.ui.tr("Fill"));
-            iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill",
+            iconRow(c, "Fill", IconLook.FILLS, IconLook.FILL_NAMES, l.fill(), "icon_fill", R.id.settings_icon_fill,
                     v -> IconLook.of(l.glyph(), l.container(), v, l.color()));
         }
         if (!rows.contains(IconLook.Row.COLOUR)) return; // the apps' own colours: no fill, no colour
         kit.sub(c, kit.ui.tr("Colour"));
-        iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color",
+        iconRow(c, "Colour", IconLook.COLORS, IconLook.COLOR_NAMES, l.color(), "icon_color", R.id.settings_icon_color,
                 v -> IconLook.of(l.glyph(), l.container(), l.fill(), v));
     }
 
     /** One row of tiles, each showing the sample icon with that value; TalkBack hears "group: choice" (rows share names). */
-    private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String key,
+    private void iconRow(LinearLayout c, String group, String[] values, String[] names, String selected, String key, int id,
                          java.util.function.Function<String, IconLook> with) {
         kit.tiles(c, values.length, Choices.index(values, selected), kit.tr(names), described(group, names),
                 i -> samples.sampleIcon(with.apply(values[i]), 44, kit.ui.fg, kit.ui.accent),
-                i -> kit.put(key, values[i]));
+                i -> kit.put(key, values[i])).setId(id);
     }
 
     /** "Category icons" (issue 087): only the built-in set has glyphs to use. */
     void categoryIcons(LinearLayout c) {
         SharedPreferences p = kit.prefs();
         if (IconLook.read(k -> p.getString(k, null)).rows(IconSet.PACK.equals(p.getString("icon_pack", ""))).contains(IconLook.Row.CATEGORY))
-            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), IconPacks.CATEGORY_KEY, true, kit::render);
+            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), IconPacks.CATEGORY_KEY, true, kit::render)
+                    .setId(R.id.settings_icon_category);
     }
 
     void iconPacks(LinearLayout c) {
@@ -185,8 +187,10 @@ final class SettingsLook {
         ids.add(IconSet.PACK);
         names.add(kit.ui.tr("Arcticons (built-in)"));
         for (Map.Entry<String, String> e : IconPacks.packs(kit.activity()).entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
-        kit.radios(c, names.toArray(new String[0]), ids.indexOf(kit.prefs().getString("icon_pack", "")), null, null,
+        List<LinearLayout> rows = kit.radios(c, names.toArray(new String[0]), ids.toArray(new String[0]), ids.indexOf(kit.prefs().getString("icon_pack", "")), null, null,
                 i -> choosePack(ids.get(i)));
+        rows.get(0).setId(R.id.settings_pack_none);
+        rows.get(1).setId(R.id.settings_pack_builtin);
     }
 
     /** A pack that could replace icons the user picked asks first (issue 095); nothing changes until Yes or No. */
@@ -227,25 +231,19 @@ final class SettingsLook {
         if (in.getBoolean("pack_backup")) backingUp = true; else askPack();
     }
 
-    /** The Ganimede button: what tap, double tap, triple tap and long press do. */
-    void button() {
-        LinearLayout c = kit.card("Ganimede button");
-        kit.toggle(c, kit.ui.tr("Show the Ganimede button"), kit.ui.tr("A round button in the bottom corner"), "fab", false, kit::render);
-        kit.sub(c, kit.ui.tr("Button icon"));
+    /** The existing icon choices and gestures, inside the button editor's More sheet. */
+    void button(LinearLayout c) {
+        kit.sub(c, kit.ui.tr("Button icon")).setId(R.id.settings_button_icon_title);
         buttonIconChoices(c);
-        buttonGestures(kit.card("Gestures"));
+        kit.sub(c, kit.ui.tr("Gestures"));
+        buttonGestures(c, false);
     }
 
-    /** Two short rows keep every choice on screen and reachable without a horizontal swipe. */
     private void buttonIconChoices(LinearLayout card) {
         String chosen = ImageLimits.shownIcon(kit.prefs().getString("fab_icon", "default"), ButtonIcon.loaded(), ButtonIcon.cached() != null);
-        int selected = Choices.index(ButtonIcon.VALUES, chosen);
-        for (int start = 0; start < ButtonIcon.VALUES.length; start += 2) {
-            int first = start;
-            String[] names = java.util.Arrays.copyOfRange(ButtonIcon.NAMES, first, first + 2);
-            kit.tiles(card, 2, selected >= first && selected < first + 2 ? selected - first : -1,
-                    kit.tr(names), described("Button icon", names), i -> buttonThumbnail(first + i), i -> setButtonIcon(first + i));
-        }
+        kit.tiles(card, ButtonIcon.VALUES.length, Choices.index(ButtonIcon.VALUES, chosen),
+                kit.tr(ButtonIcon.NAMES), described("Button icon", ButtonIcon.NAMES), this::buttonThumbnail, this::setButtonIcon, true)
+                .setId(R.id.settings_button_icons_1);
     }
 
     /** "Button icon: Gray": the group joins the choice so TalkBack can tell the two rows' equal labels apart. */
@@ -259,7 +257,8 @@ final class SettingsLook {
         if (index == 0) return samples.swatch(kit.ui.accent);
         if (BUTTON_ICONS[index] != 0) return samples.picture(kit.activity().getDrawable(BUTTON_ICONS[index]));
         Bitmap own = ButtonIcon.cached(); // only once the home screen or an import has loaded it
-        return own == null ? null : samples.picture(new BitmapDrawable(kit.activity().getResources(), own));
+        return samples.picture(own == null ? new Glyph("image", kit.ui.pal().subText)
+                : new BitmapDrawable(kit.activity().getResources(), own));
     }
 
     private void setButtonIcon(int selected) {
@@ -267,7 +266,9 @@ final class SettingsLook {
         else kit.put("fab_icon", ButtonIcon.VALUES[selected]);
     }
 
-    void buttonGestures(LinearLayout c) {
+    void buttonGestures(LinearLayout c) { buttonGestures(c, true); }
+
+    private void buttonGestures(LinearLayout c, boolean notes) {
         for (int i = 0; i < Actions.GESTURES.length; i++) {
             String g = Actions.GESTURES[i], action = kit.prefs().getString(g, Actions.DEFAULTS[i]);
             String glyph = "button";
@@ -276,7 +277,11 @@ final class SettingsLook {
             if (action.startsWith("sc:") || action.startsWith("link:")) glyph = "shortcut";
             LinearLayout row = kit.link(c, glyph, kit.ui.tr(Actions.GESTURE_NAMES[i]), Actions.name(kit.activity(), action), () -> chooseAction(g));
             if (i == 0) row.setId(R.id.settings_button_tap);
+            if (i == 1) row.setId(R.id.settings_button_double);
+            if (i == 2) row.setId(R.id.settings_button_triple);
+            if (i == 3) row.setId(R.id.settings_button_long);
         }
+        if (!notes) return;
         kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, kit.ui.pal().subText);
     }
@@ -286,7 +291,7 @@ final class SettingsLook {
         for (String[] b : Actions.BUILT_IN) {
             String id = b[0];
             if (id.equals("widgets") && !Prefs.widgetPanelEnabled(kit.prefs())) continue;
-            rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : android.view.View.NO_ID,
+            rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : id.equals("popup") ? R.id.settings_action_popup : android.view.View.NO_ID,
                     b[2], kit.ui.tr(b[1]), () -> kit.put(gesture, id)));
         }
         rows.add(Sheets.item("apps", kit.ui.tr("Open an app…"), () -> pickApp(app -> kit.put(gesture, "app:" + app.key))));

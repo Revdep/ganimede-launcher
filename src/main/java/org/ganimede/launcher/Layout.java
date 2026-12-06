@@ -39,15 +39,6 @@ final class Layout {
         return IconLook.size(prefs.getInt(IconLook.SIZE_KEY, IconLook.DEFAULT_SIZE));
     }
 
-    /** How much of the screen the favourites column may take before it scrolls, in percent. */
-    static int appsShare(SharedPreferences p) {
-        return p.getInt("list_apps_h", 58);
-    }
-
-    static int appsHeight(SharedPreferences p, int screenHeight) {
-        return screenHeight * appsShare(p) / 100;
-    }
-
     List<String> favourites() {
         return lines("fav");
     }

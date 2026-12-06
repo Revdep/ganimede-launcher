@@ -26,6 +26,8 @@ final class ItSettings {
         it("Preview of your home screen", "Anteprima della tua schermata Home");
         it("Preview: favourites", "Anteprima: preferiti");
         it("Preview: clock", "Anteprima: orologio");
+        it("Preview: media player", "Anteprima: lettore musicale");
+        it("Preview: next events", "Anteprima: prossimi eventi");
         it("Placeholder: Next event", "Segnaposto: Prossimo evento");
         it("Placeholder: Media player", "Segnaposto: Lettore musicale");
         it("Placeholder: Music apps", "Segnaposto: App musicali");
@@ -291,36 +293,68 @@ final class ItSettings {
         it("Built-in fonts: Roboto, Roboto Mono and Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org).",
                 "Caratteri integrati: Roboto, Roboto Mono e Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org).");
         // Home screen: per-mode positions, edges and sizes
-        it("Position", "Posizione");
         it("Date and weather", "Data e meteo");
+        it("Next events", "Prossimi eventi");
+        it("Background", "Sfondo");
         it("Widgets", "Widget");
-        it("Apps column: most of the screen it takes (%)", "Colonna delle app: quanto schermo può occupare (%)");
-        it("Bottom edge: lift everything", "Bordo inferiore: alza tutto");
-        it("Clock size (%)", "Dimensione orologio (%)");
         it("Move left", "Sposta a sinistra");
         it("Move right", "Sposta a destra");
-        it("Reset position", "Ripristina posizione");
 
         // Home screen: the bricks
         it("Your home", "La tua Home");
         it("What it shows", "Cosa mostra");
         it("How it behaves", "Come si comporta");
         it("This phone", "Questo telefono");
-        it("Touch a part of the preview to adjust it", "Tocca una parte dell'anteprima per regolarla");
         it("Undo", "Annulla");
         it("Decrease", "Diminuisci");
         it("Increase", "Aumenta");
         it("Whole screen", "Tutto lo schermo");
-        it("Position and size", "Posizione e dimensione");
-        it("Inside this brick", "Dentro il mattoncino");
+        it("Screen", "Schermo");
+        it("Date", "Data");
         it("Line it up", "Allinea");
         it("Left", "Sinistra");
         it("Centre", "Centro");
         it("Right", "Destra");
         it("Space between apps", "Spazio tra le app");
-        it("Apps move sideways up to the alphabet, never under it.", "Le app si spostano di lato fino all'alfabeto, mai sotto.");
-        it("Your home screen is made of bricks. Touch one in the preview to pick it, drag it to move it, pull its round knob to size it.",
-                "La tua Home è fatta di mattoncini. Toccane uno nell'anteprima per sceglierlo, trascinalo per spostarlo, tira il suo pomello tondo per ridimensionarlo.");
+        it("Try it: drag a part next to another (it snaps), then onto another; touch the clock and pull the green dot.",
+                "Prova: trascina un pezzo accanto a un altro (si aggancia), poi sopra un altro; tocca l'orologio e tira il pallino verde.");
+        it("Restore position", "Ripristina posizione");
+        it("or pull the dot",
+                "oppure tira il pallino");
+        it("More for %s", "Altro per %s");
+        it("Icon · Gestures", "Icona · Gesti");
+        it("Drag the button or use the arrows: it snaps to the left or right edge, as on Home.",
+                "Trascina il pulsante o usa le frecce: si aggancia al bordo sinistro o destro, come sulla Home.");
+        it("Height of the column (%)", "Altezza della colonna (%)");
+        it("Hand · Status bar · Wallpaper", "Mano · Barra di stato · Sfondo");
+        it("Style · Align · 24-hour clock", "Stile · Allinea · 24 ore");
+        it("Date · Weather · Battery", "Data · Meteo · Batteria");
+        it("Player · Music apps", "Lettore · App musicali");
+        it("Calendar · Background", "Calendario · Sfondo");
+        it("Space · Names · Column", "Spazio · Nomi · Colonna");
+        it("Show · Letter colour", "Mostra · Colore lettere");
+        it("Size",
+                "Dimensione");
+        it("Smaller",
+                "Più piccolo");
+        it("Bigger",
+                "Più grande");
+        it("Reset",
+                "Reset");
+        it("Undone.",
+                "Annullato.");
+        it("at the centre",
+                "al centro");
+        it("snapped to",
+                "agganciato a");
+        it("Taken by «%s»: release it and it goes to the nearest free place (dashed).",
+                "Occupato da «%s»: se rilasci va nel posto libero più vicino (tratteggio).");
+        it("Done: the other parts did not move.",
+                "Fatto: gli altri pezzi non si sono mossi.");
+        it("Blocked: edge of the screen.",
+                "Bloccato: bordo dello schermo.");
+        it("Blocked: it would touch «%s». Nothing overlaps.",
+                "Bloccato: toccherebbe «%s». Niente si sovrappone.");
     }
 
     private ItSettings() {}

@@ -98,16 +98,6 @@ public final class Wx {
         return d.getTimeInMillis();
     }
 
-    /** An all-day event is in local days: before its day starts it is tomorrow's, not the next thing to show. */
-    public static boolean showsNow(boolean allDay, long begin, long now) {
-        return !allDay || begin <= now;
-    }
-
-    /** The label before an event's title: "Today" (all day), "Now" (started), or null when the caller shows the start time. */
-    public static String eventWhen(boolean allDay, long begin, long now) {
-        return allDay ? "Today" : begin <= now ? "Now" : null;
-    }
-
     /** Index in the forecast days of the event day `off` days from today, or -1 when it is past or beyond the forecast. */
     public static int dayIndex(int off, int shift, int len) {
         int at = off + shift;

@@ -87,6 +87,7 @@ final class Motion extends Dialog {
             card.setClickable(true); // a tap on the card's own padding isn't a tap beside it
         }
         FrameLayout root = new FrameLayout(ui.a);
+        if (sheet) root.setId(R.id.menu_sheet_scrim);
         root.setFitsSystemWindows(true);
         root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); // Back closes it for screen readers
         root.setOnClickListener(v -> cancel());

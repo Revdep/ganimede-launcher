@@ -6,7 +6,14 @@ import java.util.Set;
 
 /** Pure preference migrations applied before a screen reads its settings. */
 public final class Preferences {
-    public static final String LINE_MIGRATED = "line_positions_migrated";
+    /**
+     * The layout of the column Home before Magnets (issue 184), and the marks of its migrations: an old install or backup
+     * may hold them; they are dropped, and the parts start again from the start arrangement. No translation.
+     */
+    public static final Set<String> OLD_LAYOUT_KEYS = Set.of("clock_offset", "line_offset", "media_offset", "event_offset",
+            "apps_offset", "alpha_offset", "list_clock_y", "list_line_y", "list_media_y", "list_event_y", "list_apps_y", "alpha_y",
+            "list_clock_size", "last_moved", "home_bottom", "line_positions_migrated", "event_positions_migrated",
+            "media_positions_migrated", "clock_placed_migrated");
     public static final String WIDGET_PANEL_KEY = "panel_enabled";
 
     /** Existing installs and backups without a choice keep their widget panel. */
@@ -20,11 +27,12 @@ public final class Preferences {
     }
 
     /** The settings Customize changes: what its Undo takes back. */
-    public static final Set<String> UNDO_KEYS = Set.of("last_moved",
-            "clock_offset", "list_clock_y", "list_clock_size", "line_offset", "list_line_y", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
-            "event_preview", "media_player",
-            "apps_offset", "list_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
-            "alpha_home", "alpha_offset", "alpha_y", "alpha_size", "alpha_tint", "home_bottom", "left_handed", "fab",
+    public static final Set<String> UNDO_KEYS = Set.of(
+            "m_clock_x", "m_clock_y", "clock_dp", "m_line_x", "m_line_y", "line_size", "m_media_x", "m_media_y", "media_size", "music_on_headset", "music_hearing_aids", "music_apps", "clock_style", "clock24", "show_date", "show_weather", "show_battery",
+            "event_preview", "m_event_x", "m_event_y", "event_size", EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, "media_player",
+            "m_apps_x", "m_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
+            "alpha_home", "m_alpha_x", "m_alpha_y", "alpha_size", "alpha_tint", "left_handed", "fab",
+            "fab_left", "fab_y", ButtonSize.KEY, "fab_icon", "fab_tap", "fab_double", "fab_triple", "fab_long",
             "hide_status_bar", "rotate", "dim", "dim_home",
             "font", "text_color", "accent", "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_pack", "icon_category",
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY);
@@ -85,19 +93,24 @@ public final class Preferences {
         return !NOT_DRAWN.contains(key);
     }
 
-    /** New line positions inherit the old combined clock position, but only while each new key is missing. */
-    public static Map<String, Object> lineMigration(Map<String, ?> current) {
-        if (Boolean.TRUE.equals(current.get(LINE_MIGRATED))) return Map.of();
-        Map<String, Object> additions = new HashMap<>();
-        copyIfMissing(current, additions, "clock_offset", "line_offset");
-        copyIfMissing(current, additions, "list_clock_y", "list_line_y");
-        additions.put(LINE_MIGRATED, true);
-        return additions;
+    /** The old layout settings present in these preferences, as removals (null values). */
+    public static Map<String, Object> layoutDiscard(Map<String, ?> current) {
+        Map<String, Object> drop = new HashMap<>();
+        for (String k : OLD_LAYOUT_KEYS) if (current.containsKey(k)) drop.put(k, null);
+        return drop;
     }
 
-    private static void copyIfMissing(Map<String, ?> current, Map<String, Object> additions, String from, String to) {
-        Object value = current.get(from);
-        if (!current.containsKey(to) && value instanceof Integer) additions.put(to, (Integer) value);
+    /** The icon size an old version drew when none was saved; the Magneti default is the prototype's 44. */
+    public static final int OLD_ICON_SIZE = 56;
+
+    /**
+     * What an old install or an old file (it has old layout keys) meant by a setting it did not save, where today's
+     * default differs: its icons stay as they were (spec 0, review 184 D6).
+     */
+    public static Map<String, Object> oldDefaults(Set<String> keys) {
+        boolean old = false;
+        for (String k : OLD_LAYOUT_KEYS) old |= keys.contains(k);
+        return old && !keys.contains(IconLook.SIZE_KEY) ? Map.of(IconLook.SIZE_KEY, OLD_ICON_SIZE) : Map.of();
     }
 
     private Preferences() {}

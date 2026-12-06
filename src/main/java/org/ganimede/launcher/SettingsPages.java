@@ -22,9 +22,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.util.Log;
-import android.view.Gravity;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -71,17 +71,23 @@ final class SettingsPages {
             kit.para(c, "⚠  " + kit.ui.tr("Finish setting up"), 18, kit.ui.pal().text).setTypeface(Typeface.DEFAULT_BOLD);
             perms.homeRow(c, "Make Ganimede your home screen");
         }
-        TextView hint = kit.text(kit.ui.tr("Touch a part of the preview to adjust it"), 14, kit.ui.pal().subText);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, 0, 0, kit.ui.dp(4));
-        kit.box.addView(hint);
         LinearLayout c = null;
         for (Page k : Page.CATEGORIES) {
             if (k.group != null) c = kit.card(k.group);
             LinearLayout row = kit.link(c, k.glyph, kit.ui.tr(k.title), summary(k), () -> kit.open(k));
             if (k == Page.HOMESCREEN) row.setId(R.id.settings_customize);
+            if (k == Page.CALENDAR) row.setId(R.id.settings_calendar);
             if (k == Page.BUTTON) row.setId(R.id.settings_button);
+            if (k == Page.SEARCH) row.setId(R.id.settings_search);
+            if (k == Page.WEATHER) row.setId(R.id.settings_weather);
+            if (k == Page.GESTURES) row.setId(R.id.settings_gestures);
+            if (k == Page.WELLBEING) row.setId(R.id.settings_wellbeing);
+            if (k == Page.PRIVACY) row.setId(R.id.settings_privacy);
+            if (k == Page.BACKUP) row.setId(R.id.settings_backup);
+            if (k == Page.LANGUAGE) row.setId(R.id.settings_language);
+            if (k == Page.ABOUT) row.setId(R.id.settings_about);
             if (k == Page.WIDGETS) row.setId(R.id.settings_widgets);
+            if (k == Page.HIDDEN) row.setId(R.id.settings_hidden_apps);
         }
     }
 
@@ -125,7 +131,7 @@ final class SettingsPages {
             case BACKUP -> kit.ui.tr("Save or restore everything with a file");
             case LANGUAGE -> langName();
             case ABOUT -> kit.ui.f("Version %s · free and open source", version());
-            case HOME, SHORTCUTS, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
+            case HOME, SHORTCUTS, THEMES, FOLDERS, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
         };
     }
 
@@ -138,6 +144,16 @@ final class SettingsPages {
     void widgetSwitch(LinearLayout card, int id) {
         kit.toggle(card, kit.ui.tr("Widget panel"), kit.ui.tr("Swipe left on empty Home space to open widgets"),
                 Preferences.WIDGET_PANEL_KEY, true, null).setId(id);
+    }
+
+    /** The next-event switch of Settings, its Customize page and the first run; turning it on without Calendar access asks for it at once. */
+    void eventSwitch(LinearLayout card, int id, Runnable after) {
+        View row = kit.toggle(card, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, () -> {
+            if (kit.prefs().getBoolean("event_preview", true) && !perms.granted(Manifest.permission.READ_CALENDAR))
+                perms.ask(Manifest.permission.READ_CALENDAR);
+            if (after != null) after.run();
+        });
+        if (id != View.NO_ID) row.setId(id); // otherwise it keeps the settings_toggle id every toggle has
     }
 
     /** The version this build carries (build.gradle versionName). */
@@ -162,7 +178,8 @@ final class SettingsPages {
         LinearLayout c = kit.card();
         kit.para(c, kit.ui.tr("Saves favourites, pop-ups, names, hidden apps and every setting to a file you choose. Widgets and pinned shortcuts have to be added again after a restore. Keep the file private: it lists your apps."), 15, kit.ui.pal().subText);
         c = kit.card();
-        kit.row(c, "backup", kit.ui.tr("Create backup"), kit.ui.tr("Choose where to save the file"), () -> pick(backupFile(), REQ_SAVE));
+        kit.row(c, "backup", kit.ui.tr("Create backup"), kit.ui.tr("Choose where to save the file"), () -> pick(backupFile(), REQ_SAVE))
+                .setId(R.id.settings_backup_create);
         restoreRow(c);
     }
 
@@ -179,7 +196,7 @@ final class SettingsPages {
     /** The one way in to a restore, on the Backup page and on the wizard's first step. */
     void restoreRow(LinearLayout c) {
         kit.row(c, "folder", kit.ui.tr("Restore a backup"), kit.ui.tr("Replaces your current setup"), () -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_LOAD));
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_LOAD)).setId(R.id.settings_backup_restore);
     }
 
     /** The Ganimede button's own icon: an image the person picks, imported like a backup, one file job at a time. */
@@ -319,7 +336,7 @@ final class SettingsPages {
     void language() {
         LinearLayout c = kit.card();
         kit.languages(c);
-        kit.para(c, kit.ui.tr("The whole launcher switches language right away."), 14, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("The whole launcher switches language right away."), 14, kit.ui.pal().subText).setId(R.id.settings_language_note);
     }
 
     void about() {
@@ -331,7 +348,7 @@ final class SettingsPages {
         kit.para(c, kit.ui.tr("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled."), 15, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Built-in fonts: Roboto, Roboto Mono and Carrois Gothic SC, SIL Open Font License 1.1 (https://openfontlicense.org)."), 15, kit.ui.pal().subText);
         kit.row(c, "gear", kit.ui.tr("App info"), null, () -> Ui.appInfo(kit.activity()));
-        kit.row(c, "arrow", kit.ui.tr("Run the setup wizard again"), null, restart);
+        kit.row(c, "arrow", kit.ui.tr("Run the setup wizard again"), null, restart).setId(R.id.settings_wizard_restart);
     }
 
     private String name(String[] names, String[] values, String v) {
@@ -395,20 +412,23 @@ final class SettingsPages {
         if (!perms.granted(Manifest.permission.READ_CALENDAR))
             kit.perm(c, false, kit.ui.tr("Calendar access"), kit.ui.tr("Needed for the agenda and the next event"), () -> perms.ask(Manifest.permission.READ_CALENDAR));
         kit.toggle(c, kit.ui.tr("Agenda when tapping the date"), null, "agenda", true, null);
-        kit.toggle(c, kit.ui.tr("Show the next event on the home screen"), null, "event_preview", true, null);
+        eventSwitch(c, View.NO_ID, null);
         int hiddenCals = kit.prefs().getStringSet("cal_hidden", Set.of()).size();
         kit.row(c, "calendar", kit.ui.tr("Choose calendars"), hiddenCals == 0 ? kit.ui.tr("All calendars shown") : kit.ui.f("%d hidden", hiddenCals), this::chooseCalendars);
 
-        c = kit.card("Music");
-        perms.mediaPlayerToggle(c);
-        kit.toggle(c, kit.ui.tr("Show music apps when headphones or speakers connect"), null, "music_on_headset", true, null);
-        kit.toggle(c, kit.ui.tr("Also for hearing aids"), null, "music_hearing_aids", false, null);
-        apps(c, "music", kit.ui.tr("Choose music apps"), "music_apps", false);
+        music(kit.card("Music"));
 
         c = kit.card("Smart lists");
         kit.toggle(c, kit.ui.tr("Suggest often-used apps under favourites"), null, "suggest", false, null);
         kit.toggle(c, kit.ui.tr("Sort the app list by usage within each letter"), null, "smart_sort", false, null);
-        kit.para(c, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."), 14, kit.ui.pal().subText);
+    }
+
+    /** The media player's switches, on its Customize page and here: the player, and the music apps shown with headphones. */
+    void music(LinearLayout c) {
+        perms.mediaPlayerToggle(c);
+        kit.toggle(c, kit.ui.tr("Show music apps when headphones or speakers connect"), null, "music_on_headset", true, null);
+        kit.toggle(c, kit.ui.tr("Also for hearing aids"), null, "music_hearing_aids", false, null);
+        apps(c, "music", kit.ui.tr("Choose music apps"), "music_apps", false);
     }
 
     void search() {
@@ -422,12 +442,12 @@ final class SettingsPages {
 
         c = kit.card("My shortcuts");
         kit.link(c, "star", kit.ui.tr("My shortcuts"), kit.ui.f("%d saved · web pages, numbers, places, app links", Sunflower.links(kit.activity()).length()),
-                () -> kit.open(Page.SHORTCUTS));
+                () -> kit.open(Page.SHORTCUTS)).setId(R.id.settings_shortcuts);
 
         c = kit.card("Web search engine");
         String[] engines = new String[Search.ENGINES.length];
         for (int i = 0; i < engines.length; i++) engines[i] = Search.ENGINES[i][0];
-        kit.radios(c, engines, Choices.index(engines, kit.prefs().getString("engine", "DuckDuckGo")), null, null, i -> kit.put("engine", engines[i]));
+        kit.radios(c, engines, engines, Choices.index(engines, kit.prefs().getString("engine", "DuckDuckGo")), null, null, i -> kit.put("engine", engines[i]));
         kit.para(c, kit.ui.tr("Web searches open in your browser. Ganimede itself never goes online."), 14, kit.ui.pal().subText);
     }
 
@@ -443,11 +463,12 @@ final class SettingsPages {
             TextView uri = kit.summary(o.optString("uri"));
             if (uri != null) uri.setSingleLine(true);
             LinearLayout r = kit.row(c, "star", kit.ui.accentText(), kit.text(o.optString("name"), 17, kit.ui.pal().text), uri, () -> editShortcut(k, null, null));
+            r.setId(R.id.settings_shortcut_row);
             r.addView(kit.text("✎", 20, kit.ui.pal().subText));
         }
         if (links.length() == 0) kit.para(c, kit.ui.tr("No shortcuts yet."), 15, kit.ui.pal().subText);
         c = kit.card();
-        kit.row(c, "plus", kit.ui.tr("Add a shortcut"), null, () -> editShortcut(-1, null, null));
+        kit.row(c, "plus", kit.ui.tr("Add a shortcut"), null, () -> editShortcut(-1, null, null)).setId(R.id.settings_shortcut_add);
     }
 
     void wellbeing() {
@@ -479,9 +500,9 @@ final class SettingsPages {
         perms.homeRow(c, "Make Ganimede your home screen");
         perms.notifRow(c, "Dots, previews, media player and summary");
         kit.perm(c, perms.granted(Manifest.permission.READ_CALENDAR), kit.ui.tr("Calendar"), kit.ui.tr("Agenda and next event"),
-                () -> perms.ask(Manifest.permission.READ_CALENDAR));
+                () -> perms.ask(Manifest.permission.READ_CALENDAR)).setId(R.id.settings_permission_calendar);
         kit.perm(c, perms.granted(Manifest.permission.READ_CONTACTS), kit.ui.tr("Contacts"), kit.ui.tr("Find contacts in search"),
-                () -> perms.ask(Manifest.permission.READ_CONTACTS));
+                () -> perms.ask(Manifest.permission.READ_CONTACTS)).setId(R.id.settings_permission_contacts);
         if (Build.VERSION.SDK_INT >= 33)
             kit.perm(c, perms.granted(Manifest.permission.POST_NOTIFICATIONS), kit.ui.tr("Post notifications"), kit.ui.tr("Break reminders"),
                     () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS));
@@ -490,23 +511,27 @@ final class SettingsPages {
         c = kit.card("Privacy");
         kit.para(c, kit.ui.tr("Ganimede never connects to the internet: it doesn't even have permission to. No accounts, no ads, no analytics. The weather comes from Breezy Weather on your phone, and backups stay where you save them."), 15, kit.ui.pal().subText);
         kit.para(c, kit.ui.tr("Voice notes in notifications are played by Ganimede, not by the chat app, so no “listened” receipt is sent. A copy of each note stays on this phone, out of backups, while its notification is shown or held for the summary, then it is deleted."), 15, kit.ui.pal().subText);
-        kit.row(c, "gear", kit.ui.tr("App info"), kit.ui.tr("Android's page for Ganimede: permissions and restricted settings"), () -> Ui.appInfo(kit.activity()));
+        kit.row(c, "gear", kit.ui.tr("App info"), kit.ui.tr("Android's page for Ganimede: permissions and restricted settings"), () -> Ui.appInfo(kit.activity())).setId(R.id.settings_app_info);
     }
 
     void hidden() {
         Set<String> hidden = kit.prefs().getStringSet("hidden", Set.of());
         LinearLayout c = kit.card();
         if (hidden.isEmpty()) {
-            kit.para(c, kit.ui.tr("No hidden apps. Long-press an app and choose Hide. Hidden apps still show up when you search for them."), 15, kit.ui.pal().subText);
+            kit.para(c, kit.ui.tr("No hidden apps. Long-press an app and choose Hide. Hidden apps still show up when you search for them."), 15, kit.ui.pal().subText)
+                    .setId(R.id.settings_hidden_none);
             return;
         }
         for (String key : hidden) {
             String label = Apps.labelOf(kit.activity(), key); // null once uninstalled: show its id
             LinearLayout r = kit.row(c, null, label == null ? key : label, null, null);
-            r.addView(kit.pill(kit.ui.tr("Unhide"), () -> {
+            r.setId(R.id.settings_hidden_app);
+            TextView unhide = kit.pill(kit.ui.tr("Unhide"), () -> {
                 new Layout(kit.activity(), kit.prefs()).toggleSet("hidden", key); // it is in the set: this takes it out
                 kit.render();
-            }));
+            });
+            unhide.setId(R.id.settings_unhide);
+            r.addView(unhide);
         }
     }
 
@@ -568,6 +593,7 @@ final class SettingsPages {
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(kit.ui.dp(24), kit.ui.dp(8), kit.ui.dp(24), 0);
         EditText name = new EditText(kit.activity());
+        name.setId(R.id.shortcut_name);
         name.setSingleLine(true);
         name.setHint(kit.ui.tr("Name, e.g. Home"));
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);

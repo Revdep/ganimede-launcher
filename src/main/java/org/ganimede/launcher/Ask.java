@@ -85,6 +85,7 @@ final class Ask {
 
     Ask setMultiChoiceItems(CharSequence[] items, boolean[] on, DialogInterface.OnMultiChoiceClickListener l) {
         ListView list = list(items, android.R.layout.simple_list_item_multiple_choice);
+        list.setId(R.id.ask_list);
         list.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
         for (int i = 0; i < on.length; i++) list.setItemChecked(i, on[i]);
         list.setOnItemClickListener((p, v, i, id) -> l.onClick(dlg, i, list.isItemChecked(i)));

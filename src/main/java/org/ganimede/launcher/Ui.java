@@ -59,9 +59,11 @@ final class Ui {
         return p.getInt("accent", Colors.ACCENT);
     }
 
-    /** Left-hand use mirrors the home (and its preview): alphabet on the left, everything aligned right. */
-    static int handDirection(SharedPreferences p) {
-        return p.getBoolean("left_handed", false) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR;
+    /** Left-hand use mirrors the home (and its preview) against the locale's own direction; otherwise the locale's applies (inherited). */
+    static int handDirection(SharedPreferences p, Context c) {
+        if (!p.getBoolean("left_handed", false)) return View.LAYOUT_DIRECTION_INHERIT;
+        return c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL;
     }
 
     /** The system's night mode is on. */
@@ -137,11 +139,16 @@ final class Ui {
 
     /** Text on the wallpaper, in the theme's colour and font. */
     TextView text(float sp, boolean bold) {
-        TextView t = new TextView(a);
+        return label(a, sp, bold, fg, face, light());
+    }
+
+    /** The same on any colour, font and light or dark wallpaper: the home's and the preview's. */
+    static TextView label(Context c, float sp, boolean bold, int fg, Typeface face, boolean light) {
+        TextView t = new TextView(c);
         t.setTextColor(fg);
         t.setTextSize(sp);
         t.setTypeface(Typeface.create(face, bold ? Typeface.BOLD : Typeface.NORMAL));
-        if (light()) t.setShadowLayer(dp(5), 0, dp(1), 0x66000000);
+        if (light) t.setShadowLayer(5 * c.getResources().getDisplayMetrics().density, 0, c.getResources().getDisplayMetrics().density, 0x66000000);
         t.setIncludeFontPadding(false);
         return t;
     }
@@ -288,5 +295,35 @@ final class Ui {
 
     void settings() {
         a.startActivity(new Intent(a, SettingsActivity.class));
+    }
+
+    /**
+     * A line of text as MagnetFrame's boxes measure it: the face's own height in whole pixels, with no font padding, and
+     * no taller line for a glyph drawn from a fallback font (● or an emoji): a fixed box never makes it scroll (spec 184 point 7).
+     */
+    static void fixedLine(TextView t) {
+        t.setIncludeFontPadding(false);
+        if (Build.VERSION.SDK_INT >= 28) t.setFallbackLineSpacing(false);
+    }
+
+    /**
+     * One-line texts side by side in a fixed width: from {@code maxSp} they go down together 1 sp at a time while they
+     * do not fit, never under {@code minSp}; past that their ellipsis ends them. Issue 184: the Home's parts are fixed boxes.
+     */
+    static void fit(int widthPx, float maxSp, float minSp, android.widget.TextView... texts) {
+        android.util.DisplayMetrics m = texts[0].getResources().getDisplayMetrics();
+        float sp = maxSp;
+        android.text.TextPaint paint = new android.text.TextPaint(texts[0].getPaint());
+        while (sp > minSp) { // in px as setTextSize makes them (the font scale may not be linear)
+            paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, m));
+            float need = 0;
+            for (android.widget.TextView t : texts)
+                if (t.getVisibility() != android.view.View.GONE)
+                    need += paint.measureText(t.getText(), 0, t.getText().length()) + t.getPaddingLeft() + t.getPaddingRight();
+            if (need <= widthPx) break;
+            sp--;
+        }
+        float px = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, m);
+        for (android.widget.TextView t : texts) if (t.getTextSize() != px) t.setTextSize(sp);
     }
 }

@@ -1,0 +1,300 @@
+package org.ganimede.launcher.core;
+
+import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.yes;
+
+import java.util.List;
+
+/** Issue 184: the prototype's rules (design/anteprima-magneti.html), worked out by hand. */
+public class MagnetsTest {
+    private static final Magnets.Area PHONE = new Magnets.Area(412, 900);
+
+    private static Magnets.Box box(String id, int x, int y, int w, int h) { return new Magnets.Box(id, x, y, w, h); }
+
+    public static void testPartsTouchCloserThanFourDpAndTheAlphabetIsNeverSolid() {
+        eq(0L, Magnets.contact(box("clock", 0, 0, 10, 10), box("line", 14, 0, 10, 10)), "4 dp apart: free");
+        yes(Magnets.contact(box("clock", 0, 0, 10, 10), box("line", 13, 0, 10, 10)) > 0, "3 dp apart: touching");
+        eq(0L, Magnets.contact(box("clock", 0, 0, 100, 100), box("alpha", 50, 50, 58, 100)), "the clock may lie on the alphabet");
+    }
+
+    public static void testAnEdgeWithinSixDpPullsTheDraggedPart() {
+        List<Magnets.Box> parts = List.of(box("clock", 100, 100, 60, 20), box("line", 104, 300, 50, 20));
+        Magnets.Drag d = Magnets.drag(parts, parts.get(0), 0, 0, PHONE);
+        eq(104, d.at().x(), "start on the line's start, 4 dp away");
+        eq(104, d.guideX(), "the guide on that edge");
+        eq("line", d.to(), "named in the hint");
+        eq(Magnets.NONE, d.guideY(), "nothing in reach up or down");
+        Magnets.Drag far = Magnets.drag(List.of(parts.get(0), box("line", 300, 300, 50, 20)), parts.get(0), 0, 0, PHONE);
+        eq(100, far.at().x(), "nothing within 6 dp: stays free");
+        eq(Magnets.NONE, far.guideX(), "and no guide");
+    }
+
+    public static void testANeighbourAlongsideTakesThePartEightDpBeside() {
+        List<Magnets.Box> parts = List.of(box("line", 100, 100, 100, 40), box("event", 212, 104, 60, 20));
+        Magnets.Drag d = Magnets.drag(parts, parts.get(1), 0, 0, PHONE);
+        eq(box("event", 208, 100, 60, 20), d.at(), "8 dp right of the line, top on its top");
+        eq(204, d.guideX(), "the guide halfway in the gap");
+        eq(List.of(), d.blockers(), "beside is not touching");
+    }
+
+    public static void testBothCentresOfTheScreenPull() {
+        Magnets.Box b = box("clock", 150, 436, 100, 30);
+        Magnets.Drag d = Magnets.drag(List.of(b), b, 0, 0, PHONE);
+        eq(156, d.at().x(), "(412 - 100) / 2");
+        eq(206, d.guideX(), "the vertical guide in the middle");
+        eq(436, d.at().y(), "(900 - 30) / 2 = 435 on the grid");
+        eq(450, d.guideY(), "the horizontal guide in the middle");
+        eq(Magnets.CENTRE, d.to(), "said as the centre");
+    }
+
+    public static void testADropOnAPartLandsOnTheNearestFreePlace() {
+        Magnets.Box other = box("line", 100, 100, 100, 100), me = box("clock", 300, 300, 40, 40);
+        Magnets.Drag d = Magnets.drag(List.of(other, me), me, -180, -180, PHONE);
+        eq(List.of(other), d.blockers(), "the line is hit");
+        eq(box("clock", 52, 120, 40, 40), d.land(), "left of the line (68 dp, as near as above it but found first)");
+    }
+
+    public static void testNoFreePlaceLeavesThePartWhereItWas() {
+        Magnets.Area tiny = new Magnets.Area(120, 120);
+        Magnets.Box other = box("line", 4, 4, 112, 112), me = box("clock", 4, 4, 40, 40);
+        eq(me, Magnets.drag(List.of(other), me, 0, 0, tiny).land(), "nowhere to go");
+    }
+
+    public static void testAChangeIsTakenUnlessItMakesAContactNewOrBigger() {
+        Magnets.Box b = box("line", 100, 100, 100, 100);
+        List<Magnets.Box> parts = List.of(b);
+        Magnets.Box apart = box("clock", 4, 4, 40, 40), deep = box("clock", 80, 80, 40, 40), less = box("clock", 76, 76, 40, 40);
+        eq(null, Magnets.refuses(parts, apart, apart.at(8, 4), PHONE), "free to free");
+        eq("line", Magnets.refuses(parts, apart, deep, PHONE), "a new contact");
+        eq(null, Magnets.refuses(parts, deep, less, PHONE), "out of an overlap: never locked");
+        eq("line", Magnets.refuses(parts, less, deep, PHONE), "deeper into it");
+        eq(Magnets.BORDER, Magnets.refuses(parts, apart, apart.at(0, 0), PHONE), "past the edge");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), box("apps", 300, 100, 40, 40), box("apps", 320, 100, 40, 40), PHONE),
+                "the favourites keep out of the alphabet's 58 dp");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), box("apps", 60, 100, 40, 40), box("apps", 56, 100, 40, 40), PHONE),
+                "and out of the opposite gesture zone, 58 dp from the start edge (issue 102)");
+        eq(null, Magnets.refuses(List.of(), box("clock", 60, 100, 40, 40), box("clock", 8, 100, 40, 40), PHONE), "the clock may go there");
+        eq(null, Magnets.refuses(List.of(), box("line", 300, 100, 40, 40), box("line", 340, 100, 40, 40), PHONE),
+                "the line may go over the alphabet's band");
+    }
+
+    public static void testSizeGrowsStepByStepAndStopsBeforeANeighbour() {
+        Magnets.Box me = box("clock", 100, 100, 40, 40), below = box("line", 100, 200, 100, 20);
+        Magnets.Sized s = Magnets.size(List.of(below), me, 40, 120, 40, 160, 4, v -> new int[]{v, v}, PHONE);
+        eq(96, s.size(), "96 ends 4 dp above the line, 100 would touch it");
+        eq("line", s.stop(), "the blocker is named");
+        Magnets.Sized edge = Magnets.size(List.of(), box("clock", 300, 100, 40, 40), 40, 160, 40, 160, 4, v -> new int[]{v, v}, PHONE);
+        eq(108, edge.size(), "300 + 108 = 408, the end limit");
+        eq(Magnets.BORDER, edge.stop(), "stopped by the edge");
+        eq(null, Magnets.size(List.of(), me, 40, 20, 40, 160, 4, v -> new int[]{v, v}, PHONE).stop(), "the minimum is no blocker");
+    }
+
+    private static final int[] MINS = {40, 12, 12, 12, 20, 10}, STEPS = {4, 1, 1, 1, 4, 1};
+
+    public static void testTheStartPutsLineAndEventsSideBySideAndKeepsRoomUnderTheFavourites() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> switch (id) {
+                    case "clock" -> new int[]{179, 72};
+                    case "line" -> new int[]{110, 22};
+                    case "event" -> new int[]{189, 67};
+                    case "media" -> new int[]{297, 48};
+                    case "apps" -> new int[]{44, 324};
+                    default -> new int[]{58, 330};
+                });
+        eq(List.of(box("apps", 60, 452, 44, 324), box("media", 24, 396, 297, 48), box("line", 24, 320, 110, 22),
+                box("event", 144, 320, 189, 67), box("clock", 24, 240, 179, 72), box("alpha", 353, 388, 58, 330)), s.boxes(),
+                "favourites end 90 dp above the bottom (779 on the grid), 8 dp between parts; the letters at Wave's place, 0.64 of the height");
+    }
+
+    public static void testTheTallestPartButTheFavouritesShrinksUntilAllFit() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 480), new int[]{160, 16, 16, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> switch (id) {
+                    case "clock" -> new int[]{179, size};
+                    case "line" -> new int[]{110, 22};
+                    case "event" -> new int[]{189, 67};
+                    case "media" -> new int[]{297, 48};
+                    case "apps" -> new int[]{44, 100};
+                    default -> null; // the alphabet is off
+                });
+        eq(148, s.sizes()[0], "the clock: 160, 156, 152 start above the area; 148 starts at 4");
+        eq(box("clock", 24, 4, 179, 148), s.boxes().get(s.boxes().size() - 1), "at the top limit");
+        eq(44, s.sizes()[4], "the favourites keep their size");
+    }
+
+    public static void testSettleMovesOnlyAPartThatTouchesOneBeforeIt() {
+        List<Magnets.Box> out = Magnets.settle(List.of(box("clock", 24, 100, 200, 100), box("line", 24, 150, 110, 22),
+                box("apps", 60, 400, 44, 100)), PHONE);
+        eq(box("clock", 24, 100, 200, 100), out.get(0), "the first stays");
+        eq(box("line", 24, 208, 110, 22), out.get(1), "the line goes 8 dp under the clock");
+        eq(box("apps", 60, 400, 44, 100), out.get(2), "a part apart stays");
+    }
+
+    public static void testMoreFavouritesStopShortOfThePartUnderThemAndKeepTheirPlace() {
+        List<Magnets.Box> out = Magnets.clip(List.of(box("apps", 24, 100, 44, 400), box("media", 24, 300, 297, 60)), "apps", 48, PHONE);
+        eq(box("apps", 24, 100, 44, 196), out.get(0), "296 is 4 dp above the player");
+        eq(box("apps", 24, 700, 44, 196), Magnets.clip(List.of(box("apps", 24, 700, 44, 300)), "apps", 48, PHONE).get(0),
+                "the bottom limit: 900 - 4 - 700");
+        eq(box("apps", 24, 100, 44, 100), Magnets.clip(List.of(box("apps", 24, 100, 44, 100), box("media", 24, 300, 297, 60)), "apps", 48, PHONE).get(0),
+                "room enough: unchanged");
+    }
+
+    /** Review 184 D3: the alphabet lives in its band at the end edge; only its height moves. */
+    public static void testTheAlphabetStaysInItsBand() {
+        Magnets.Box alpha = box("alpha", 412 - 58, 300, 58, 300);
+        Magnets.Drag d = Magnets.drag(List.of(alpha), alpha, -100, 40, PHONE);
+        eq(354, d.at().x(), "dragged sideways it stays in the band");
+        eq(340, d.at().y(), "up and down it follows");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), alpha, alpha.at(350, 300), PHONE), "an arrow sideways is refused");
+        eq(alpha, Magnets.settle(List.of(alpha), PHONE).get(0), "settled where it is");
+    }
+
+    /** Rule 27, CI 47225791910 (was SettingsArrowsFlow's held arrow): held down, the alphabet stops where one step more crosses the bottom limit. */
+    public static void testTheAlphabetHeldDownStopsFourDpAboveTheBottom() {
+        Magnets.Area a = new Magnets.Area(411, 846);
+        Magnets.Box alpha = box("alpha", 353, 460, 58, 157); // 11 rows at 12 sp, at the start
+        while (Magnets.refuses(List.of(), alpha, alpha.at(353, alpha.y() + 4), a) == null) alpha = alpha.at(353, alpha.y() + 4);
+        eq(684, alpha.y(), "684 + 157 = 841 is inside 846 - 4; 688 + 157 is not");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(), alpha, alpha.at(353, 688), a), "one more step is refused by the edge");
+    }
+
+    /** Rule 27, CI 47225791910 (was CalendarHomeFlow's 20 sp row): a column that fits keeps the event size the user chose. */
+    public static void testTheStartKeepsTheChosenEventSizeWhenTheColumnFits() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 846), new int[]{72, 16, 20, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> switch (id) {
+                    case "clock" -> new int[]{179, 108};
+                    case "line" -> new int[]{110, 27};
+                    case "event" -> new int[]{Math.round(189 * size / 16f), 3 * ((int) Math.ceil(size * 1.171875) + 8)};
+                    case "media" -> new int[]{297, 60};
+                    case "apps" -> new int[]{291, 189};
+                    default -> null;
+                });
+        eq(20, s.sizes()[2], "the events keep 20 sp");
+        eq(true, s.boxes().stream().allMatch(b -> b.y() >= Magnets.EDGE), "every part starts inside the top limit");
+    }
+
+    /** Review 184 D5: on a 360 dp phone the 297 dp player starts where it fits, on the grid. */
+    public static void testTheStartFitsANarrowPhone() {
+        Magnets.Start s = Magnets.start(new Magnets.Area(360, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{179, 72};
+            case "line" -> new int[]{110, 22};
+            case "event" -> new int[]{189, 67};
+            case "media" -> new int[]{297, 48};
+            case "apps" -> new int[]{44, 324};
+            default -> new int[]{58, 330};
+        });
+        for (Magnets.Box b : s.boxes()) {
+            eq(0, Magnets.outside(b, new Magnets.Area(360, 866)), b.id() + " inside its limits");
+            if (!b.id().equals("alpha")) eq(0, b.x() % 4, b.id() + " on the grid");
+        }
+        eq(4, s.boxes().stream().filter(b -> b.id().equals("media")).findFirst().get().x(), "302 - 297 = 5: the player at 4");
+    }
+
+    /** Review 184 D8: when even the smallest sizes do not fit, the favourites' box takes the room left (its rows scroll). */
+    public static void testAStartTooTallShortensTheFavouritesBox() {
+        Magnets.Area low = new Magnets.Area(360, 400);
+        Magnets.Start s = Magnets.start(low, new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "clock" -> new int[]{179, size};
+            case "line" -> new int[]{110, 22};
+            case "event" -> new int[]{160, 67};
+            case "media" -> new int[]{297, 48};
+            case "apps" -> new int[]{44, 300};
+            default -> null;
+        });
+        for (Magnets.Box b : s.boxes()) eq(0, Magnets.outside(b, low), b.id() + " inside the area: " + s.boxes());
+        Magnets.Box apps = s.boxes().get(0);
+        eq(312, apps.bottom(), "the favourites still end 87 dp above the bottom (313 on the grid down)");
+        eq(40, s.sizes()[0], "the clock went down to its least first");
+        eq(true, apps.h() < 300 && apps.h() >= 48, "the favourites' box is shorter: " + apps);
+    }
+
+    /**
+     * CI 47212109595, shell alphabet and MagnetPreviewFlow.reset: on the emulator (density 2.625, 852 dp of Home area, size 12
+     * sp, 12 rows) the letters start where Wave puts them. By hand: text 12 x 2.625 = 31.5 px, row min(37.8, 31.5 x 19/16 =
+     * 37.40625) = 37.40625 px = 14.25 dp, column 12 x 14.25 = 171 dp, top max(48, min(0.64 x 852 - 85.5 = 459.78, 852 - 64 -
+     * 171 = 617)) = 459.78, on the 4 dp grid 460.
+     */
+    public static void testTheAlphabetStartsAtWavesOwnPlaceForTheRowsItHas() {
+        float d = 2.625f;
+        int rows = 12;
+        Magnets.Start s = Magnets.start(new Magnets.Area(411, 852), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS,
+                (id, size) -> id.equals("alpha")
+                        ? new int[]{Magnets.BAND, (int) Math.ceil(Wave.geometry(rows, size * d, 852 * d, d)[1] * rows / d)} : null);
+        eq(box("alpha", 353, 460, 58, 171), s.boxes().get(0), "12 rows: the column Wave draws, 171 dp tall, from 460");
+    }
+
+    /** CI 47212109595, MediaBrickFlow: an arrow moves the whole box by 4 dp, its width stays, nothing else moves. */
+    public static void testAnArrowMovesTheWholePlayerBoxByFourDpAndNothingElse() {
+        Magnets.Box media = box("media", 24, 400, 297, 48), line = box("line", 24, 300, 110, 22);
+        List<Magnets.Box> parts = List.of(line, media);
+        Magnets.Box right = media.at(media.x() + Magnets.GRID, media.y()), down = media.at(media.x(), media.y() + Magnets.GRID);
+        eq(null, Magnets.refuses(parts, media, right, PHONE), "4 dp right: free");
+        eq(null, Magnets.refuses(parts, media, down, PHONE), "4 dp down: free");
+        eq(box("media", 28, 400, 297, 48), right, "the x moved by 4 and the width is the same 297");
+        eq(box("media", 24, 404, 297, 48), down, "the y moved by 4 and the height is the same");
+        eq(box("line", 24, 300, 110, 22), parts.get(0), "the other part stays");
+    }
+
+    /**
+     * CI 47212109595, CalendarBrickFlow: the events saved 400 dp above the area are drawn at the 4 dp edge, and drawing
+     * that again (the Home after the preview) leaves them there.
+     */
+    public static void testAPartSavedAboveTheAreaIsDrawnAtTheEdgeAndStaysThere() {
+        List<Magnets.Box> once = Magnets.settle(List.of(box("event", 24, -400, 189, 67)), PHONE);
+        eq(List.of(box("event", 24, 4, 189, 67)), once, "top at the 4 dp edge, x kept");
+        eq(once, Magnets.settle(once, PHONE), "settled once is settled: the Home draws what the preview drew");
+    }
+
+    /**
+     * CI 47212109595, shell alphabet and MagnetPreviewFlow.reset: the Home saved m_alpha_y 532, Reset gives 460. The Home
+     * area there is 843 to 846 dp and the apps make 11 rows; the start was saved at the first layout, before the apps were
+     * read, when the alphabet is the star alone. 1 row: 0.64 x 846 - 15 / 2 = 533.94, 532 on the grid; 11 rows (157 dp):
+     * 462.94, 460. So the start is saved only once the rows are known, and only in a portrait area.
+     */
+    public static void testTheStartIsSavedOnlyOnceTheAlphabetsRowsAreKnown() {
+        float d = 2.625f;
+        for (int[] rowsAndY : new int[][]{{1, 532}, {11, 460}}) {
+            int rows = rowsAndY[0];
+            Magnets.Start s = Magnets.start(new Magnets.Area(411, 846), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS,
+                    (id, size) -> id.equals("alpha")
+                            ? new int[]{Magnets.BAND, (int) Math.ceil(Wave.geometry(rows, size * d, 846 * d, d)[1] * rows / d)} : null);
+            eq(rowsAndY[1], s.boxes().get(0).y(), rows + " rows: the letters' top");
+        }
+        Magnets.Area portrait = new Magnets.Area(411, 846);
+        eq(false, Magnets.keepsStart(portrait, false), "the apps not read yet: the star alone is not the alphabet");
+        eq(true, Magnets.keepsStart(portrait, true), "the rows known: the start is saved");
+        eq(false, Magnets.keepsStart(new Magnets.Area(846, 411), true), "a landscape area only draws it");
+    }
+
+    /**
+     * Giro 3, defect 2: Date and weather at x 256 · y 16, 22 sp on 411 dp (the user's screenshot): 110 * 22 / 16 = 151 dp wide,
+     * so its end is 407 = 411 - 4, flush to the end limit. The arrows down, left and up each take 4 dp and go no further
+     * out of the limits (spec 5: the editor never locks), so none is refused; only right (a step further out) is.
+     */
+    public static void testTheLineAtTheTopEdgeAt22SpIsFreeToStepAwayFromTheEdge() {
+        Magnets.Area area = new Magnets.Area(411, 860);
+        Magnets.Box line = box("line", 256, 16, 151, 31);
+        List<Magnets.Box> parts = List.of(line);
+        eq(null, Magnets.refuses(parts, line, line.at(256, 20), area), "a step down");
+        eq(null, Magnets.refuses(parts, line, line.at(252, 16), area), "a step left");
+        eq(null, Magnets.refuses(parts, line, line.at(256, 12), area), "a step up");
+        eq(Magnets.BORDER, Magnets.refuses(parts, line, line.at(260, 16), area), "right goes 4 dp past the end limit");
+        Magnets.Box over = box("line", 256, 4, 155, 31); // 4 dp over the end limit and touching the top limit
+        eq(null, Magnets.refuses(parts, over, over.at(256, 8), area), "touching the top and over the end: down is taken");
+        eq(null, Magnets.refuses(parts, over, over.at(252, 4), area), "left is taken");
+    }
+
+    /**
+     * Giro 3, defect 2 ("rimangono incollati"), the user's screenshot in Home dp: Date and weather at x 256 · y 16, 151 x 31,
+     * in a preview shrunk to 0.39. The handle's 48 dp touch area is 61.5 dp of the Home each way from its centre, which
+     * the top and end edges push in to (349.4, 61.5): it covered x 288-411 · y 0-123, four fifths of the line, so a drag
+     * there pulled the size ("+" at the end limit: «Bloccato: bordo dello schermo.») and the part never moved. On a part
+     * only the drawn dot (20 dp) takes the handle; off every part its whole touch area does.
+     */
+    public static void testOnAPartOnlyTheHandlesDotTakesTheFinger() {
+        float cx = 349.4f, cy = 61.5f, half = 61.5f, dot = 20;
+        eq(false, Magnets.grips(330 - cx, 31 - cy, half, dot, true), "on the line, inside the touch area: the line is dragged");
+        eq(true, Magnets.grips(349 - cx, 45 - cy, half, dot, true), "on the line where the dot is drawn: the handle");
+        eq(true, Magnets.grips(380 - cx, 100 - cy, half, dot, false), "under the line, on no part: the handle's 48 dp");
+        eq(false, Magnets.grips(200 - cx, 31 - cy, half, dot, false), "outside the touch area: not the handle");
+    }
+}

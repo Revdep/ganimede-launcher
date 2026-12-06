@@ -38,7 +38,7 @@ public class AlphabetView extends View {
     int accent = Colors.ACCENT, color = 0xFFFFFFFF;
     boolean haptics = true, showLetters = true;
     /** Theme: letter size in sp (16 by default), distance of the column from the screen edge in dp. */
-    float sizeSp = 16, offsetDp = 0;
+    float sizeSp = 12;
     private long lastTap;
     boolean oppositeEdgeDrag;
     private float progress; // 0..1, the wave grows in on touch and shrinks back on release
@@ -79,8 +79,13 @@ public class AlphabetView extends View {
     }
 
     /** {text size, row step, column top}: the same numbers the Settings preview draws with. */
+    /** px: where the letters start, from their part's box (issue 184); NaN: Wave's own place. The view itself never moves, so its touch column stays the whole height. */
+    float topPx = Float.NaN;
+
     private float[] geometry() {
-        return Wave.geometry(letters.length, sizeSp * sp, getHeight(), d);
+        float[] g = Wave.geometry(letters.length, sizeSp * sp, getHeight(), d);
+        if (!Float.isNaN(topPx)) g[2] = topPx;
+        return g;
     }
 
     private float textSize() { return geometry()[0]; }
@@ -90,16 +95,30 @@ public class AlphabetView extends View {
     /** Where the letters start and end (px in this view), for the Settings preview's brick. */
     float top() { return geometry()[2]; }
 
-    /** Where the 58dp touch column begins, from this view's left edge (the right side, or the left in left-hand mode). */
-    float columnStart() {
-        return mirrored() ? Gestures.ALPHABET_ZONE_DP * d : width() - Gestures.ALPHABET_ZONE_DP * d;
+    float height() { return step() * letters.length; }
+
+    /** The Home area whose clock, date and weather line and events may lie on the letters (issue 184, spec 9). */
+    View passTo;
+    /** The touch-down on such a part, while it is not yet a tap or a swipe. */
+    private MotionEvent held;
+    private boolean swiped;
+
+    /** Gives a touch on a part over the letters to the part, in the Home area's coordinates. */
+    private void pass(MotionEvent e) {
+        int[] at = new int[2];
+        passTo.getLocationOnScreen(at);
+        MotionEvent copy = MotionEvent.obtain(e);
+        copy.setLocation(e.getRawX() - at[0], e.getRawY() - at[1]);
+        passTo.dispatchTouchEvent(copy);
+        copy.recycle();
     }
 
-    float height() { return step() * letters.length; }
+    /** How many rows it has: the star and the letters. */
+    int count() { return letters.length; }
 
     /** Distance of the letters' centre from the edge they sit on: half its zone plus the theme offset. */
     private float centre() {
-        return (Gestures.ALPHABET_ZONE_DP / 2f + offsetDp) * d;
+        return Gestures.ALPHABET_ZONE_DP / 2f * d;
     }
 
     /** Horizontal distance of a point from the edge where the letters are drawn. */
@@ -138,6 +157,37 @@ public class AlphabetView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (!isEnabled()) return false; // the Settings preview draws this view, it doesn't use it
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && !swiped && inColumn(e.getX()) && passTo instanceof MagnetFrame f
+                && f.passes(e.getRawX(), e.getRawY())) {
+            held = MotionEvent.obtain(e); // a part lies on the letters: a tap is the part's, a swipe up or down the letters'
+            getParent().requestDisallowInterceptTouchEvent(true);
+            return true;
+        }
+        if (held != null) {
+            int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            float dx = e.getRawX() - held.getRawX(), dy = e.getRawY() - held.getRawY();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(dy) <= slop || Math.abs(dy) < Math.abs(dx)) return true;
+                    held.recycle();
+                    held = null;
+                    MotionEvent down = MotionEvent.obtain(e);
+                    down.setAction(MotionEvent.ACTION_DOWN);
+                    swiped = true; // this down is the letters': it must not be held for the part again (review 184 D1)
+                    boolean r = onTouchEvent(down); // from here the letters follow the finger
+                    swiped = false;
+                    down.recycle();
+                    return r;
+                case MotionEvent.ACTION_UP:
+                    if (Math.hypot(dx, dy) <= slop) { pass(held); pass(e); }
+                    // fall through
+                default:
+                    if (e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL) return true;
+                    held.recycle();
+                    held = null;
+                    return true;
+            }
+        }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 boolean onLetters = inColumn(e.getX());

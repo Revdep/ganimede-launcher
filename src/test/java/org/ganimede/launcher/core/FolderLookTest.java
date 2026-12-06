@@ -64,27 +64,6 @@ public class FolderLookTest {
                 "a light folder background gets dark text even when the home text is light");
     }
 
-    // popupWidth(columns, cell, padding, screenMax) = min(columns * cell + 2 * padding, screenMax), all in px
-    public static void testWidthIsColumnsTimesCellPlusBothPaddings() {
-        eq(104, FolderLook.popupWidth(1, 80, 12, 0, 1000), "1 column: 1 x 80 + 2 x 12");
-        eq(184, FolderLook.popupWidth(2, 80, 12, 0, 1000), "2 columns: 2 x 80 + 2 x 12");
-        eq(424, FolderLook.popupWidth(5, 80, 12, 0, 1000), "5 columns: 5 x 80 + 2 x 12");
-    }
-
-    public static void testWidthNeverExceedsTheScreenLimit() {
-        eq(300, FolderLook.popupWidth(5, 80, 12, 0, 300), "5 columns would be 424, capped to the 300 the screen allows");
-        eq(184, FolderLook.popupWidth(2, 80, 12, 0, 184), "exactly the limit stays as is");
-    }
-
-    public static void testWidgetMinimumWidensANarrowCardButNeverPastTheScreen() {
-        eq(240, FolderLook.popupWidth(2, 80, 12, 240, 1000), "2 columns (184) with a widget: the 240 minimum wins");
-        eq(200, FolderLook.popupWidth(2, 80, 12, 240, 200), "a screen below the minimum wins");
-    }
-
-    public static void testNoScreenWidthYieldsZero() {
-        eq(0, FolderLook.popupWidth(2, 80, 12, 0, 0), "a screen not laid out (width 0) gives width 0, never negative");
-    }
-
     // icon(folder, folders, general): the folder's own size, else the folders' default, else the general icon size
     public static void testIconSizeInheritsFolderThenFoldersDefaultThenGeneral() {
         eq(56, FolderLook.icon(null, null, 56), "nothing set for folders: the general icon size");
@@ -99,11 +78,6 @@ public class FolderLookTest {
         eq(48, FolderLook.icon(46, null, 54), "between two steps: the nearest 4 dp step");
         eq(56, FolderLook.icon(null, null, 54), "an inherited general size lands on the steps too, as the favourites draw it (B3)");
         eq(44, FolderLook.icon(null, 45, 54), "a folders' default off the steps (an old backup) lands on one");
-    }
-
-    public static void testCellGrowsWithTheIconAndIsTodays72At40() {
-        eq(72, FolderLook.cell(40), "a 40 dp icon keeps the 72 dp cell");
-        eq(88, FolderLook.cell(56), "a 16 dp bigger icon makes a 16 dp wider cell");
     }
 
     // fitIcon(icon, width, columns, padding, cellPadding): the icon, at most what a cell of the card leaves, all in px
@@ -142,10 +116,21 @@ public class FolderLookTest {
         }
     }
 
-    // issue 106 (a guard, green today): the cell stays 72 dp at a 40 dp icon and fits the pop-up
-    public static void testCellWidthFitsTheLabel() {
-        eq(72, FolderLook.cell(40), "a 40 dp icon keeps the 72 dp cell");
-        eq(360, FolderLook.popupWidth(5, 72, 0, 0, 360), "five 72 px cells (360) just fit a 360 px screen");
-        eq(300, FolderLook.popupWidth(5, 72, 0, 0, 300), "never wider than the screen allows");
+    // Issue 173 (user, 2026-12-02): every folder pop-up is 80 % of the screen wide, whatever it holds and however many
+    // columns it has, and at most 60 % of the usable height tall; past that the apps scroll.
+    public static void testPopupHeightIsCapped() {
+        eq(1320, FolderLook.popupHeight(2000, 2200), "content 2000 in 2200 usable: 60 % = 1320");
+        eq(500, FolderLook.popupHeight(500, 2200), "content under the cap: as tall as its content");
+        eq(1320, FolderLook.popupHeight(1320, 2200), "content exactly at the cap");
+        eq(0, FolderLook.popupHeight(0, 2200), "no content: no height");
+        eq(0, FolderLook.popupHeight(2000, 0), "a window not laid out (usable 0) gives 0, never negative");
+        eq(0, FolderLook.popupHeight(-5, 2200), "negative content gives 0");
+        eq(601, FolderLook.popupHeight(2000, 1001), "60 % of 1001 = 600.6, rounded");
+    }
+
+    public static void testCardWidthIsEightyPercentOfTheScreenWhateverTheContent() {
+        eq(864, FolderLook.cardWidth(1080), "80 % of 1080");
+        eq(865, FolderLook.cardWidth(1081), "80 % of 1081 = 864.8, rounded");
+        eq(0, FolderLook.cardWidth(0), "a screen not laid out gives 0");
     }
 }

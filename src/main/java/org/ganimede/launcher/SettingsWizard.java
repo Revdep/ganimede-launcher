@@ -59,12 +59,14 @@ final class SettingsWizard {
         boolean compact = page.preview; // the preview is above: keep the choices in view
         if (compact) bar.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(16));
         View icon = new View(kit.activity());
+        icon.setId(R.id.wizard_page_icon);
         icon.setBackground(new Glyph(page.glyph, kit.ui.accentText()));
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(kit.ui.dp(52), kit.ui.dp(52));
         il.setMargins(kit.ui.dp(6), 0, 0, kit.ui.dp(18));
         if (!compact) kit.box.addView(icon, il);
         TextView h = kit.text(title, compact ? 24 : 30, kit.ui.pal().text);
+        h.setId(R.id.wizard_title);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(10));
         if (Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
@@ -128,6 +130,7 @@ final class SettingsWizard {
                 hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for folders and settings. Long-press an app for its options."));
                 c = kit.card();
                 pages.widgetSwitch(c, R.id.wizard_widget_panel_enabled);
+                pages.eventSwitch(c, R.id.wizard_event_enabled, kit::render);
                 kit.row(c, "gear", kit.ui.tr("Everything can be changed in Settings"), kit.ui.tr("Long-press the home screen → Ganimede settings"), null);
         }
     }

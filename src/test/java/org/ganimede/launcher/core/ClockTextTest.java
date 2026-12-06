@@ -23,7 +23,8 @@ public class ClockTextTest {
     }
 
     public static void testTheClockFollowsItsSizeSetting() {
-        near(0.4f, ClockText.scale(40), "at 40");
-        near(1.6f, ClockText.scale(160), "at 160");
+        near(1f, ClockText.scale(70), "70 dp: the plain clock's own 70 sp height");
+        near(40 / 70f, ClockText.scale(40), "at 40 dp");
+        near(160 / 70f, ClockText.scale(160), "at 160 dp");
     }
 }

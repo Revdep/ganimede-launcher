@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.Wx;
 
 import android.Manifest;
@@ -65,7 +66,6 @@ final class Agenda {
                 e.end = k.getLong(2);
                 e.allDay = k.getInt(3) == 1;
                 if (e.allDay) { e.begin = Wx.allDayToLocal(e.begin); e.end = Wx.allDayToLocal(e.end); } // stored at UTC midnight
-                if (e.end <= now) continue;
                 e.color = k.getInt(4) | 0xFF000000;
                 e.title = k.getString(5) == null || k.getString(5).isEmpty() ? T.t(c, "(No title)") : k.getString(5);
                 e.where = k.getString(6);
@@ -74,7 +74,11 @@ final class Agenda {
         } catch (Exception ignored) {
             // Provider refused: show nothing rather than crash the home screen.
         }
-        return out;
+        long[] begin = new long[out.size()], end = new long[out.size()];
+        for (int i = 0; i < begin.length; i++) { begin[i] = out.get(i).begin; end[i] = out.get(i).end; }
+        List<Event> next = new ArrayList<>();
+        for (int i : EventList.keep(begin, end, now)) next.add(out.get(i)); // the one filter: not over yet, in order of start
+        return next;
     }
 
     private Agenda() {}

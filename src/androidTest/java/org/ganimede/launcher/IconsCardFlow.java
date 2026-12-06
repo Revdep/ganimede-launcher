@@ -113,42 +113,88 @@ public final class IconsCardFlow {
         int longer = Math.max(glyph.width(), glyph.height()), expected = plate.width() * 26 / 48;
         assertTrue("glyph " + glyph.width() + " x " + glyph.height() + " on a " + plate.width() + " plate, expected a longer side of " + expected,
                 Math.abs(longer - expected) <= 3);
-        onView(withText("Riempimento")).check(doesNotExist()); // the rule: IconLookTest; this is the rendering
-        onView(withText("Colore")).check(doesNotExist());
+        onView(withId(R.id.settings_icon_fill)).check(doesNotExist()); // the rule: IconLookTest; this is the rendering
+        onView(withId(R.id.settings_icon_color)).check(doesNotExist());
 
-        tap(withContentDescription(S + "Marcato"));
-        until("Bold saved nothing", () -> "bold".equals(pref("icon_glyph")));
-        tap(withContentDescription(P + "Nessuna piastra"));
-        until("No plate saved nothing", () -> "none".equals(pref("icon_container")));
-        tap(withContentDescription(C + "Colore del testo"));
-        until("Text colour saved nothing", () -> "text".equals(pref("icon_color")));
-        tap(withContentDescription(S + "Puntini (minimal)"));
-        until("Dots saved nothing", () -> "dot".equals(pref("icon_glyph")));
+        tapNamed(glyphTile("bold"), S + "Marcato");
+        ganimede.awaitPref("icon_glyph", "bold");
+        tapNamed(tile(R.id.settings_icon_container, IconLook.CONTAINERS, "none"), P + "Nessuna piastra");
+        ganimede.awaitPref("icon_container", "none");
+        tapNamed(tile(R.id.settings_icon_color, IconLook.COLORS, "text"), C + "Colore del testo");
+        ganimede.awaitPref("icon_color", "text");
+        tapNamed(glyphTile("dot"), S + "Puntini (minimal)");
+        ganimede.awaitPref("icon_glyph", "dot");
         assertFalse("an old icon style is still offered", pageHas(OLD));
     }
 
     /** Settings > Personalizza > the Temi pill (the icon card), as the shell's pg_settings, stap and pill did. */
     static void themes(GanimedeRule ganimede) throws InterruptedException {
         ganimede.openSettings();
-        tap(withText("Personalizza"));
-        tap(withText("Temi"));
-        onView(withText("Nessuno (icone delle app)")).perform(centred()).check(matches(isDisplayed()));
+        tap(withId(R.id.settings_customize));
+        SettingsPress.openMore();
+        tap(withId(R.id.settings_themes));
+        onView(withId(R.id.settings_pack_none)).perform(centred()).check(matches(isDisplayed()));
     }
 
-    static void tap(org.hamcrest.Matcher<View> view) {
+    /** A tile is named for TalkBack "group: choice" (rows share their choices' names): its accessible name is checked, then it is tapped. */
+    private static void tapNamed(Matcher<View> tile, String name) {
+        onView(tile).perform(centred()).check(named(name));
+        tap(tile);
+    }
+
+    private static ViewAssertion named(String name) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the tile's accessible name", name, String.valueOf(view.getContentDescription()));
+        };
+    }
+
+    static void tap(Matcher<View> view) {
         onView(view).perform(centred(), click());
     }
 
+    /** The tile of that value in the row of tiles with that id. */
+    private static Matcher<View> tile(int row, String[] values, String value) {
+        int index = List.of(values).indexOf(value);
+        assertTrue("no " + value + " among the tiles", index >= 0);
+        return tileAt(row, index);
+    }
+
+    /** The tile at that position in the row of tiles with that id. */
+    static Matcher<View> tileAt(int row, int index) {
+        return allOf(withId(R.id.settings_tile), withParent(withId(row)), new TypeSafeMatcher<View>() {
+            @Override protected boolean matchesSafely(View view) {
+                return ((ViewGroup) view.getParent()).indexOfChild(view) == index;
+            }
+            @Override public void describeTo(Description description) { description.appendText("child " + index); }
+        });
+    }
+
+    private static Matcher<View> glyphTile(String value) {
+        return tile(R.id.settings_icon_glyph, IconLook.GLYPHS, value);
+    }
+
     /** The tile's icon (its 44 dp picture, the shell's crop), drawn once final. */
-    private static Bitmap tileIcon(String desc) throws InterruptedException {
-        Windows.until(() -> "no " + desc + " tile with its final icon", () -> Pictures.settled(Pictures.described(desc), true));
-        return Windows.onMain(() -> Pictures.draw(Windows.all(Pictures.described(desc), v -> v instanceof ImageView).get(0)));
+    private static Bitmap tileIcon(String value) {
+        Matcher<View> tile = glyphTile(value);
+        ViewConditionIdlingResource.await("no " + value + " tile with its final icon", WidgetPanelKit.capture(tile),
+                v -> Pictures.settled(v, true));
+        Bitmap[] drawn = new Bitmap[1];
+        onView(tile).check((view, missing) -> {
+            if (missing != null) throw missing;
+            drawn[0] = Pictures.draw(WidgetPanelKit.descendants(view, ImageView.class).get(0));
+        });
+        return drawn[0];
     }
 
     /** Some text on the Settings page, shown or only scrolled away, matches. */
     private static boolean pageHas(Pattern p) {
-        return Windows.onMain(() -> !Windows.all(Windows.activityWindow(),
-                v -> v instanceof TextView && p.matcher(((TextView) v).getText()).find()).isEmpty());
+        boolean[] found = new boolean[1];
+        onView(isRoot()).check((root, missing) -> {
+            if (missing != null) throw missing;
+            found[0] = WidgetPanelKit.descendants(root, TextView.class).stream().anyMatch(t -> p.matcher(t.getText()).find());
+        });
+        return found[0];
     }
 
     private String pref(String key) {

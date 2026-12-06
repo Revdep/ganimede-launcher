@@ -23,11 +23,14 @@ public final class Favourites {
     }
 
     /** Up to two visible apps used at least 3 times, most used first, not favourites and not refused. */
+    /** At most this many suggestions show under the favourites. */
+    public static final int MOST_SUGGESTED = 2;
+
     public static List<String> suggested(List<String> visible, List<String> favs, Set<String> unsuggested, ToIntFunction<String> uses) {
         List<String> often = new ArrayList<>(visible);
         often.removeIf(k -> favs.contains(k) || unsuggested.contains(k) || uses.applyAsInt(k) < 3);
         often.sort((a, b) -> Integer.compare(uses.applyAsInt(b), uses.applyAsInt(a)));
-        return often.subList(0, Math.min(2, often.size()));
+        return often.subList(0, Math.min(MOST_SUGGESTED, often.size()));
     }
 
     /** Whether to say how to fill the column: nothing drawn, and the app list loaded (before that every favourite is dropped). */

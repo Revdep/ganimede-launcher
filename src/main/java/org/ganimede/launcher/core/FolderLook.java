@@ -6,8 +6,6 @@ public record FolderLook(int color, int columns, int text) {
             ICON_KEY = "folder_icon";
     public static final int DEFAULT_BACKGROUND = 0, DEFAULT_COLUMNS = 1;
 
-    /** Room in dp around the icon in a grid cell: 72 dp for a 40 dp icon. */
-    private static final int CELL_ROOM = 32;
     /** Size in sp of an app name in a one-column row: a folder's and a drawer's. */
     public static final int LABEL_SP = 19;
 
@@ -35,10 +33,11 @@ public record FolderLook(int color, int columns, int text) {
         return new FolderLook(Colors.alpha(background, Math.round(opacity * 2.55f)), columns, Colors.on(background));
     }
 
-    /** Width in px of a pop-up of {@code columns} cells of {@code cell} px with {@code padding} px each side, at least {@code minWidth}, at most {@code screenMax}. */
-    public static int popupWidth(int columns, int cell, int padding, int minWidth, int screenMax) {
-        return Math.max(0, Math.min(Math.max(columns * cell + 2 * padding, minWidth), screenMax));
-    }
+    /** Width in px of every pop-up: 80 % of the screen, whatever it holds. */
+    public static int cardWidth(int screenPx) { return Math.round(0.8f * screenPx); }
+
+    /** Height in px of a pop-up whose content is {@code content} px tall in {@code usable} px between the bars: at most 60 % of it. */
+    public static int popupHeight(int content, int usable) { return Math.max(0, Math.min(content, Math.round(0.6f * usable))); }
 
     /**
      * Size in dp of the icons in a folder: its own ({@code folder}), else the folders' default ({@code folders}), else the
@@ -48,9 +47,6 @@ public record FolderLook(int color, int columns, int text) {
         Integer own = folder != null ? folder : folders;
         return IconLook.size(own != null ? own : general);
     }
-
-    /** Width in dp of a grid cell for an {@code icon} dp icon. */
-    public static int cell(int icon) { return icon + CELL_ROOM; }
 
     /** The icon, at most what a cell of a {@code width} card of {@code columns} leaves inside its paddings (all in px). */
     public static int fitIcon(int icon, int width, int columns, int padding, int cellPadding) {

@@ -14,120 +14,39 @@ public class BricksTest {
         throw new AssertionError("no brick " + id);
     }
 
+    /** Issue 194: the percent steppers go by 5 within their limits and land on multiples of 5. */
+    public static void testStepperFivesWithinRange() {
+        eq(150, Bricks.step(150, 1, 5, 60, 150), "names at 150 % stay there on +");
+        eq(60, Bricks.step(60, -1, 5, 60, 150), "names at 60 % stay there on -");
+        eq(25, Bricks.step(20, 1, 5, 20, 95), "column height 20 % goes to 25 on +");
+        eq(105, Bricks.step(103, 1, 5, 60, 150), "103 + goes to the next multiple of 5");
+        eq(100, Bricks.step(103, -1, 5, 60, 150), "103 - goes to the previous multiple of 5");
+    }
+
     public static void testTable() {
         eq("clock", Bricks.of()[0].id(), "the home starts with the clock");
-        eq(4, Bricks.of().length, "the home has no widget-strip brick");
+        eq(6, Bricks.of().length, "clock, date and weather, next events, media player, apps, alphabet");
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (Bricks.Spec s : Bricks.of()) ids.add(s.id());
+        eq(Magnets.IDS, ids, "the parts, top to bottom as they start");
     }
 
-    public static void testAppsOffsetStartsFromTheEffectiveValue() {
-        Bricks.Spec apps = spec("apps");
-        eq(58, Bricks.effective(apps, 4), "an old apps_offset 4 counts as 58");
-        eq(62, Bricks.arrow(apps, 58, 0, 1, 0, false)[0], "one arrow to the right from the effective offset saves 62");
-        eq(58, Bricks.clampX(apps, 0), "apps never sit inside the 58 dp zone");
-        eq(58, Bricks.effective(apps, 40), "a stored 40 is inside the zone too");
-        eq(60, Bricks.effective(apps, 60), "a stored 60 is kept");
-    }
-
-    public static void testArrowsMoveFourDpAndClamp() {
-        Bricks.Spec line = spec("line");
-        int[] p = Bricks.arrow(line, 40, 0, 0, -1, false);
-        p = Bricks.arrow(line, p[0], p[1], 0, -1, false);
-        eq(-8, p[1], "two arrows up");
-        eq(40, p[0], "y arrows leave x alone");
-        eq(600, Bricks.clampY(line, 9999), "y limit");
-        eq(-600, Bricks.clampY(line, -9999), "y limit");
-        eq(160, Bricks.clampY(spec("alpha"), 999), "alphabet y limit");
-        eq(-160, Bricks.clampY(spec("alpha"), -999), "alphabet y limit");
-        eq(160, Bricks.clampSize(spec("clock"), 999), "clock size limit");
-        eq(40, Bricks.clampSize(spec("clock"), 1), "clock size limit");
-        eq(20, Bricks.clampSize(spec("apps"), 1), "icon size lowest value");
-        eq(80, Bricks.clampSize(spec("apps"), 999), "icon size highest value");
-    }
-
-    public static void testRightIsMirroredForLeftHandedUse() {
-        Bricks.Spec alpha = spec("alpha");
-        eq(-1, Bricks.right(alpha, false), "alphabet counts from the end edge");
-        eq(1, Bricks.right(alpha, true), "mirrored for left-handed use");
-        eq(1, Bricks.right(spec("clock"), false), "start edge");
-        eq(-1, Bricks.right(spec("clock"), true), "start edge mirrored");
-        eq(10, Bricks.arrow(alpha, 14, 0, 1, 0, false)[0], "the alphabet moves the other way for the same arrow");
-        eq(18, Bricks.arrow(alpha, 14, 0, 1, 0, true)[0], "...and back when mirrored");
-    }
-
-    public static void testResetGoesToTheDefaultPlace() {
-        Bricks.Spec clock = spec("clock");
-        int[] p = Bricks.arrow(clock, 100, 50, 0, 0, false);
-        eq(40, p[0], "reset x: the clock's start offset");
-        eq(0, p[1], "reset y");
-    }
-
-    public static void testAlignToColumnLimits() {
-        Bricks.Spec clock = spec("clock");
-        // brick 40 wide now at left 30 (x 50), the column allows left 10..70, the screen centre is at 60
-        eq(30, Bricks.align(clock, 30, 40, 10, 70, 60, 0, 50, false), "left limit moves 20 dp left");
-        eq(90, Bricks.align(clock, 30, 40, 10, 70, 60, 2, 50, false), "right limit moves 40 dp right");
-        eq(60, Bricks.align(clock, 30, 40, 10, 70, 60, 1, 50, false), "middle: left 60 - 40/2 = 40, 10 dp right");
-        eq(70, Bricks.align(clock, 30, 40, 10, 70, 60, 0, 50, true), "mirrored: the same move goes the other way");
-    }
-
-    private static final int[] NO_LINES = {};
-
-    public static void testDragSnapsToFourDpAndFollowsTheFinger() {
-        Bricks.Spec clock = spec("clock");
-        // a 100 dp wide brick at left 40 (x 40, y 0), finger moved 9 dp right and 7 dp down: both snap to the 4 dp grid
-        int[] d = Bricks.drag(clock, 40, 0, 1, 40, 100, 0, 50, 9, 7, NO_LINES, NO_LINES, false, 0, 0);
-        eq(48, d[0], "x snaps to 4 dp");
-        eq(8, d[1], "y snaps to 4 dp");
-        eq(Snap.NONE, d[2], "no guide without a line");
-        eq(Snap.NONE, d[3], "no guide without a line");
-    }
-
-    public static void testDragGuideShowsOnlyWhenTheBrickSitsOnIt() {
-        Bricks.Spec clock = spec("clock");
-        int[] on = Bricks.drag(clock, 40, 0, 1, 40, 100, 0, 50, 8, 0, new int[]{48}, NO_LINES, false, 0, 0);
-        eq(48, on[0], "x moves 8 dp to the line");
-        eq(48, on[2], "guide x shown");
-        // the clamp moves y back from the wanted place: no guide there
-        int[] off = Bricks.drag(clock, 40, 596, 1, 40, 100, 600, 50, 0, 40, NO_LINES, new int[]{640}, false, 0, 0);
-        eq(600, off[1], "y clamped at 600");
-        eq(Snap.NONE, off[3], "no guide when the clamp moved the brick");
-    }
-
-    public static void testDragAppsKeepsTheStripAndMovesTheLeadEdge() {
-        Bricks.Spec apps = spec("apps");
-        int[] d = Bricks.drag(apps, 40, 0, 1, 40, 300, 0, 50, -200, 0, NO_LINES, NO_LINES, false, 0, 0);
-        eq(58, d[0], "apps stop at the 58 dp alphabet zone");
-        // mirrored (right < 0): the lead is the right edge, moving it right lowers x
-        int[] m = Bricks.drag(apps, 40, 0, -1, 340, 300, 0, 50, 8, 0, NO_LINES, NO_LINES, false, 0, 0);
-        eq(58, m[0], "mirrored: 8 dp to the right takes 8 dp off x, held at the zone");
-    }
-
-    public static void testDragWholeBrickStaysInsideItsColumn() {
-        Bricks.Spec clock = spec("clock");
-        // area left 0 right 300, brick 100 wide: left may not pass 200
-        int[] d = Bricks.drag(clock, 40, 0, 1, 40, 100, 0, 50, 400, 0, NO_LINES, NO_LINES, true, 0, 200);
-        eq(200, d[0], "x moves until the brick touches the column limit");
-    }
-
-    public static void testSizePullsDoubleForTheCentredAlphabet() {
-        Bricks.Spec alpha = spec("alpha"); // 16 sp, centred, step 1, 12..24
-        eq(18, Bricks.size(alpha, 16, 200, 12.5f), "a 12.5 dp pull counts 25: 16 * 225/200 = 18");
-        Bricks.Spec clock = spec("clock"); // 100 %, step 5, 40..160
-        eq(110, Bricks.size(clock, 100, 100, 10), "a plain pull scales the size");
-    }
-
-    public static void testSizeAppsNeverBelowTheirMinimum() {
-        eq(20, Bricks.size(spec("apps"), 54, 100, -90), "icon size stops at the shared minimum (20 dp)");
-    }
-
-    /** What a backup accepts is what Settings offers: a restored file cannot reach a value the sliders and arrows cannot. */
-    public static void testBackupLimitsAreTheLimitsSettingsOffers() {
-        for (Bricks.Spec s : Bricks.of()) {
-            int xlo = Math.min(s.xmin(), 4); // an old apps_offset below the gesture strip is lifted by Bricks.effective
-            limits(s.kx(), xlo, s.xmax());
-            limits(s.ky(), -s.ymax(), s.ymax());
-            if (s.ksize() != null) limits(s.ksize(), s.smin(), s.smax());
+    /** Issue 184 spec 6: the prototype's sizes, steps and limits; places in m_<part>_x/y. */
+    public static void testThePrototypesSizes() {
+        Object[][] want = {{"clock", "clock_dp", 40, 160, 72, 4}, {"line", "line_size", 12, 30, 16, 1}, {"event", "event_size", 12, 24, 16, 1},
+                {"media", "media_size", 12, 24, 15, 1}, {"apps", "icon_size", 20, 80, 44, 4}, {"alpha", "alpha_size", 10, 20, 12, 1}};
+        for (Object[] w : want) {
+            Bricks.Spec s = spec((String) w[0]);
+            eq(w[1], s.ksize(), w[0] + " size key");
+            eq(new int[]{(int) w[2], (int) w[3], (int) w[4], (int) w[5]}, new int[]{s.smin(), s.smax(), s.sdef(), s.sstep()}, w[0] + " min, max, start, step");
+            eq("m_" + w[0] + "_x", s.kx(), w[0] + " x key");
+            eq("m_" + w[0] + "_y", s.ky(), w[0] + " y key");
         }
+    }
+
+    /** What a backup accepts is what Settings offers: a restored file cannot reach a size the editor cannot. */
+    public static void testBackupLimitsAreTheLimitsSettingsOffers() {
+        for (Bricks.Spec s : Bricks.of()) limits(s.ksize(), s.smin(), s.smax());
         limits("icon_size", Bricks.ICON_MIN, Bricks.ICON_MAX);
     }
 
@@ -136,12 +55,49 @@ public class BricksTest {
         yes(!Backup.fits(key, lo - 1) && !Backup.fits(key, hi + 1), key + " refuses what Settings cannot reach");
     }
 
-    /** What Customize's strip offers: the screen, the bricks, the themes and folders. */
-    public static void testPills() {
+    private static java.util.List<String> pillIds(java.util.Map<String, String> names, java.util.Locale locale) {
         java.util.List<String> ids = new java.util.ArrayList<>();
-        for (String[] p : Bricks.pills()) ids.add(p[0]);
-        eq(java.util.List.of("screen", "clock", "line", "apps", "alpha", "look", "folders"), ids,
-                "Customize has no widget-strip pill");
+        for (String[] p : Bricks.pills(t -> names.getOrDefault(t, t), locale)) ids.add(p[0]);
+        return ids;
+    }
+
+    private static final java.util.Map<String, String> ITALIAN = java.util.Map.of("Whole screen", "Tutto lo schermo", "Clock", "Orologio",
+            "Date and weather", "Data e meteo", "Media player", "Lettore musicale", "Next events", "Prossimi eventi", "Apps", "App",
+            "Alphabet", "Alfabeto");
+
+    /** Issue 171: the strip is sorted by the name shown, "Whole screen" (not a part, the screen itself) stays first. */
+    public static void testPillsInAlphabeticalOrderItalian() {
+        eq(java.util.List.of("screen", "alpha", "apps", "line", "media", "clock", "event"), pillIds(ITALIAN, java.util.Locale.ITALIAN),
+                "Alfabeto, App, Data e meteo, Lettore musicale, Orologio, Prossimi eventi after Tutto lo schermo");
+    }
+
+    public static void testPillsInAlphabeticalOrderEnglish() {
+        eq(java.util.List.of("screen", "alpha", "apps", "clock", "line", "media", "event"), pillIds(java.util.Map.of(), java.util.Locale.ENGLISH),
+                "Alphabet, Apps, Clock, Date and weather, Media player, Next events after Whole screen");
+    }
+
+    /** The order is the locale's (case and accents folded), not the code points': "abc" < "Alphabet", "Écoute" between "Date" and "Fiche". */
+    public static void testPillsSortByTheLocalesRulesNotByCodePoints() {
+        eq(java.util.List.of("screen", "apps", "alpha", "line", "clock", "media", "event"),
+                pillIds(java.util.Map.of("Apps", "abc", "Clock", "Écoute"), java.util.Locale.ENGLISH),
+                "abc, Alphabet, Date and weather, Écoute, Media player, Next events");
+    }
+
+    /** What the home stacks does not change: only the strip is sorted. */
+    public static void testThePartsKeepTheHomesOrderWhileThePillsAreSorted() {
+        pillIds(java.util.Map.of(), java.util.Locale.ENGLISH);
+        eq("clock", Bricks.of()[0].id(), "of() stays top to bottom");
+        eq("alpha", Bricks.of()[Bricks.of().length - 1].id(), "of() stays top to bottom");
+    }
+
+    /** A part Customize moves must be taken back by its Undo: every key of every part is in UNDO_KEYS. */
+    public static void testUndoCoversEveryKeyOfEveryPart() {
+        for (Bricks.Spec s : Bricks.of()) {
+            yes(Preferences.UNDO_KEYS.contains(s.kx()), "undo covers " + s.kx());
+            yes(Preferences.UNDO_KEYS.contains(s.ky()), "undo covers " + s.ky());
+            yes(Preferences.UNDO_KEYS.contains(s.ksize()), "undo covers " + s.ksize());
+        }
+        yes(Preferences.UNDO_KEYS.contains("music_on_headset"), "the music apps switch moved into the media player's page: undo covers it");
     }
 
     /** Fable c5 M1: a touch target is never under 48 dp, whatever its icon. */
@@ -149,5 +105,64 @@ public class BricksTest {
         eq(48, Bricks.target(40), "a dock slot of a 20 dp icon (20 + 20)");
         eq(48, Bricks.target(44), "a list row of a 20 dp icon");
         eq(72, Bricks.target(72), "a taller content keeps its height");
+    }
+
+    public static void testUndoCoversHearingAidsChangedOnTheMediaPage() {
+        yes(Preferences.UNDO_KEYS.contains("music_hearing_aids"), "Customize Undo must restore hearing aids too");
+    }
+
+    public static void testUndoCoversTheMusicAppsChosenOnTheMediaPage() {
+        yes(Preferences.UNDO_KEYS.contains("music_apps"), "Customize Undo must restore the chosen music app set too");
+    }
+
+    /**
+     * Spec 184: the sheet under the preview stays whole on a 360 dp phone at the largest font (CI 47219863413: in Italian
+     * the Move row got 63 of its 126 px). The preview (2/5 of a 2424 px screen: 969 px) gives the sheet what it lacks and
+     * takes back, up to its own height, what the page leaves free.
+     */
+    public static void testThePreviewGivesThePinnedSheetTheRoomItLacks() {
+        eq(969, Bricks.previewHeight(969, 969, 300, 0), "room enough: the preview keeps its height");
+        eq(969 - 107, Bricks.previewHeight(969, 969, 0, 107), "the sheet lacks 107 px: the preview is 107 px shorter");
+        eq(862, Bricks.previewHeight(969, 862, 0, 0), "once the sheet fits it stays so");
+        eq(862 + 50, Bricks.previewHeight(969, 862, 50, 0), "a shorter sheet leaves 50 px: the preview takes them back");
+        eq(969, Bricks.previewHeight(969, 862, 400, 0), "never taller than its own height");
+        eq(0, Bricks.previewHeight(969, 100, 0, 500), "never below nothing");
+    }
+
+
+    /**
+     * Spec 14: the player's box is as tall as the Home's real row, whose buttons have no 48 dp touch area: 6 + 6 dp of the
+     * row's padding around the buttons' glyph and their 4 + 4 dp. Glyphs by hand, at 1.17 em of Roboto bold, for the
+     * buttons' 22/15 of the title's size: 12 sp -> 17.6 sp -> 21 dp, 15 -> 22 sp -> 26, 18 -> 26.4 -> 31, 21 -> 30.8 -> 36, 24 -> 35.2 -> 42.
+     */
+    public static void testThePlayersRowIsItsGlyphsHeightWithNoTouchFloor() {
+        eq(41, Bricks.mediaRowDp(21), "12 sp, the smallest the title still reads at: 12 + 21 + 8");
+        eq(46, Bricks.mediaRowDp(26), "15 sp, the start size, under the 60 dp the 48 dp floor made");
+        eq(51, Bricks.mediaRowDp(31), "18 sp");
+        eq(56, Bricks.mediaRowDp(36), "21 sp");
+        eq(62, Bricks.mediaRowDp(42), "24 sp, the biggest");
+        yes(Bricks.mediaRowDp(21) < Bricks.TARGET, "the smallest row is thinner than a touch target: it is a line of text");
+    }
+
+    /**
+     * Spec 184 point 7, CI 47243979240: the events' three rows and the date line fit their box in pixels as the layout
+     * rounds them: the line in whole pixels (Roboto: ascent 0.9277 em, descent 0.2441 em, each rounded as
+     * Paint.getFontMetricsInt does), each 4 dp padding rounded to pixels, the box's dp rounded up to pixels. With no
+     * more than one dp spare.
+     */
+    public static void testTextRowsFitTheirBoxInPixels() {
+        java.util.List<String> cramped = new java.util.ArrayList<>(), loose = new java.util.ArrayList<>();
+        for (float d : new float[]{1, 1.5f, 2, 2.625f, 3, 3.5f})
+            for (int sp = 12; sp <= 30; sp++)
+                for (int rows : new int[]{1, 3}) {
+                    float em = sp * d;
+                    int line = Math.round(0.9277f * em) + Math.round(0.2441f * em);
+                    int need = rows * (line + 2 * Math.round(Bricks.TEXT_PAD * d)), dp = Bricks.textRowsDp(rows, line, d);
+                    String at = rows + "x" + sp + "sp@" + d + ": " + need + "px in " + dp + "dp";
+                    if ((int) Math.ceil(dp * d) < need) cramped.add(at);
+                    if ((dp - 1) * d >= need) loose.add(at);
+                }
+        eq(java.util.List.of(), cramped, "boxes shorter than their rows");
+        eq(java.util.List.of(), loose, "boxes with more than one dp spare");
     }
 }

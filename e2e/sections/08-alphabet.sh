@@ -40,19 +40,14 @@ hasnt "Impostazioni Ganimede" && ok "a hold on the letters stays with the letter
   || { ko "a hold on the letters opened the home menu (or the screen was not read)"; A shell input keyevent KEYCODE_BACK; wait_until 5 hasnt "Impostazioni Ganimede"; }
 A shell input keyevent KEYCODE_HOME   # touching the letters opened the app list: back to the home
 wait_until 5 focus; wait_until 3 settled
-A shell input swipe 540 1900 540 1900 1500
+A shell input swipe 540 "$FREE_Y" 540 "$FREE_Y" 1500
 wait_until 5 has "Impostazioni Ganimede" && ok "a long-press under the favourites opens the home menu" || ko "no home menu to close"
 A shell input swipe $((W - 2)) $ay 640 $ay 250   # the system Back swipe from the alphabet's edge
 wait_until 5 hasnt "Impostazioni Ganimede" && ok "Back from the alphabet's edge closes the menu" || { ko "Back from the alphabet's edge didn't work"; A shell input keyevent KEYCODE_BACK; }
 
 
-step "Old apps_offset 4: a swipe down inside the 58 dp zone scrolls the alphabet"
-seed int apps_offset 4
-edge=$(dp 20)
-A shell input swipe "$edge" $((H / 2)) "$edge" $((H * 8 / 10)) 500
-wait_until 10 has "Cerca app" && hasnt Calendar \
-  && ok "old apps_offset 4: a swipe down inside the 58 dp zone scrolls the alphabet" \
-  || ko "old apps_offset 4: a swipe down inside the 58 dp zone didn't scroll the alphabet"
+# A swipe down inside the 58 dp opposite zone scrolls the alphabet even over the favourites saved there (the old
+# apps_offset 4 is gone, issue 184): AlphabetZonesFlow.oppositeEdgeScrollsFrom50Dp.
 
 for handed in false true; do
   step "Alphabet edges and drag over an icon: left-handed=$handed"

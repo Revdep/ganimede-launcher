@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 
@@ -26,6 +27,8 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -53,6 +56,7 @@ final class SettingsKit {
         dp = a.getResources().getDisplayMetrics().density;
         box = new LinearLayout(a);
         pinned = new LinearLayout(a);
+        pinned.setOrientation(LinearLayout.VERTICAL); // the controls under the preview (184: horizontal, the sheet got 0 px and laid out forever)
     }
 
     /** The screen the pages are built in (views, system services, permissions, results): pages ask for it here, as a Fragment asks its host. */
@@ -144,6 +148,56 @@ final class SettingsKit {
     }
 
     /**
+     * A labelled whole-number setting with − and + beside its value (a hold repeats), in steps of {@code step} within
+     * [min, max] (Bricks.step); the preview follows at once.
+     */
+    void stepper(LinearLayout card, String title, String key, int min, int max, int def, int step) {
+        LinearLayout r = new LinearLayout(a);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(ui.dp(20), ui.dp(6), ui.dp(12), ui.dp(6));
+        r.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = valueView(p.getInt(key, def));
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(ui.dp(48));
+        value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads the new value; there is no bar to say it
+        FrameLayout[] pair = minusPlus(title, d -> {
+            int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
+            if (next == now) return;
+            p.edit().putInt(key, next).apply();
+            value.setText(String.valueOf(next));
+            refresh.run();
+        });
+        r.addView(pair[0]);
+        r.addView(value);
+        r.addView(pair[1]);
+        card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** The heading of a setting's row. */
+    private TextView heading(String title) {
+        TextView heading = text(title, 17, ui.pal().text);
+        heading.setId(R.id.settings_slider_title);
+        return heading;
+    }
+
+    /** The value shown on a setting's row, in the accent. */
+    private TextView valueView(int shown) {
+        TextView value = text(String.valueOf(shown), 15, ui.accentText());
+        value.setId(R.id.settings_slider_value);
+        return value;
+    }
+
+    /** The − and + of a setting's row (a hold repeats): {@code step} gets -1 or +1. */
+    private FrameLayout[] minusPlus(String title, IntConsumer step) {
+        FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
+        less.setId(R.id.settings_slider_less);
+        more.setId(R.id.settings_slider_more);
+        repeating(less, () -> step.accept(-1));
+        repeating(more, () -> step.accept(1));
+        return new FrameLayout[]{less, more};
+    }
+
+    /**
      * A stepped slider for a value that can inherit ({@code own} null: not set, the slider shows {@code inherited}): beside it
      * a reset button, there only while the value is its own, asks before {@code reset} takes it away.
      */
@@ -175,11 +229,8 @@ final class SettingsKit {
         r.setPadding(ui.dp(20), ui.dp(12), ui.dp(12), ui.dp(4));
         LinearLayout head = new LinearLayout(a);
         head.setPadding(0, 0, ui.dp(8), 0);
-        TextView heading = text(title, 17, ui.pal().text);
-        heading.setId(R.id.settings_slider_title);
-        head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = text(String.valueOf(current), 15, ui.accentText());
-        value.setId(R.id.settings_slider_value);
+        head.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = valueView(current);
         head.addView(value);
         r.addView(head);
         SeekBar bar = new SeekBar(a);
@@ -199,14 +250,10 @@ final class SettingsKit {
         });
         LinearLayout line = new LinearLayout(a);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout less = glyphButton("−", 0, title + ": " + ui.tr("Decrease")), more = glyphButton("+", 0, title + ": " + ui.tr("Increase"));
-        less.setId(R.id.settings_slider_less);
-        more.setId(R.id.settings_slider_more);
-        repeating(less, () -> bar.setProgress(bar.getProgress() - 1));
-        repeating(more, () -> bar.setProgress(bar.getProgress() + 1));
-        line.addView(less);
+        FrameLayout[] pair = minusPlus(title, d -> bar.setProgress(bar.getProgress() + d));
+        line.addView(pair[0]);
         line.addView(bar, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
-        line.addView(more);
+        line.addView(pair[1]);
         r.addView(line);
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
         return line;
@@ -241,13 +288,14 @@ final class SettingsKit {
     }
 
     /** Small-caps section label in the accent colour, readable on the veil over any wallpaper. */
-    void label(String en) {
+    TextView label(String en) {
         TextView t = text(ui.tr(en).toUpperCase(T.locale(a)), 13, Colors.readableOn(ui.accent, ui.pal().scrimWorst));
         t.setLetterSpacing(0.12f);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(ui.dp(8), ui.dp(16), ui.dp(8), ui.dp(8));
         if (Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
         box.addView(t);
+        return t;
     }
 
     LinearLayout card(String label) {
@@ -276,11 +324,12 @@ final class SettingsKit {
     }
 
     /** A heading inside a card. */
-    void sub(LinearLayout card, String s) {
+    TextView sub(LinearLayout card, String s) {
         TextView t = text(s, 15, ui.pal().text);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(6));
         card.addView(t);
+        return t;
     }
 
     LinearLayout row(LinearLayout card, String glyph, String title, String summary, Runnable click) {
@@ -349,6 +398,8 @@ final class SettingsKit {
             p.edit().putBoolean(key, sw.isChecked()).apply();
             if (after != null) after.run();
         });
+        r.setId(R.id.settings_toggle);
+        r.setTag(key);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.leftMargin = ui.dp(12);
         r.addView(sw, lp);
@@ -365,7 +416,8 @@ final class SettingsKit {
     }
 
     /** Single choice as rows with a check mark; faces/subs optional (each row drawn in its own typeface). */
-    void radios(LinearLayout card, String[] names, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
+    List<LinearLayout> radios(LinearLayout card, String[] names, String[] values, int sel, Typeface[] faces, String[] subs, IntConsumer pick) {
+        List<LinearLayout> rows = new ArrayList<>();
         for (int i = 0; i < names.length; i++) {
             int k = i;
             TextView name = text(names[i], 17, ui.pal().text), sub = summary(subs == null ? null : subs[i]);
@@ -374,11 +426,15 @@ final class SettingsKit {
                 if (sub != null) sub.setTypeface(faces[i]);
             }
             LinearLayout r = row(card, null, 0, name, sub, () -> pick.accept(k));
+            r.setId(R.id.settings_choice);
+            r.setTag(values[i]);
             TextView check = text("✓", 20, ui.accentText());
             check.setVisibility(i == sel ? View.VISIBLE : View.INVISIBLE);
             r.addView(check);
             selectable(r, i == sel);
+            rows.add(r);
         }
+        return rows;
     }
 
     /** Single choice as a sideways strip of tiles, each with a small picture of the choice. */
@@ -389,18 +445,24 @@ final class SettingsKit {
     /** As above, with a fuller accessible name when adjacent groups reuse the same visible labels. */
     LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
                IntFunction<View> content, IntConsumer pick) {
+        return tiles(card, n, sel, names, descriptions, content, pick, false);
+    }
+
+    /** A fitted row uses equal shares of the available width instead of scrolling. */
+    LinearLayout tiles(LinearLayout card, int n, int sel, String[] names, String[] descriptions,
+                       IntFunction<View> content, IntConsumer pick, boolean fitted) {
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout strip = new LinearLayout(a);
-        strip.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(12));
-        hs.addView(strip);
+        strip.setPadding(ui.dp(fitted ? 0 : 14), ui.dp(4), ui.dp(fitted ? 0 : 14), ui.dp(12));
+        if (!fitted) hs.addView(strip);
         View chosen = null;
         for (int i = 0; i < n; i++) {
             LinearLayout tile = new LinearLayout(a);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER_HORIZONTAL);
-            tile.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(8));
-            tile.setMinimumWidth(ui.dp(84));
+            tile.setPadding(ui.dp(fitted ? 4 : 10), ui.dp(10), ui.dp(fitted ? 4 : 10), ui.dp(8));
+            if (!fitted) tile.setMinimumWidth(ui.dp(84));
             tile.setMinimumHeight(ui.dp(48));
             tile.setId(R.id.settings_tile);
             GradientDrawable g = round(i == sel ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
@@ -408,27 +470,30 @@ final class SettingsKit {
             tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
             View v = content == null ? null : content.apply(i);
             if (v != null) tile.addView(v);
-            TextView name = text((i == sel ? "✓ " : "") + names[i], 13, i == sel ? ui.pal().text : ui.pal().subText);
+            TextView name = text((i == sel ? "✓ " : "") + names[i], fitted ? 12 : 13, i == sel ? ui.pal().text : ui.pal().subText);
             name.setGravity(Gravity.CENTER);
             // WRAP_CONTENT up to a cap, like any label: the tile grows to fit it, two rows at most (issue 088). addView(name) alone would
             // give a vertical LinearLayout's default MATCH_PARENT width, so the label was laid out at the tile's width, not its own.
-            name.setMaxWidth(ui.dp(120));
-            name.setMaxLines(2);
-            name.setEllipsize(TextUtils.TruncateAt.END);
+            if (fitted) name.setMinLines(2);
+            else {
+                name.setMaxWidth(ui.dp(120));
+                name.setMaxLines(2);
+                name.setEllipsize(TextUtils.TruncateAt.END);
+            }
             name.setPadding(0, v == null ? ui.dp(4) : ui.dp(6), 0, v == null ? ui.dp(4) : 0);
-            tile.addView(name, new LinearLayout.LayoutParams(-2, -2));
+            tile.addView(name, new LinearLayout.LayoutParams(fitted ? -1 : -2, -2));
             tile.setContentDescription(descriptions[i]);
             selectable(tile, i == sel);
             int k = i;
             tile.setOnClickListener(x -> pick.accept(k));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(fitted ? 0 : -2, fitted ? -1 : -2, fitted ? 1 : 0);
             lp.setMargins(ui.dp(4), 0, ui.dp(4), 0);
             strip.addView(tile, lp);
             if (i == sel) chosen = tile;
         }
-        card.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(fitted ? strip : hs, new LinearLayout.LayoutParams(-1, -2));
         View ch = chosen;
-        if (ch != null) afterLayout(hs, () -> hs.scrollTo(Math.max(0, ch.getLeft() - ui.dp(40)), 0));
+        if (!fitted && ch != null) afterLayout(hs, () -> hs.scrollTo(Math.max(0, ch.getLeft() - ui.dp(40)), 0));
         return strip;
     }
 
@@ -444,16 +509,17 @@ final class SettingsKit {
     }
 
     /** The language, as rows (the settings and the wizard's first step). */
-    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
+    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, T.LANGS, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> put("lang", T.LANGS[i])); }
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
-    void perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
+    LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
         LinearLayout r = row(card, ok ? "✓" : "!", ui.systemDark() ? (ok ? GOOD : BAD) : Colors.onLight(ok ? GOOD : BAD), text(title, 17, ui.pal().text), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
         if (!ok) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
             pl.setMarginStart(ui.dp(12));
             r.addView(pill(ui.tr("Allow"), fix), pl);
         }
+        return r;
     }
 
     TextView pill(String s, Runnable click) {

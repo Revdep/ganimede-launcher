@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements Actions.Home {
     private final SharedPreferences.OnSharedPreferenceChangeListener prefWatch = (p, key) -> {
         if (Preferences.rebuildsHome(key, p.getBoolean("smart_sort", false), p.getBoolean("suggest", false))) prefChanges++;
         if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
-        else if ("fab_icon".equals(key)) handler.post(() -> fab.style(!listMode)); // a late import, restore or fallback
+        else if (key != null && key.startsWith("fab")) handler.post(() -> fab.style(!listMode)); // live size, position, import or restore
     };
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
         @Override public void onPackageRemoved(String p, UserHandle u) { IconPacks.forget(p); forgetApp(p, u); loadAppsSoon(); }
@@ -157,7 +157,13 @@ public class MainActivity extends Activity implements Actions.Home {
         layout = new Layout(this, prefs);
         apps = new Apps(this, prefs, launcherApps, handler);
         sheets = new Sheets(ui);
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            @Override public boolean dispatchTouchEvent(MotionEvent event) {
+                // The Home beneath consumes empty-space touches, so its sibling's target goes first.
+                if (fab != null && fab.view.isShown() && getTouchDelegate() != null && getTouchDelegate().onTouchEvent(event)) return true;
+                return super.dispatchTouchEvent(event);
+            }
+        };
         landing = new Landing(this, layout, handler);
         launcher = new Launcher(ui, apps, launcherApps, handler, () -> { if (listMode) showHome(); }, landing);
         notices = new Notices(ui, apps, root, launcher::launch);
@@ -175,7 +181,7 @@ public class MainActivity extends Activity implements Actions.Home {
         widgetPanel = new WidgetPanel(ui, layout, widgets, fab);
         screen = new HomeScreen(this, prefs, handler, ui, menus, media, list, fab, drag, root);
         View content = screen.build();
-        look = new HomeLook(this, prefs, ui, media, list, fab, screen, () -> listMode);
+        look = new HomeLook(this, prefs, ui, list, fab, screen, () -> listMode);
         setContentView(content);
         launcherApps.registerCallback(appsChanged, handler);
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
@@ -323,8 +329,6 @@ public class MainActivity extends Activity implements Actions.Home {
 
     private void applyLook() { look.apply(); }
 
-    void fitMoves() { look.fitMoves(); }
-
     // ---------------------------------------------------------------- refreshing
 
     private void refreshAll() {
@@ -366,7 +370,7 @@ public class MainActivity extends Activity implements Actions.Home {
             hint.setAlpha(0.8f);
             screen.favBox.addView(hint);
         }
-        screen.alpha.setLetters(Search.sections(visible.stream().map(apps::label).collect(java.util.stream.Collectors.toList())));
+        screen.home.letters(Search.sections(visible.stream().map(apps::label).collect(java.util.stream.Collectors.toList())), !apps.isEmpty());
         widgetPanel.refreshIfOpen();
         refreshLive();
         list.rebuild();
@@ -385,14 +389,12 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void updateClock() {
-        screen.clock.invalidate();
-        String s = Outlook.dateLine(this, prefs, screen.clock.drawsDate());
-        screen.date.setText(s);
-        screen.date.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+        screen.clock.tick();
+        screen.line.updateDate(prefs, screen.clock.drawsDate());
     }
 
     private void updateWeather() {
-        screen.outlook.updateWeather();
+        screen.line.updateWeather(prefs);
         updateClock();
     }
 

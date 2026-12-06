@@ -1,78 +1,94 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onData;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.typeText;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.hamcrest.Matchers.anything;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.widget.EditText;
-import android.widget.ListView;
-import android.widget.TextView;
+import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.TextView;
 
+import androidx.test.espresso.ViewAssertion;
+import androidx.test.espresso.ViewInteraction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.ganimede.launcher.core.Backup;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Wx;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import java.util.List;
-import java.util.function.Predicate;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
 /**
  * Issue 107: everything Ganimede draws (Settings, the home menus, the notification bubbles, the folder pop-up's Automatic
  * background) follows the system's light or dark theme, live; only the home text colour stays the user's. A view is read as
- * its text colour and the screen pixel at its top-left corner; light is a brightness over 0.6, dark under 0.3.
+ * its text colour and the ground its ancestors' backgrounds draw under it, over the backdrop the text reads worst on (white
+ * for light text, black for dark text), whatever the wallpaper; light is a brightness over 0.6, dark under 0.3.
  */
 @RunWith(AndroidJUnit4.class)
-@SdkSuppress(minSdkVersion = 30) // WindowInspector
+@SdkSuppress(minSdkVersion = 30)
 public final class UiThemeFlow {
     private static final String APPS = "\"com.google.android.calendar/com.android.calendar.AllInOneActivity\"";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Finger finger = new Finger();
-    private final Home home = new Home(finger);
 
     @Test
     public void settingsFollowsSystemTheme() throws Exception {
         assertTrue(ganimede.seed().commit());
-        try {
-            Shell.run("cmd uimode night no");
-            ganimede.openSettings();
-            Shell.until(() -> "day: Settings is not light with dark text", () -> theme("Personalizza", false));
-            Shell.run("cmd uimode night yes"); // Settings open, Ganimede not restarted
-            Shell.until(() -> "night: Settings did not turn dark with light text", () -> theme("Personalizza", true));
-            Shell.run("cmd uimode night no");
-            Tap.text("Personalizza"); // a page with section labels, in the accent colour
-            Tap.text("Cartelle");
-            Shell.until(() -> "day: the section label “CARTELLE” is missing or under 4.5:1 on the page", () -> readable(text("CARTELLE"), 2));
-        } finally {
-            Shell.run("cmd uimode night auto");
-        }
+        ganimede.night(false);
+        ganimede.openSettings();
+        settled();
+        onView(withId(R.id.settings_customize)).check(themed("day: Settings is not light with dark text", false, false));
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.night(true)); // Settings open, Ganimede not restarted
+        settled();
+        onView(withId(R.id.settings_customize)).check(themed("night: Settings did not turn dark with light text", true, false));
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.night(false));
+        onView(withId(R.id.settings_customize)).perform(scrollTo(), click()); // a page with section labels, in the accent colour
+        SettingsPress.openMore();
+        onView(withId(R.id.settings_folders)).perform(scrollTo(), click());
+        onView(withId(R.id.settings_folders_title)).check(readable("day: the section label “CARTELLE” is under 4.5:1 on the page", 2));
     }
 
     @Test
     public void homeMenuFollowsSystemTheme() throws Exception {
-        try {
-            for (String textColour : new String[]{"light", "dark"}) { // the home text colour must not matter
-                assertTrue(ganimede.seed().putString("text_color", textColour).commit());
-                Shell.run("cmd uimode night no");
-                ganimede.launchHome();
-                home.press(home.emptySpot(), "Notifiche");
-                Shell.until(() -> "day, " + textColour + " text: the menu is not light with dark text", () -> theme("Notifiche", false));
-                Shell.run("cmd uimode night yes"); // the open menu, without restarting Ganimede
-                Shell.until(() -> "night, " + textColour + " text: the open menu stayed light", () -> theme("Notifiche", true));
-                finger.back();
-            }
-        } finally {
-            Shell.run("cmd uimode night auto");
+        for (String textColour : new String[]{"light", "dark"}) { // the home text colour must not matter
+            assertTrue(ganimede.seed().putString("text_color", textColour).commit());
+            ganimede.night(false);
+            ganimede.launchHome();
+            View menu = WidgetPanelKit.openHomeMenu();
+            onMenu(R.id.menu_notifications).check(themed("day, " + textColour + " text: the menu is not light with dark text", false, true));
+            ganimede.night(true); // the open menu, without restarting Ganimede
+            ViewConditionIdlingResource.await("the menu is made again in the night theme", menu, v -> !v.isAttachedToWindow());
+            menu = WidgetPanelKit.awaitSheet(R.id.menu_sheet);
+            onMenu(R.id.menu_notifications).check(themed("night, " + textColour + " text: the open menu stayed light", true, true));
+            pressBack();
+            ViewConditionIdlingResource.await("the menu closed", menu, v -> !v.isAttachedToWindow());
         }
     }
 

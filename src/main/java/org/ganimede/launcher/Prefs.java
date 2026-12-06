@@ -34,16 +34,18 @@ final class Prefs {
         return new java.text.SimpleDateFormat(pattern, l).format(new java.util.Date(ms));
     }
 
-    /** Applies missing preference additions (the old icon shapes as the icon model, the removed Classic home's settings dropped) before either activity reads the layout. */
+    /** Applies missing preference additions (the old icon shapes as the icon model, the removed Classic home's and the column Home's layout settings dropped) before either activity reads the layout. */
     static void prepare(SharedPreferences p) {
         boolean stale = false;
         for (String k : IconLook.LEGACY) stale |= p.contains(k);
         for (String k : Preferences.CLASSIC_KEYS) stale |= p.contains(k);
         stale |= Preferences.pendingForClassic(p.getString("pending_widget_for", null));
-        if (p.getBoolean(Preferences.LINE_MIGRATED, false) && !stale) return; // the common case: no full copy of the settings
+        for (String k : Preferences.OLD_LAYOUT_KEYS) stale |= p.contains(k);
+        if (!stale) return; // the common case: no full copy of the settings
         Map<String, ?> all = p.getAll();
-        Map<String, Object> additions = new HashMap<>(Preferences.lineMigration(all));
-        additions.putAll(IconLook.migrate(all));
+        Map<String, Object> additions = new HashMap<>(IconLook.migrate(all));
+        additions.putAll(Preferences.oldDefaults(all.keySet())); // an old install keeps the icons it had
+        additions.putAll(Preferences.layoutDiscard(all)); // issue 184: the column's layout is dropped, the parts start again
         additions.putAll(Preferences.classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
         if (additions.isEmpty()) return;
         SharedPreferences.Editor e = p.edit();
