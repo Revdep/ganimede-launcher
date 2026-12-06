@@ -26,7 +26,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * Issue 174: Settings opened again from the launcher starts on its first page (the one with settings_hint), and Customize
+ * Issue 174: Settings opened again from the launcher starts on its first page (the one with settings_customize), and Customize
  * on the "Tutto lo schermo" pill; recreating the same Settings (rotation, process) keeps where it was. The second entry is
  * what the Home does (Ui.settings): the intent alone, no CLEAR_TASK, delivered to the singleTask activity left in its task.
  */
@@ -52,9 +52,9 @@ public final class SettingsReopenFlow {
         ganimede.openSettings();
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         onView(withId(R.id.settings_brick_screen)).check(matches(isDisplayed()));
-        onView(withId(R.id.settings_hint)).check(doesNotExist());
+        onView(withId(R.id.settings_customize)).check(doesNotExist());
         leaveAndReopen();
-        onView(withId(R.id.settings_hint)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_customize)).check(matches(isDisplayed()));
         onView(withId(R.id.settings_brick_screen)).check(doesNotExist());
     }
 

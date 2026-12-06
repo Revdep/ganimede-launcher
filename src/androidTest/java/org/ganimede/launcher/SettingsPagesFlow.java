@@ -12,6 +12,7 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
@@ -56,7 +57,7 @@ import java.util.Set;
  *   Customize opens its Themes pill                                   Temi tapped, “TEMI” present
  *   look: theme preset: clock_style = vertical (not before)           changes(clock_style, vertical): Bosco nebbioso
  *   look: font choice: font = monospace (not before)                  changes(font, monospace): Monospaziato
- *   back on the settings home (×3)                                    back(): the hint of the settings home displayed
+ *   back on the settings home (×3)                                    back(): the Customize row of the settings home displayed
  *   Customize has a Cartelle pill with the folder controls            Cartelle tapped; Colore dello sfondo, Opacità…, Colonne present
  *   Temi no longer shows the folder controls                          Temi tapped: Colonne, Colore dello sfondo doesNotExist (whole page)
  * Customize has no Ganimede button link or switch (issue 172); the button page toggles and its double tap   customizeHasNoButtonLink, buttonPageFromSettings
@@ -208,7 +209,7 @@ public final class SettingsPagesFlow {
             onView(withId(R.id.preview_button_mark)).perform(click());
         }
         pressBack();
-        onView(withId(R.id.settings_hint)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_customize)).check(matches(isDisplayed()));
         onView(withId(R.id.settings_button_toggle)).check(doesNotExist());
     }
 
@@ -486,7 +487,7 @@ public final class SettingsPagesFlow {
         open(withId(R.id.settings_about), withId(R.id.settings_wizard_restart));
         tap(withId(R.id.settings_wizard_restart));
         firstWizardStep("the wizard opens on its first step");
-        onView(withId(R.id.settings_hint)).check(doesNotExist());
+        onView(withId(R.id.settings_customize)).check(doesNotExist());
     }
 
     @Test
@@ -604,7 +605,9 @@ public final class SettingsPagesFlow {
     private void settings(android.content.SharedPreferences.Editor prefs) throws InterruptedException {
         assertTrue(prefs.commit());
         ganimede.openSettings();
-        onView(withId(R.id.settings_hint)).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_customize)).check(matches(isDisplayed()));
+        // the user asked to drop the help line above the rows: an absence check, nothing is found or touched by text
+        onView(withText("Tocca una parte dell'anteprima per regolarla")).check(doesNotExist());
     }
 
     private static void tap(Matcher<View> view) {
@@ -624,10 +627,10 @@ public final class SettingsPagesFlow {
         });
     }
 
-    /** Back, one level up: the settings home, at the scroll it was left at, its hint scrolled to. */
+    /** Back, one level up: the settings home, at the scroll it was left at, its Customize row scrolled to. */
     private static void back() {
         pressBack();
-        onView(withId(R.id.settings_hint)).perform(Pictures.centred()).check(matches(isDisplayed()));
+        onView(withId(R.id.settings_customize)).perform(Pictures.centred()).check(matches(isDisplayed()));
     }
 
     /** Back from a page opened from another page: twice, the settings home again. */
