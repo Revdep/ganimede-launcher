@@ -113,7 +113,7 @@ public final class VoiceCopyLifecycleTest {
         awaitCopies();
         awaitKept("access off", 0);
         fixture("--es shape e --ei upto 3");
-        assertFalse("the listener is connected after access went off", NotifService.connected);
+        assertFalse("the listener is connected after access went off", NotifService.link.connected());
         assertEquals("kept while not listening", 0, kept());
         listener(true);
         awaitKept("reconnected", 1);

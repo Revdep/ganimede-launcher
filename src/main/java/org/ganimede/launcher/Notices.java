@@ -191,7 +191,7 @@ final class Notices {
         binding = () -> {
             binding = null;
             if (ui.a.isDestroyed()) return;
-            if (NotifService.connected) show(onlyPkg);
+            if (NotifService.link.connected()) show(onlyPkg);
             else if (leftMs > 0) awaitBind(onlyPkg, leftMs - BIND_STEP_MS);
             else {
                 // Access on but never bound: only switching it off and on binds it again (requestRebind cannot)
@@ -207,7 +207,7 @@ final class Notices {
      * message (title, text, how long ago) with its own dismiss button, so each message clearly starts and ends.
      */
     void show(String onlyPkg) {
-        if (!NotifService.connected) {
+        if (!NotifService.link.connected()) {
             if (binding != null) return; // already waiting for this tap's bind
             if (Ui.notifAllowed(ui.a)) awaitBind(onlyPkg, BIND_WAIT_MS);
             else {
