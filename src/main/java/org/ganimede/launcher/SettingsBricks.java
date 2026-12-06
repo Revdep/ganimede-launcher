@@ -520,12 +520,12 @@ final class SettingsBricks {
         moreRow(kit.box, R.id.button_more, kit.ui.tr("Ganimede button"), kit.ui.tr("Icon · Gestures"),
                 () -> more(kit.ui.tr("Ganimede button"), look::button));
         rail(R.id.button_rail, kit.ui.tr("Ganimede button") + ": ", false,
-                () -> preview.buttonSize(ButtonSize.step(QuickButton.sizeDp(kit.prefs()), 1)),
-                () -> preview.buttonSize(ButtonSize.step(QuickButton.sizeDp(kit.prefs()), -1)),
+                () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), 1)),
+                () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), -1)),
                 () -> preview.buttonChange(ButtonPlace.reset()), preview::buttonNudge, () -> {
                     if (preview.fab.getVisibility() != View.VISIBLE || preview.fab.getWidth() == 0) return null;
                     float d = kit.activity().getResources().getDisplayMetrics().density;
-                    return new RailValue("Size", QuickButton.sizeDp(kit.prefs()), " dp",
+                    return new RailValue("Size", preview.buttonSizeDp(), " dp",
                             Math.round(preview.fab.getX() / d), Math.round(preview.fab.getY() / d));
                 }, "x –\ny –");
         if (more != null && more.isShowing()) options(look::button);

@@ -51,7 +51,8 @@ final class BrickOverlay extends FrameLayout {
     private boolean buttonHeld;
     private float buttonX, buttonY;
 
-    private final SharedPreferences p;
+    /** The settings the preview draws: a pulled size is held there while the finger is down, and saved at its lift. */
+    private final HeldPrefs p;
     private final MagnetFrame home;
     private final float d;
     private final View outline, handle, land, guideX, guideY;
@@ -64,7 +65,7 @@ final class BrickOverlay extends FrameLayout {
     private float baseY;
     private Magnets.Drag drag;
 
-    BrickOverlay(Context c, SharedPreferences p, MagnetFrame home) {
+    BrickOverlay(Context c, HeldPrefs p, MagnetFrame home) {
         super(c);
         this.p = p;
         this.home = home;
@@ -209,6 +210,7 @@ final class BrickOverlay extends FrameLayout {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                p.drop(); // a gesture that never ended (its view went away) holds nothing now
                 // On a part only the dot takes the handle: its 48 dp area covered most of a small part (giro 3, defect 2).
                 sizing = mode == EDIT && handle.getVisibility() == VISIBLE && Magnets.grips(x - (handle.getLeft() + handle.getRight()) / 2f,
                         y - (handle.getTop() + handle.getBottom()) / 2f, handle.getWidth() / 2f, dot(), smallest(x, y, 0) != null);
@@ -239,6 +241,7 @@ final class BrickOverlay extends FrameLayout {
                 boolean wasMoved = moved, wasSizing = sizing;
                 Magnets.Box was = held;
                 if (moved && !sizing && drag != null) drop();
+                if (sizing) savePull();
                 end();
                 if (!wasMoved) performClick(); // a tap picks: announced like any click
                 if (wasMoved && onEnd != null) onEnd.run();
@@ -247,7 +250,8 @@ final class BrickOverlay extends FrameLayout {
                 if (!wasMoved && was == null && mode == EDIT && onHint != null) onHint.accept(null); // a tap on nothing: the idle hint
                 return true;
             }
-            case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_CANCEL: // as a drag cancelled is not dropped, a pull cancelled is not saved
+                if (p.drop() && onChange != null) onChange.run();
                 if (moved && onEnd != null) onEnd.run();
                 end();
                 return true;
@@ -273,6 +277,7 @@ final class BrickOverlay extends FrameLayout {
         if (button.getVisibility() != VISIBLE) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                p.drop(); // a gesture that never ended (its view went away) holds nothing now
                 sizing = grip;
                 buttonHeld = true;
                 moved = false;
@@ -291,7 +296,7 @@ final class BrickOverlay extends FrameLayout {
                 if (sizing) {
                     int size = ButtonSize.pull(size0, dy / d);
                     if (QuickButton.sizeDp(p) != size) {
-                        p.edit().putInt(ButtonSize.KEY, size).apply();
+                        p.hold(ButtonSize.KEY, size); // drawn now, saved once at the lift
                         if (onChange != null) onChange.run();
                     }
                 } else {
@@ -300,11 +305,13 @@ final class BrickOverlay extends FrameLayout {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_CANCEL: // the button's place and size are saved either way
                 if (!buttonHeld) return false;
                 if (moved && !sizing) QuickButton.drop(button, p, false);
+                int size = QuickButton.sizeDp(p);
+                if (p.drop()) p.edit().putInt(ButtonSize.KEY, size).apply(); // while still held: one undo step, at onEnd
                 boolean changed = moved;
-                buttonHeld = moved = false;
+                buttonHeld = moved = sizing = false; // sizing left on, Customize's − and + (resize) would only hold their size
                 if (onChange != null) onChange.run();
                 if (changed && onEnd != null) onEnd.run();
                 if (!changed) performClick();
@@ -394,20 +401,35 @@ final class BrickOverlay extends FrameLayout {
         resize(s, want);
     }
 
-    /** Sizes the picked part toward {@code want}, one step at a time; says how far it went or who stopped it. */
+    /**
+     * Sizes the picked part toward {@code want}, one step at a time; says how far it went or who stopped it. Under a finger
+     * on the handle the size is only held (drawn), and saved once at the lift (savePull).
+     */
     void resize(Bricks.Spec s, int want) {
         Magnets.Box b = home.find(s.id());
         if (b == null) return;
         Magnets.Sized r = Magnets.size(home.boxes, b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
         if (r.size() != home.size(s)) {
-            SharedPreferences.Editor e = home.keep().putInt(s.ksize(), r.size());
-            if (s.id().equals("clock")) e.remove(Bricks.CLOCK_CHOSEN); // the size chosen is this one now
-            e.apply();
-            if (s.id().equals("media")) home.keepMediaPlace();
+            if (sizing) p.hold(s.ksize(), r.size()); else save(s, r.size());
             if (onChange != null) onChange.run();
         }
         if (r.stop() != null) blocked(r.stop());
         else hint(tr(s.title()) + ": " + r.size() + s.unit());
+    }
+
+    /** The finger lifted off the handle: the size held is saved while the pull still counts as going on (one undo step, at onEnd). */
+    private void savePull() {
+        if (held == null) return; // nothing was pulled: resize holds only for a held part
+        Bricks.Spec s = Bricks.find(held.id());
+        int size = home.size(s);
+        if (p.drop()) save(s, size);
+    }
+
+    private void save(Bricks.Spec s, int size) {
+        SharedPreferences.Editor e = home.keep().putInt(s.ksize(), size);
+        if (s.id().equals("clock")) e.remove(Bricks.CLOCK_CHOSEN); // the size chosen is this one now
+        e.apply();
+        if (s.id().equals("media")) home.keepMediaPlace();
     }
 
     /** One arrow of the sheet: 4 dp, unless it makes a contact new or bigger. */

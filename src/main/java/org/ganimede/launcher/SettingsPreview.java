@@ -50,7 +50,8 @@ import java.util.Map;
  */
 final class SettingsPreview extends FrameLayout {
     private static final Bricks.Spec EVENT = Bricks.find("event");
-    private final SharedPreferences p;
+    /** The settings, with a size held under a finger in Customize drawn in place of the saved one (BrickOverlay). */
+    private final HeldPrefs p;
     private final float dp;
     private final int screenW, screenH;
     private final ClockView clock;
@@ -95,7 +96,7 @@ final class SettingsPreview extends FrameLayout {
     SettingsPreview(Context c) {
         super(c);
         setId(R.id.settings_preview);
-        p = Prefs.of(c);
+        p = new HeldPrefs(Prefs.of(c));
         layout = new Layout(c, p);
         dp = getResources().getDisplayMetrics().density;
         screenW = getResources().getDisplayMetrics().widthPixels;
@@ -383,6 +384,9 @@ final class SettingsPreview extends FrameLayout {
         e.apply();
         refresh();
     }
+
+    /** The button's size in dp as drawn: while a finger pulls its dot, the size it holds. */
+    int buttonSizeDp() { return QuickButton.sizeDp(p); }
 
     void buttonSize(int size) {
         if (QuickButton.sizeDp(p) != size) buttonChange(Map.of(ButtonSize.KEY, size));
