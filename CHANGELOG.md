@@ -5,6 +5,32 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.15] - 2026-12-06
+
+### Added
+- Widget panel: a left swipe opens pages of widgets, with automatic backgrounds, full-width widgets, reordering and a pencil to reconfigure a widget.
+- Wallpaper blur and blur behind pop-ups; on phones that cannot blur windows the controls are greyed with the reason.
+- Apps open growing out of their icon when Ganimede is installed as a system app with the Magisk/KernelSU module attached to the release.
+- Clock styles from free fonts, and new styles that keep the Home arrangement.
+- Notifications page in Settings and the badge look: shape, bubble and text colour, colour bands by count (off by default).
+- Weather pop-up in cards, with feels-like, UV, sun times and the rain chance of each hour.
+- Screen off returns to the clean Home; a double tap on the favourites' empty part locks the screen.
+- The calendar is a Customize part with its own place, size and background.
+
+### Changed
+- Customize: the preview equals the Home, every part sits on its own box with magnets, and the editor has the preview on the left and size and position on the right.
+- The Ganimede button can be placed anywhere on the Home, by drag or arrows, never over another part; a saved place stays where it was seen.
+- Folders: they live outside the favourites at the bottom of the A-Z list, open growing out of their icon, and have their own Customize sheet; folder names share one size.
+- Music player redrawn: its size scales the whole row and the controls sit at the right.
+- The Home appears whole on its first frame and comes back lighter after an app.
+- Search opens on the field only; an empty search lists the folders.
+- Settings sliders, dialogs that follow a rotation, and a picked value that keeps the page and the focus.
+
+### Fixed
+- Opaque two-tone icons stay readable in the light theme.
+- The badge is drawn whole on the icon corner at every size and font scale.
+- When Android refuses the notification access, Ganimede shows it instead of silently dropping badges.
+
 ## [0.0.14.2] - 2026-11-30
 
 ### Changed
