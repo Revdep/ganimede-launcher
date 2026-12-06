@@ -91,7 +91,7 @@ final class FolderControls {
     /** Background and opacity (no columns) of a part that keeps them under its own two settings. */
     static void keyed(SettingsKit kit, LinearLayout card, String backgroundKey, String alphaKey, int defaultAlpha, Runnable changed) {
         add(kit, card, kit.prefs().getInt(backgroundKey, FolderLook.DEFAULT_BACKGROUND), kit.prefs().getInt(alphaKey, defaultAlpha), 0,
-                v -> kit.put(backgroundKey, v),
+                v -> { kit.save(backgroundKey, v); changed.run(); },
                 v -> { kit.save(alphaKey, v); changed.run(); }, null);
     }
 

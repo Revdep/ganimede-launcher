@@ -294,7 +294,12 @@ public final class Magnets {
      * for good at the wrong height (CI 47212109595: y 532 for 1 row against 460 for 11).
      */
     public static boolean keepsStart(Area a, boolean rowsKnown) {
-        return a.h() > a.w() && rowsKnown;
+        return keepsStart(a, rowsKnown, false);
+    }
+
+    /** The same; {@code held}: a finger holds a pulled size in Customize, drawn and not saved, so the layout only draws (issue 062). */
+    public static boolean keepsStart(Area a, boolean rowsKnown, boolean held) {
+        return a.h() > a.w() && rowsKnown && !held;
     }
 
     /** A part's {w, h} at a size, null while it is off. */

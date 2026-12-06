@@ -81,4 +81,18 @@ public class HistoryTest {
         eq(100, h.undo(5000), "one undo takes the whole slide back to 100 %");
         yes(!h.canUndo(), "and nothing is left: the slide was one step, not four");
     }
+
+    /**
+     * Issue 062, defect 11 (CI 47659469851, MagnetPreviewFlow and ButtonFaderLayoutFlow): Customize opened before the
+     * Home saved the start arrangement saves it at its first layout. That save is not the user's: it becomes the state
+     * Undo goes back to, not a step, so after a pull one Undo leaves nothing to undo.
+     */
+    public static void testAStateTheEditorSavedOnItsOwnIsNoStep() {
+        History<String> h = new History<>("start never saved", 30, 700);
+        h.base("start saved by the first layout");
+        yes(!h.canUndo(), "nothing to undo once the layout saved the start");
+        h.changed("clock pulled smaller", 3000);
+        eq("start saved by the first layout", h.undo(4000), "one Undo takes the pull back to the saved start, not before it");
+        yes(!h.canUndo(), "and the pull was the only step");
+    }
 }
