@@ -27,6 +27,8 @@ jobs:
         run: e2e/guard.sh
       - name: Instrumented tests summed over the shards (a class filter that ran none is red)
         run: e2e/instrumented-total-check.sh
+      - name: Instrumented class filter refused before adb shell parses it on the device (issue 228)
+        run: e2e/class-filter-check.sh
       - name: Icon packer and its fixture (tools/icons)
         run: python3 -I tools/icons/test_pack.py
       # the core tests run first and stop the build on a failure; the release build exercises R8 before any tag
