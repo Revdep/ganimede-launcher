@@ -22,7 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 /** The same 56 dp player on Home and its preview: shaped cover, two labels and three stroke controls. */
 final class MediaRow extends LinearLayout {
@@ -32,8 +32,7 @@ final class MediaRow extends LinearLayout {
     private ImageView transport;
     private Glyph play;
     private int foreground, accent;
-    private int iconColumn, labelColumn;
-    private FrameLayout words;
+    private MediaLayout.Geometry geometry = MediaLayout.at(SPEC.sdef());
     private boolean wasPlaying;
     private Runnable rebuild;
     private final MediaController.Callback watch = new MediaController.Callback() {
@@ -51,12 +50,22 @@ final class MediaRow extends LinearLayout {
     MediaRow(Context c, int id) {
         super(c);
         setId(id);
-        setClipChildren(false);
         setGravity(Gravity.CENTER_VERTICAL);
         setVisibility(INVISIBLE); // the player slot stays above the music-apps row even when idle
     }
 
     private int px(float v) { return Math.round(v * dp); }
+
+    static MediaLayout.Geometry geometry(SharedPreferences p) {
+        return MediaLayout.at(p.getInt(SPEC.ksize(), SPEC.sdef()));
+    }
+
+    /** Also size the reserved player slot when no session is available. */
+    void look(SharedPreferences p) {
+        geometry = geometry(p);
+        setPaddingRelative(px(geometry.margin()), 0, px(geometry.margin()), 0);
+        requestLayout();
+    }
 
     /** The playing (or last paused) session, while the player and notification access are on. */
     static MediaController session(Context c, SharedPreferences p) {
@@ -65,7 +74,10 @@ final class MediaRow extends LinearLayout {
 
     /** Null open: the preview draws the real session, without taking touches from its editor. */
     void show(MediaController m, SharedPreferences p, int fg, Typeface face, boolean light,
-              Function<String, ImageView> appIcon, Consumer<Intent> open) {
+              BiFunction<String, Integer, ImageView> appIcon, Consumer<Intent> open) {
+        look(p);
+        MediaLayout.Geometry g = geometry;
+        int icon = px(g.scaled(MediaLayout.ICON));
         removeCallbacks(tick);
         removeAllViews();
         if (controller != null) controller.unregisterCallback(watch);
@@ -79,49 +91,49 @@ final class MediaRow extends LinearLayout {
         if (art == null && md != null) art = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
         ImageView cover;
         if (art != null) {
-            String shape = Icons.look(p).container();
-            cover = new ImageView(getContext()) {
-                @Override protected void onDraw(Canvas c) {
-                    int save = c.save();
-                    if (!"none".equals(shape)) c.clipPath(Icons.shapePath(shape, getWidth()));
-                    super.onDraw(c);
-                    c.restoreToCount(save);
-                }
-            };
+            cover = new ImageView(getContext());
             cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
             cover.setImageBitmap(art);
         } else {
-            cover = appIcon.apply(m.getPackageName());
+            cover = appIcon.apply(m.getPackageName(), icon);
             if (cover == null) {
                 cover = new ImageView(getContext());
                 try {
                     Intent launch = getContext().getPackageManager().getLaunchIntentForPackage(m.getPackageName());
                     android.graphics.drawable.Drawable packed = launch == null ? null : IconPacks.fromPack(launch.getComponent());
                     Icons.apply(cover, packed != null ? packed : getContext().getPackageManager().getApplicationIcon(m.getPackageName()),
-                            packed != null, null, null, Icons.look(p), fg, Ui.accent(p), px(MediaLayout.ICON));
+                            packed != null, null, null, Icons.look(p), fg, Ui.accent(p), icon);
                 } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
                     cover.setImageDrawable(new Glyph("music", fg));
                 }
             }
         }
-        cover.setId(R.id.media_artwork);
         cover.setContentDescription(md != null && md.getText(MediaMetadata.METADATA_KEY_TITLE) != null
                 ? md.getText(MediaMetadata.METADATA_KEY_TITLE) : m.getPackageName());
-        addView(cover, new LayoutParams(px(MediaLayout.ICON), px(MediaLayout.ICON)));
-        words = new FrameLayout(getContext()) {
+        FrameLayout artwork = new FrameLayout(getContext()) {
+            @Override protected void dispatchDraw(Canvas c) {
+                int save = c.save();
+                c.clipPath(Icons.shapePath("squircle", getWidth()));
+                super.dispatchDraw(c);
+                c.restoreToCount(save);
+            }
+        };
+        artwork.setId(R.id.media_artwork);
+        artwork.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+        addView(artwork, new LayoutParams(icon, icon));
+        FrameLayout words = new FrameLayout(getContext()) {
             @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 super.onLayout(changed, l, t, r, b);
                 TextView title = (TextView) getChildAt(0), artist = (TextView) getChildAt(1);
-                int[] tops = MediaLayout.textTops(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), px(2));
+                int[] tops = MediaLayout.textTops(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), px(g.scaled(2)));
                 title.offsetTopAndBottom(tops[0] - title.getTop());
                 artist.offsetTopAndBottom(tops[1] - artist.getTop());
             }
         };
-        float scale = p.getInt(SPEC.ksize(), SPEC.sdef()) / (float) SPEC.sdef();
         words.addView(label(md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE),
-                R.id.media_title, 16 * scale, true, fg, face, light), new FrameLayout.LayoutParams(-1, -2));
+                R.id.media_title, g.scaled(16), true, fg, face, light), new FrameLayout.LayoutParams(-1, -2));
         words.addView(label(md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST),
-                R.id.media_artist, 13 * scale, false, Colors.alpha(fg, 0xCC), face, light), new FrameLayout.LayoutParams(-1, -2));
+                R.id.media_artist, g.scaled(13), false, Colors.alpha(fg, 0xCC), face, light), new FrameLayout.LayoutParams(-1, -2));
         if (open != null) {
             android.view.View.OnClickListener launch = v -> {
                 Intent i = getContext().getPackageManager().getLaunchIntentForPackage(m.getPackageName());
@@ -130,15 +142,15 @@ final class MediaRow extends LinearLayout {
             words.setOnClickListener(launch);
             cover.setOnClickListener(launch);
         }
-        LayoutParams names = new LayoutParams(0, px(MediaLayout.ROW), 1);
-        names.setMarginStart(labelColumn - iconColumn - px(MediaLayout.ICON));
-        names.setMarginEnd(px(4));
+        LayoutParams names = new LayoutParams(0, px(g.row()), 1);
+        names.setMarginStart(px(g.artworkGap()));
+        names.setMarginEnd(px(g.scaled(4)));
         addView(words, names);
         for (int i = 0; i < 3; i++) {
             ImageView b = new ImageView(getContext());
             b.setId(i == 0 ? R.id.media_previous : i == 2 ? R.id.media_next : R.id.media_play_pause);
-            int inset = i == 1 ? 6 : 12;
-            b.setPadding(px(inset), px(inset), px(inset), px(inset));
+            int inset = px(g.controlInset(i == 1));
+            b.setPadding(inset, inset, inset, inset);
             b.setImageDrawable(new Glyph(i == 0 ? "previous" : i == 2 ? "next" : "play", fg));
             if (i == 1) transport = b;
             else b.setContentDescription(T.t(getContext(), i == 0 ? "Previous" : "Next"));
@@ -151,26 +163,11 @@ final class MediaRow extends LinearLayout {
                 else if (playing()) controls.pause();
                 else controls.play();
             });
-            addView(b, new LayoutParams(px(Bricks.TARGET), px(Bricks.TARGET)));
+            addView(b, new LayoutParams(px(g.control(i == 1)), px(g.control(i == 1))));
         }
         play = null;
         if (isAttachedToWindow()) controller.registerCallback(watch);
         progress();
-    }
-
-    /** Columns relative to this piece, calculated by the shared Home/preview frame. */
-    void columns(int icon, int label) {
-        iconColumn = icon;
-        labelColumn = label;
-        if (getPaddingStart() != icon) setPaddingRelative(icon, 0, 0, 0);
-        if (words != null) {
-            LayoutParams lp = (LayoutParams) words.getLayoutParams();
-            int gap = label - icon - px(MediaLayout.ICON);
-            if (lp.getMarginStart() != gap) {
-                lp.setMarginStart(gap);
-                words.setLayoutParams(lp);
-            }
-        }
     }
 
     private TextView label(CharSequence text, int id, float sp, boolean bold, int fg, Typeface face, boolean light) {
@@ -229,6 +226,6 @@ final class MediaRow extends LinearLayout {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        super.onMeasure(w, MeasureSpec.makeMeasureSpec(px(MediaLayout.ROW), MeasureSpec.EXACTLY));
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(px(geometry.row()), MeasureSpec.EXACTLY));
     }
 }

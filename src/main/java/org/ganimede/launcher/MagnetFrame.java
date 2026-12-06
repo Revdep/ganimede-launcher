@@ -5,7 +5,6 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Magnets;
-import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.Wave;
 
@@ -37,8 +36,6 @@ final class MagnetFrame extends FrameLayout {
     private final float d;
     /** Each part's view, by its id in {@link Magnets#IDS}; the alphabet draws outside this frame (over the whole area). */
     final Map<String, View> parts = new LinkedHashMap<>();
-    MediaRow media;
-    View music;
     ClockView clock;
     DateWeatherLine line;
     EventSection events;
@@ -50,18 +47,11 @@ final class MagnetFrame extends FrameLayout {
     MagnetFrame(Context c, SharedPreferences p) {
         super(c);
         this.p = p;
-        setClipChildren(false);
         d = getResources().getDisplayMetrics().density;
     }
 
     /** Adds a part's view at the top start corner; its box comes at the next measure. */
     void part(String id, View v) {
-        if (id.equals("apps")) {
-            // Media may overhang its box to share columns; the favourites still end at their viewport.
-            FrameLayout viewport = new FrameLayout(getContext());
-            viewport.addView(v, new LayoutParams(-1, -1));
-            v = viewport;
-        }
         parts.put(id, v);
         addView(v, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT)); // left margins, mirrored by apply()
     }
@@ -100,7 +90,7 @@ final class MagnetFrame extends FrameLayout {
             case "event": return new int[]{wide(EVENT_W, EVENT_SP, size), Bricks.textRowsDp(EVENT_ROWS, linePx(events.face, size), d)};
             case "media": {
                 return new int[]{Math.min(MEDIA_W, area.w() - Magnets.BAND - 2 * Magnets.EDGE),
-                        MediaLayout.height(p.getBoolean("music_on_headset", true))};
+                        MediaLayout.at(size).height(p.getBoolean("music_on_headset", true))};
             }
             case "apps": return apps(size);
             default: {
@@ -215,7 +205,7 @@ final class MagnetFrame extends FrameLayout {
         return e;
     }
 
-    /** The music-apps switch changes this piece's height; persist the settled places so Home and Undo agree. */
+    /** Player size or music-apps switch: persist the settled places so Home and Undo agree. */
     void keepMediaPlace() {
         if (area.w() == 0) return;
         List<Magnets.Box> before = new ArrayList<>(boxes);
@@ -224,7 +214,7 @@ final class MagnetFrame extends FrameLayout {
             Magnets.Box at = Magnets.find(start(area, false).boxes(), "media").orElse(null);
             if (at != null) before.add(new Magnets.Box("media", p.getInt(s.kx(), at.x()), p.getInt(s.ky(), at.y()), at.w(), 0));
         }
-        int height = on("media") ? MediaLayout.height(p.getBoolean("music_on_headset", true)) : 0;
+        int height = on("media") ? MediaRow.geometry(p).height(p.getBoolean("music_on_headset", true)) : 0;
         List<Magnets.Box> moved = Magnets.reflow(before, "media", height, area);
         SharedPreferences.Editor e = keep();
         for (Magnets.Box b : moved) e.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
@@ -290,12 +280,6 @@ final class MagnetFrame extends FrameLayout {
             int x = b == null ? 0 : Math.round(b.x() * d);
             lp.leftMargin = rtl ? widthPx - x - lp.width : x;
             lp.topMargin = b == null ? 0 : Math.round(b.y() * d);
-        }
-        Magnets.Box player = find("media"), favourites = find("apps");
-        if (media != null && player != null && favourites != null) {
-            MediaLayout.Columns columns = MediaLayout.columns(player, favourites, IconLook.size(size(Bricks.find("apps"))));
-            media.columns(Math.round(columns.icon() * d), Math.round(columns.label() * d));
-            music.setPaddingRelative(Math.round(columns.icon() * d), music.getPaddingTop(), 0, music.getPaddingBottom());
         }
         if (alpha != null) {
             Magnets.Box b = find("alpha");

@@ -124,18 +124,12 @@ final class SettingsPreview extends FrameLayout {
         home.part("event", withHolder(event, eventHolder));
         mediaRow = new MediaRow(c, R.id.preview_media);
         musicRow = new LinearLayout(c);
-        musicRow.setClipChildren(false);
         LinearLayout rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
-        rows.setClipChildren(false);
-        home.media = mediaRow;
-        home.music = musicRow;
         rows.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));
         rows.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
         mediaHolder = new Placeholder(c);
-        FrameLayout mediaPiece = withHolder(rows, mediaHolder);
-        mediaPiece.setClipChildren(false);
-        home.part("media", mediaPiece);
+        home.part("media", withHolder(rows, mediaHolder));
         favs = new LinearLayout(c);
         favs.setId(R.id.settings_preview_favourite_rows);
         favs.setOrientation(LinearLayout.VERTICAL);
@@ -339,15 +333,16 @@ final class SettingsPreview extends FrameLayout {
         line.updateWeather(p);
         MediaController playing = MediaRow.session(c, p);
         mediaRow.setVisibility(playing != null ? VISIBLE : INVISIBLE);
-        if (playing != null) mediaRow.show(playing, p, fg, face, light, pkg -> {
+        if (playing == null) mediaRow.look(p);
+        else mediaRow.show(playing, p, fg, face, light, (pkg, size) -> {
             for (Apps.Item a : items) if (a.info.getComponentName().getPackageName().equals(pkg))
-                return iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
+                return iconView(a, look, fg, accent, size);
             return null;
         }, null);
         mediaHolder.look("▶  " + T.t(c, "Media player"), home.size(MediaRow.SPEC), fg, face, light);
-        MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), k -> {
+        MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), (k, size) -> {
             Apps.Item a = resolved(k);
-            return a == null ? null : iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
+            return a == null ? null : iconView(a, look, fg, accent, size);
         });
         eventHolder.look("● " + T.t(c, "Next event"), home.size(EVENT), fg, face, light);
         marks.get(mediaRow).setContentDescription(T.t(c, playing != null ? "Preview: media player" : "Placeholder: Media player"));
@@ -487,7 +482,7 @@ final class SettingsPreview extends FrameLayout {
             name.setEllipsize(TextUtils.TruncateAt.END);
             style(name, fg, face, true);
             name.setText(a != null ? Apps.label(p, a) : entryName(entry));
-            name.setPaddingRelative(px(FavouriteRow.LABEL_GAP_DP), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
+            name.setPaddingRelative(px(14), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         }
         return row;

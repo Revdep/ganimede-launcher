@@ -15,11 +15,13 @@ import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Handler;
 import android.view.View;
+import android.view.Gravity;
 import android.widget.ImageView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 /** The media player under the clock, and the music apps that appear while headphones or speakers are connected. */
 final class MediaRows {
@@ -54,7 +56,6 @@ final class MediaRows {
         this.handler = handler;
         media = new MediaRow(ui.a, R.id.home_media_row);
         music = new LinearLayout(ui.a);
-        music.setClipChildren(false);
     }
 
     void register() {
@@ -92,11 +93,12 @@ final class MediaRows {
         if (m != null && !same) m.registerCallback(watch, handler);
         controller = m;
         media.setVisibility(m == null ? View.INVISIBLE : View.VISIBLE);
-        if (m != null) media.show(m, ui.prefs, ui.fg, ui.face, ui.light(), pkg -> {
+        if (m == null) media.look(ui.prefs);
+        else media.show(m, ui.prefs, ui.fg, ui.face, ui.light(), (pkg, size) -> {
             Item it = apps.byPackage(pkg);
             if (it == null) return null;
             Apps.resolveIcon(ui.a, ui.prefs, it);
-            return ui.icon(it, ui.dp(MediaLayout.ICON), ui.look);
+            return ui.icon(it, size, ui.look);
         }, ui::open);
     }
 
@@ -123,30 +125,39 @@ final class MediaRows {
 
     /** Music apps appear above the favourites while headphones or speakers are connected. */
     void updateMusic() {
-        showMusic(music, ui.prefs, headphones, k -> {
+        showMusic(music, ui.prefs, headphones, (k, size) -> {
             Item it = apps.find(k);
             if (it == null) return null;
-            ImageView iv = ui.icon(it, ui.dp(MUSIC_ICON_DP), ui.look);
+            ImageView iv = ui.icon(it, size, ui.look);
             iv.setContentDescription(apps.label(it));
             iv.setOnClickListener(v -> launcher.launch(it, v));
             return iv;
         });
     }
 
-    static final int MUSIC_ICON_DP = MediaLayout.ICON, MUSIC_PAD_DP = 4;
-
-    static void showMusic(LinearLayout music, SharedPreferences p, boolean headphones, Function<String, ImageView> icon) {
+    static void showMusic(LinearLayout music, SharedPreferences p, boolean headphones, BiFunction<String, Integer, ImageView> icon) {
         float dp = music.getResources().getDisplayMetrics().density;
-        music.setPaddingRelative(music.getPaddingStart(), Math.round(MUSIC_PAD_DP * dp), 0, Math.round(MUSIC_PAD_DP * dp));
+        MediaLayout.Geometry g = MediaRow.geometry(p);
+        int size = Math.round(g.scaled(MediaLayout.ICON) * dp), target = Math.round(g.iconTarget() * dp);
+        int margin = Math.round(g.margin() * dp);
+        music.setPaddingRelative(margin, 0, margin, 0);
+        music.setGravity(Gravity.CENTER_VERTICAL);
+        music.setMinimumHeight(Math.round(g.row() * dp));
         music.removeAllViews();
         if (headphones && p.getBoolean("music_on_headset", true)) {
-            int size = Math.round(MUSIC_ICON_DP * dp);
             for (String k : p.getStringSet("music_apps", Set.of())) {
-                ImageView iv = icon.apply(k);
+                ImageView iv = icon.apply(k, size);
                 if (iv == null) continue;
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-                lp.setMarginEnd(Math.round((MediaLayout.PITCH - MUSIC_ICON_DP) * dp));
-                music.addView(iv, lp);
+                FrameLayout cell = new FrameLayout(music.getContext());
+                cell.addView(iv, new FrameLayout.LayoutParams(size, size, Gravity.START | Gravity.CENTER_VERTICAL));
+                if (iv.hasOnClickListeners()) {
+                    cell.setContentDescription(iv.getContentDescription());
+                    cell.setOnClickListener(v -> iv.performClick());
+                    iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                }
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(target, target);
+                lp.setMarginEnd(Math.round(g.scaled(MediaLayout.PITCH) * dp) - target);
+                music.addView(cell, lp);
             }
         }
         music.setVisibility(music.getChildCount() > 0 ? View.VISIBLE : p.getBoolean("music_on_headset", true) ? View.INVISIBLE : View.GONE);

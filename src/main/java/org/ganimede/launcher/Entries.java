@@ -239,7 +239,7 @@ final class Entries {
             if (nameView != null || !big) { // a small row is a pop-up's: its messages stay without the name (197); hide_labels takes a big row's
                 LinearLayout col = new LinearLayout(ui.a);
                 col.setOrientation(LinearLayout.VERTICAL);
-                col.setPaddingRelative(ui.dp(big ? FavouriteRow.LABEL_GAP_DP : 8), reach, 0, 0); // the name keeps the icon's centre line, the box's room above it counted
+                col.setPaddingRelative(ui.dp(big ? 14 : 8), reach, 0, 0); // the name keeps the icon's centre line, the box's room above it counted
                 if (nameView != null) col.addView(nameView);
                 v.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
             }
@@ -293,7 +293,7 @@ final class Entries {
     /** The icon and its badge room, shared with the Settings preview. */
     static FrameLayout iconBox(View icon, int size, boolean vertical) {
         float dp = icon.getResources().getDisplayMetrics().density;
-        int reach = Math.round(Badge.OVERHANG_DP * dp), inset = Math.round(FavouriteRow.ICON_INSET_DP * dp);
+        int reach = Math.round(Badge.OVERHANG_DP * dp), inset = Math.round(2 * dp);
         FrameLayout box = new FrameLayout(icon.getContext());
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(size, size,
                 Gravity.TOP | (vertical ? Gravity.CENTER_HORIZONTAL : Gravity.START));

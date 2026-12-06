@@ -198,7 +198,8 @@ public final class Magnets {
 
     /**
      * Sizes part {@code was} (now at {@code size}) toward {@code want} in {@code step}s inside [min, max]; foot gives the
-     * box's {w, h} at a size. The box keeps its top start corner. Each step is taken only if {@link #refuses} lets it.
+     * box's {w, h} at a size. The box keeps its top start corner. The player reflows lower pieces; other parts must
+     * pass {@link #refuses} at each step.
      */
     public static Sized size(List<Box> parts, Box was, int size, int want, int min, int max, int step,
                              IntFunction<int[]> foot, Area a) {
@@ -208,7 +209,10 @@ public final class Magnets {
             int next = clamp(size + Integer.signum(want - size) * step, min, max);
             int[] f = foot.apply(next);
             Box b = box.sized(f[0], f[1]);
-            String stop = refuses(parts, box, b, a);
+            boolean media = was.id().equals("media");
+            List<Box> neighbours = media ? reflow(parts, "media", b.h(), a) : parts;
+            Area limits = media ? new Area(a.w(), Math.max(a.h(), b.bottom() + EDGE)) : a;
+            String stop = refuses(neighbours, box, b, limits);
             if (stop != null) return new Sized(size, box, stop);
             size = next;
             box = b;

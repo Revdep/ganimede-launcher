@@ -403,6 +403,7 @@ final class BrickOverlay extends FrameLayout {
             SharedPreferences.Editor e = home.keep().putInt(s.ksize(), r.size());
             if (s.id().equals("clock")) e.remove(Bricks.CLOCK_CHOSEN); // the size chosen is this one now
             e.apply();
+            if (s.id().equals("media")) home.keepMediaPlace();
             if (onChange != null) onChange.run();
         }
         if (r.stop() != null) blocked(r.stop());

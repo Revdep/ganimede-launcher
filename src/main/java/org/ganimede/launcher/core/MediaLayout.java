@@ -4,13 +4,21 @@ package org.ganimede.launcher.core;
 public final class MediaLayout {
     public static final int ROW = 56, ICON = 48, PITCH = 60;
 
-    public static int height(boolean musicApps) { return ROW * (musicApps ? 2 : 1); }
+    public static Geometry at(int size) {
+        Bricks.Spec s = Bricks.find("media");
+        return new Geometry(Bricks.clampSize(s, size) / (float) s.sdef());
+    }
 
-    public record Columns(int icon, int label) {}
-
-    public static Columns columns(Magnets.Box piece, Magnets.Box favourites, int iconSize) {
-        return new Columns(favourites.x() + FavouriteRow.iconStartDp() - piece.x(),
-                favourites.x() + FavouriteRow.labelStartDp(iconSize) - piece.x());
+    public record Geometry(float scale) {
+        public float scaled(float dp) { return dp * scale; }
+        public int row() { return Bricks.target(Math.round(scaled(ROW))); }
+        public int iconTarget() { return Bricks.target(Math.round(scaled(ICON))); }
+        // Only the visible controls scale: spare touch padding must not squeeze the text out of the row.
+        public int control(boolean play) { return Bricks.target((int) Math.ceil(scaled(play ? 36 : 24))); }
+        public int margin() { return Bricks.TEXT_PAD; }
+        public float artworkGap() { return scaled(16); }
+        public int height(boolean musicApps) { return row() * (musicApps ? 2 : 1); }
+        public float controlInset(boolean play) { return (control(play) - scaled(play ? 36 : 24)) / 2; }
     }
 
     /** Pixel positions of the two measured lines. */

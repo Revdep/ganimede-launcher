@@ -1,26 +1,69 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.near;
 
 /** Issue 189: the approved 411 dp Home, one row off and two rows on, even with no chosen apps. */
 public class MediaLayoutTest {
-    public static void testOneRowOffTwoRowsOn() {
-        eq(56, MediaLayout.height(false), "off: just the player, no reserved space");
-        eq(112, MediaLayout.height(true), "on: player and music apps, including when idle or empty");
-        eq(48, MediaLayout.ICON, "cover and current-pack icons");
-        eq(60, MediaLayout.PITCH, "music icons every 60 dp");
+    /** The user's 12 and 24 sp screenshots, plus the approved default geometry. */
+    public static void testWholeRowScalesAtMinimumDefaultAndMaximum() {
+        geometry(12, 48, 38.4f, 48, 48, 48, 48, 12.8f, 10.4f, 12.8f, 9.6f);
+        geometry(15, 56, 48, 48, 48, 48, 60, 16, 13, 16, 6);
+        geometry(24, 90, 76.8f, 48, 58, 77, 96, 25.6f, 20.8f, 25.6f, .2f);
     }
 
-    public static void testPlayerUsesTheFavouritesColumnsAtEveryPiecePositionAndWidth() {
-        for (int x : new int[]{4, 8, 32, 80}) for (int width : new int[]{240, 312, 336})
-            for (int icon : new int[]{32, 44, 56}) {
-                MediaLayout.Columns c = MediaLayout.columns(new Magnets.Box("media", x, 352, width, 56),
-                        new Magnets.Box("apps", 60, 420, 284, 256), icon);
-                eq(62, x + c.icon(), "artwork and music icons start with favourites, piece " + x + "/" + width);
-                eq(60 + icon + 20, x + c.label(), "names follow the favourites' icon cell and label padding");
-            }
-        eq(new MediaLayout.Columns(30, 92), MediaLayout.columns(new Magnets.Box("media", 8, 352, 336, 56),
-                new Magnets.Box("apps", 36, 420, 284, 256), 44), "moving favourites also moves both shared columns");
+    private static void geometry(int size, int row, float icon, int previous, int play, int music, int pitch,
+                                 float title, float artist, float labelGap, float playInset) {
+        MediaLayout.Geometry g = MediaLayout.at(size);
+        eq(row, g.row(), size + ": measured row includes the minimum touch target");
+        eq(row, g.height(false), size + ": only the player when music apps are off");
+        eq(2 * row, g.height(true), size + ": second row reserved even when idle or empty");
+        near(icon, g.scaled(MediaLayout.ICON), size + ": artwork and music apps");
+        eq(previous, g.control(false), size + ": previous/next targets, never below 48 dp");
+        eq(play, g.control(true), size + ": play target contains its scaled circle and ring");
+        eq(music, g.iconTarget(), size + ": music app targets contain the scaled artwork");
+        near(pitch, g.scaled(MediaLayout.PITCH), size + ": music apps pitch");
+        near(title, g.scaled(16), size + ": title");
+        near(artist, g.scaled(13), size + ": artist");
+        near(labelGap, g.artworkGap(), size + ": artwork to text gap");
+        near(2 * size / 15f, g.scaled(2), size + ": measured lines gap");
+        near(4 * size / 15f, g.scaled(4), size + ": text to controls gap");
+        near(playInset, g.controlInset(true), size + ": circle and ring scale inside the touch target");
+        near(24 * size / 15f, g.control(false) - 2 * g.controlInset(false), size + ": previous and next glyphs");
+        near(36 * size / 15f, g.control(true) - 2 * g.controlInset(true), size + ": play glyph including its ring and stroke");
+    }
+
+    public static void testUsersMaximumSizeLeavesRoomForTitleAndArtist() {
+        MediaLayout.Geometry g = MediaLayout.at(24);
+        float words = 336 - 2 * g.margin() - g.scaled(MediaLayout.ICON) - g.artworkGap()
+                - g.scaled(4) - 2 * g.control(false) - g.control(true);
+        eq(true, words >= 48, "24 sp must leave readable text inside the user's 336 dp piece");
+    }
+
+    public static void testSavedSizesAreClampedAndMusicTargetsNeverOverlap() {
+        eq(MediaLayout.at(12), MediaLayout.at(0), "old or invalid small size clamps to minimum");
+        eq(MediaLayout.at(24), MediaLayout.at(100), "old or invalid large size clamps to maximum");
+        for (int size = 12; size <= 24; size++) {
+            MediaLayout.Geometry g = MediaLayout.at(size);
+            eq(true, g.row() >= g.control(true) && g.row() >= g.iconTarget(), "targets fit vertically");
+            eq(true, g.scaled(MediaLayout.PITCH) >= g.iconTarget(), "adjacent music targets never overlap");
+        }
+    }
+
+    public static void testContentStartsAtThePiecesOwnMargin() {
+        for (int size : new int[]{12, 15, 24}) for (int x : new int[]{4, 8, 32, 80}) {
+            MediaLayout.Geometry g = MediaLayout.at(size);
+            eq(x + 4, x + g.margin(), "artwork and music apps start at the piece's own standard inner margin");
+        }
+    }
+
+    public static void testMeasuredTextBlockIsCentredOnTheArtworkAtEverySize() {
+        for (int[] metrics : new int[][]{{12, 16, 12, 2}, {15, 20, 15, 2}, {24, 32, 25, 3}}) {
+            int row = MediaLayout.at(metrics[0]).row();
+            int[] tops = MediaLayout.textTops(row, metrics[1], metrics[2], metrics[3]);
+            eq(tops[0] + metrics[1] + metrics[3], tops[1], "artist follows the measured title");
+            eq(true, Math.abs(row / 2f - (tops[0] + tops[1] + metrics[2]) / 2f) <= .5f, "text block shares the artwork centre");
+        }
     }
 
     public static void testMeasuredTitleAndArtistDoNotOverlapAtLargerMediaSizes() {

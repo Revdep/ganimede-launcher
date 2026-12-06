@@ -449,12 +449,51 @@ public class MagnetsTest {
         eq(Magnets.BORDER, Magnets.refuses(parts, at, at.at(at.x(), 0), a), "past the 4 dp edge: refused");
         eq(null, Magnets.refuses(parts, clock, clock.at(16, 20), a), "down from the start: free");
     }
-    /** Issue 189: the approved Home's Overlap clock above the player never moves; favourites below follow it. */
+    /** Issue 223: the user's x4/y192 player resizes through both editor controls. */
+    public static void testPlayerSizePushesAndPullsOnlyThePiecesBelow() {
+        Bricks.Spec s = Bricks.find("media");
+        Magnets.Area phone = new Magnets.Area(411, 1000);
+        for (boolean music : new boolean[]{false, true}) {
+            int minHeight = music ? 96 : 48, maxHeight = music ? 180 : 90;
+            Magnets.Box player = box("media", 4, 192, 336, minHeight);
+            List<Magnets.Box> before = List.of(box("clock", 16, 16, 152, 100), player,
+                    box("apps", 60, player.bottom() + 8, 284, 256),
+                    box("event", 16, 700, 189, 81), box("alpha", 353, 388, 58, 330));
+            Magnets.Sized grown = Magnets.size(before, player, s.smin(), s.smax(), s.smin(), s.smax(), s.sstep(),
+                    size -> new int[]{336, MediaLayout.at(size).height(music)}, phone);
+            eq(s.smax(), grown.size(), "both green handle and +/- can grow past favourites below");
+            eq(null, grown.stop(), "lower pieces are moved rather than blocking player growth");
+            eq(player.sized(336, maxHeight), grown.box(), "scaled measured height, x4 y192 stays anchored");
+            List<Magnets.Box> after = Magnets.reflow(before, "media", grown.box().h(), phone);
+            eq(before.get(0), after.get(0), "clock above stays fixed");
+            eq(before.get(2).at(60, before.get(2).y() + maxHeight - minHeight), after.get(2), "favourites pushed by exact height delta");
+            eq(before.get(3).at(16, 700 + maxHeight - minHeight), after.get(3), "all lower solid pieces move");
+            eq(before.get(4), after.get(4), "alphabet stays independent");
+            Magnets.Sized shrunk = Magnets.size(after, grown.box(), s.smax(), s.smin(), s.smin(), s.smax(), s.sstep(),
+                    size -> new int[]{336, MediaLayout.at(size).height(music)}, phone);
+            eq(s.smin(), shrunk.size(), "shrinking reaches minimum");
+            eq(before, Magnets.reflow(after, "media", shrunk.box().h(), phone), "shrinking pulls every lower piece back");
+        }
+    }
+
+    public static void testPlayerResizesAtTheScreenBottomWithoutLosingItsAnchor() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        Magnets.Box player = box("media", 4, 800, 336, 48);
+        List<Magnets.Box> before = List.of(box("clock", 16, 700, 152, 52), player);
+        Magnets.Sized grown = Magnets.size(before, player, 12, 24, 12, 24, 1,
+                size -> new int[]{336, MediaLayout.at(size).height(false)}, phone);
+        eq(24, grown.size(), "player may grow past the bottom, as when the music row is enabled");
+        eq(player.sized(336, 90), grown.box(), "top and left stay anchored");
+        List<Magnets.Box> after = Magnets.reflow(before, "media", grown.box().h(), phone);
+        eq(before.get(0), after.get(0), "clock above never moves");
+        eq(after, Magnets.settle(after, phone), "next layout preserves the anchor");
+    }
+
     public static void testMusicSwitchPushesAndPullsOnlyThePartsBelow() {
         Magnets.Area phone = new Magnets.Area(411, 860);
         List<Magnets.Box> off = List.of(box("clock", 32, 180, 152, 107), box("line", 32, 312, 110, 28),
-                box("media", 8, 352, 312, MediaLayout.height(false)), box("apps", 60, 420, 284, 256), box("alpha", 353, 388, 58, 330));
-        List<Magnets.Box> on = Magnets.reflow(off, "media", MediaLayout.height(true), phone);
+                box("media", 8, 352, 312, MediaLayout.at(15).height(false)), box("apps", 60, 420, 284, 256), box("alpha", 353, 388, 58, 330));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", MediaLayout.at(15).height(true), phone);
         eq(off.get(0), on.get(0), "clock above stays put");
         eq(off.get(1), on.get(1), "date/weather above stays put");
         eq(box("media", 8, 352, 312, 112), on.get(2), "player keeps its top");
