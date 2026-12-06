@@ -58,7 +58,6 @@ sgeo=
 # RobotoMono asset, the search text). The label does not draw the time: no wait for the minute, one Default picture.
 seed
 fshot def-monospace
-ref="$OUT/font-def-monospace" # the Default home's drawing, taken first like a fresh start: the way back is compared with it
 setp string font monospace
 fsearch mono; fshot monospace
 setp string font sans-serif; fsearch def
@@ -66,7 +65,8 @@ apart "$OUT/font-monospace-label.png" "$OUT/font-def-monospace-label.png" && ok 
   || ko "Monospaziato (monospace) draws its label like Default"
 s=$(fdiff "$OUT/font-search-def.png" "$OUT/font-search-mono.png")
 [ "${s:-0}" -gt 300 ] && ok "the search text follows the font ($s px differ)" || ko "the search text ignores the font (${s:-0} px differ)" # the cursor blinks: a few dozen px are noise
-for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, then Settings → Predefinito
+for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, then Settings → Predefinito (saved as sans-serif; that it draws
+  # the fresh Default is FontsTest.testPredefinitoIsTheFreshDefault, rule 27: pixel-exact pictures differed by 1-2 levels, CI 47637633057)
   name=${o%%:*}; val=${o#*:}
     for try in 1 2; do
     font_pick "$name" "$val" || continue 2
@@ -83,10 +83,6 @@ for o in "${FONT_OPTS[@]}"; do # the full user path: Settings → the choice, th
   done
   [ -z "$same_as" ] && ok "$name ($val): clock, date, label and alphabet all differ from Default" \
     || ko "$name ($val) draws like Default:$same_as"
-  back=
-  for part in date label alpha; do apart "$OUT/font-def-$val-$part.png" "$ref-$part.png" && back="$back $part"; done
-  [ -s "$OUT/font-def-$val-label.png" ] && [ -z "$back" ] && ok "Predefinito in Settings brings the default home back (after $name)" \
-    || ko "after Predefinito the home is not the default one (after $name):${back:- no picture}"
 done
 
 step "Breezy weather broadcast: only its own action is read"

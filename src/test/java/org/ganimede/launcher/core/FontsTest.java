@@ -70,6 +70,12 @@ public class FontsTest {
         eq(new Fonts.Face(null, "sans-serif", 400, 100), Fonts.face(null), "nothing saved is the Default");
     }
 
+    /** Rule 27 (CI 47637633057): the Settings row «Predefinito» saves the family that draws like a fresh start. */
+    public static void testPredefinitoIsTheFreshDefault() {
+        int row = java.util.Arrays.asList(Fonts.NAMES).indexOf("Default");
+        eq(Fonts.face(null), Fonts.face(Fonts.FAMILIES[row]), "the Default row draws the face of nothing saved");
+    }
+
     /** Spec 218: four clock tiles after 187, three files, no extra Home font choices. */
     public static void testTheFourApprovedClockStylesUseTheSuppliedFreeFonts() {
         for (String style : new String[]{"big3", "ios5"})
