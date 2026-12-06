@@ -83,7 +83,10 @@ public final class PermissionExplanationFlow {
         onView(WidgetPanelKit.entry(R.id.favourite_row,
                 "com.google.android.calendar/com.android.calendar.AllInOneActivity")).perform(longClick());
         WidgetPanelKit.awaitSheet(R.id.menu_sheet);
-        WidgetPanelKit.inFocusedDialog(R.id.menu_favourite).check(matches(isDisplayed()));
+        WidgetPanelKit.inFocusedDialog(R.id.menu_favourite).check(matches(isDisplayed())).check((view, missing) -> {
+            if (missing != null) throw missing; // the same id also carries «Aggiungi ai preferiti»: a favourite's menu removes
+            assertEquals("Rimuovi dai preferiti", ((TextView) ((android.view.ViewGroup) view).getChildAt(1)).getText().toString()); // glyph, label
+        });
         WidgetPanelKit.inFocusedDialog(R.id.menu_notification_summary).perform(Pictures.centred(), click());
         explanation();
         assertTrue("the menu did not turn summary on", ganimede.prefs().getBoolean("summary", false));

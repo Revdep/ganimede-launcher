@@ -193,7 +193,7 @@ final class Actions {
             main.postDelayed(() -> { if (torch.timedOut(id)) switchTorch(app, cm, id, torch.target(id)); }, 500);
             return;
         }
-        Log.i("Ganimede", "torch unavailable: no flash"); // HomeGesturesFlow reads the torch result
+        Log.i("Ganimede", "torch unavailable: no flash");
         Ui.toast(c, T.t(c, "This phone has no flashlight"), Toast.LENGTH_SHORT);
     }
 
