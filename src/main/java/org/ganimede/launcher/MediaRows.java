@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.MediaSignature;
 
 import android.content.ComponentName;
@@ -9,7 +10,6 @@ import android.content.SharedPreferences;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
-import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
@@ -39,9 +39,10 @@ final class MediaRows {
         @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { checkHeadphones(); }
         @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) { checkHeadphones(); }
     };
+    /** Re-select the session when playback priority changes; MediaRow watches its drawing on both surfaces. */
     private final MediaController.Callback watch = new MediaController.Callback() {
-        @Override public void onPlaybackStateChanged(PlaybackState s) { post(); }
-        @Override public void onMetadataChanged(MediaMetadata m) { post(); }
+        @Override public void onPlaybackStateChanged(PlaybackState state) { post(); }
+        @Override public void onSessionDestroyed() { post(); }
     };
     private final MediaSessionManager.OnActiveSessionsChangedListener sessions = l -> post();
 
@@ -56,6 +57,7 @@ final class MediaRows {
         this.handler = handler;
         media = new MediaRow(ui.a, R.id.home_media_row);
         music = new LinearLayout(ui.a);
+        music.setClipChildren(false);
     }
 
     void register() {
@@ -88,16 +90,20 @@ final class MediaRows {
     void updateMedia() {
         MediaController found = MediaRow.session(ui.a, ui.prefs);
         boolean same = found != null && controller != null && found.getSessionToken().equals(controller.getSessionToken());
-        MediaController m = same ? controller : found; // the controller the callback is registered on, so it can be unregistered later
+        MediaController m = same ? controller : found;
         if (controller != null && !same) controller.unregisterCallback(watch);
         if (m != null && !same) m.registerCallback(watch, handler);
         controller = m;
         MediaSignature now = MediaRow.signature(m);
         if (now.equals(mediaShown)) return;
         mediaShown = now;
-        media.removeAllViews();
-        media.setVisibility(m == null ? View.GONE : View.VISIBLE);
-        if (m != null) media.show(m, ui.prefs, ui.fg, ui.face, ui.light(), ui::open);
+        media.setVisibility(m == null ? View.INVISIBLE : View.VISIBLE);
+        if (m != null) media.show(m, ui.prefs, ui.fg, ui.face, ui.light(), pkg -> {
+            Item it = apps.byPackage(pkg);
+            if (it == null) return null;
+            Apps.resolveIcon(ui.a, ui.prefs, it);
+            return ui.icon(it, ui.dp(MediaLayout.ICON), ui.look);
+        }, ui::open);
     }
 
     private void checkHeadphones() {
@@ -142,13 +148,11 @@ final class MediaRows {
         });
     }
 
-    static final int MUSIC_ICON_DP = 46, MUSIC_PAD_DP = 4;
-    /** The music row's height (dp): its icons between its paddings. The preview's placeholder takes the same. */
-    static final int MUSIC_ROW_DP = MUSIC_ICON_DP + 2 * MUSIC_PAD_DP;
+    static final int MUSIC_ICON_DP = MediaLayout.ICON, MUSIC_PAD_DP = 4;
 
     static void showMusic(LinearLayout music, SharedPreferences p, boolean headphones, Function<String, ImageView> icon) {
         float dp = music.getResources().getDisplayMetrics().density;
-        music.setPaddingRelative(0, Math.round(MUSIC_PAD_DP * dp), 0, Math.round(MUSIC_PAD_DP * dp));
+        music.setPaddingRelative(music.getPaddingStart(), Math.round(MUSIC_PAD_DP * dp), 0, Math.round(MUSIC_PAD_DP * dp));
         music.removeAllViews();
         if (headphones && p.getBoolean("music_on_headset", true)) {
             int size = Math.round(MUSIC_ICON_DP * dp);
@@ -156,10 +160,10 @@ final class MediaRows {
                 ImageView iv = icon.apply(k);
                 if (iv == null) continue;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-                lp.setMarginEnd(Math.round(14 * dp));
+                lp.setMarginEnd(Math.round((MediaLayout.PITCH - MUSIC_ICON_DP) * dp));
                 music.addView(iv, lp);
             }
         }
-        music.setVisibility(music.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        music.setVisibility(music.getChildCount() > 0 ? View.VISIBLE : p.getBoolean("music_on_headset", true) ? View.INVISIBLE : View.GONE);
     }
 }

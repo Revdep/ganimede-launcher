@@ -19,15 +19,6 @@ public final class Bricks {
     /** The height of a row or slot whose content is {@code dp} high: never under the smallest touch target. */
     public static int target(int dp) { return Math.max(TARGET, dp); }
 
-    /** dp: the player's row padding above and below its buttons, and each button's around its glyph. */
-    public static final int MEDIA_ROW_PAD = 6, MEDIA_BUTTON_PAD = 4;
-
-    /**
-     * The player's row height (dp) when its buttons' glyphs are {@code glyphDp} high: as tall as what it draws (spec 184
-     * point 14). The buttons keep a 48 dp touch area outside the row, not as its height.
-     */
-    public static int mediaRowDp(int glyphDp) { return 2 * MEDIA_ROW_PAD + glyphDp + 2 * MEDIA_BUTTON_PAD; }
-
     /** dp above and below a line of text in the events' rows and the date line's weather. */
     public static final int TEXT_PAD = 4;
 
@@ -46,6 +37,11 @@ public final class Bricks {
      */
     public static int previewHeight(int want, int now, int free, int lack) {
         return Math.max(0, Math.min(want, now + free - lack));
+    }
+
+    /** A preview mark follows its Home part after the miniature's scale; all four dimensions round to pixels. */
+    public static int[] previewMark(float left, float top, float width, float height, float scale) {
+        return new int[]{Math.round(left * scale), Math.round(top * scale), Math.round(width * scale), Math.round(height * scale)};
     }
 
     /** A preview tap opens the button settings only outside the wizard (step < 0), unless already on that page. */
@@ -96,6 +92,15 @@ public final class Bricks {
     public static Spec find(String id) {
         for (Spec s : of()) if (s.id().equals(id)) return s;
         throw new IllegalArgumentException("Unknown brick: " + id);
+    }
+
+    /** Short tabs use their own labels; the options sheet keeps the full part title. */
+    public static String tabTitle(String title) {
+        return switch (title) {
+            case "Whole screen" -> "Screen";
+            case "Date and weather" -> "Weather";
+            default -> title;
+        };
     }
 
     /**

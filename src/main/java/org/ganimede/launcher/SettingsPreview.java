@@ -124,12 +124,18 @@ final class SettingsPreview extends FrameLayout {
         home.part("event", withHolder(event, eventHolder));
         mediaRow = new MediaRow(c, R.id.preview_media);
         musicRow = new LinearLayout(c);
+        musicRow.setClipChildren(false);
         LinearLayout rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        home.media = mediaRow;
+        home.music = musicRow;
         rows.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));
         rows.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
         mediaHolder = new Placeholder(c);
-        home.part("media", withHolder(rows, mediaHolder));
+        FrameLayout mediaPiece = withHolder(rows, mediaHolder);
+        mediaPiece.setClipChildren(false);
+        home.part("media", mediaPiece);
         favs = new LinearLayout(c);
         favs.setId(R.id.settings_preview_favourite_rows);
         favs.setOrientation(LinearLayout.VERTICAL);
@@ -332,8 +338,12 @@ final class SettingsPreview extends FrameLayout {
         line.updateDate(p, clock.drawsDate(), battery);
         line.updateWeather(p);
         MediaController playing = MediaRow.session(c, p);
-        mediaRow.setVisibility(playing != null ? VISIBLE : GONE);
-        if (playing != null) mediaRow.show(playing, p, fg, face, light, null);
+        mediaRow.setVisibility(playing != null ? VISIBLE : INVISIBLE);
+        if (playing != null) mediaRow.show(playing, p, fg, face, light, pkg -> {
+            for (Apps.Item a : items) if (a.info.getComponentName().getPackageName().equals(pkg))
+                return iconView(a, look, fg, accent, px(MediaRows.MUSIC_ICON_DP));
+            return null;
+        }, null);
         mediaHolder.look("▶  " + T.t(c, "Media player"), home.size(MediaRow.SPEC), fg, face, light);
         MediaRows.showMusic(musicRow, p, MediaRows.headphones(c, p), k -> {
             Apps.Item a = resolved(k);
@@ -480,7 +490,7 @@ final class SettingsPreview extends FrameLayout {
             name.setEllipsize(TextUtils.TruncateAt.END);
             style(name, fg, face, true);
             name.setText(a != null ? Apps.label(p, a) : entryName(entry));
-            name.setPaddingRelative(px(14), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
+            name.setPaddingRelative(px(FavouriteRow.LABEL_GAP_DP), px(Badge.OVERHANG_DP), 0, 0); // as the home's label column
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         }
         return row;
@@ -583,9 +593,9 @@ final class SettingsPreview extends FrameLayout {
             if (!on) continue;
             android.graphics.RectF r = inStage(t);
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) m.getLayoutParams();
-            int l = zoom.getLeft() - getPaddingLeft() + Math.round(r.left * s),
-                    tp = zoom.getTop() - getPaddingTop() + Math.round(r.top * s),
-                    w = Math.round(r.width() * s), h = Math.round((t == favs ? contentHeight(favs) : r.height()) * s);
+            int[] mark = Bricks.previewMark(r.left, r.top, r.width(), t == favs ? contentHeight(favs) : r.height(), s);
+            int l = zoom.getLeft() - getPaddingLeft() + mark[0],
+                    tp = zoom.getTop() - getPaddingTop() + mark[1], w = mark[2], h = mark[3];
             if (t == fab) {
                 int target = px(Bricks.TARGET);
                 l -= (Math.max(target, w) - w) / 2;

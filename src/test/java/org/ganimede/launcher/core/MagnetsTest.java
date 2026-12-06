@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
+import static org.ganimede.launcher.Expect.near;
 import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
@@ -342,6 +343,26 @@ public class MagnetsTest {
         eq(others, drawn.subList(1, drawn.size()), "and no other part moves");
     }
 
+    /** Spec 218 on the user's 187 Home: the minutes' row must clear the events below the clock. */
+    public static void testTheUsersHomeFitsBig3ByItsTwoLineBox() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        Magnets.Box clock = box("clock", 16, 16, 152, 107);
+        List<Magnets.Box> others = List.of(box("line", 176, 16, 110, 28), box("event", 16, 132, 189, 82),
+                box("media", 16, 400, 297, 46), box("apps", 60, 456, 291, 315));
+        // A 72 dp wide row: the measured footprint is narrow enough beside the line, but both rows count in its height.
+        java.util.function.IntFunction<int[]> big3 = size -> new int[]{size, ClockText.timeRows("big3") * size};
+        Magnets.Restyled fit = Magnets.restyle(others, clock, 72, 0, 40, 4, big3, phone);
+        eq(new Magnets.Restyled(52, 72), fit, "52: bottom 120, gap 12; 56: bottom 128, only 4 from the events");
+        int[] measured = big3.apply(fit.size());
+        List<Magnets.Box> placed = new java.util.ArrayList<>();
+        placed.add(clock.sized(measured[0], measured[1]));
+        placed.addAll(others);
+        List<Magnets.Box> settled = Magnets.settle(placed, phone);
+        eq(box("clock", 16, 16, 52, 104), settled.get(0), "the complete two-line box stays at the user's position");
+        eq(others, settled.subList(1, settled.size()), "the other parts keep their places");
+        near(0.5f, ClockFit.scale(52, 52, measured[1], 52), "half-height room fits the entire two-line drawing");
+    }
+
     /** Spec 187 point 1: when even the smallest size touches a part, the size stays and the others make room (settle). */
     public static void testAClockStyleThatFitsNowhereKeepsItsSizeAndTheOthersMakeRoom() {
         Magnets.Box clock = box("clock", 16, 16, 100, 100), line = box("line", 56, 16, 110, 28);
@@ -428,4 +449,90 @@ public class MagnetsTest {
         eq(Magnets.BORDER, Magnets.refuses(parts, at, at.at(at.x(), 0), a), "past the 4 dp edge: refused");
         eq(null, Magnets.refuses(parts, clock, clock.at(16, 20), a), "down from the start: free");
     }
+    /** Issue 189: the approved Home's Overlap clock above the player never moves; favourites below follow it. */
+    public static void testMusicSwitchPushesAndPullsOnlyThePartsBelow() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 180, 152, 107), box("line", 32, 312, 110, 28),
+                box("media", 8, 352, 312, MediaLayout.height(false)), box("apps", 60, 420, 284, 256), box("alpha", 353, 388, 58, 330));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", MediaLayout.height(true), phone);
+        eq(off.get(0), on.get(0), "clock above stays put");
+        eq(off.get(1), on.get(1), "date/weather above stays put");
+        eq(box("media", 8, 352, 312, 112), on.get(2), "player keeps its top");
+        eq(off.get(3).at(60, 476), on.get(3), "favourites pushed down by one row");
+        eq(off.get(4), on.get(4), "alphabet is independent");
+        eq(off, Magnets.reflow(on, "media", 56, phone), "off pulls the favourites back by exactly one row");
+        eq(off, Magnets.reflow(off, "media", 56, phone), "an unchanged height does nothing");
+    }
+
+    public static void testMusicReflowSettlesTheShiftedPartsInsideTheScreen() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 180, 152, 107), box("media", 32, 352, 312, 56),
+                box("apps", 60, 680, 284, 160));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(0), on.get(0), "above is fixed even near the bottom edge");
+        eq(352, on.get(1).y(), "player is anchored");
+        eq(0, Magnets.outside(on.get(2), phone), "settle keeps favourites within the bottom edge");
+        eq(List.of(), Magnets.blockers(on, on.get(2)), "settle leaves no collision");
+    }
+
+    public static void testMusicReflowAnchorsThePlayerEvenWhenStartListsFavouritesFirst() {
+        Magnets.Area phone = new Magnets.Area(411, 620);
+        List<Magnets.Box> off = List.of(box("apps", 60, 420, 284, 160), box("media", 32, 352, 312, 56),
+                box("clock", 32, 180, 152, 107));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(1).sized(312, 112), on.get(1), "the player is placed before the pushed favourites, regardless of list order");
+        eq(off.get(2), on.get(2), "the clock above never moves");
+        eq(List.of(), Magnets.blockers(on, on.get(0)), "at the bottom, favourites scroll in their shortened box");
+    }
+
+    public static void testMusicGrowthAtBottomNeverJumpsAboveTheEarlierClock() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 700, 152, 52), box("media", 8, 760, 336, 56));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(0), on.get(0), "earlier clock stays at y700 h52");
+        eq(off.get(1).sized(336, 112), on.get(1), "player stays at y760; excess is clipped at the screen edge");
+        eq(on, Magnets.settle(on, phone), "Home's next layout must preserve the same anchor");
+        eq(off, Magnets.reflow(on, "media", 56, phone), "shrinking restores one row at y760");
+    }
+
+    public static void testMusicGrowthConsumesOnlyTheGapBelowBeforeClippingFavourites() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("apps", 60, 696, 284, 160), box("media", 8, 620, 336, 56),
+                box("clock", 32, 560, 152, 52), box("alpha", 353, 388, 58, 330));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(1).sized(336, 112), on.get(1), "player keeps its place");
+        eq(box("apps", 60, 736, 284, 120), on.get(0), "reduce gap to 4 dp, then shorten the scroll viewport");
+        eq(off.get(2), on.get(2), "clock unchanged");
+        eq(off.get(3), on.get(3), "alphabet unchanged");
+        eq(on, Magnets.settle(on, phone), "stable on the next measure");
+    }
+
+    public static void testMusicGrowthWithNoRoomBelowKeepsLowerPiecesBelow() {
+        Magnets.Area phone = new Magnets.Area(411, 860);
+        List<Magnets.Box> off = List.of(box("clock", 32, 700, 152, 52), box("media", 8, 760, 336, 56),
+                box("apps", 60, 824, 284, 32));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", 112, phone);
+        eq(off.get(0), on.get(0), "above is fixed");
+        eq(off.get(1).sized(336, 112), on.get(1), "anchor is fixed");
+        eq(box("apps", 60, 876, 284, 0), on.get(2), "no visible room: viewport zero, never above the player");
+    }
+
+    /** CI 47576681716: the events saved at 1000,1000 must still reach the alphabet's band after the player settles. */
+    public static void testTheEventsBelowThePlayerAreClampedToBothHorizontalEdges() {
+        Magnets.Area phone = new Magnets.Area(411, 852);
+        for (int x : new int[]{-1000, 1000}) {
+            List<Magnets.Box> saved = List.of(box("event", x, 1000, 189, 81),
+                    box("clock", 16, 16, 179, 108), box("line", 204, 16, 110, 28),
+                    box("media", 16, 476, 336, 112), box("apps", 60, 596, 291, 164));
+            List<Magnets.Box> drawn = Magnets.settle(saved, phone);
+            Magnets.Box event = drawn.get(0);
+            eq(x < 0 ? 4 : 218, event.x(), "the saved x is clamped before checking neighbours below the player");
+            eq(81, event.h(), "all event rows fit under the favourites without losing height");
+            eq(0, Magnets.outside(event, phone), "the events are inside the Home");
+            eq(List.of(), Magnets.blockers(drawn, event), "the events touch no solid part");
+            eq(drawn, Magnets.settle(drawn, phone), "the next measure keeps the same visible box");
+            if (x > 0) yes(event.right() - 16 >= phone.w() - Magnets.BAND, "a tap 16 dp from the event's end reaches the alphabet band");
+        }
+    }
+
 }

@@ -107,6 +107,10 @@ final class ItSettings {
         it("Electroharmonix", "Electroharmonix");
         it("Bebas Neue", "Bebas Neue");
         it("Blackout", "Blackout");
+        it("Big 3", "Big 3");
+        it("iOS 4", "iOS 4");
+        it("iOS 5", "iOS 5");
+        it("iOS 6", "iOS 6");
         it("Colours", "Colori");
         it("Text colour", "Colore del testo");
         it("Light, for dark wallpapers", "Chiaro, per sfondi scuri");
@@ -303,8 +307,8 @@ final class ItSettings {
         it("Weather by Breezy Weather, sent from your own phone.", "Meteo di Breezy Weather, inviato dal tuo stesso telefono.");
         it("Built-in icons: Arcticons by Donnnno and contributors (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), converted and algorithmically restyled.",
                 "Icone integrate: Arcticons di Donnnno e collaboratori (github.com/Arcticons-Team/Arcticons), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), convertite e ridisegnate in modo algoritmico.");
-        it("Built-in fonts: Roboto, Roboto Mono, Carrois Gothic SC, Bebas Neue and Blackout, SIL Open Font License 1.1 (https://openfontlicense.org); Electroharmonix by Ray Larabie, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).",
-                "Caratteri integrati: Roboto, Roboto Mono, Carrois Gothic SC, Bebas Neue e Blackout, SIL Open Font License 1.1 (https://openfontlicense.org); Electroharmonix di Ray Larabie, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).");
+        it("Built-in fonts: Roboto, Roboto Mono, Carrois Gothic SC, Bebas Neue, Blackout, Outward Block, Tulpen One and Saira ExtraCondensed ExtraBold, SIL Open Font License 1.1 (https://openfontlicense.org); Electroharmonix by Ray Larabie, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).",
+                "Caratteri integrati: Roboto, Roboto Mono, Carrois Gothic SC, Bebas Neue, Blackout, Outward Block, Tulpen One e Saira ExtraCondensed ExtraBold, SIL Open Font License 1.1 (https://openfontlicense.org); Electroharmonix di Ray Larabie, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).");
         // Home screen: per-mode positions, edges and sizes
         it("Date and weather", "Data e meteo");
         it("Next events", "Prossimi eventi");
@@ -324,7 +328,7 @@ final class ItSettings {
         it("Increase", "Aumenta");
         it("Whole screen", "Tutto lo schermo");
         it("Screen", "Schermo");
-        it("Date", "Data");
+        it("Weather", "Meteo");
         it("Line it up", "Allinea");
         it("Left", "Sinistra");
         it("Centre", "Centro");

@@ -17,8 +17,10 @@ public final class Fonts {
     public static final String[] NAMES = {"Default", "Light", "Thin", "Medium", "Condensed", "Serif", "Monospace",
             "Casual", "Handwriting", "Small caps"};
     private static final String ROBOTO = "fonts/Roboto.ttf", MONO = "fonts/RobotoMono.ttf", SMALL_CAPS = "fonts/CarroisGothicSC-Regular.ttf";
-    /** The clock styles' fonts of issue 187: free ones only (CC0, OFL). */
+    /** The clock styles' fonts of issues 187 and 218: free ones only (CC0, OFL). */
     private static final String ELECTRO = "fonts/Electroharmonix.otf", BEBAS = "fonts/BebasNeue-Regular.ttf", BLACKOUT = "fonts/BlackoutMidnight.ttf";
+    private static final String OUTWARD = "fonts/outward-block.ttf", TULPEN = "fonts/TulpenOne-Regular.ttf",
+            SAIRA = "fonts/SairaExtraCondensed-ExtraBold.ttf";
 
     /**
      * How a choice draws: the asset font at its weight and width (wght and wdth axes), or, when asset is null, the system
@@ -45,8 +47,11 @@ public final class Fonts {
             case "electroharmonix" -> ELECTRO;
             case "bebas-neue" -> BEBAS;
             case "blackout" -> BLACKOUT;
+            case "big3", "ios5" -> OUTWARD;
+            case "ios4" -> TULPEN;
+            case "ios6" -> SAIRA;
             default -> null;
-        }).map(asset -> new Face(asset, DEFAULT, 400, 100));
+        }).map(asset -> new Face(asset, DEFAULT, asset.equals(SAIRA) ? 800 : 400, 100));
     }
 
     /** The face a saved choice draws with. */
