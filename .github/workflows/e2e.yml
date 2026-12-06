@@ -172,6 +172,9 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { key: avd-35-playstore-pixel9-2, path: "~/.android/avd/*\n~/.android/adb*", fail-on-cache-miss: true }
+      - name: Class filter (input tests) is a Java class name, before the emulator boots (issue 228)
+        env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}" }
+        run: bash tools/class-filter.sh "$CLASS"
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env: { CLASS: "${{ inputs.tests != 'all' && inputs.tests || '' }}", REPEAT: "${{ inputs.repeat || '1' }}" }
         with:

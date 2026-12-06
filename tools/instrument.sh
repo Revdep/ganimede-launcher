@@ -8,6 +8,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 S=$1; shift
+# adb shell parses the arguments again on the device: each -e class value is validated, then single-quoted ($ of an inner
+# class stays literal; the filter refuses quotes)
+args=("$@")
+for ((i = 2; i < ${#args[@]}; i++)); do
+  [ "${args[i-2]}" = -e ] && [ "${args[i-1]}" = class ] || continue
+  bash tools/class-filter.sh "${args[i]}"
+  args[i]="'${args[i]}'"
+done
 A() { adb -s "$S" "$@"; }
 A install -r -t -d Ganimede-Launcher-debug.apk >/dev/null # the copy assembleDebug leaves here, as run.sh installs
 A install -r -t -d build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
@@ -57,7 +65,7 @@ for i in $(seq "${REPEAT:-1}"); do
   # timeout_msec: a hung test fails by name and the shard goes on; 3 min, the longest in CI being 63 s (one test), 150 s (a class)
   log=$(mktemp)
   A shell CLASSPATH="$services_path" app_process / androidx.test.services.shellexecutor.ShellMain \
-    am instrument -w --no-window-animation -e timeout_msec 180000 "$@" \
+    am instrument -w --no-window-animation -e timeout_msec 180000 "${args[@]}" \
     -e targetInstrumentation org.ganimede.launcher.test/androidx.test.runner.AndroidJUnitRunner \
     -e clearPackageData true -e useTestStorageService true androidx.test.orchestrator/.AndroidTestOrchestrator | tr -d '\r' | tee "$log"
   out=$(<"$log"); rm -f "$log"
