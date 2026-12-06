@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.TextView;
 
@@ -48,6 +49,10 @@ import java.util.regex.Pattern;
  *   one line, its text no taller than its pill                                      the badge's line count and layout height
  * </pre>
  * The shell waited for the app's “badges shown n” log line; here for the badges themselves.
+ * Issue 161, the badge's look on the home (the rules: core's BadgeLookTest and BadgeBandsTest), read from the badge's own
+ * state: its background a GradientDrawable (fill getColor(), corners getCornerRadii(), or getCornerRadius() when all are
+ * one), its text colour getCurrentTextColor(). The user's setup has no badge setting saved (the defaults: round, colour by
+ * count off since issue 230, Automatic bubble and text): homeBadgeOnTheUsersSetup; the chosen shape and colours: homeBadgeTakesTheChosenShapeAndColours.
  */
 @RunWith(AndroidJUnit4.class)
 public final class BadgeFlow {
@@ -138,6 +143,55 @@ public final class BadgeFlow {
         says(0);
     }
 
+    /**
+     * Issues 161 and 230, the user's setup (no badge setting saved): "Colore secondo il numero" is off by default, so 2
+     * notifications are the Automatico bubble's red, round, black text.
+     */
+    @Test
+    public void homeBadgeOnTheUsersSetupIsARedPillWithBlackText() {
+        start(ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open"));
+        Notifications.fixture("--ei id 1");
+        Notifications.fixture("--ei id 2");
+        TextView badge = awaitBadge("2");
+        GradientDrawable bubble = bubble(badge);
+        assertEquals("colour by count off by default: 2 notifications take the Automatico bubble red 0xFFF28F98, not the 1-3 band's green",
+                Pictures.argb(0xFFF28F98), Pictures.argb(bubble.getColor().getDefaultColor()));
+        assertEquals("Automatic text on that red: black, the one that reads at 4.5:1", Pictures.argb(0xFF000000), Pictures.argb(badge.getCurrentTextColor()));
+        float half = badge.getHeight() / 2f;
+        assertEquals("Tonda: every corner half the badge's height", java.util.Arrays.toString(new float[]{half, half, half, half, half, half, half, half}),
+                java.util.Arrays.toString(corners(bubble)));
+    }
+
+    /** Issue 161: Goccia, the switch off, a blue bubble and white text chosen: the badge takes them all. */
+    @Test
+    public void homeBadgeTakesTheChosenShapeAndColours() {
+        start(ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open")
+                .putString("badge_shape", "teardrop").putBoolean("badge_by_count", false)
+                .putInt("badge_bubble", 0xFF7FB3FF).putInt("badge_text", 0xFFFFFFFF));
+        Notifications.fixture("--ei id 1");
+        Notifications.fixture("--ei id 2");
+        TextView badge = awaitBadge("2");
+        GradientDrawable bubble = bubble(badge);
+        assertEquals("the switch off: the chosen bubble colour, whatever the count", Pictures.argb(0xFF7FB3FF), Pictures.argb(bubble.getColor().getDefaultColor()));
+        assertEquals("the chosen text colour, kept as it is", Pictures.argb(0xFFFFFFFF), Pictures.argb(badge.getCurrentTextColor()));
+        float half = badge.getHeight() / 2f;
+        assertEquals("Goccia, left to right: the top-right corner sharp, the others half the height",
+                java.util.Arrays.toString(new float[]{half, half, 0, 0, half, half, half, half}), java.util.Arrays.toString(corners(bubble)));
+    }
+
+    private static GradientDrawable bubble(TextView badge) {
+        assertTrue("the badge's background is a GradientDrawable: " + badge.getBackground(), badge.getBackground() instanceof GradientDrawable);
+        return (GradientDrawable) badge.getBackground();
+    }
+
+    /** The corners as setCornerRadii takes them; one radius for all when only setCornerRadius was used. */
+    private static float[] corners(GradientDrawable bubble) {
+        float[] radii = bubble.getCornerRadii();
+        if (radii != null) return radii;
+        float r = bubble.getCornerRadius();
+        return new float[]{r, r, r, r, r, r, r, r};
+    }
+
     private void start(SharedPreferences.Editor prefs) {
         assertTrue(prefs.commit());
         Notifications.noClock();
@@ -145,7 +199,7 @@ public final class BadgeFlow {
         homeView = WidgetPanelKit.capture(R.id.home_screen);
         Notifications.listenerOn();
         ViewConditionIdlingResource.await("notification listener binding", homeView,
-                view -> NotifService.connected);
+                view -> NotifService.link.connected());
     }
 
     private TextView awaitBadge(String text) {

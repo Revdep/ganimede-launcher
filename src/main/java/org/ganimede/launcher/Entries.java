@@ -3,7 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Badge;
-import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.BadgeLook;
 import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.FavouriteRow;
 import org.ganimede.launcher.core.FolderLook;
@@ -58,7 +58,7 @@ final class Entries {
         final Item app;
         final String name;
         final LinearLayout messages;
-        final int iconDp, accent; // the size and accent it was built with: a pop-up card's, not the Home's at a refresh
+        final int iconDp, accent; // the size and accent (its message bubble's) it was built with: a pop-up card's, not the Home's at a refresh
         /** What this row's badge and bubble show now: a refresh redraws it only when that differs (main thread). */
         NotificationDiff.Row drawn;
         NotificationView(String entry, Item app, String name, LinearLayout messages, int iconDp, int accent) {
@@ -186,7 +186,7 @@ final class Entries {
         icon.setId(R.id.entry_icon);
         int count = count(entry, it, layout, apps::find);
         FrameLayout iconBox = iconBox(icon, size, vertical);
-        addBadge(iconBox, count, iconDpNow, ui.accent);
+        addBadge(iconBox, count, iconDpNow, ui.badge);
         String name = name(entry);
         LinearLayout v = frame(ui, iconBox, label ? name : null, vertical, big, iconDpNow, labelBase, gapDp);
         LinearLayout messages = null;
@@ -265,7 +265,7 @@ final class Entries {
 
     /** Updates only the unread badge and newest-message preview of every live app entry. */
     void refreshNotifications() {
-        if (!NotifService.connected) {
+        if (!NotifService.link.connected()) {
             Log.i("Ganimede", "badges not shown: listener not connected"); // the e2e suite reads the badge lines (09-notices)
             notificationViews.clear();
             return;
@@ -294,7 +294,7 @@ final class Entries {
             if (!NotificationDiff.redraws(row.drawn, show)) continue;
             row.drawn = show;
             if (iconBox.getChildCount() > 1) iconBox.removeViews(1, iconBox.getChildCount() - 1);
-            addBadge(iconBox, count, row.iconDp, row.accent);
+            addBadge(iconBox, count, row.iconDp, ui.badge);
             ((View) iconBox.getParent()).setContentDescription(described(row.name, count));
             if (row.messages == null) continue;
             int name = row.messages.findViewById(R.id.entry_label) != null ? 1 : 0; // a pop-up row may have none (197)
@@ -342,8 +342,8 @@ final class Entries {
         return box;
     }
 
-    /** The unread badge on the icon's top corner, inside its box (the box has room for it, so no cell or row around it can cut it); none at 0. */
-    static void addBadge(FrameLayout iconBox, int count, int iconDp, int accent) {
+    /** The unread badge in that look on the icon's top corner, inside its box (the box has room for it, so no cell or row around it can cut it); none at 0. */
+    static void addBadge(FrameLayout iconBox, int count, int iconDp, BadgeLook look) {
         String text = Badge.text(count);
         if (text == null) return;
         float dp = iconBox.getResources().getDisplayMetrics().density;
@@ -353,15 +353,15 @@ final class Entries {
         badge.setText(text);
         badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, heightDp * 0.6f); // dp keeps "99+" inside the proportional pill at any font scale
         badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setTextColor(Colors.on(accent));
+        int fill = look.fill(count);
+        badge.setTextColor(look.textOn(fill));
         badge.setGravity(Gravity.CENTER);
         badge.setSingleLine(true); // "99+" never wraps, even at a large font
         badge.setIncludeFontPadding(false);
-        GradientDrawable dot = new GradientDrawable();
-        dot.setCornerRadius(height / 2f);
-        dot.setColor(accent);
-        dot.setStroke(Math.round(heightDp * 0.1f * dp), 0x66000000);
-        badge.setBackground(dot);
+        GradientDrawable bubble = new GradientDrawable(); // only a fill, no edge (issue 161)
+        bubble.setCornerRadii(look.corners(height, Ui.rtl(iconBox.getContext())));
+        bubble.setColor(fill);
+        badge.setBackground(bubble);
         badge.setMinWidth(height);
         int padding = Math.round(heightDp * 0.25f * dp);
         badge.setPaddingRelative(padding, 0, padding, 0);

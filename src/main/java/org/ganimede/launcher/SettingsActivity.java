@@ -49,6 +49,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     private SettingsWizard wizard;
     private SettingsBricks bricks;
     private SettingsPages pages;
+    private SettingsBadge badge;
     private final List<Dialog> dialogs = new ArrayList<>(); // the ones open now, closed with this screen
 
     /** What goes on to the screen Android builds in place of this one, as a ViewModel would: a file job, the undo steps. */
@@ -65,6 +66,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
                 this::restored, () -> look.askPack());
         look = new SettingsLook(kit, perms, samples, pages::pickButtonIcon, pages::backupThenAsk, () -> preview.home.keepClockPlace());
         wizard = new SettingsWizard(kit, perms, look, pages);
+        badge = new SettingsBadge(kit);
         Kept kept = (Kept) getLastNonConfigurationInstance();
         if (kept != null) pages.adopt(kept.job); // a file job the screen before this one started
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
@@ -169,6 +171,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             bricks.pick(b.getString("brick", Brick.SCREEN));
             pages.reopen(b); // the dialog turned with the screen
             look.reopen(b);
+            badge.reopen(b);
             perms.reopen(b);
         }
     }
@@ -182,6 +185,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         out.putString("brick", bricks.picked());
         pages.save(out);
         look.save(out);
+        badge.save(out);
         perms.save(out);
     }
 
@@ -257,6 +261,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     @Override
     protected void onResume() {
         super.onResume();
+        badge.resume();
         render(); // permissions may have changed while away
     }
 
@@ -344,6 +349,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             case SEARCH -> pages.search();
             case SHORTCUTS -> pages.shortcuts();
             case GESTURES -> pages.gestures();
+            case NOTIFICATIONS -> pages.notifications();
+            case BADGE_LOOK -> badge.page();
+            case BAND -> badge.band();
             case WELLBEING -> pages.wellbeing();
             case PRIVACY -> pages.privacy();
             case HIDDEN -> pages.hidden();

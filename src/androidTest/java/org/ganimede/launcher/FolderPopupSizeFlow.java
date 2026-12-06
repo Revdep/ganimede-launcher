@@ -89,7 +89,7 @@ public final class FolderPopupSizeFlow {
     static void withTimer(View screen) {
         Notifications.noClock();
         Notifications.listenerOn();
-        ViewConditionIdlingResource.await("notification listener binding", screen, v -> NotifService.connected);
+        ViewConditionIdlingResource.await("notification listener binding", screen, v -> NotifService.link.connected());
         Notifications.timer();
         awaitSnapshot(screen, "the timer reached the app", all -> all.stream().anyMatch(n -> n.getPackageName().equals("com.google.android.deskclock")));
     }

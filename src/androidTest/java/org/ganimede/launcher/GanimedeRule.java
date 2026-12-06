@@ -322,6 +322,14 @@ public final class GanimedeRule extends ExternalResource {
 
     String settingsClass() { return SETTINGS; }
 
+    /** The action stores want under key, which did not hold it before (a read that beat the write would pass on the old value). */
+    void changes(String key, Object want, Runnable action) throws InterruptedException {
+        org.junit.Assert.assertNotEquals(key + " is already " + want + " before the action", want, prefs().getAll().get(key));
+        action.run();
+        awaitPref(key, want);
+        org.junit.Assert.assertEquals(want, prefs().getAll().get(key));
+    }
+
     /** Waits for the app to store that value under the key (null: the key gone), heard by a prefs listener in its process. */
     void awaitPref(String key, Object want) throws InterruptedException {
         awaitPref(key, "" + want, v -> Objects.equals(v, want));

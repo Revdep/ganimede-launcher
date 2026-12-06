@@ -153,7 +153,7 @@ public final class NotificationPreviewFlow {
         homeView = WidgetPanelKit.capture(R.id.home_screen);
         Notifications.listenerOn();
         ViewConditionIdlingResource.await("notification listener binding", homeView,
-                view -> NotifService.connected);
+                view -> NotifService.link.connected());
     }
 
     private void awaitPreview(String name) {

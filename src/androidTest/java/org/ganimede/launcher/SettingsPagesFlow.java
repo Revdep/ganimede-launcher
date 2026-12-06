@@ -9,6 +9,7 @@ import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
@@ -44,6 +45,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -86,8 +89,8 @@ public final class SettingsPagesFlow {
         SettingsPress.openMore();
         tap(withId(R.id.settings_themes));
         present(withId(R.id.settings_themes_title));
-        changes("clock_style", "vertical", () -> tap(allOf(withId(R.id.settings_preset), withTagValue(is((Object) "Misty forest")))));
-        changes("font", "monospace", () -> tap(choice("monospace")));
+        ganimede.changes("clock_style", "vertical", () -> tap(allOf(withId(R.id.settings_preset), withTagValue(is((Object) "Misty forest")))));
+        ganimede.changes("font", "monospace", () -> tap(choice("monospace")));
         pressBack(); // the Themes page is under Customize: back to it
 
         SettingsPress.openMore();
@@ -163,9 +166,9 @@ public final class SettingsPagesFlow {
     public void buttonPageFromSettings() throws Exception {
         settings(ganimede.seed().putBoolean("fab", false));
         open(withId(R.id.settings_button), withId(R.id.settings_button_toggle));
-        changes("fab", true, () -> tap(withId(R.id.settings_button_toggle)));
+        ganimede.changes("fab", true, () -> tap(withId(R.id.settings_button_toggle)));
         ButtonEditorKit.more();
-        changes("fab_double", "popup", () -> {
+        ganimede.changes("fab_double", "popup", () -> {
             tap(withId(R.id.settings_button_double));
             WidgetPanelKit.tapInSheet(R.id.settings_action_popup);
         });
@@ -262,7 +265,7 @@ public final class SettingsPagesFlow {
     public void weather() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_weather), SettingsPress.toggle("fahrenheit"));
-        changes("fahrenheit", true, () -> tap(SettingsPress.toggle("fahrenheit")));
+        ganimede.changes("fahrenheit", true, () -> tap(SettingsPress.toggle("fahrenheit")));
         back();
     }
 
@@ -270,7 +273,7 @@ public final class SettingsPagesFlow {
     public void calendar() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_calendar), SettingsPress.toggle("event_preview"));
-        changes("event_preview", false, () -> tap(SettingsPress.toggle("event_preview")));
+        ganimede.changes("event_preview", false, () -> tap(SettingsPress.toggle("event_preview")));
         back();
     }
 
@@ -278,25 +281,117 @@ public final class SettingsPagesFlow {
     public void gestures() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_gestures), SettingsPress.toggle("haptics"));
-        changes("haptics", false, () -> tap(SettingsPress.toggle("haptics")));
+        ganimede.changes("haptics", false, () -> tap(SettingsPress.toggle("haptics")));
         back();
     }
 
+    /**
+     * Issue 161, Specifica approvata: "Notifiche" is a row of its own on the settings home (id settings_notifications), apart
+     * from "Benessere" (settings_wellbeing). Its page, top to bottom in the spec's order: "Aspetto del badge"
+     * (settings_badge_look, with a sample badge counting 6 in it, mock screen 02), then the rows that exist today, moved as
+     * they are: the switches summary, summary_skip_chats, summary_silent, the "App da riepilogare" row
+     * (settings_summary_apps), the switch notif_preview, from Android 13 the "Invio notifiche" row (settings_post_notifications,
+     * shown as in the mock, "Consentito" included) and the voice notes note (settings_voice_notes, from Privacy).
+     */
     @Test
-    public void wellbeing() throws Exception {
+    public void notifications() throws Exception {
         Notifications.listenerOn(); // access granted: the toggles turn on with no explanation
-        settings(ganimede.seed());
-        open(withId(R.id.settings_wellbeing), SettingsPress.toggle("summary"));
-        changes("summary", true, () -> tap(SettingsPress.toggle("summary")));
-        changes("notif_preview", true, () -> tap(SettingsPress.toggle("notif_preview")));
+        settings(ganimede.seed().putStringSet("breaker_apps", Set.of(CHROME)).putBoolean("badge_by_count", true)); // off by default since issue 230
+        open(withId(R.id.settings_notifications), withId(R.id.settings_badge_look));
+        List<Matcher<View>> order = new ArrayList<>(List.of(withId(R.id.settings_badge_look), SettingsPress.toggle("summary"),
+                SettingsPress.toggle("summary_skip_chats"), SettingsPress.toggle("summary_silent"), withId(R.id.settings_summary_apps),
+                SettingsPress.toggle("notif_preview")));
+        if (Build.VERSION.SDK_INT >= 33) order.add(withId(R.id.settings_post_notifications));
+        order.add(withId(R.id.settings_voice_notes));
+        int above = Integer.MIN_VALUE;
+        for (Matcher<View> row : order) {
+            int top = top(row);
+            assertTrue(row + " is not below the row before it (" + top + " <= " + above + ")", top > above);
+            above = top;
+        }
+        onView(allOf(withId(R.id.entry_badge), isDescendantOfA(withId(R.id.settings_badge_look)))).check((badge, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("the sample badge on “Aspetto del badge”", "6", ((TextView) badge).getText().toString());
+            android.graphics.drawable.Drawable bubble = badge.getBackground();
+            assertTrue("the sample's background is a GradientDrawable: " + bubble, bubble instanceof android.graphics.drawable.GradientDrawable);
+            assertEquals("the sample follows the look: colour by count on, 6 in the default 4–8 band, yellow", Pictures.argb(0xFFF3D779),
+                    Pictures.argb(((android.graphics.drawable.GradientDrawable) bubble).getColor().getDefaultColor()));
+        });
+        ganimede.changes("summary", true, () -> tap(SettingsPress.toggle("summary")));
+        ganimede.changes("notif_preview", true, () -> tap(SettingsPress.toggle("notif_preview")));
         back();
+    }
+
+    /**
+     * Issue 161: "Benessere" keeps only the break reminders (the "Apps for break reminders" row, settings_breaker_apps, and
+     * its minutes); nothing of the notifications is left on it. The user's decision (6/12): from Android 13, with an app
+     * chosen for the reminders and Ganimede not allowed to post notifications, Benessere warns again: a permission row
+     * (settings_breaker_notify) saying "Serve per mostrare i promemoria pausa"; allowed, it is not there. The test runs both
+     * ways by the permission the test install has (CI: not granted, the package cleared before each test).
+     */
+    @Test
+    public void wellbeingKeepsOnlyTheBreakReminders() throws Exception {
+        Notifications.listenerOn();
+        settings(ganimede.seed().putStringSet("breaker_apps", Set.of(CHROME)));
+        open(withId(R.id.settings_wellbeing), withId(R.id.settings_breaker_apps));
+        for (String key : new String[]{"summary", "notif_preview", "summary_skip_chats", "summary_silent"})
+            onView(SettingsPress.toggle(key)).check(doesNotExist());
+        for (int moved : new int[]{R.id.settings_summary_apps, R.id.settings_badge_look, R.id.settings_post_notifications, R.id.settings_voice_notes})
+            onView(withId(moved)).check(doesNotExist());
+        boolean warned = Build.VERSION.SDK_INT >= 33 && InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (warned) onView(SettingsPress.control(R.id.settings_breaker_notify, R.id.settings_summary)).check(text("Serve per mostrare i promemoria pausa"));
+        else onView(withId(R.id.settings_breaker_notify)).check(doesNotExist());
+        back();
+    }
+
+    /** Issue 161 (platform review, P2): the "Notifiche" row of the settings home says what is in it, as mock 01. */
+    @Test
+    public void notificationsRowSaysWhatItHolds() throws Exception {
+        settings(ganimede.seed());
+        onView(SettingsPress.control(R.id.settings_notifications, R.id.settings_summary)).check(text("Badge, riepilogo, anteprima"));
+    }
+
+    /**
+     * Issue 161, mock 01: "Benessere" opens the group of "Il telefono", with "Privacy e permessi", no longer the card of
+     * "Gesti" and "Notifiche" (the rows' parent is their card).
+     */
+    @Test
+    public void wellbeingSitsWithPrivacyApartFromNotifications() throws Exception {
+        settings(ganimede.seed());
+        View wellbeing = WidgetPanelKit.capture(R.id.settings_wellbeing), privacy = WidgetPanelKit.capture(R.id.settings_privacy),
+                notifications = WidgetPanelKit.capture(R.id.settings_notifications);
+        assertSame("Benessere is in the card of Privacy e permessi", privacy.getParent(), wellbeing.getParent());
+        assertNotEquals("Benessere is no longer in the card of Notifiche", notifications.getParent(), wellbeing.getParent());
+    }
+
+    /**
+     * Issue 161, mock 02: on Notifiche (Android 13 and later) the row is "Invia notifiche", its line "<state> · promemoria
+     * pausa", "Consentito · promemoria pausa" once allowed. Read from the row's TalkBack description (title. summary) and its
+     * settings_summary.
+     */
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    public void notificationsPostRowSaysItsStateAndWhatItIsFor() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_notifications), withId(R.id.settings_post_notifications));
+        boolean allowed = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        onView(withId(R.id.settings_post_notifications)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            String said = String.valueOf(row.getContentDescription());
+            assertTrue("the row is “Invia notifiche”: " + said, said.startsWith("Invia notifiche. "));
+            String summary = ((TextView) row.findViewById(R.id.settings_summary)).getText().toString();
+            if (allowed) assertEquals("allowed, as mock 02", "Consentito · promemoria pausa", summary);
+            else assertTrue("its line ends with what it is for: " + summary, summary.endsWith(" · promemoria pausa"));
+        });
     }
 
     @Test
     public void searchShortcutsSurviveAFontScaleRebuild() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_search), SettingsPress.toggle("swipe_search"));
-        changes("engine", "Brave Search", () -> tap(choice("Brave Search")));
+        ganimede.changes("engine", "Brave Search", () -> tap(choice("Brave Search")));
         tap(withId(R.id.settings_shortcuts));
         present(withId(R.id.settings_shortcut_add));
         // a configuration change makes Android build the settings again: they reopen where they were
@@ -349,6 +444,7 @@ public final class SettingsPagesFlow {
         open(withId(R.id.settings_privacy), withId(R.id.settings_permission_home));
         for (int row : new int[]{R.id.settings_permission_notifications, R.id.settings_permission_calendar,
                 R.id.settings_permission_contacts, R.id.settings_app_info}) present(withId(row));
+        onView(withId(R.id.settings_voice_notes)).check(doesNotExist()); // issue 161: the voice notes note moved to Notifiche
         back();
     }
 
@@ -610,7 +706,7 @@ public final class SettingsPagesFlow {
     /** The language page after choosing that language: built again, its note said in it. */
     private void languageNote(String lang, String note) throws InterruptedException {
         View old = WidgetPanelKit.capture(R.id.settings_language_note);
-        changes("lang", lang, () -> tap(choice(lang)));
+        ganimede.changes("lang", lang, () -> tap(choice(lang)));
         ViewConditionIdlingResource.await("the page is built again", old, v -> !v.isAttachedToWindow());
         onView(withId(R.id.settings_language_note)).check(text(note));
     }
@@ -624,6 +720,16 @@ public final class SettingsPagesFlow {
 
     private static void tap(Matcher<View> view) {
         IconsCardFlow.tap(view);
+    }
+
+    /** The view's top in the window, scrolled out or not: the order of a page's rows. */
+    private static int top(Matcher<View> view) {
+        int[] xy = new int[2];
+        onView(view).check((found, missing) -> {
+            if (missing != null) throw missing;
+            found.getLocationInWindow(xy);
+        });
+        return xy[1];
     }
 
     /** Opens the page from its row on the settings home and checks something only the page has. */
@@ -649,14 +755,6 @@ public final class SettingsPagesFlow {
     private static void backHome() {
         pressBack();
         back();
-    }
-
-    /** The action stores want under key, which did not hold it before (a read that beat the write would pass on the old value). */
-    private void changes(String key, Object want, Runnable action) throws InterruptedException {
-        assertNotEquals(key + " is already " + want + " before the action", want, ganimede.prefs().getAll().get(key));
-        action.run();
-        ganimede.awaitPref(key, want);
-        assertEquals(want, ganimede.prefs().getAll().get(key));
     }
 
     /** Changes the font size (a configuration change) and waits for the Settings Android builds again for it. */

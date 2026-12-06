@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.BadgeLook;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.Fonts;
@@ -35,6 +36,7 @@ final class Ui {
     int fg = Colors.WHITE, accent = Colors.ACCENT;
     Typeface face = Typeface.SANS_SERIF;
     IconLook look = IconLook.of(null, null, null, null);
+    BadgeLook badge = BadgeLook.read(java.util.Map.of());
     /** Where the last touch on this screen began: a pop-up opens from the thing under it. */
     float touchX = -1, touchY = -1;
     boolean touchHasGesture; // the button or a row already owns this touch
@@ -49,11 +51,17 @@ final class Ui {
         accent = accent(prefs);
         face = font(a, prefs.getString("font", "sans-serif"));
         look = Icons.look(prefs);
+        badge = BadgeLook.read(prefs.getAll());
     }
 
     /** Dark text chosen for a light wallpaper (shared by the home, the settings and their preview). */
     static boolean darkText(SharedPreferences p) {
         return "dark".equals(p.getString("text_color", "light"));
+    }
+
+    /** Whether the screen reads right to left (the badge then sits at the icon's top left). */
+    static boolean rtl(Context c) {
+        return c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
     }
 
     static int accent(SharedPreferences p) {

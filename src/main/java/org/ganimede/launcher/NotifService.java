@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Inbox;
+import org.ganimede.launcher.core.ListenerLink;
 import org.ganimede.launcher.core.Summary;
 import org.ganimede.launcher.core.Voice;
 
@@ -35,7 +36,7 @@ import java.util.Set;
 public class NotifService extends NotificationListenerService {
     static final Map<String, List<StatusBarNotification>> active = new HashMap<>();
     static volatile Runnable listener;
-    static volatile boolean connected;
+    static final ListenerLink link = new ListenerLink();
     private static volatile NotifService self;
     private static final Set<String> URGENT = Set.of(Notification.CATEGORY_CALL, Notification.CATEGORY_ALARM,
             Notification.CATEGORY_REMINDER, Notification.CATEGORY_EVENT, Notification.CATEGORY_NAVIGATION,
@@ -44,7 +45,7 @@ public class NotifService extends NotificationListenerService {
 
     @Override
     public void onListenerConnected() {
-        connected = true;
+        link.connect();
         self = this;
         worker.post(() -> { // the notes posted while this app wasn't listening, as long as they are still shared
             lastSeen = ""; // reconnected, the same notifications must be read in again
@@ -60,15 +61,12 @@ public class NotifService extends NotificationListenerService {
 
     @Override
     public void onListenerDisconnected() {
-        connected = false;
+        link.disconnect();
         self = null;
-        synchronized (active) {
-            active.clear();
-        }
+        forget();
         // Not through the worker: onDestroy quits it before Android calls this. No access, no kept voice notes; a rebind
         // with access on keeps them, a note's grant may be gone by then.
         if (!Ui.notifAllowed(this)) VoicePlayer.sweep(this, null, 0);
-        tell();
     }
 
     @Override
@@ -140,7 +138,7 @@ public class NotifService extends NotificationListenerService {
         // cancelNotificationLocked -> updateUriPermissions(null, r, ...)): its voice notes are kept first.
         VoicePlayer.afterKept(() -> {
             try {
-                if (!connected) { // unbound meanwhile: snoozeNotification does nothing
+                if (!link.connected()) { // unbound meanwhile: snoozeNotification does nothing
                     unhold(live, key, counted > count);
                     return;
                 }
@@ -213,9 +211,15 @@ public class NotifService extends NotificationListenerService {
     private void read() {
         StatusBarNotification[] all;
         long snapshot = System.currentTimeMillis(); // before the read: a note kept after it is not in `all`
+        int connection = link.connection(); // before the read: its failure belongs to this connection, not a newer one
         try {
             all = getActiveNotifications();
         } catch (RuntimeException e) {
+            if (link.readFailed(e, connection)) { // Android no longer recognises the listener: the home says so instead of keeping old badges
+                Log.w("Ganimede", "Notifications not read, listener not recognised: " + e.getClass().getName());
+                lastSeen = "";
+                forget();
+            }
             return;
         }
         if (all == null) all = new StatusBarNotification[0];
@@ -283,6 +287,14 @@ public class NotifService extends NotificationListenerService {
         } catch (RuntimeException unreadable) {
             return null;
         }
+    }
+
+    /** No notifications known any more, and the home told. */
+    private static void forget() {
+        synchronized (active) {
+            active.clear();
+        }
+        tell();
     }
 
     static void tell() {

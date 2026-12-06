@@ -25,14 +25,17 @@ import org.junit.runner.RunWith;
 import java.util.List;
 
 /**
- * Issue 162, the wiring: a folder pop-up on a light pastel card with a light accent draws its Edit link and its badges in an
- * accent readable on that card (4.5:1, core's ColorsTest), keeps it when a notification arrives while it is open, and the home
- * keeps the raw accent once it is closed. Colours are read from the views, never from pixels.
+ * Issue 162, the wiring: a folder pop-up on a light pastel card with a light accent draws its Edit link in an accent readable
+ * on that card (4.5:1, core's ColorsTest) and keeps it when a notification arrives while it is open. Issue 161 (Specifica
+ * approvata, "fill no longer takes the accent"): the badges are not in the accent any more, in the pop-up or on the home: they
+ * take BadgeLook.fill(count): with "Colore secondo il numero" on (seeded: off by default since issue 230) the 1-3 band's green
+ * 0xFF8AD5A3, and textOn(fill), black on it.
+ * Colours are read from the views, never from pixels.
  */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class FolderAccentFlow {
-    private static final int SKY = 0xFF8AB4F8, LAVENDER = 0xFFB9A8F5;
+    private static final int SKY = 0xFF8AB4F8, LAVENDER = 0xFFB9A8F5, GREEN = 0xFF8AD5A3;
     private static final String FIXTURE = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open";
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> home;
@@ -42,8 +45,8 @@ public final class FolderAccentFlow {
         if (home != null) home.close();
     }
 
-    @Test public void popupAccentReadsOnTheCardAndTheHomeKeepsItsOwn() throws Exception {
-        ganimede.seed().putInt("accent", SKY).putString("fav", "f:acc")
+    @Test public void popupEditLinkReadsOnTheCardAndBadgesTakeTheirBandColour() throws Exception {
+        ganimede.seed().putInt("accent", SKY).putBoolean("badge_by_count", true).putString("fav", "f:acc")
                 .putString("folder:acc", "{\"name\":\"Acc\",\"where\":\"fav\",\"bg\":" + LAVENDER + ",\"alpha\":100,\"apps\":[\"" + FIXTURE + "\"]}").commit();
         Notifications.listenerOn();
         home = WidgetPanelKit.launchHome();
@@ -59,17 +62,17 @@ public final class FolderAccentFlow {
 
         Notifications.fixture("--ei id 1");
         awaitBadge(card, "1");
-        assertReadable("the badge when the first notification arrives", badgeColour(card), cardColour);
+        assertBand("the pop-up's badge when the first notification arrives", card);
         Notifications.fixture("--ei id 2");
         awaitBadge(card, "2");
-        assertReadable("the badge after a second refresh", badgeColour(card), cardColour);
+        assertBand("the pop-up's badge after a second refresh", card);
         assertReadable("the Edit link after the refresh", edit.getCurrentTextColor(), cardColour);
 
         pressBack();
         ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow());
         View homeScreen = WidgetPanelKit.capture(R.id.home_screen);
         ViewConditionIdlingResource.await("the home's folder says 2", homeScreen, v -> !homeBadges(v).isEmpty());
-        assertEquals("the home keeps the raw accent", SKY, badgeColour(homeScreen));
+        assertBand("the home's badge, the same look as the pop-up's", homeScreen);
     }
 
     private static void awaitBadge(View card, String count) {
@@ -81,8 +84,11 @@ public final class FolderAccentFlow {
 
     private static List<View> homeBadges(View home) { return WidgetPanelKit.descendantsWithId(home, R.id.entry_badge); }
 
-    private static int badgeColour(View in) {
-        return ((GradientDrawable) WidgetPanelKit.descendantsWithId(in, R.id.entry_badge).get(0).getBackground()).getColor().getDefaultColor();
+    /** The first badge in {@code in}: 1 or 2 notifications, the 1-3 band's green, black text (issue 161), not the accent. */
+    private static void assertBand(String what, View in) {
+        TextView badge = (TextView) WidgetPanelKit.descendantsWithId(in, R.id.entry_badge).get(0);
+        assertEquals(what + ": the 1-3 band's green", Pictures.argb(GREEN), Pictures.argb(((GradientDrawable) badge.getBackground()).getColor().getDefaultColor()));
+        assertEquals(what + ": Automatic text on it, black", Pictures.argb(0xFF000000), Pictures.argb(badge.getCurrentTextColor()));
     }
 
     private static void assertReadable(String what, int colour, int card) {

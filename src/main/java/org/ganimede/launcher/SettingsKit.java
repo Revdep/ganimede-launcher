@@ -183,25 +183,42 @@ final class SettingsKit {
      * [min, max] (Bricks.step); the preview follows at once.
      */
     void stepper(LinearLayout card, String title, String key, int min, int max, int def, int step) {
+        stepper(card, title, title, null, p.getInt(key, def), d -> {
+            int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
+            if (next != now) {
+                p.edit().putInt(key, next).apply();
+                refresh.run();
+            }
+            return next;
+        });
+    }
+
+    /**
+     * The same row for a value kept elsewhere: {@code move} gets -1 or +1 and gives back the value to show. {@code spoken}
+     * names − and + for TalkBack; {@code line} (or null) goes under the title. Returns the row.
+     */
+    LinearLayout stepper(LinearLayout card, String title, String spoken, TextView line, int current, IntUnaryOperator move) {
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(ui.dp(20), ui.dp(6), ui.dp(12), ui.dp(6));
-        r.addView(heading(title), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = valueView(String.valueOf(p.getInt(key, def)));
+        LinearLayout head = new LinearLayout(a);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.addView(heading(title));
+        if (line != null) {
+            line.setId(R.id.settings_summary);
+            head.addView(line);
+        }
+        r.addView(head, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = valueView(String.valueOf(current));
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(ui.dp(48));
         value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // TalkBack reads the new value; there is no bar to say it
-        FrameLayout[] pair = minusPlus(title, d -> {
-            int now = p.getInt(key, def), next = Bricks.step(now, d, step, min, max);
-            if (next == now) return;
-            p.edit().putInt(key, next).apply();
-            value.setText(String.valueOf(next));
-            refresh.run();
-        }, null);
+        FrameLayout[] pair = minusPlus(spoken, d -> value.setText(String.valueOf(move.applyAsInt(d))), null);
         r.addView(pair[0]);
         r.addView(value);
         r.addView(pair[1]);
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        return r;
     }
 
     /** The heading of a setting's row. */
@@ -414,13 +431,18 @@ final class SettingsKit {
             col.addView(summary);
         }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        r.setContentDescription(summary == null ? title.getText() : title.getText() + ". " + summary.getText());
+        describe(r, title, summary);
         if (click != null) {
             r.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
             r.setOnClickListener(v -> click.run());
         }
         card.addView(r, new LinearLayout.LayoutParams(-1, -2));
         return r;
+    }
+
+    /** What TalkBack reads for a row: its title, then its summary (or null); again after either changes. */
+    static void describe(View row, TextView title, TextView summary) {
+        row.setContentDescription(summary == null ? title.getText() : title.getText() + ". " + summary.getText());
     }
 
     /** A row that leads to another screen: the same, with a › at its end. */
@@ -581,7 +603,12 @@ final class SettingsKit {
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
     LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {
-        LinearLayout r = row(card, ok ? "✓" : "!", tone(ok), text(title, 17, ui.pal().text), summary(ok ? ui.tr("Allowed") : why), ok ? null : fix);
+        return permSaying(card, ok, title, ok ? ui.tr("Allowed") : why, fix);
+    }
+
+    /** The same row, its {@code line} under the title in either state. */
+    LinearLayout permSaying(LinearLayout card, boolean ok, String title, String line, Runnable fix) {
+        LinearLayout r = row(card, ok ? "✓" : "!", tone(ok), text(title, 17, ui.pal().text), summary(line), ok ? null : fix);
         if (!ok) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
             pl.setMarginStart(ui.dp(12));
