@@ -11,10 +11,10 @@ SEED230=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font san
   boolean line_positions_migrated true
   string fav "com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;$FIX/$FIX.Open&#10;$FIX/$FIX.Mono&#10;$FIX/$FIX.TwoTone")
 tapid230() { # tapid230 resource-id: taps the view, scrolling the page up to three times to find it
-  local n x y
+  local n p # not `read <<<"$(rcx)"`: read succeeds on rcx's empty miss, so it tapped nothing and never scrolled
   for n in 0 1 2 3; do
-    read -r x y <<<"$(rcx "$1")" && { A shell input tap "$x" "$y"; return 0; }
-    _scroll
+    p=$(rcx "$1") && { A shell input tap $p; return 0; }
+    _scroll; wait_until 10 settled
   done
   return 1
 }

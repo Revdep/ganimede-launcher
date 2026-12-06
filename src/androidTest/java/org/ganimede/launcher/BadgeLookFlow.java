@@ -6,6 +6,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isNotChecked;
+import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
@@ -21,6 +22,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.hamcrest.Matcher;
@@ -80,7 +82,8 @@ public final class BadgeLookFlow {
 
     /**
      * Issue 230, Specifica approvata: at a clean state "Colore secondo il numero" is off, the page lists no band and no
-     * "+ Aggiungi fascia", and every preview badge is the Automatico bubble red.
+     * "+ Aggiungi fascia", and every preview badge is the Automatico bubble red. Turning it on saves it and lists the default
+     * bands and "+ Aggiungi fascia".
      */
     @Test
     public void cleanStateHasColourByCountOffAndNoBands() throws Exception {
@@ -90,6 +93,9 @@ public final class BadgeLookFlow {
         onView(withId(R.id.badge_band)).check(doesNotExist());
         onView(withId(R.id.badge_band_add)).check(doesNotExist());
         expect("nothing saved: every badge the Automatico bubble red", String.join(" ", RED, RED, RED, RED), d -> shown(d, b -> Pictures.argb(fill(b))));
+        ganimede.changes("badge_by_count", true, () -> tap(SettingsPress.toggle("badge_by_count")));
+        expect("the switch on: the default bands' rows", "1–3 4–8 9–12 13+", BadgeLookFlow::ranges);
+        onView(withId(R.id.badge_band_add)).check(matches(withEffectiveVisibility(Visibility.VISIBLE))); // may sit below the fold
     }
 
     @Test
@@ -119,7 +125,7 @@ public final class BadgeLookFlow {
 
     @Test
     public void aBubbleColourSavesAndPaintsEveryBadgeWithTheSwitchOff() throws Exception {
-        open(ganimede.seed().putBoolean("badge_by_count", false));
+        open(ganimede.seed());
         int color = firstChosenColour(R.id.badge_bubble);
         ganimede.changes("badge_bubble", color, () -> tap(allOf(withId(R.id.badge_bubble), withTagValue(is((Object) color)))));
         String c = Pictures.argb(color);
