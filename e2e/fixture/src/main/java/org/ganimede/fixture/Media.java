@@ -14,9 +14,22 @@ public final class Media extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         if (session == null) session = new MediaSession(c.getApplicationContext(), "e2e");
         String title = i.getStringExtra("title");
-        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title == null ? "Brano e2e" : title).build());
+        MediaMetadata.Builder m = new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title == null ? "Brano e2e" : title);
+        String artist = i.getStringExtra("artist");
+        if (artist != null) m.putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
+        if (i.getBooleanExtra("art", false)) m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art());
+        session.setMetadata(m.build());
         session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY_PAUSE)
                 .setState(PlaybackState.STATE_PLAYING, 0, 1f).build());
         session.setActive(true);
+    }
+
+    /** A square cover with a diagonal gradient, so the player's artwork (shape, size, gap) shows in screenshots. */
+    private static android.graphics.Bitmap art() {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Paint p = new android.graphics.Paint();
+        p.setShader(new android.graphics.LinearGradient(0, 0, 256, 256, 0xFFE0A030, 0xFF7030A0, android.graphics.Shader.TileMode.CLAMP));
+        new android.graphics.Canvas(b).drawRect(0, 0, 256, 256, p);
+        return b;
     }
 }
