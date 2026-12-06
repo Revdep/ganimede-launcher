@@ -306,8 +306,10 @@ public final class SettingsPagesFlow {
 
     /**
      * Issue 161: "Benessere" keeps only the break reminders (the "Apps for break reminders" row, settings_breaker_apps, and
-     * its minutes); nothing of the notifications is left on it, the "Invio notifiche" row included (an app chosen for the
-     * reminders: today's condition for that row).
+     * its minutes); nothing of the notifications is left on it. The user's decision (6/12): from Android 13, with an app
+     * chosen for the reminders and Ganimede not allowed to post notifications, Benessere warns again: a permission row
+     * (settings_breaker_notify) saying "Serve per mostrare i promemoria pausa"; allowed, it is not there. The test runs both
+     * ways by the permission the test install has (CI: not granted, the package cleared before each test).
      */
     @Test
     public void wellbeingKeepsOnlyTheBreakReminders() throws Exception {
@@ -318,7 +320,53 @@ public final class SettingsPagesFlow {
             onView(SettingsPress.toggle(key)).check(doesNotExist());
         for (int moved : new int[]{R.id.settings_summary_apps, R.id.settings_badge_look, R.id.settings_post_notifications, R.id.settings_voice_notes})
             onView(withId(moved)).check(doesNotExist());
+        boolean warned = Build.VERSION.SDK_INT >= 33 && InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (warned) onView(SettingsPress.control(R.id.settings_breaker_notify, R.id.settings_summary)).check(text("Serve per mostrare i promemoria pausa"));
+        else onView(withId(R.id.settings_breaker_notify)).check(doesNotExist());
         back();
+    }
+
+    /** Issue 161 (platform review, P2): the "Notifiche" row of the settings home says what is in it, as mock 01. */
+    @Test
+    public void notificationsRowSaysWhatItHolds() throws Exception {
+        settings(ganimede.seed());
+        onView(SettingsPress.control(R.id.settings_notifications, R.id.settings_summary)).check(text("Badge, riepilogo, anteprima"));
+    }
+
+    /**
+     * Issue 161, mock 01: "Benessere" opens the group of "Il telefono", with "Privacy e permessi", no longer the card of
+     * "Gesti" and "Notifiche" (the rows' parent is their card).
+     */
+    @Test
+    public void wellbeingSitsWithPrivacyApartFromNotifications() throws Exception {
+        settings(ganimede.seed());
+        View wellbeing = WidgetPanelKit.capture(R.id.settings_wellbeing), privacy = WidgetPanelKit.capture(R.id.settings_privacy),
+                notifications = WidgetPanelKit.capture(R.id.settings_notifications);
+        assertSame("Benessere is in the card of Privacy e permessi", privacy.getParent(), wellbeing.getParent());
+        assertNotEquals("Benessere is no longer in the card of Notifiche", notifications.getParent(), wellbeing.getParent());
+    }
+
+    /**
+     * Issue 161, mock 02: on Notifiche (Android 13 and later) the row is "Invia notifiche", its line "<state> · promemoria
+     * pausa", "Consentito · promemoria pausa" once allowed. Read from the row's TalkBack description (title. summary) and its
+     * settings_summary.
+     */
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    public void notificationsPostRowSaysItsStateAndWhatItIsFor() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_notifications), withId(R.id.settings_post_notifications));
+        boolean allowed = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        onView(withId(R.id.settings_post_notifications)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            String said = String.valueOf(row.getContentDescription());
+            assertTrue("the row is “Invia notifiche”: " + said, said.startsWith("Invia notifiche. "));
+            String summary = ((TextView) row.findViewById(R.id.settings_summary)).getText().toString();
+            if (allowed) assertEquals("allowed, as mock 02", "Consentito · promemoria pausa", summary);
+            else assertTrue("its line ends with what it is for: " + summary, summary.endsWith(" · promemoria pausa"));
+        });
     }
 
     @Test

@@ -60,4 +60,24 @@ public class FavouritesTest {
         eq(true, Favourites.newFolderIsFavourite(false), "started from the Home");
         eq(false, Favourites.newFolderIsFavourite(true), "started from the A-Z list");
     }
+
+    // Favourites.mostUsed (issue 161): the badge preview's four apps, and the suggestions.
+
+    public static void testMostUsedComeFirst() {
+        java.util.Map<String, Integer> uses = java.util.Map.of("a", 1, "b", 40, "c", 10, "d", 30, "e", 20);
+        eq(List.of("b", "d", "e", "c"), Favourites.mostUsed(List.of("a", "b", "c", "d", "e"), uses::get, 4), "the four most used, most used first");
+    }
+
+    public static void testEquallyUsedKeepTheirOrder() {
+        eq(List.of("x", "y", "z"), Favourites.mostUsed(List.of("x", "y", "z"), k -> 5, 3), "all used 5 times: as listed");
+        java.util.Map<String, Integer> uses = java.util.Map.of("p", 2, "q", 7, "r", 2);
+        eq(List.of("q", "p", "r"), Favourites.mostUsed(List.of("p", "q", "r"), uses::get, 3), "p and r tie: p, listed first, stays first");
+    }
+
+    public static void testAskingForMoreThanThereAreGivesThemAll() {
+        java.util.Map<String, Integer> uses = java.util.Map.of("a", 1, "b", 3);
+        eq(List.of("b", "a"), Favourites.mostUsed(List.of("a", "b"), uses::get, 4), "two apps, four asked: both, most used first");
+        eq(List.of(), Favourites.mostUsed(List.of(), k -> 0, 4), "no apps: none");
+        eq(List.of(), Favourites.mostUsed(List.of("a", "b"), uses::get, 0), "none asked: none");
+    }
 }

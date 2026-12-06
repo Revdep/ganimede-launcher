@@ -12,6 +12,8 @@ import java.util.Optional;
 public final class BadgeBands {
     /** The last band's "A": it has no maximum. */
     public static final int OPEN = Integer.MAX_VALUE;
+    /** The most bands there may be (the user, 6/12): Add stops there, a saved value with more is refused. */
+    public static final int MAX = 8;
     /** The defaults' colours, from the approved mock (design/ganimede-notifiche.figcraft). */
     public static final int GREEN = 0xFF8AD5A3, YELLOW = 0xFFF3D779, ORANGE = 0xFFF5AD70, RED = 0xFFF28F98;
 
@@ -46,9 +48,10 @@ public final class BadgeBands {
         return colors[i];
     }
 
-    /** "+ Aggiungi fascia": the last band closes four numbers after its "Da", the new one follows it, open, in its colour. */
+    /** "+ Aggiungi fascia": the last band closes four numbers after its "Da", the new one follows it, open, in its colour; at MAX, nothing. */
     public BadgeBands add() {
         int n = ends.length, last = colors[n - 1];
+        if (n == MAX) return this;
         int[] e = Arrays.copyOf(ends, n + 1), c = Arrays.copyOf(colors, n + 1);
         e[n - 1] = from(n - 1) + 3;
         e[n] = OPEN;
@@ -96,10 +99,11 @@ public final class BadgeBands {
         return parse(s).orElseGet(BadgeBands::defaults);
     }
 
-    /** The saved bands, or none when s is no bands (missing, garbled, gaps or an empty band, last not open). */
+    /** The saved bands, or none when s is no bands (missing, garbled, gaps or an empty band, last not open, more than MAX). */
     static Optional<BadgeBands> parse(String s) {
         if (s == null) return Optional.empty();
         String[] parts = s.split(";", -1);
+        if (parts.length > MAX) return Optional.empty();
         int[] e = new int[parts.length], c = new int[parts.length];
         try {
             for (int i = 0; i < parts.length; i++) {

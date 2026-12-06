@@ -204,6 +204,182 @@ public final class BadgeLookFlow {
         expect("back on “Aspetto del badge”, the green band runs to 8", "1–8 9–12 13+", BadgeLookFlow::ranges);
     }
 
+    // Lot 161, one red pass for CI and the reviews (rule 22): the parts of mocks 03-05 still missing, and the names.
+
+    /** Mock 03: beside "Anteprima" the preview says it follows every change at once (badge_preview_live). */
+    @Test
+    public void previewSaysItUpdatesAtOnce() throws Exception {
+        open(ganimede.seed());
+        onView(withId(R.id.badge_preview_live)).check(text("the preview's note", "Si aggiorna subito"));
+    }
+
+    /** Mock 04: with "Colore secondo il numero" off, a note under it says the colour goes to every badge (badge_single_note); on, none. */
+    @Test
+    public void switchOffSaysTheColourGoesToEveryBadge() throws Exception {
+        open(ganimede.seed());
+        onView(withId(R.id.badge_single_note)).check(doesNotExist());
+        ganimede.changes("badge_by_count", false, () -> tap(SettingsPress.toggle("badge_by_count")));
+        SettingsPress.awaitReady(withId(R.id.badge_single_note));
+        onView(withId(R.id.badge_single_note)).check(text("the switch-off note", "Il colore scelto si applica a tutti i badge."));
+    }
+
+    /**
+     * Mock 03 (platform review, P2): each shape tile's picture (badge_shape_sample, a GradientDrawable) is grey, the chosen
+     * one in the accent; not the badge's own colour.
+     */
+    @Test
+    public void shapeSamplesAreGreyAndTheChosenOneInTheAccent() throws Exception {
+        int accent = 0xFF8AB4F8;
+        open(ganimede.seed().putInt("accent", accent).putString("badge_shape", "teardrop"));
+        int[] fills = new int[3];
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            onView(allOf(withId(R.id.badge_shape_sample), isDescendantOfA(allOf(withId(R.id.badge_shape),
+                    withTagValue(is((Object) org.ganimede.launcher.core.BadgeLook.SHAPES[i])))))).check((sample, missing) -> {
+                if (missing != null) throw missing;
+                assertTrue("the shape's picture is a GradientDrawable", sample.getBackground() instanceof GradientDrawable);
+                fills[k] = ((GradientDrawable) sample.getBackground()).getColor().getDefaultColor();
+            });
+        }
+        assertEquals("Goccia, the chosen shape, in the accent", Pictures.argb(accent), Pictures.argb(fills[2]));
+        assertEquals("Tonda and Quadrata, not chosen, in the same grey", Pictures.argb(fills[0]), Pictures.argb(fills[1]));
+        assertNotEquals("the shapes not chosen are not in the accent", Pictures.argb(accent), Pictures.argb(fills[0]));
+    }
+
+    /**
+     * Mock 05: "Modifica fascia" opens on a header (badge_band_header): "Fascia 4–8" (its TalkBack description starts with
+     * it), its line (settings_summary) "Seconda di 4", and a sample badge (entry_badge) counting a number of that band, in its colour.
+     */
+    @Test
+    public void bandHeaderNamesTheBandAndShowsASample() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        onView(withId(R.id.badge_band_header)).check((header, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the header names the band: " + header.getContentDescription(),
+                    String.valueOf(header.getContentDescription()).startsWith("Fascia 4–8"));
+            assertEquals("which band of how many", "Seconda di 4", ((TextView) header.findViewById(R.id.settings_summary)).getText().toString());
+            TextView sample = header.findViewById(R.id.entry_badge);
+            assertTrue("the header has a sample badge", sample != null);
+            int n = Integer.parseInt(sample.getText().toString());
+            assertTrue("the sample counts a number of 4–8: " + n, n >= 4 && n <= 8);
+            assertEquals("the sample in the band's yellow", YELLOW, Pictures.argb(fill(sample)));
+        });
+    }
+
+    /** Mock 05: the "A" row's line (settings_summary in badge_band_to) says where the next band starts, and follows a +. */
+    @Test
+    public void toSaysWhereTheNextBandStarts() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        Matcher<View> line = SettingsPress.control(R.id.badge_band_to, R.id.settings_summary);
+        onView(line).check(text("under “A” 8", "La fascia dopo parte da 9"));
+        ganimede.changes("badge_bands", "3:ff8ad5a3;9:fff3d779;12:fff5ad70;+:fff28f98",
+                () -> onView(SettingsPress.control(R.id.badge_band_to, R.id.settings_slider_more)).perform(SettingsPress.tap()));
+        View summary = WidgetPanelKit.capture(line);
+        ViewConditionIdlingResource.await("the line follows the +", summary,
+                v -> !v.isAttachedToWindow() || "La fascia dopo parte da 10".contentEquals(((TextView) v).getText()));
+        onView(line).check(text("under “A” 9", "La fascia dopo parte da 10"));
+    }
+
+    /**
+     * Mock 05: "Tutte le fasce, senza buchi", a strip (badge_band_strip) of every band's range (badge_band_chip, in order),
+     * only the one being edited selected.
+     */
+    @Test
+    public void stripShowsEveryBandWithTheEditedOneMarked() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        onView(withId(R.id.badge_band_strip)).check((strip, missing) -> {
+            if (missing != null) throw missing;
+            List<String> ranges = new ArrayList<>(), selected = new ArrayList<>();
+            for (View chip : WidgetPanelKit.descendantsWithId(strip, R.id.badge_band_chip)) {
+                String r = chip instanceof TextView t ? t.getText().toString() : String.valueOf(chip.getContentDescription());
+                ranges.add(r);
+                if (chip.isSelected()) selected.add(r);
+            }
+            assertEquals("every band, in order", "1–3 4–8 9–12 13+", String.join(" ", ranges));
+            assertEquals("only the band being edited is marked", "4–8", String.join(" ", selected));
+        });
+    }
+
+    /** Mock 05: "Elimina fascia" says how far the band before grows (its settings_summary). */
+    @Test
+    public void deleteSaysHowFarTheBandBeforeGrows() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        onView(SettingsPress.control(R.id.badge_band_remove, R.id.settings_summary)).check(text("Elimina fascia's line", "La fascia prima si allunga fino a 8"));
+    }
+
+    /** Platform review, P1: "Elimina fascia" is drawn in the app's warning red (SettingsKit.BAD), as in mock 05. */
+    @Test
+    public void deleteIsInTheWarningRed() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        onView(withId(R.id.badge_band_remove)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            TextView title = null;
+            for (TextView t : WidgetPanelKit.descendants(row, TextView.class))
+                if (title == null && t.getId() != R.id.settings_summary && t.length() > 0) title = t;
+            assertTrue("the row has a title", title != null);
+            assertEquals("“Elimina fascia” in the warning red", Pictures.argb(SettingsKit.BAD), Pictures.argb(title.getCurrentTextColor()));
+        });
+    }
+
+    /** Mock 05: the note on the last band (badge_band_last_note) is there on every band's page, not only the last's. */
+    @Test
+    public void theLastBandsNoteIsOnEveryBand() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        onView(withId(R.id.badge_band_last_note)).check(text("the note under “A”", "L'ultima fascia non ha «A»: vale «e oltre»."));
+    }
+
+    /** Platform review, P2: TalkBack says what − and + of "A" change: "Fine della fascia: Diminuisci / Aumenta". */
+    @Test
+    public void toSteppersAreDescribedAsTheBandsEnd() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        onView(SettingsPress.control(R.id.badge_band_to, R.id.settings_slider_less)).check(described("Fine della fascia: Diminuisci"));
+        onView(SettingsPress.control(R.id.badge_band_to, R.id.settings_slider_more)).check(described("Fine della fascia: Aumenta"));
+    }
+
+    /**
+     * Platform review, P1, the user's decision (6/12): the bands' red is "Rosso chiaro", apart from the accents' "Rosso":
+     * on the 13+ row of the list (settings_summary) and on its swatch in "Modifica fascia"; no two swatches share a name.
+     */
+    @Test
+    public void theBandsRedIsRossoChiaroApartFromTheAccentsRed() throws Exception {
+        open(ganimede.seed());
+        onView(inBand(3, R.id.settings_summary)).check(text("the 13+ row's colour", "Rosso chiaro"));
+        edit(1);
+        onView(allOf(withId(R.id.badge_band_color), withTagValue(is((Object) 0xFFF28F98)))).check(described("Rosso chiaro"));
+        onView(withId(R.id.badge_band_from)).check((from, missing) -> {
+            if (missing != null) throw missing;
+            List<String> names = new ArrayList<>();
+            for (View swatch : WidgetPanelKit.descendantsWithId(from.getRootView(), R.id.badge_band_color))
+                names.add(String.valueOf(swatch.getContentDescription()));
+            assertEquals("every band colour has a name of its own: " + names, names.size(), new java.util.HashSet<>(names).size());
+        });
+    }
+
+    /** Review: "Modifica fascia" is built again by Android (a font size change, as a rotation) on the same band. */
+    @Test
+    public void bandPageOutlivesARebuild() throws Exception {
+        open(ganimede.seed());
+        edit(1);
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.fontScale(1.15f)); // the rule puts the font size back
+        SettingsPress.awaitReady(withId(R.id.badge_band_from));
+        onView(withId(R.id.badge_band_from)).check(text("the same band's “Da” after the rebuild", "4"));
+        onView(SettingsPress.control(R.id.badge_band_to, R.id.settings_slider_value)).check(text("its “A”", "8"));
+    }
+
+    private static androidx.test.espresso.ViewAssertion described(String want) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("TalkBack's description", want, String.valueOf(view.getContentDescription()));
+        };
+    }
+
     /** Settings > Notifiche > Aspetto del badge, once these prefs are written; the page's window kept to wait on. */
     private void open(SharedPreferences.Editor prefs) throws InterruptedException {
         assertTrue(prefs.commit());

@@ -61,11 +61,11 @@ public class BadgeBandsTest {
 
     public static void testEveryAddKeepsTheBandsWithoutGaps() {
         BadgeBands b = BadgeBands.defaults();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             b = b.add();
             noGaps(b.list(), "after " + (i + 1) + " additions");
         }
-        eq(new Band(33, OPEN, RED), b.list().get(8), "five additions: 13-16, 17-20, 21-24, 25-28, 29-32, then 33+");
+        eq(new Band(29, OPEN, RED), b.list().get(7), "four additions reach the 8 bands the user allows: 13-16, 17-20, 21-24, 25-28, then 29+");
     }
 
     public static void testRemovingABandLengthensTheOneBefore() {
@@ -132,5 +132,32 @@ public class BadgeBandsTest {
     public static void testAGarbledValueReadsAsTheDefaults() {
         for (String bad : new String[]{"", "rosso", "3:zz", ";;;"})
             eq(BadgeBands.defaults().list(), BadgeBands.decode(bad).list(), "a broken saved value \"" + bad + "\": the default bands, no crash");
+    }
+
+    // A cap on the bands (issue 161, review of the lot): a hostile backup could hold thousands of bands, one row each in
+    // Settings (an ANR). The user chose at most 8 bands (6/12); Add stops there so a saved value always reads back.
+
+    /** n bands as saved: "1:…;2:…;…;+:…", the first n-1 one number wide, the last open. */
+    private static String saved(int n) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 1; i < n; i++) s.append(i).append(":ff8ad5a3;");
+        return s.append("+:fff28f98").toString();
+    }
+
+    public static void testEightSavedBandsReadBack() {
+        eq(8, BadgeBands.decode(saved(8)).list().size(), "8 saved bands, the most there may be: all read back");
+        yes(Backup.fits(BadgeLook.BANDS_KEY, saved(8)), "a backup with 8 bands is restored");
+    }
+
+    public static void testMoreThanEightSavedBandsReadAsTheDefaults() {
+        eq(BadgeBands.defaults().list(), BadgeBands.decode(saved(9)).list(), "9 saved bands: refused, the default bands");
+        yes(!Backup.fits(BadgeLook.BANDS_KEY, saved(9)), "a backup with 9 bands is refused");
+        yes(!Backup.fits(BadgeLook.BANDS_KEY, saved(9000)), "a hostile backup with 9000 bands is refused");
+    }
+
+    public static void testAddStopsAtEightBands() {
+        BadgeBands full = BadgeBands.decode(saved(8));
+        eq(full.list(), full.add().list(), "8 bands: Add changes nothing, so the bands still read back once saved");
+        eq(8, BadgeBands.MAX, "the cap is 8 bands");
     }
 }

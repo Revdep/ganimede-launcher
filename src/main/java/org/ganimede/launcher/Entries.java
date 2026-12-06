@@ -322,7 +322,7 @@ final class Entries {
         badge.setSingleLine(true); // "99+" never wraps, even at a large font
         badge.setIncludeFontPadding(false);
         GradientDrawable bubble = new GradientDrawable(); // only a fill, no edge (issue 161)
-        bubble.setCornerRadii(look.corners(height, iconBox.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL));
+        bubble.setCornerRadii(look.corners(height, Ui.rtl(iconBox.getContext())));
         bubble.setColor(fill);
         badge.setBackground(bubble);
         badge.setMinWidth(height);

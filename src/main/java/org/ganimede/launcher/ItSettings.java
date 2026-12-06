@@ -50,8 +50,7 @@ final class ItSettings {
         it("Quick Lock off", "Blocco rapido disattivato");
         it("vibration on", "vibrazione attiva");
         it("vibration off", "vibrazione disattivata");
-        it("Summary on, next around %s", "Riepilogo attivo, il prossimo verso le %s");
-        it("Summary off", "Riepilogo disattivato");
+        it("Badge, summary, preview", "Badge, riepilogo, anteprima");
         it("Everything you use is allowed", "Tutto ciò che usi è consentito");
         it("Something needs your OK", "Manca qualche autorizzazione");
         it("No hidden apps", "Nessuna app nascosta");
@@ -232,7 +231,7 @@ final class ItSettings {
         it("It only runs system actions (lock, screenshot, recent apps…) and reads nothing on screen", "Esegue solo azioni di sistema (blocco, screenshot, app recenti…) e non legge niente sullo schermo");
         it("Vibration feedback", "Vibrazione al tocco");
 
-        // Notifications & wellbeing
+        // Notifications, Wellbeing
         it("Needed for the summary and the notification dots", "Serve per il riepilogo e i pallini delle notifiche");
         it("Non-urgent notifications arrive together, about every six hours", "Le notifiche non urgenti arrivano tutte insieme, circa ogni sei ore");
         it("Notification preview under favourites", "Anteprima delle notifiche sotto i preferiti");
@@ -247,13 +246,18 @@ final class ItSettings {
         it("%d min", "%d min");
         it("1 hour", "1 ora");
         it("Apps for break reminders", "App per i promemoria pausa");
-        it("Post notifications", "Invio notifiche");
+        it("Post notifications", "Invia notifiche");
+        it("%s · break reminders", "%s · promemoria pausa");
+        it("Not allowed", "Non consentito");
+        it("Needed to show break reminders", "Serve per mostrare i promemoria pausa");
         it("Voice notes", "Note vocali");
 
         // Badge look (issue 161)
         it("Badge look", "Aspetto del badge");
         it("Shape and colours", "Forma e colori");
         it("Preview", "Anteprima");
+        it("Updates at once", "Si aggiorna subito");
+        it("The chosen colour applies to every badge.", "Il colore scelto si applica a tutti i badge.");
         it("Shape", "Forma");
         it("Round", "Tonda");
         it("Square", "Quadrata");
@@ -267,11 +271,27 @@ final class ItSettings {
         it("From", "Da");
         it("To", "A");
         it("Follows the band before (%s)", "Segue la fascia prima (%s)");
+        it("The next band starts from %d", "La fascia dopo parte da %d");
+        it("End of band", "Fine della fascia");
+        it("Band %s", "Fascia %s");
+        it("First of %d", "Prima di %d");
+        it("Second of %d", "Seconda di %d");
+        it("Third of %d", "Terza di %d");
+        it("Fourth of %d", "Quarta di %d");
+        it("Fifth of %d", "Quinta di %d");
+        it("Sixth of %d", "Sesta di %d");
+        it("Seventh of %d", "Settima di %d");
+        it("Eighth of %d", "Ottava di %d");
+        it("All bands, no gaps", "Tutte le fasce, senza buchi");
+        it("The band before grows up to %d", "La fascia prima si allunga fino a %d");
+        it("The band before becomes “and more”", "La fascia prima diventa «e oltre»");
+        it("The only band stays", "L'unica fascia resta");
         it("The last band has no “To”: it means “and more”.", "L'ultima fascia non ha «A»: vale «e oltre».");
         it("Band colour", "Colore della fascia");
         it("Green", "Verde");
         it("Yellow", "Giallo");
         it("Orange", "Arancione");
+        it("Light red", "Rosso chiaro");
 
         // Privacy & permissions
         it("Permissions", "Permessi");

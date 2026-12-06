@@ -7,8 +7,8 @@ enum Page {
     WEATHER("cloud", "Weather", "What it shows", false),
     CALENDAR("calendar", "Calendar & productivity", null, false), SEARCH("search", "Search & shortcuts", null, false),
     GESTURES("hand", "Gestures", "How it behaves", false), NOTIFICATIONS("bell", "Notifications", null, false),
-    WELLBEING("pause", "Wellbeing", null, false),
-    HIDDEN("eyeoff", "Hidden apps", null, false), PRIVACY("shield", "Privacy & permissions", "This phone", false),
+    HIDDEN("eyeoff", "Hidden apps", null, false), WELLBEING("pause", "Wellbeing", "This phone", false),
+    PRIVACY("shield", "Privacy & permissions", null, false),
     BACKUP("backup", "Backup & restore", null, false), LANGUAGE("globe", "Language", null, false), ABOUT("info", "About", null, false),
     HOME(null, "Settings", null, true), SHORTCUTS(null, "My shortcuts", null, false),
     THEMES(null, "Themes", null, true), // opened from "More for Whole screen"; Back returns to Customize

@@ -130,7 +130,7 @@ final class SettingsPages {
             }
             case GESTURES -> kit.ui.tr(kit.prefs().getBoolean("quick_lock", false) ? "Quick Lock on" : "Quick Lock off") + " · "
                     + kit.ui.tr(kit.prefs().getBoolean("haptics", true) ? "vibration on" : "vibration off");
-            case NOTIFICATIONS -> kit.prefs().getBoolean("summary", false) ? kit.ui.f("Summary on, next around %s", kit.time(nextSummary())) : kit.ui.tr("Summary off");
+            case NOTIFICATIONS -> kit.ui.tr("Badge, summary, preview");
             case PRIVACY -> perms.missing() == 0 ? kit.ui.tr("Everything you use is allowed") : kit.ui.tr("Something needs your OK");
             case HIDDEN -> {
                 int n = kit.prefs().getStringSet("hidden", Set.of()).size();
@@ -509,12 +509,16 @@ final class SettingsPages {
                 new String[]{kit.ui.f("%d min", 10), kit.ui.f("%d min", 15), kit.ui.f("%d min", 30), kit.ui.f("%d min", 45), kit.ui.tr("1 hour")},
                 null, i -> kit.put("breaker_min", mins[i]));
         apps(c, "pause", kit.ui.tr("Apps for break reminders"), "breaker_apps", false).setId(R.id.settings_breaker_apps);
+        if (Build.VERSION.SDK_INT >= 33 && !kit.prefs().getStringSet("breaker_apps", Set.of()).isEmpty() && !perms.granted(Manifest.permission.POST_NOTIFICATIONS))
+            kit.perm(c, false, kit.ui.tr("Post notifications"), kit.ui.tr("Needed to show break reminders"),
+                    () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS)).setId(R.id.settings_breaker_notify);
     }
 
     /** The "Post notifications" row the break reminders need, on Privacy and on Notifiche; from Android 13, its card made only then. */
     private void postNotifications(java.util.function.Supplier<LinearLayout> card) {
         if (Build.VERSION.SDK_INT < 33) return;
-        kit.perm(card.get(), perms.granted(Manifest.permission.POST_NOTIFICATIONS), kit.ui.tr("Post notifications"), kit.ui.tr("Break reminders"),
+        boolean ok = perms.granted(Manifest.permission.POST_NOTIFICATIONS);
+        kit.permSaying(card.get(), ok, kit.ui.tr("Post notifications"), kit.ui.f("%s · break reminders", kit.ui.tr(ok ? "Allowed" : "Not allowed")),
                 () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS)).setId(R.id.settings_post_notifications);
     }
 

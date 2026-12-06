@@ -267,6 +267,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     @Override
     protected void onResume() {
         super.onResume();
+        badge.resume();
         render(); // permissions may have changed while away
     }
 

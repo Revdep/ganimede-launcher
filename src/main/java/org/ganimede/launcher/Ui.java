@@ -59,6 +59,11 @@ final class Ui {
         return "dark".equals(p.getString("text_color", "light"));
     }
 
+    /** Whether the screen reads right to left (the badge then sits at the icon's top left). */
+    static boolean rtl(Context c) {
+        return c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
     static int accent(SharedPreferences p) {
         return p.getInt("accent", Colors.ACCENT);
     }

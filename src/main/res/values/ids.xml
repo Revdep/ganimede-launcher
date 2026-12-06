@@ -292,4 +292,12 @@
     <item type="id" name="badge_band_remove" />
     <item type="id" name="settings_post_notifications" />
     <item type="id" name="settings_voice_notes" />
+    <item type="id" name="settings_breaker_notify" />
+    <item type="id" name="badge_band_header" />
+    <item type="id" name="badge_band_strip" />
+    <item type="id" name="badge_band_chip" />
+    <item type="id" name="badge_band_last_note" />
+    <item type="id" name="badge_preview_live" />
+    <item type="id" name="badge_single_note" />
+    <item type="id" name="badge_shape_sample" />
 </resources>
