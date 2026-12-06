@@ -22,7 +22,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.util.Log;
-import android.view.Gravity;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.view.View;
@@ -73,11 +72,6 @@ final class SettingsPages {
             kit.para(c, "⚠  " + kit.ui.tr("Finish setting up"), 18, kit.ui.pal().text).setTypeface(Typeface.DEFAULT_BOLD);
             perms.homeRow(c, "Make Ganimede your home screen");
         }
-        TextView hint = kit.text(kit.ui.tr("Touch a part of the preview to adjust it"), 14, kit.ui.pal().veilText);
-        hint.setId(R.id.settings_hint);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, 0, 0, kit.ui.dp(4));
-        kit.box.addView(hint);
         LinearLayout c = null;
         for (Page k : Page.CATEGORIES) {
             if (k.group != null) c = kit.card(k.group);

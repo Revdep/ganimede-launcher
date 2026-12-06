@@ -458,13 +458,11 @@ home_menu() { # one place for the retry (pg_settings uses it too); the WARN lets
 # open_drawer: swipes up from an empty spot until the search shows, for steps that need the drawer open; a step that
 # tests the swipe itself (02-drawer's first ones, 17-anim) keeps its single swipe. Same lost-input cause as home_menu.
 open_drawer() { local _; for _ in 1 2; do A shell input swipe 540 "$FREE_Y" 540 600 150; wait_until 3 has "Cerca app" && return 0; done; A shell input swipe 540 "$FREE_Y" 540 600 150; expect "Cerca app"; }
-# pg_settings [menu row] [hint]: the home's long-press menu (at FREE_Y, an empty spot of the home) → Ganimede settings, which
-# shows its hint (Italian by default). For a fresh start (after seed or setp): a running Settings comes back on its last page.
+# pg_settings [menu row] [anchor]: the home's long-press menu (at FREE_Y, an empty spot of the home) → Ganimede settings, which
+# shows its Personalizza row (Italian by default). For a fresh start (after seed or setp): a running Settings comes back on its last page.
 pg_settings() {
-  local hint="${2:-}"
-  [ -n "$hint" ] || hint="Tocca una parte dell'anteprima per regolarla"
   home_menu "${1:-}"; tap "${1:-Impostazioni Ganimede}"
-  expect "$hint"
+  expect "${2:-Personalizza}"
 }
 # one node (the dialog message is one) whose text holds all the fragments in order (the dump wraps a text holding " in single quotes)
 shows() { local f re='text=["'"'"'][^>]*'; for f in "$@"; do re="$re$f[^>]*"; done; screen | grep -q "$re"; }

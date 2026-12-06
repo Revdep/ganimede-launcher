@@ -322,7 +322,6 @@ final class ItSettings {
         it("What it shows", "Cosa mostra");
         it("How it behaves", "Come si comporta");
         it("This phone", "Questo telefono");
-        it("Touch a part of the preview to adjust it", "Tocca una parte dell'anteprima per regolarla");
         it("Undo", "Annulla");
         it("Decrease", "Diminuisci");
         it("Increase", "Aumenta");
