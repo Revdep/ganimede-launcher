@@ -30,11 +30,19 @@ case "$*" in
   "shell cmd notification allow_listener "*) : > "$FAKE_NOTIF.allowed"; [ -e "$FAKE_NOTIF.denied" ] && [ ! -e "$FAKE_NOBIND" ] && : > "$FAKE_NOTIF.bound" ;; # binds only on a fresh grant
   "shell cmd notification disallow_listener "*) rm -f "$FAKE_NOTIF.bound" "$FAKE_NOTIF.allowed"; : > "$FAKE_NOTIF.denied" ;;
   "shell dumpsys notification") printf 'Live notification listeners:\n'; [ -e "$FAKE_NOTIF.bound" ] && echo "  NotifService"; echo 'Snoozed notification listeners:' ;;
-  "exec-out uiautomator dump /dev/tty") printf '<hierarchy><node class="android.widget.EditText" text="%s" focused="true" bounds="[0,0][1,1]" /></hierarchy>\n' "$(cat "$FAKE_FIELD")" ;;
+  "shell input tap"*) echo "tap ${*:4}" >> "$FAKE_INPUT"; [ $# -eq 5 ] || exit 255 ;; # as Android: no coordinates is "Argument expected"
+  "shell input swipe "*) echo "swipe ${*:4}" >> "$FAKE_INPUT" ;;
+  "exec-out uiautomator dump /dev/tty")
+    if [ -s "$FAKE_VIEW" ]; then # "id swipes bounds": a page whose view with that id shows once that many swipes were sent
+      read -r id need b < "$FAKE_VIEW"; s=$(grep -c '^swipe' "$FAKE_INPUT" 2>/dev/null)
+      printf '<hierarchy><node resource-id="org.ganimede.launcher:id/other_row" text="" bounds="[0,0][1080,100]" />'
+      [ "${s:-0}" -ge "$need" ] && printf '<node resource-id="org.ganimede.launcher:id/%s" text="" bounds="%s" />' "$id" "$b"
+      printf '</hierarchy>\n'
+    else printf '<hierarchy><node class="android.widget.EditText" text="%s" focused="true" bounds="[0,0][1,1]" /></hierarchy>\n' "$(cat "$FAKE_FIELD")"; fi ;;
 esac
 FAKE
 chmod +x "$T/bin/adb"
-export PATH="$T/bin:$PATH" FAKE_FIELD="$T/field" FAKE_OFFLINE="$T/offline" FAKE_NOTIF="$T/notif" FAKE_NOBIND="$T/nobind"; : > "$FAKE_FIELD"
+export PATH="$T/bin:$PATH" FAKE_FIELD="$T/field" FAKE_OFFLINE="$T/offline" FAKE_NOTIF="$T/notif" FAKE_NOBIND="$T/nobind" FAKE_VIEW="$T/view" FAKE_INPUT="$T/input"; : > "$FAKE_FIELD"
 fails=0
 n() { ! "$@"; } # n command…: it must fail (t's command is a function of lib.sh, which a bash -c would not see)
 t() { # t description command…: the command must succeed
@@ -192,6 +200,30 @@ t "system_check: the evidence is kept" test -s "$OUT/system-restart-1.txt"
 FAIL=0
 t "system_check: the restart counts once" system_check
 t "system_check: no second ko" test "$FAIL" = 0
+
+# tapid id (issue 231): taps the view with that resource id at its centre, scrolling up to 3 times to find it; never found, a ko naming
+# the id and no tap. The six copies in the photo sections did `read <<<"$(rcx)"`, which succeeds on rcx's miss: `input tap` with no
+# coordinates, "done", never a scroll (run 47668129540). The fake page above shows the id after FAKE_VIEW's number of swipes.
+eval "_wait_until_real() $(declare -f wait_until | tail -n +2)"; wait_until() { "${@:2}"; } # the fake page is still at once: one try
+: > "$FAKE_INPUT"; echo 'settings_notifications 0 [100,200][300,400]' > "$FAKE_VIEW"; FAIL=0
+tapid settings_notifications >/dev/null 2>&1; r=$?
+t "tapid: a view on screen is tapped (exit 0)" test "$r" = 0
+t "tapid: ... once, at its centre (200 300), with no scroll" test "$(cat "$FAKE_INPUT")" = "tap 200 300"
+t "tapid: ... and no ko" test "$FAIL" = 0
+: > "$FAKE_INPUT"; echo 'settings_badge_look 1 [0,1200][1080,1400]' > "$FAKE_VIEW"; FAIL=0
+tapid settings_badge_look >/dev/null 2>&1; r=$?
+t "tapid: a view below the fold is tapped after a scroll (exit 0)" test "$r" = 0
+t "tapid: ... one scroll, then one tap" test "$(cut -d' ' -f1 "$FAKE_INPUT" | paste -sd' ')" = "swipe tap"
+t "tapid: ... at the centre it has after the scroll (540 1300)" test "$(tail -1 "$FAKE_INPUT")" = "tap 540 1300"
+t "tapid: ... and no ko" test "$FAIL" = 0
+: > "$FAKE_INPUT"; echo 'settings_badge_look 99 [0,1200][1080,1400]' > "$FAKE_VIEW"; FAIL=0; rm -f "$OUT/ko.log"
+tapid settings_badge_look > "$T/said" 2>&1; r=$?
+t "tapid: a view never found fails (exit non-zero)" test "$r" != 0
+t "tapid: ... after scrolling 3 times" test "$(grep -c '^swipe' "$FAKE_INPUT")" = 3
+t "tapid: ... with no tap at all (none without coordinates)" n grep -q '^tap' "$FAKE_INPUT"
+t "tapid: ... and one ko" test "$FAIL" = 1
+t "tapid: ... whose message names the id" grep -q 'FAIL: .*settings_badge_look' "$T/said"
+eval "wait_until() $(declare -f _wait_until_real | tail -n +2)"; rm -f "$FAKE_VIEW" "$OUT/ko.log"; FAIL=0
 
 # steps.awk (STEP=…): the preamble and the matching blocks only, a loop of steps as one block, the file's line numbers kept
 printf '%s\n' 'pre=1' 'helper() { :; }' 'step "Alpha one"' 'a1' 'step "Beta two" # why' 'b1' 'for m in x y; do' '  step "Gamma: $m"' '  g1' 'done' 'after' > "$T/sec.sh"

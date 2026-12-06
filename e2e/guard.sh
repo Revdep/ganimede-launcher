@@ -34,6 +34,8 @@ rule '&& *\{ *ko' 'braces around ko do not make a negative check safe: use hasnt
   'has "Zz" && { ko "x"; return; }' 'has "Zz" || { ko "x"; return; }'
 rule '(\[ -z "\$\(b?pref [^)]*\)" \]|\[ "\$\((b?pref|grep -c)[^)]*\)" = 0 \]) *&& *\{? *ko|! *b?pref ' 'an empty or zero read of the prefs passes a negative check: use pref_lacks/set_lacks (lib.sh)' \
   '[ "$(pref folder:x)" = 0 ] && ko "x"' '[ "$(pref folder_bg)" = 0 ] && [ "$(pref a)" = 2 ] && ok'
+rule 'read [^;]*<<< *"\$\(rcx [^)]*\)" *(&&|\|\||; *then|; *A shell input tap)' 'read succeeds on an empty rcx (a missing id): no position, yet "found" or a tap with no coordinates (issue 231). Tap with tapid (lib.sh); test a position with p=$(rcx id) first' \
+  'read -r x y <<<"$(rcx "$1")" && { A shell input tap "$x" "$y"; return 0; }' 'p=$(rcx "$1") && { A shell input tap $p; return 0; }'
 check '=\$\((bounds|cx|lx|find_desc|reach) [^;]*; *set -- \$[a-z_]+;.*\$[1-9]' 'no bounds is an empty list: under set -u the $1 after it stops the section (run 46150412800); test the value first'
 check "wait_until +[0-9]+ +([^e ]|e[^v ])[^;&|']*\"\\$\\(" 'wrap the check in a function so each try re-reads it'
 bash "$HERE/guard-lib.sh" >/dev/null || bad=1 # lib.sh's helpers under set -u, on made-up data; their own ok/ko/WARN lines would be false FAILs in run.log, its failures go to stderr
