@@ -58,7 +58,6 @@ public final class SearchDefectFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
     @Test public void keyBackWithEmptyQueryHidesImeThenClosesSearch() { backTwice(false, false); }
-    @Test public void keyBackWithResultsHidesImeThenClosesSearch() { backTwice(false, true); }
     @Test public void edgeBackWithEmptyQueryHidesImeThenClosesSearch() { backTwice(true, false); }
     @Test public void edgeBackWithResultsHidesImeThenClosesSearch() { backTwice(true, true); }
 

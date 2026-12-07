@@ -127,10 +127,12 @@
             </intent-filter>
         </receiver>
 
-        <!-- "Add to home screen" from browsers (page shortcuts, web apps) and apps (shortcuts, widgets). -->
+        <!-- "Add to home screen" from browsers (page shortcuts, web apps) and apps (shortcuts, widgets). Its own affinity: the system
+             starts it with NEW_TASK | CLEAR_TASK, which with the Home's affinity cleared the HOME task and drew it under the asking app (issue 235). -->
         <activity
             android:name=".PinActivity"
             android:exported="true"
+            android:taskAffinity="org.ganimede.launcher.pin"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:excludeFromRecents="true"
             android:theme="@style/Pin">

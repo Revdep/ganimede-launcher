@@ -28,6 +28,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- A browser page asking to be pinned on the home screen (issue 235); started by PinShortcutFlow. -->
+        <activity android:name=".PinPage" android:exported="true" android:label="Pagina fixture" />
         <!-- Behaves like phone Clock apps that accept SHOW_ALARMS only from callers holding SET_ALARM. -->
         <activity android:name=".Alarms" android:exported="true" android:label="Sveglie fixture"
             android:permission="com.android.alarm.permission.SET_ALARM">
