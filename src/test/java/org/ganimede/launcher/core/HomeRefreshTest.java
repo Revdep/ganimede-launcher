@@ -39,8 +39,8 @@ public class HomeRefreshTest {
         eq(builtAt, prefChanges, "settings written while away that the Home does not draw");
         yes(!HomeRefresh.needsLook(builtAt, prefChanges, DARK, DARK, true, true), "back from an app: HomeLook.apply is not run again");
         Object session = new Object(); // the same MediaSession.Token before and after
-        eq(MediaSignature.of(session, "Brano di prova", "Artista di prova", PLAYING),
-                MediaSignature.of(session, new StringBuilder("Brano di prova"), "Artista di prova", PLAYING),
+        eq(MediaSignature.of(session, "Brano di prova", "Artista di prova", PLAYING, false),
+                MediaSignature.of(session, new StringBuilder("Brano di prova"), "Artista di prova", PLAYING, false),
                 "the same song still playing (metadata reads a new CharSequence each time): the player row stays");
         yes(!HomeRefresh.changed("sab 5 dic  87%", "sab 5 dic  87%"), "the same battery and date: no setText");
     }

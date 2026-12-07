@@ -7,7 +7,7 @@ import static org.ganimede.launcher.Expect.near;
 public class MediaLayoutTest {
     /** The user's 12 and 24 sp screenshots, plus the approved default geometry. */
     public static void testWholeRowScalesAtMinimumDefaultAndMaximum() {
-        geometry(12, 48, 38.4f, 48, 48, 48, 12.8f, 10.4f, 12.8f, 9.6f);
+        geometry(12, 48, 38.4f, 45, 48, 48, 12.8f, 10.4f, 12.8f, 8.1f);
         geometry(15, 56, 48, 48, 48, 60, 16, 13, 16, 6);
         geometry(24, 90, 76.8f, 58, 77, 96, 25.6f, 20.8f, 25.6f, 0.2f);
     }
@@ -19,7 +19,7 @@ public class MediaLayoutTest {
         eq(row, g.height(false), size + ": only the player when music apps are off");
         eq(2 * row, g.height(true), size + ": second row reserved even when idle or empty");
         near(icon, g.scaled(MediaLayout.ICON), size + ": artwork and music apps");
-        eq(control, g.control(true), size + ": play target grows with its glyph, never below 48 dp");
+        eq(control, g.control(true), size + ": play target is its glyph plus 8 dp a side, at most max(48, glyph) (issue 234, «Bersagli stretti»)");
         eq(music, g.iconTarget(), size + ": music app targets contain the scaled artwork");
         near(pitch, g.scaled(MediaLayout.PITCH), size + ": music apps pitch");
         near(title, g.scaled(16), size + ": title");
@@ -31,29 +31,119 @@ public class MediaLayoutTest {
         near(36 * size / 15f, g.control(true) - 2 * g.controlInset(true), size + ": play glyph including its ring and stroke");
     }
 
+    /** Issue 234, user's «Bersagli stretti»: target = min(max(48, g), g + 16), g the glyph rounded up (24 dp × scale, play 36). */
+    public static void testNarrowTargetsAt12Sp() {
+        eq(36, MediaLayout.at(12).control(false), "12 sp: 19.2 dp glyph → 20 + 16 = 36 dp target");
+        eq(45, MediaLayout.at(12).control(true), "12 sp: play's 28.8 dp glyph → 29 + 16 = 45 dp target");
+    }
+
+    public static void testNarrowTargetsAt15Sp() {
+        eq(40, MediaLayout.at(15).control(false), "15 sp: 24 dp glyph → 24 + 16 = 40 dp target");
+        eq(48, MediaLayout.at(15).control(true), "15 sp: play's 36 dp glyph → 52 capped at today's 48 dp");
+    }
+
+    public static void testTargetsAt24SpStayAsToday() {
+        eq(48, MediaLayout.at(24).control(false), "24 sp: 38.4 dp glyph → 39 + 16 = 55 capped at today's 48 dp");
+        eq(58, MediaLayout.at(24).control(true), "24 sp: play's 57.6 dp glyph → today's 58 dp (58 + 16 = 74 is more)");
+    }
+
     public static void testUsers12SpControlsReserveOnlyThreeTouchingTargets() {
-        packedControls(12);
+        packedControls(12, false);
     }
 
     public static void testControlsStayPackedAtEveryMediaSize() {
-        for (int size = 13; size <= 24; size++) packedControls(size);
+        for (int size = 13; size <= 24; size++) packedControls(size, false);
     }
 
-    private static void packedControls(int size) {
+    /** Issue 234, spec 4: a session declaring ACTION_SEEK_TO always gets five touching controls, at every size. */
+    public static void testSeekControlsStayPackedAtEveryMediaSize() {
+        for (int size = 12; size <= 24; size++) packedControls(size, true);
+    }
+
+    /** Issue 234: at 15 sp four 40 dp targets and play's 48 leave the title 336 − 8 − 48 − 16 − 208 = 56 dp. */
+    public static void testFiveControlsLeaveTheTitle56DpAt15Sp() {
+        eq(56, MediaLayout.at(15).textWidth(336, 1, true), "15 sp with the seek keys: title width in a 336 dp piece");
+    }
+
+    /** At 5 px per dp every child of the 12 sp row is a whole number of pixels, so 87.8 dp is exactly 439 px. */
+    public static void testFiveControlsLeaveTheTitle87Point8DpAt12Sp() {
+        eq(439, MediaLayout.at(12).textWidth(336 * 5, 5, true), "12 sp with the seek keys: 336 − 8 − 38.4 − 12.8 − (4 × 36 + 45) = 87.8 dp");
+    }
+
+    /** Spec 4: no minimum title; at 24 sp 336 − 8 − 76.8 − 25.6 − (4 × 48 + 58) is negative, the title is 0, never less. */
+    public static void testFiveControlsHideTheTitleAt24Sp() {
+        eq(0, MediaLayout.at(24).textWidth(336, 1, true), "24 sp with the seek keys: the title disappears");
+    }
+
+    public static void testWithoutSeekTheRowKeepsThreeControls() {
+        eq(136, MediaLayout.at(15).textWidth(336, 1, false), "no ACTION_SEEK_TO: 336 − 8 − 48 − 16 − (40 + 48 + 40) = 136 dp");
+    }
+
+    /** Spec 1: previous, −10 s, play, +10 s, next; at 24 sp play is 58 dp and the others 48, ending at 336 − 4. */
+    public static void testFiveControlsTouchInTheApprovedOrder() {
+        MediaLayout.Geometry g = MediaLayout.at(24);
+        int[] start = {82, 130, 178, 236, 284};
+        String[] name = {"previous", "−10 s", "play", "+10 s", "next"};
+        for (int i = 0; i < 5; i++) eq(start[i], g.controlStart(336, 1, i, true), "24 sp: " + name[i] + " starts at");
+    }
+
+    /** The title starts at 4 + 48 + 16 = 68 dp and is 56 dp wide: it ends at 124, where previous begins. */
+    public static void testTitleEndsWherePreviousBeginsWithTheSeekKeys() {
+        eq(124, MediaLayout.at(15).controlStart(336, 1, 0, true), "15 sp: previous starts where the title ends");
+    }
+
+    /**
+     * Issue 234, user's «Limita la dimensione»: the largest size whose margins, artwork and five «Bersagli stretti» controls
+     * fit the piece side by side (title at 0), with or without seek. Needed at 24 sp: 4 + 76.8 + 4 × 48 + 58 + 4 = 334.8 dp.
+     */
+    public static void testTheApproved336DpPieceKeeps24Sp() {
+        eq(24, MediaLayout.maxSize(336), "336 dp: 24 sp needs 334.8 dp");
+    }
+
+    /** A 360 dp Home: MagnetFrame.foot gives the piece 360 − 58 − 2 × 4 = 294 dp. 18 sp: 4 + 57.6 + 4 × 45 + 48 + 4 = 293.6. */
+    public static void testA294DpPieceStopsAt18Sp() {
+        eq(18, MediaLayout.maxSize(294), "294 dp: 18 sp needs 293.6 dp, 19 sp needs 4 + 60.8 + 4 × 47 + 48 + 4 = 304.8");
+    }
+
+    public static void testOneDpUnderTheStepFallsToTheSizeBelow() {
+        eq(17, MediaLayout.maxSize(293), "293 dp: 18 sp's 293.6 no longer fits, 17 sp needs 4 + 54.4 + 4 × 44 + 48 + 4 = 286.4");
+    }
+
+    public static void testNarrowerThanTheMinimumGivesTheMinimum() {
+        eq(12, MediaLayout.maxSize(235), "235 dp: even 12 sp needs 4 + 38.4 + 4 × 36 + 45 + 4 = 235.4 dp; there is no smaller size");
+    }
+
+    public static void testAnUnmeasuredPieceSetsNoLimit() {
+        eq(24, MediaLayout.maxSize(0), "0 dp (not laid out yet): no limit");
+        eq(24, MediaLayout.maxSize(-66), "negative (an unmeasured Home minus the alphabet band): no limit");
+    }
+
+    public static void testTheLimitNeverShrinksAsThePieceWidens() {
+        for (int w = 230; w < 420; w++)
+            eq(true, MediaLayout.maxSize(w) <= MediaLayout.maxSize(w + 1), "a wider piece never lowers the limit: " + w);
+    }
+
+    private static void packedControls(int size, boolean seek) {
         MediaLayout.Geometry g = MediaLayout.at(size);
-        int[] target = {Math.max(48, (int) Math.ceil(24 * size / 15f)), Math.max(48, (int) Math.ceil(36 * size / 15f)), 0};
-        target[2] = target[0];
-        for (int i = 0; i < 3; i++) eq(target[i], g.control(i == 1), size + ": control targets follow their glyph, never below 48 dp");
+        int glyph = (int) Math.ceil(24 * size / 15f), ring = (int) Math.ceil(36 * size / 15f);
+        int side = Math.min(Math.max(48, glyph), glyph + 16), play = Math.min(Math.max(48, ring), ring + 16);
+        int[] target = seek ? new int[]{side, side, play, side, side} : new int[]{side, play, side};
+        eq(side, g.control(false), size + ": previous, next and the seek keys: their 24 dp glyph plus 8 dp a side, at most max(48, glyph)");
+        eq(play, g.control(true), size + ": play: its 36 dp glyph plus 8 dp a side, at most max(48, glyph)");
+        int last = target.length - 1;
         for (int piece : new int[]{336, 312, 411}) for (float dp : new float[]{1, 2.625f, 3}) {
             int width = Math.round(piece * dp);
-            int[] px = {Math.round(target[0] * dp), Math.round(target[1] * dp), Math.round(target[2] * dp)};
+            int[] px = new int[target.length];
+            int controls = 0;
+            for (int i = 0; i < target.length; i++) controls += px[i] = Math.round(target[i] * dp);
             int text = Math.max(0, width - 2 * Math.round(4 * dp)
-                    - Math.round(48 * size / 15f * dp) - Math.round(16 * size / 15f * dp) - px[0] - px[1] - px[2]);
-            eq(text, g.textWidth(width, dp), size + ": title and artist receive all remaining pixels");
-            eq(width - Math.round(4 * dp), g.controlStart(width, dp, 2) + px[2], "next ends at the piece's margin");
-            for (int i = 0; i < 2; i++)
-                eq(g.controlStart(width, dp, i) + px[i], g.controlStart(width, dp, i + 1), "control targets touch");
-            eq(true, size < 24 || g.textWidth(width, dp) >= Math.round(60 * dp) || piece < 336, size + ": the title keeps room at the largest size");
+                    - Math.round(48 * size / 15f * dp) - Math.round(16 * size / 15f * dp) - controls);
+            eq(text, g.textWidth(width, dp, seek), size + ": title and artist receive all remaining pixels, never fewer than 0");
+            eq(width - Math.round(4 * dp), g.controlStart(width, dp, last, seek) + px[last], "next ends at the piece's margin");
+            for (int i = 0; i < last; i++)
+                eq(g.controlStart(width, dp, i, seek) + px[i], g.controlStart(width, dp, i + 1, seek), "control targets touch");
+            if (!seek) eq(true, size < 24 || g.textWidth(width, dp, false) >= Math.round(60 * dp) || piece < 336,
+                    size + ": the title keeps room at the largest size");
         }
     }
 

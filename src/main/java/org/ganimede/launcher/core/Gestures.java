@@ -70,6 +70,17 @@ public final class Gestures {
                 && (-dxDp >= 48 || (-dxDp >= 16 && -vxDpPerSecond >= 300));
     }
 
+    /**
+     * A touch that began on the Home player, now moved (dxDp, dyDp), turns its page with two or more pages (issue 240):
+     * past the touch slop, clearly sideways (1.5x its vertical travel, as the widget panel), either way, outside the app
+     * list, not begun in the alphabet column, not already claimed. The strip opposite the alphabet is no exception: its
+     * sideways moves are the row's (edgeDrag 1, spec 17). Finger left = next page in every language (spec 16).
+     */
+    public static boolean dragsPlayer(float dxDp, float dyDp, float slopDp, int pages, boolean onPlayer, boolean listMode,
+                                      boolean alphabetColumn, boolean claimed) {
+        return pages >= 2 && onPlayer && !listMode && !alphabetColumn && !claimed && startsDrag(dxDp, dyDp * 1.5f, slopDp);
+    }
+
     /** Whether x is in the zone opposite the alphabet. */
     public static boolean inOppositeEdgeGap(float x, float width, float density, boolean alphabetOnLeft) {
         float zone = ALPHABET_ZONE_DP * density;

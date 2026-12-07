@@ -9,6 +9,23 @@ public final class MediaLayout {
         return new Geometry(Bricks.clampSize(s, size) / (float) s.sdef());
     }
 
+    /** At a size, drawn no larger than a piece {@code width} dp wide allows (issue 234). */
+    public static Geometry at(int size, int width) {
+        return at(Math.min(size, maxSize(width)));
+    }
+
+    /**
+     * Issue 234, «Limita la dimensione»: the largest size whose margins, artwork and five controls fit a piece {@code width}
+     * dp wide side by side (title at 0), with or without seek; the smallest when none does; none measured yet (≤ 0): no limit.
+     */
+    public static int maxSize(int width) {
+        Bricks.Spec s = Bricks.find("media");
+        for (int size = s.smax(); ; size -= s.sstep()) {
+            Geometry g = at(size);
+            if (width <= 0 || size <= s.smin() || g.controlStart(width, 1, 0, true) >= g.margin() + g.scaled(ICON)) return size;
+        }
+    }
+
     public record Geometry(float scale) {
         public float scaled(float dp) { return dp * scale; }
         public int row() { return Bricks.target(Math.round(scaled(ROW))); }
@@ -18,22 +35,28 @@ public final class MediaLayout {
             float pitch = Math.max(Bricks.TARGET, Math.min(scaled(PITCH), available / Math.max(1, count)));
             return new Music(pitch, Math.min(scaled(ICON), pitch * ICON / PITCH));
         }
-        // Targets grow only with their glyph (never below 48 dp), so the packed controls leave the text its width.
-        public int control(boolean play) { return Bricks.target((int) Math.ceil(scaled(play ? 36 : 24))); }
+        /** «Bersagli stretti» (issue 234): the glyph plus 8 dp a side, at most max(48, glyph), so the packed controls leave the text its width. */
+        public int control(boolean play) {
+            int glyph = (int) Math.ceil(scaled(play ? 36 : 24));
+            return Math.min(Bricks.target(glyph), glyph + 16);
+        }
         public int margin() { return Bricks.TEXT_PAD; }
         public float artworkGap() { return scaled(16); }
         /** Remaining label width in pixels, rounded exactly as the row's fixed children. */
-        public int textWidth(int width, float dp) {
+        public int textWidth(int width, float dp, boolean seek) {
             return Math.max(0, width - 2 * Math.round(margin() * dp) - Math.round(scaled(ICON) * dp)
-                    - Math.round(artworkGap() * dp) - controlsFrom(0, dp));
+                    - Math.round(artworkGap() * dp) - controlsFrom(0, dp, seek));
         }
-        public int controlStart(int width, float dp, int index) {
-            return width - Math.round(margin() * dp) - controlsFrom(index, dp);
+        public int controlStart(int width, float dp, int index, boolean seek) {
+            return width - Math.round(margin() * dp) - controlsFrom(index, dp, seek);
         }
-        /** Pixel width of the controls from index (0 previous, 1 play, 2 next) to the end. */
-        private int controlsFrom(int index, float dp) {
-            int sum = 0;
-            for (int i = index; i < 3; i++) sum += Math.round(control(i == 1) * dp);
+        /**
+         * Pixel width of the controls from index to the end: previous, play, next; with seek (issue 234)
+         * previous, −10 s, play, +10 s, next. Play is always the middle one.
+         */
+        private int controlsFrom(int index, float dp, boolean seek) {
+            int count = seek ? 5 : 3, sum = 0;
+            for (int i = index; i < count; i++) sum += Math.round(control(i == count / 2) * dp);
             return sum;
         }
         public int height(boolean musicApps) { return row() * (musicApps ? 2 : 1); }

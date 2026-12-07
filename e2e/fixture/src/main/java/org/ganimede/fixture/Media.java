@@ -7,7 +7,7 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 
-/** A playing music session, so the home's media player has something to show. `am broadcast -n org.ganimede.fixture/.Media`. */
+/** A playing music session that can seek (issue 234), so the home's media player has something to show. `am broadcast -n org.ganimede.fixture/.Media`. */
 public final class Media extends BroadcastReceiver {
     private static MediaSession session; // held: a released session disappears from the list
 
@@ -19,7 +19,7 @@ public final class Media extends BroadcastReceiver {
         if (artist != null) m.putString(MediaMetadata.METADATA_KEY_ARTIST, artist);
         if (i.getBooleanExtra("art", false)) m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art());
         session.setMetadata(m.build());
-        session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY_PAUSE)
+        session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO)
                 .setState(PlaybackState.STATE_PLAYING, 0, 1f).build());
         session.setActive(true);
     }

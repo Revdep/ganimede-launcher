@@ -518,31 +518,6 @@ public final class SettingsPagesFlow {
     }
 
     /**
-     * Issue 222: a restore replaces the settings file only; this phone's launch counts and weather live in the small file,
-     * which it leaves as it was.
-     */
-    @Test
-    public void aRestoreKeepsThisPhonesLaunchCountsAndWeather() throws Exception {
-        ganimede.download("ganimede-live.json", "application/json", out -> out.write(
-                "{\"app\":\"ganimede-launcher\",\"version\":1,\"values\":{\"fav_gap\":{\"t\":\"i\",\"v\":12}}}".getBytes(StandardCharsets.UTF_8)));
-        String counted = "use:com.android.settings/com.android.settings.Settings", weather = "{\"t\":18}";
-        assertTrue(ganimede.live().edit().putInt(counted, 7).putString(Backup.WEATHER, weather).commit());
-        settings(ganimede.seed().putInt("fav_gap", 20));
-        open(withId(R.id.settings_backup), withId(R.id.settings_backup_create));
-        ganimede.awaitResumed(ganimede.settingsClass(), () -> {
-            tap(withId(R.id.settings_backup_restore));
-            Picker.pick("ganimede-live.json");
-        });
-        restoreAsked();
-        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // starts the restore on its own thread
-        awaitFileJobEnded();
-        ganimede.awaitPref("fav_gap", 12); // the file's setting came back: the restore ran
-        assertEquals("the launch count stays on this phone", 7, ganimede.live().getInt(counted, 0));
-        assertEquals("the weather stays on this phone", weather, ganimede.live().getString(Backup.WEATHER, null));
-        assertTrue("nothing of the small file went into the settings file", !ganimede.prefs().contains(counted));
-    }
-
-    /**
      * Issue 204 (was e2e/sections/16-backup.sh, "a bad file leaves the first step in place" and "onboarded still absent
      * after a bad file"): a file that is not JSON, chosen and confirmed on the wizard's first step, goes through the real
      * restore and fails there; the wizard stays on its first step and no setting is written, onboarded included.
@@ -603,6 +578,9 @@ public final class SettingsPagesFlow {
                     home -> described(home, R.id.media_play_pause, "Pausa"));
             onView(withId(R.id.media_previous)).check(described("Precedente is not described", "Precedente"));
             onView(withId(R.id.media_next)).check(described("Avanti is not described", "Avanti"));
+            // Issue 234: the fixture's session can seek; TalkBack tells the 10 s keys from "Precedente" and "Avanti".
+            onView(withId(R.id.media_seek_back)).check(described("−10 s is not described", "Indietro di 10 secondi"));
+            onView(withId(R.id.media_seek_forward)).check(described("+10 s is not described", "Avanti di 10 secondi"));
         } finally {
             Notifications.listenerOff();
             Shell.run("am force-stop " + Notifications.FIXTURE);

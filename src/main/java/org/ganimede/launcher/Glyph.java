@@ -17,7 +17,8 @@ final class Glyph extends Drawable {
     static final String[] NAMES = {"palette", "home", "button", "cloud", "calendar", "search", "gesture", "bell", "shield",
             "eyeoff", "backup", "globe", "info", "folder", "widget", "close", "image", "gear", "star", "edit", "trash", "up",
             "down", "music", "pause", "pin", "shortcut", "plus", "panelPlus", "panelGear", "grid", "list", "check", "lock", "contrast", "type", "clock",
-            "camera", "flash", "play", "apps", "layers", "arrow", "hand", "alert", "link", "reset", "previous", "next"};
+            "camera", "flash", "play", "apps", "layers", "arrow", "hand", "alert", "link", "reset", "previous", "next",
+            "seekBack", "seekForward"};
 
     private final String name;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -305,13 +306,24 @@ final class Glyph extends Drawable {
                 c.drawLine(10, 10, 10, 16.5f, paint);
                 c.drawLine(14, 10, 14, 16.5f, paint);
                 break;
-            case "reset": { // a circular arrow: back to the start
-                // Clockwise from the top right round to the top left; the head points the way it travels.
-                c.drawArc(new android.graphics.RectF(5, 5, 19, 19), -60, 290, false, paint);
-                p.moveTo(5.9f, 5.3f);
-                p.lineTo(9.4f, 5f);
-                p.lineTo(8.5f, 8.4f);
-                c.drawPath(p, paint);
+            case "reset": // a circular arrow: back to the start
+                circularArrow(c, p);
+                break;
+            case "seekBack":
+            case "seekForward": { // ↺ / ↻ with "10s" under it; mirrored in RTL so −10 s keeps pointing towards previous
+                int arrow = c.save();
+                c.translate(0, -3.2f);
+                c.scale(name.equals("seekBack") == (getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_LTR) ? -SEEK_ARROW : SEEK_ARROW,
+                        SEEK_ARROW, 12, 12);
+                paint.setStrokeWidth(1.8f / SEEK_ARROW);
+                circularArrow(c, p);
+                c.restoreToCount(arrow);
+                paint.setStrokeWidth(1.8f);
+                Paint label = new Paint(paint);
+                label.setStyle(Paint.Style.FILL);
+                label.setTextAlign(Paint.Align.CENTER);
+                label.setTextSize(7);
+                c.drawText("10s", 12, 22.8f, label);
                 break;
             }
             case "up":
@@ -460,12 +472,25 @@ final class Glyph extends Drawable {
         c.restoreToCount(save);
     }
 
+    /** Clockwise from the top right round to the top left; the head points the way it travels. */
+    private void circularArrow(Canvas c, Path p) {
+        c.drawArc(new RectF(5, 5, 19, 19), -60, 290, false, paint);
+        p.moveTo(5.9f, 5.3f);
+        p.lineTo(9.4f, 5f);
+        p.lineTo(8.5f, 8.4f);
+        c.drawPath(p, paint);
+    }
+
+    /** The seek keys' arrow shrinks and rises to leave "10s" room under it: arrow 2.3–15.3, text 17.8–22.8 of 24. */
+    private static final float SEEK_ARROW = .8f;
+
     private void dot(Canvas c, float x, float y) {
         Paint f = new Paint(paint);
         f.setStyle(Paint.Style.FILL);
         c.drawCircle(x, y, 1.3f, f);
     }
 
+    @Override public boolean onLayoutDirectionChanged(int layoutDirection) { return name.startsWith("seek"); }
     @Override public void setAlpha(int a) { paint.setAlpha(a); }
     @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }

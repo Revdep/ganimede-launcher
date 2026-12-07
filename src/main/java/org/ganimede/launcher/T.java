@@ -289,6 +289,10 @@ final class T {
         it("Back", "Indietro");
         it("Next", "Avanti");
         it("Previous", "Precedente");
+        it("Back 10 seconds", "Indietro di 10 secondi");
+        it("Forward 10 seconds", "Avanti di 10 secondi");
+        it("Next player", "Lettore successivo");
+        it("Previous player", "Lettore precedente");
         it("Play", "Riproduci");
         it("(No title)", "(Senza titolo)");
         it("Needs Android 9 or newer", "Richiede Android 9 o successivo");

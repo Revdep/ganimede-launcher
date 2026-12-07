@@ -11,7 +11,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
-import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -338,22 +337,12 @@ public class NotifService extends NotificationListenerService {
         return Inbox.order(flat, s -> group(s.getPackageName(), s.getUser()), StatusBarNotification::getPostTime);
     }
 
-    /** The media session that is playing (or paused most recently), or null. Needs notification access. */
-    static MediaController media(Context c) {
+    /** Every active media session, in the system's order (issue 240); none without notification access. */
+    static List<MediaController> media(Context c) {
         try {
-            List<MediaController> l = c.getSystemService(MediaSessionManager.class)
-                    .getActiveSessions(new ComponentName(c, NotifService.class));
-            for (MediaController m : l) {
-                PlaybackState s = m.getPlaybackState();
-                if (s != null && s.getState() == PlaybackState.STATE_PLAYING) return m;
-            }
-            for (MediaController m : l) {
-                PlaybackState s = m.getPlaybackState();
-                if (s != null && s.getState() == PlaybackState.STATE_PAUSED && m.getMetadata() != null) return m;
-            }
+            return c.getSystemService(MediaSessionManager.class).getActiveSessions(new ComponentName(c, NotifService.class));
         } catch (Exception ignored) {
-            // No notification access yet.
+            return List.of(); // No notification access yet.
         }
-        return null;
     }
 }

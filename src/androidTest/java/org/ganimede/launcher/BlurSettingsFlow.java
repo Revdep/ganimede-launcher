@@ -1,6 +1,5 @@
 package org.ganimede.launcher;
 
-import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
@@ -21,7 +20,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
@@ -35,13 +33,11 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.IdlingRegistry;
 import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.InjectEventSecurityException;
 import androidx.test.espresso.UiController;
@@ -64,7 +60,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.IntSupplier;
 
 /**
  * Issue 200, Specifica approvata 1-7: the blur controls of Customize with no part picked ("More for Whole screen"), and the
@@ -326,7 +321,7 @@ public final class BlurSettingsFlow {
         slowAnimators(() -> {
             View box = WidgetPanelKit.capture(R.id.menu_sheet);
             Rect shown = new Rect();
-            Frames tops = new Frames(box, () -> {
+            AnimatorKit.Frames tops = new AnimatorKit.Frames(box, () -> {
                 box.getGlobalVisibleRect(shown);
                 return shown.top;
             });
@@ -369,7 +364,7 @@ public final class BlurSettingsFlow {
             int[] scroll = new int[1];
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> scroll[0] = ((View) ancestor(row, R.id.menu_sheet).getParent()).getScrollY());
             assertTrue("fixture: the sheet is scrolled to reach its last row, Blur strength (scrollY " + scroll[0] + ")", scroll[0] > 0);
-            Frames tops = new Frames(row, () -> screenTop(row));
+            AnimatorKit.Frames tops = new AnimatorKit.Frames(row, () -> screenTop(row));
             int[] held = new int[2]; // frames seen until the sheet was reduced and settled, and the row's top then
             try {
                 holdThenLift(R.id.blur_control, R.id.settings_slider, true, ui -> {
@@ -405,70 +400,11 @@ public final class BlurSettingsFlow {
         return at[1];
     }
 
-    /**
-     * Opens the sheet and runs {@code check} with the animators ten times slower, then puts animator_duration_scale back.
-     * The process reads the scale once, when it first reaches the window manager; later changes reach it only through
-     * onAnimatorScaleChanged, which the window manager sends to the sessions that have a window. So the sheet opens first,
-     * with the scale the process already agrees on, and the scale changes after, awaited on ValueAnimator's own event.
-     */
+    /** Opens the sheet and runs {@code check} with the animators ten times slower (AnimatorKit.slow: the sheet's window first). */
     private void slowAnimators(Runnable check) {
-        assumeTrue("waiting for the animator scale needs ValueAnimator's listener, Android 13 (API 33)", Build.VERSION.SDK_INT >= 33);
         assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         openScreenSheet();
-        String scale = Shell.putSetting("global", "animator_duration_scale", "10");
-        AnimatorsOn running = new AnimatorsOn();
-        try {
-            ValueAnimator.registerDurationScaleChangeListener(running);
-            IdlingRegistry.getInstance().register(running); // a change already applied: isIdleNow sees it
-            onIdle();
-            boolean[] on = new boolean[1];
-            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> on[0] = ValueAnimator.areAnimatorsEnabled());
-            assertTrue("this check needs the animators running", on[0]);
-            check.run();
-        } finally {
-            IdlingRegistry.getInstance().unregister(running);
-            ValueAnimator.unregisterDurationScaleChangeListener(running);
-            Shell.restoreSetting("global", "animator_duration_scale", scale);
-        }
-    }
-
-    /** Idle once the process's animators run; woken by the scale's change event, which comes on a binder thread. */
-    private static final class AnimatorsOn implements IdlingResource, ValueAnimator.DurationScaleChangeListener {
-        private volatile ResourceCallback callback;
-
-        @Override public String getName() { return "the process's animators running (animator_duration_scale applied)"; }
-
-        @Override public boolean isIdleNow() { return ValueAnimator.areAnimatorsEnabled(); }
-
-        @Override public void registerIdleTransitionCallback(ResourceCallback callback) { this.callback = callback; }
-
-        @Override public void onChanged(float scale) {
-            ResourceCallback c = callback;
-            if (scale != 0 && c != null) c.onTransitionToIdle();
-        }
-    }
-
-    /** What {@code read} gives now and at every frame of {@code v}'s window until stop(), read on the main thread. */
-    private static final class Frames {
-        final List<Integer> values = new ArrayList<>();
-        private final View v;
-        private final ViewTreeObserver.OnPreDrawListener frame;
-
-        Frames(View v, IntSupplier read) {
-            this.v = v;
-            frame = () -> {
-                values.add(read.getAsInt());
-                return true;
-            };
-            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-                values.add(read.getAsInt());
-                v.getViewTreeObserver().addOnPreDrawListener(frame);
-            });
-        }
-
-        void stop() {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> v.getViewTreeObserver().removeOnPreDrawListener(frame));
-        }
+        AnimatorKit.slow(check);
     }
 
     private static boolean between(List<Integer> tops, int full, int low) {

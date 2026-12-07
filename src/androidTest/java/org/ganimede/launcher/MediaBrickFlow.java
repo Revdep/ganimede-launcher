@@ -306,10 +306,17 @@ public final class MediaBrickFlow {
     private static void assertCapped(View row) {
         float dp = FavouriteBounds.density(row);
         assertEquals("approved row height", 56 * dp, row.getHeight(), 1f);
-        for (int id : new int[]{R.id.media_artwork, R.id.media_previous, R.id.media_play_pause, R.id.media_next}) {
+        int[] targets = new int[MediaKit.CONTROLS.length + 1]; // the fixture's session can seek (issue 234): five controls
+        targets[0] = R.id.media_artwork;
+        System.arraycopy(MediaKit.CONTROLS, 0, targets, 1, MediaKit.CONTROLS.length);
+        for (int id : targets) {
             View target = row.findViewById(id);
-            assertEquals("48 dp width for artwork and targets", 48 * dp, target.getWidth(), 1f);
-            assertEquals("48 dp height for artwork and targets", 48 * dp, target.getHeight(), 1f);
+            String name = row.getResources().getResourceEntryName(id);
+            assertTrue(name + " is shown", target != null && target.isShown());
+            // At 15 sp: the 48 dp artwork, play's 36 dp glyph capped at 48, the others' 24 dp glyph + 8 dp a side (issue 234).
+            int side = id == R.id.media_artwork || id == R.id.media_play_pause ? 48 : 40;
+            assertEquals(name + ": " + side + " dp wide", side * dp, target.getWidth(), 1f);
+            assertEquals(name + ": " + side + " dp tall", side * dp, target.getHeight(), 1f);
         }
         View parent = (View) row.getParent();
         assertTrue("a long title stays inside the column", row.getRight() <= parent.getWidth() - parent.getPaddingRight());

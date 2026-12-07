@@ -120,8 +120,9 @@ final class HomeScreen {
         home.part("event", events);
 
         mediaBox = new LinearLayout(activity); // the player and the music apps: one part
+        mediaBox.setId(R.id.home_media);
         mediaBox.setOrientation(LinearLayout.VERTICAL);
-        mediaBox.addView(media.media, new LinearLayout.LayoutParams(-1, -2));
+        mediaBox.addView(media.player, new LinearLayout.LayoutParams(-1, -2));
         mediaBox.addView(media.music, new LinearLayout.LayoutParams(-2, -2));
         home.part("media", mediaBox);
         outlook = new Outlook(ui, handler, events);
@@ -178,7 +179,19 @@ final class HomeScreen {
             }
 
             @Override public boolean onScroll(MotionEvent a, MotionEvent e, float dx, float dy) {
-                return openWidgets(a, e, 0);
+                return dragPlayer(a, e) || openWidgets(a, e, 0);
+            }
+
+            /** With two or more apps, a sideways drag begun on the player turns its pages (issue 240), never the widget panel. */
+            private boolean dragPlayer(MotionEvent a, MotionEvent e) {
+                if (a == null) return false;
+                float dp = activity.getResources().getDisplayMetrics().density, dx = e.getRawX() - a.getRawX();
+                if (!media.dragging() && !Gestures.dragsPlayer(dx / dp, (e.getRawY() - a.getRawY()) / dp, ui.slop() / dp,
+                        media.pages(), media.onPlayer(a.getRawX(), a.getRawY()), activity.listMode, alpha.inColumn(a.getRawX()),
+                        ui.touchHasGesture)) return false;
+                ui.touchHasGesture = true;
+                media.drag(dx);
+                return true;
             }
 
             private boolean openWidgets(MotionEvent a, MotionEvent e, float vx) {
@@ -194,6 +207,7 @@ final class HomeScreen {
 
             @Override
             public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
+                if (media.dragging()) { media.release(vx); return true; }
                 if (a == null || ui.touchHasGesture) return false;
                 if (openWidgets(a, e, vx)) return true;
                 if (Math.abs(vy) < Math.abs(vx) * 1.5f) return false;
@@ -210,7 +224,15 @@ final class HomeScreen {
                 else if (prefs.getBoolean("swipe_search", true)) activity.showList(true);
                 return true;
             }
-        });
+        }) {
+            @Override public boolean onTouchEvent(MotionEvent e) {
+                boolean taken = super.onTouchEvent(e); // a flick settles the player in onFling
+                int action = e.getActionMasked();
+                if (!media.dragging() || action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) return taken;
+                media.release(0); // lifted slowly: the nearest page
+                return true;
+            }
+        };
         return root;
     }
 

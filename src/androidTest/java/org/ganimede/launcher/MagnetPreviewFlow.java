@@ -272,7 +272,7 @@ public final class MagnetPreviewFlow {
         Rect reserved = reserved(screen, events);
         assertFalse("the events keep their box on the Home", reserved.isEmpty());
         View[] others = {WidgetPanelKit.capture(R.id.home_clock), (View) WidgetPanelKit.capture(R.id.home_weather).getParent(),
-                WidgetPanelKit.capture(R.id.home_favourites_panel), (View) WidgetPanelKit.capture(R.id.home_media_row).getParent()};
+                WidgetPanelKit.capture(R.id.home_favourites_panel), WidgetPanelKit.capture(R.id.home_media)};
         for (View o : others) {
             if (!o.isShown()) continue;
             Rect r = WidgetPanelKit.bounds(o);
@@ -532,7 +532,7 @@ public final class MagnetPreviewFlow {
         View clock = WidgetPanelKit.capture(R.id.home_clock), line = (View) WidgetPanelKit.capture(R.id.home_weather).getParent();
         assertTrue("fixture: the clock and the line are drawn", clock.isShown() && line.isShown());
         View[] parts = {clock, line, WidgetPanelKit.capture(R.id.home_favourites_panel),
-                (View) WidgetPanelKit.capture(R.id.home_media_row).getParent(), WidgetPanelKit.capture(R.id.home_event_list)};
+                WidgetPanelKit.capture(R.id.home_media), WidgetPanelKit.capture(R.id.home_event_list)};
         for (int i = 0; i < parts.length; i++)
             for (int j = i + 1; j < parts.length; j++) {
                 if (!parts[i].isShown() || !parts[j].isShown()) continue;

@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.actionWithAssertions;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -10,10 +11,12 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
+import android.graphics.Path;
+import android.graphics.Region;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.view.InputDevice;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.MotionEvent;
@@ -21,6 +24,10 @@ import android.widget.TextView;
 import android.widget.ImageView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.action.CoordinatesProvider;
+import androidx.test.espresso.action.GeneralClickAction;
+import androidx.test.espresso.action.Press;
+import androidx.test.espresso.action.Tap;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.services.storage.TestStorage;
 
@@ -81,19 +88,25 @@ public final class MediaGeometryFlow {
         assertEquals("favourites pulled back", before, ganimede.prefs().getInt("m_apps_y", -1));
     }
 
-    private void geometry(int size, int rowHeight, boolean art, String evidence) throws Exception {
+    /** The user's Home of issue 223: the player at the start column's margin at its size, the music apps below its two rows. */
+    static android.content.SharedPreferences.Editor usersHome(GanimedeRule ganimede, int size, int rowHeight) {
         android.content.SharedPreferences.Editor seed = ganimede.seed()
                 .putBoolean("music_on_headset", true).putBoolean("event_preview", false)
                 .putInt("media_size", size).putString("clock_style", "overlap")
                 .putString("icon_glyph", "original").putString("icon_container", "none");
+        PlaceholderKit.place(seed, "clock", 16, 16);
+        PlaceholderKit.place(seed, "line", 176, 16);
+        PlaceholderKit.place(seed, "media", 4, 192);
+        return PlaceholderKit.place(seed, "apps", 60, 192 + 2 * rowHeight + 8);
+    }
+
+    private void geometry(int size, int rowHeight, boolean art, String evidence) throws Exception {
+        android.content.SharedPreferences.Editor seed = usersHome(ganimede, size, rowHeight);
         // An opaque square fallback makes removing the wrapper's clip observable, even on devices with round adaptive icons.
         if (!art) for (String activity : new String[]{"Open", "Mono", "TwoTone"})
             seed.putString("icon:" + Notifications.FIXTURE + "/" + Notifications.FIXTURE + "." + activity,
                     Notifications.FIXTURE + "|two_tone_icon");
-        PlaceholderKit.place(seed, "clock", 16, 16);
-        PlaceholderKit.place(seed, "line", 176, 16);
-        PlaceholderKit.place(seed, "media", 4, 192);
-        PlaceholderKit.place(seed, "apps", 60, 192 + 2 * rowHeight + 8).commit();
+        seed.commit();
         Notifications.listenerOn();
         if (!art) {
             fallback = new MediaKit("Luce");
@@ -107,8 +120,8 @@ public final class MediaGeometryFlow {
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, "Orbite")
                     .putBitmap(MediaMetadata.METADATA_KEY_ART, cover)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, 100000).build());
-            session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY_PAUSE)
-                    .setState(PlaybackState.STATE_PLAYING, 38000, 0).build());
+            session.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO).setState(PlaybackState.STATE_PLAYING, 38000, 0).build());
             session.setActive(true);
         });
         home = WidgetPanelKit.launchHome();
@@ -152,69 +165,98 @@ public final class MediaGeometryFlow {
             assertTrue("measured title and artist never overlap", title.getBottom() <= artist.getTop());
             assertEquals("text block centred on artwork", artwork.getTop() + artwork.getHeight() / 2f,
                     words.getTop() + (title.getTop() + artist.getBottom()) / 2f, 1);
-            View previous = row.findViewById(R.id.media_previous), play = row.findViewById(R.id.media_play_pause),
-                    next = row.findViewById(R.id.media_next);
-            assertEquals("previous touches play", previous.getRight(), play.getLeft());
-            assertEquals("play touches next", play.getRight(), next.getLeft());
+            // The session declares ACTION_SEEK_TO (issue 234): five controls in the approved order, packed at the end.
+            View[] controls = new View[MediaKit.CONTROLS.length];
+            for (int i = 0; i < controls.length; i++) {
+                controls[i] = row.findViewById(MediaKit.CONTROLS[i]);
+                assertTrue(MediaKit.CONTROL_NAMES[i] + " is shown in the row", controls[i] != null && controls[i].isShown());
+            }
+            for (int i = 0; i + 1 < controls.length; i++)
+                assertEquals(MediaKit.CONTROL_NAMES[i] + " touches " + MediaKit.CONTROL_NAMES[i + 1],
+                        controls[i].getRight(), controls[i + 1].getLeft());
+            View previous = controls[0], next = controls[controls.length - 1];
             assertEquals("controls end at the piece's margin", row.getWidth() - Math.round(4 * dp), next.getRight());
             if (words.getWidth() > 0) assertEquals("text touches controls", words.getRight(), previous.getLeft());
             ImageView image = (ImageView) ((ViewGroup) artwork).getChildAt(0);
             assertTrue("artwork or fallback icon is present", image.getDrawable() != null);
-            for (int id : new int[]{R.id.media_previous, R.id.media_play_pause, R.id.media_next}) {
-                View control = row.findViewById(id);
-                assertTrue("touch targets remain at least 48 dp", control.getWidth() >= Math.round(48 * dp));
+            for (View control : controls) {
+                boolean isPlay = control.getId() == R.id.media_play_pause;
+                int glyph = (int) Math.ceil((isPlay ? 36 : 24) * factor); // «Bersagli stretti» (issue 234): glyph + 8 dp a side, at most max(48, glyph)
+                assertEquals("target is min(max(48, glyph), glyph + 16) dp", Math.round(Math.min(Math.max(48, glyph), glyph + 16) * dp),
+                        control.getWidth());
                 assertEquals("square control target", control.getWidth(), control.getHeight());
-                assertTrue("controls fit inside the piece", control.getRight() <= row.getWidth());
-                assertEquals("glyph and ring scale inside the target", (id == R.id.media_play_pause ? 36 : 24) * factor * dp,
+                assertTrue("controls fit inside the piece", control.getLeft() >= 0 && control.getRight() <= row.getWidth());
+                assertEquals("glyph and ring scale inside the target", (control.getId() == R.id.media_play_pause ? 36 : 24) * factor * dp,
                         control.getWidth() - control.getPaddingLeft() - control.getPaddingRight(), 2);
             }
         });
     }
 
+    /**
+     * The artwork wrapper clips its cover (or fallback icon) to a squircle: read from the clip it asks for while drawing
+     * (a recording canvas), never from pixels. The squircle |u|^4 + |v|^4 = 1 leaves the corner out and holds the centre.
+     */
     private static void assertArtworkClip() {
         onView(withId(R.id.media_artwork)).check((view, missing) -> {
             if (missing != null) throw missing;
-            Bitmap rendered = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+            View cover = ((ViewGroup) view).getChildAt(0);
+            assertEquals("the cover fills the wrapper's width", view.getWidth(), cover.getWidth());
+            assertEquals("the cover fills the wrapper's height", view.getHeight(), cover.getHeight());
+            assertTrue("artwork or fallback icon is present", ((ImageView) cover).getDrawable() != null);
+            java.util.List<Path> clips = new java.util.ArrayList<>();
+            Bitmap backing = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
             try {
-                ((ViewGroup) view).getChildAt(0).draw(new Canvas(rendered));
-                assertEquals("the source is square and opaque before the wrapper clips it", 255, Color.alpha(rendered.getPixel(0, 0)));
-                rendered.eraseColor(Color.TRANSPARENT);
-                view.draw(new Canvas(rendered));
-                assertEquals("cover and fallback keep a transparent squircle corner", 0, Color.alpha(rendered.getPixel(0, 0)));
-                assertEquals("the artwork centre remains opaque", 255,
-                        Color.alpha(rendered.getPixel(view.getWidth() / 2, view.getHeight() / 2)));
-            } finally { rendered.recycle(); }
+                view.draw(new Canvas(backing) {
+                    @Override public boolean clipPath(Path path) {
+                        clips.add(new Path(path));
+                        return super.clipPath(path);
+                    }
+                });
+            } finally { backing.recycle(); }
+            assertEquals("the wrapper clips its cover to one shape while drawing", 1, clips.size());
+            Region shape = new Region();
+            shape.setPath(clips.get(0), new Region(0, 0, view.getWidth(), view.getHeight()));
+            int w = view.getWidth(), h = view.getHeight(), corner = Math.round(w * .1f); // the squircle passes 8 % in from each corner
+            assertTrue("the squircle leaves the top-left corner out", !shape.contains(corner / 2, corner / 2));
+            assertTrue("the squircle leaves the bottom-right corner out", !shape.contains(w - 1 - corner / 2, h - 1 - corner / 2));
+            assertTrue("the artwork centre stays inside the squircle", shape.contains(w / 2, h / 2));
+            assertTrue("the squircle reaches the middle of the left side", shape.contains(1, h / 2));
         });
     }
 
+    /**
+     * At 12 sp the 38.4 dp artwork keeps a 48 dp target: a tap 4 dp outside its top-left corner reaches it through the
+     * Home's touch delegate. Espresso's click action on the artwork itself, at a point read from its own bounds.
+     */
     private static void assertArtworkTouchTarget() {
         boolean[] received = new boolean[2];
-        float[] point = new float[2];
         View artwork = WidgetPanelKit.capture(R.id.media_artwork);
         onView(withId(R.id.media_artwork)).check((view, missing) -> {
             if (missing != null) throw missing;
             assertTrue("the 38.4 dp artwork wrapper can receive its extended touch target", view.isClickable());
             assertTrue("artwork announces the track", view.getContentDescription().length() > 0);
-            int[] at = new int[2];
-            view.getLocationOnScreen(at);
-            float outside = 4 * view.getResources().getDisplayMetrics().density;
-            point[0] = at[0] - outside;
-            point[1] = at[1] - outside;
             view.setOnTouchListener((v, event) -> {
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) received[0] = true;
                 if (event.getActionMasked() == MotionEvent.ACTION_UP) received[1] = true;
                 return false; // observe the real open listener, without consuming its tap
             });
         });
+        CoordinatesProvider outside = view -> {
+            int[] at = new int[2];
+            view.getLocationOnScreen(at);
+            float out = 4 * view.getResources().getDisplayMetrics().density;
+            return new float[]{at[0] - out, at[1] - out};
+        };
         try {
-            onView(withId(R.id.home_screen)).perform(WidgetPanelKit.clickAt(point[0], point[1]));
+            onView(withId(R.id.media_artwork)).perform(actionWithAssertions(
+                    new GeneralClickAction(Tap.SINGLE, outside, Press.FINGER, InputDevice.SOURCE_UNKNOWN, MotionEvent.BUTTON_PRIMARY)));
             assertTrue("Home's touch delegate routes DOWN and UP 4 dp outside the artwork", received[0] && received[1]);
         } finally {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> artwork.setOnTouchListener(null));
         }
     }
 
-    private static void screenshot(String name) throws Exception {
+    static void screenshot(String name) throws Exception {
         android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Bitmap screen = instrumentation.getUiAutomation().takeScreenshot();
         try (OutputStream out = new TestStorage(instrumentation.getTargetContext().getContentResolver()).openOutputFile(name)) {

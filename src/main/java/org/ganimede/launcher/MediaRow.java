@@ -3,6 +3,8 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.MediaLayout;
+import org.ganimede.launcher.core.MediaPages;
+import org.ganimede.launcher.core.MediaSeek;
 import org.ganimede.launcher.core.MediaSignature;
 
 import android.content.Context;
@@ -13,19 +15,23 @@ import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.BiFunction;
 
-/** The same 56 dp player on Home and its preview: shaped cover, two labels and three stroke controls. */
+/** The same 56 dp player on Home and its preview: shaped cover, two labels and three stroke controls, five when the session can seek. */
 final class MediaRow extends LinearLayout {
     static final Bricks.Spec SPEC = Bricks.find("media");
     private final float dp = getResources().getDisplayMetrics().density;
@@ -34,11 +40,19 @@ final class MediaRow extends LinearLayout {
     private Glyph play;
     private int foreground, accent;
     private MediaLayout.Geometry geometry = MediaLayout.at(SPEC.sdef());
-    private boolean wasPlaying;
+    private boolean wasPlaying, seek;
     private Runnable rebuild;
+    /** TalkBack's actions on the nodes it focuses, the title and the cover (issue 240); null: none. */
+    private View.AccessibilityDelegate actions;
+    private SharedPreferences prefs;
+    /** The piece width in dp at the last measure; 0 before the first. */
+    private int width;
     private final MediaController.Callback watch = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata metadata) { rebuild.run(); }
-        @Override public void onPlaybackStateChanged(PlaybackState state) { progress(); }
+        @Override public void onPlaybackStateChanged(PlaybackState state) {
+            if (seeks(controller) != seek) rebuild.run(); // the −10 s / +10 s keys come or go, on Home and preview alike
+            else progress();
+        }
         @Override public void onSessionDestroyed() {
             controller.unregisterCallback(this);
             controller = null;
@@ -57,20 +71,73 @@ final class MediaRow extends LinearLayout {
 
     private int px(float v) { return Math.round(v * dp); }
 
-    static MediaLayout.Geometry geometry(SharedPreferences p) {
-        return MediaLayout.at(p.getInt(SPEC.ksize(), SPEC.sdef()));
+    /** At the saved size, no larger than a piece {@code width} dp wide fits (issue 234). */
+    static MediaLayout.Geometry geometry(SharedPreferences p, int width) {
+        return MediaLayout.at(p.getInt(SPEC.ksize(), SPEC.sdef()), width);
     }
 
     /** Also size the reserved player slot when no session is available. */
     void look(SharedPreferences p) {
-        geometry = geometry(p);
+        prefs = p;
+        geometry = geometry(p, width);
         setPaddingRelative(px(geometry.margin()), 0, px(geometry.margin()), 0);
         requestLayout();
     }
 
-    /** The playing (or last paused) session, while the player and notification access are on (granted, not bound: 224). */
+    /** Every active session in the system's order, while the player and notification access are on (granted, not bound: 224). */
+    static List<MediaController> sessions(Context c, SharedPreferences p) {
+        return p.getBoolean("media_player", true) && Ui.notifAllowed(c) ? NotifService.media(c) : List.of();
+    }
+
+    /** A session read once (one getMetadata, one getPlaybackState: binder calls): what its page is chosen on and what its row draws. */
+    record Read(MediaPages.Session<MediaSession.Token> page, MediaSignature signature) {}
+
+    /** Each session read once, in the system's order (issue 240). */
+    static List<Read> read(List<MediaController> sessions) {
+        List<Read> read = new ArrayList<>();
+        for (MediaController m : sessions) {
+            MediaMetadata md = m.getMetadata();
+            PlaybackState s = m.getPlaybackState();
+            int state = s == null ? PlaybackState.STATE_NONE : s.getState();
+            read.add(new Read(new MediaPages.Session<>(m.getSessionToken(), state, md != null), MediaSignature.of(m.getSessionToken(),
+                    md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE),
+                    md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST), state, s != null && MediaSeek.supported(s.getActions()))));
+        }
+        return read;
+    }
+
+    /** What the player's pages are chosen on: each session's token, state and whether it has a track. */
+    static List<MediaPages.Session<MediaSession.Token>> pages(List<Read> read) {
+        List<MediaPages.Session<MediaSession.Token>> pages = new ArrayList<>();
+        for (Read r : read) pages.add(r.page());
+        return pages;
+    }
+
+    /** The session of {@code token}; null: none. */
+    static MediaController find(List<MediaController> sessions, MediaSession.Token token) {
+        for (MediaController m : sessions) if (m.getSessionToken().equals(token)) return m;
+        return null;
+    }
+
+    /** The page the Home opens on (spec 4), which the preview shows alone (spec 12); null: none. */
     static MediaController session(Context c, SharedPreferences p) {
-        return p.getBoolean("media_player", true) && Ui.notifAllowed(c) ? NotifService.media(c) : null;
+        List<MediaController> all = sessions(c, p);
+        List<MediaPages.Session<MediaSession.Token>> pages = pages(read(all));
+        return find(all, MediaPages.shown(pages, pages, null));
+    }
+
+    /** TalkBack's actions on the title and the cover, from the next drawing on. */
+    void actions(View.AccessibilityDelegate actions) {
+        this.actions = actions;
+    }
+
+    /** Draws nothing and takes no room: the page beside the player, between two swipes (issue 240). */
+    void clear() {
+        removeCallbacks(tick);
+        removeAllViews();
+        if (controller != null) controller.unregisterCallback(watch);
+        controller = null;
+        setVisibility(GONE);
     }
 
     /** Null open: the preview draws the real session, without taking touches from its editor. */
@@ -150,42 +217,64 @@ final class MediaRow extends LinearLayout {
             words.setOnClickListener(launch);
             artwork.setOnClickListener(launch);
         }
+        words.setAccessibilityDelegate(actions);
+        artwork.setAccessibilityDelegate(actions);
         LayoutParams names = new LayoutParams(0, px(g.row()));
         names.setMarginStart(px(g.artworkGap()));
         addView(words, names);
-        for (int i = 0; i < 3; i++) {
+        seek = seeks(m);
+        String[] keys = seek ? new String[]{"previous", "seekBack", "play", "seekForward", "next"} : new String[]{"previous", "play", "next"};
+        for (String name : keys) {
+            boolean isPlay = name.equals("play");
             ImageView b = new ImageView(getContext());
-            b.setId(i == 0 ? R.id.media_previous : i == 2 ? R.id.media_next : R.id.media_play_pause);
-            int inset = px(g.controlInset(i == 1));
+            b.setId(switch (name) {
+                case "previous" -> R.id.media_previous;
+                case "seekBack" -> R.id.media_seek_back;
+                case "seekForward" -> R.id.media_seek_forward;
+                case "next" -> R.id.media_next;
+                default -> R.id.media_play_pause;
+            });
+            int inset = px(g.controlInset(isPlay));
             b.setPadding(inset, inset, inset, inset);
-            b.setImageDrawable(new Glyph(i == 0 ? "previous" : i == 2 ? "next" : "play", fg));
-            if (i == 1) transport = b;
-            else b.setContentDescription(T.t(getContext(), i == 0 ? "Previous" : "Next"));
-            int k = i;
+            b.setImageDrawable(new Glyph(name, fg));
+            if (isPlay) transport = b;
+            else b.setContentDescription(T.t(getContext(), switch (name) {
+                case "previous" -> "Previous";
+                case "seekBack" -> "Back 10 seconds";
+                case "seekForward" -> "Forward 10 seconds";
+                default -> "Next";
+            }));
             if (open != null) b.setOnClickListener(v -> {
                 if (controller == null) return;
                 MediaController.TransportControls controls = controller.getTransportControls();
-                if (k == 0) controls.skipToPrevious();
-                else if (k == 2) controls.skipToNext();
-                else if (playing()) controls.pause();
-                else controls.play();
+                switch (name) {
+                    case "previous" -> controls.skipToPrevious();
+                    case "next" -> controls.skipToNext();
+                    case "play" -> { if (playing()) controls.pause(); else controls.play(); }
+                    case "seekBack", "seekForward" -> {
+                        boolean forward = name.equals("seekForward");
+                        PlaybackState s = controller.getPlaybackState();
+                        switch (MediaSeek.jump(s == null ? 0 : s.getActions(), forward)) {
+                            case APP -> { if (forward) controls.fastForward(); else controls.rewind(); }
+                            case SEEK_TO -> {
+                                long to = MediaSeek.target(position(s), duration(), forward);
+                                if (to != MediaSeek.NONE) controls.seekTo(to);
+                            }
+                        }
+                    }
+                }
             });
-            addView(b, new LayoutParams(px(g.control(i == 1)), px(g.control(i == 1))));
+            addView(b, new LayoutParams(px(g.control(isPlay)), px(g.control(isPlay))));
         }
         play = null;
         if (isAttachedToWindow()) controller.registerCallback(watch);
         progress();
     }
 
-    /** What the row of {@code m} (null: no session) draws and answers to: a different one is built again. */
-    static MediaSignature signature(MediaController m) {
-        return m == null ? MediaSignature.of(null, null, null, 0) : MediaSignature.of(m.getSessionToken(),
-                text(m, MediaMetadata.METADATA_KEY_TITLE), text(m, MediaMetadata.METADATA_KEY_ARTIST), state(m));
-    }
-
-    private static CharSequence text(MediaController m, String key) {
-        MediaMetadata md = m.getMetadata();
-        return md == null ? null : md.getText(key);
+    /** The −10 s / +10 s keys show only while each has a way: the app's rewind / fast forward or ACTION_SEEK_TO. */
+    private static boolean seeks(MediaController m) {
+        PlaybackState s = m.getPlaybackState();
+        return s != null && MediaSeek.supported(s.getActions());
     }
 
     private static int state(MediaController m) {
@@ -218,12 +307,20 @@ final class MediaRow extends LinearLayout {
             transport.setContentDescription(T.t(getContext(), playing ? "Pause" : "Play"));
             wasPlaying = playing;
         }
-        MediaMetadata md = controller.getMetadata();
-        long position = s == null ? 0 : s.getPosition();
-        if (playing && position >= 0 && s.getLastPositionUpdateTime() > 0)
-            position += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
-        play.setProgress(MediaLayout.progress(position, md == null ? 0 : md.getLong(MediaMetadata.METADATA_KEY_DURATION)), accent);
+        play.setProgress(MediaLayout.progress(position(s), duration()), accent);
         if (playing && isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE) postDelayed(tick, 1000);
+    }
+
+    /** Where the track is now; no state is an unknown position. */
+    private static long position(PlaybackState s) {
+        return s == null ? PlaybackState.PLAYBACK_POSITION_UNKNOWN : MediaSeek.position(s.getState(), s.getPosition(),
+                s.getLastPositionUpdateTime(), SystemClock.elapsedRealtime(), s.getPlaybackSpeed());
+    }
+
+    /** The track length in ms; 0 when the app does not say. */
+    private long duration() {
+        MediaMetadata md = controller.getMetadata();
+        return md == null ? 0 : md.getLong(MediaMetadata.METADATA_KEY_DURATION);
     }
 
     @Override protected void onAttachedToWindow() {
@@ -248,18 +345,23 @@ final class MediaRow extends LinearLayout {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        if (getChildCount() == 5)
-            getChildAt(1).getLayoutParams().width = geometry.textWidth(MeasureSpec.getSize(w), dp);
+        width = Math.round(MeasureSpec.getSize(w) / dp);
+        // A piece too narrow for the saved size (issue 234): built again at once, so no frame shows the larger one.
+        if (prefs != null && !geometry(prefs, width).equals(geometry)) {
+            if (controller != null) rebuild.run();
+            else look(prefs);
+        }
+        if (getChildCount() > 1) // artwork, words, then the controls; none before the first show
+            getChildAt(1).getLayoutParams().width = geometry.textWidth(MeasureSpec.getSize(w), dp, seek);
         super.onMeasure(w, MeasureSpec.makeMeasureSpec(px(geometry.row()), MeasureSpec.EXACTLY));
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (getChildCount() != 5) return;
         // Keep the controls at the end even when scaled artwork and targets exhaust the text space.
-        for (int i = 0; i < 3; i++) {
-            android.view.View control = getChildAt(i + 2);
-            int start = geometry.controlStart(getWidth(), dp, i);
+        for (int i = 2; i < getChildCount(); i++) {
+            android.view.View control = getChildAt(i);
+            int start = geometry.controlStart(getWidth(), dp, i - 2, seek);
             int left = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - start - control.getMeasuredWidth() : start;
             control.layout(left, control.getTop(), left + control.getMeasuredWidth(), control.getBottom());
         }

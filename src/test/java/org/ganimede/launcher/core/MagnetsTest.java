@@ -656,4 +656,40 @@ public class MagnetsTest {
                 "the favourites 8 dp down would end on the button's margin: 15 sp kept and the button named");
     }
 
+    /**
+     * Issue 234, CI 47726513306 (MediaSeekFlow.narrowPlusStopsAtTheLargestSizeThatFits, moved here by rule 27): the CI's
+     * 360 dp Home (1080 px at 480 dpi, 2424 − 156 − 72 px under the bars = 732 dp), whose player piece is 360 − 58 − 2 × 4
+     * = 294 dp and draws at most 18 sp (MediaLayout.maxSize). The start: the player at 17 sp (two 63 dp rows) ending 10 dp
+     * over the favourites, 87 dp free under them.
+     */
+    private static final Magnets.Area NARROW = new Magnets.Area(360, 732);
+    private static final Magnets.Box NARROW_PLAYER = box("media", 8, 328, 294, 126), NARROW_FAVOURITES = box("apps", 60, 464, 240, 180);
+
+    private static Magnets.Sized narrowPlus(List<Magnets.Box> parts, Magnets.Box player, int size, int want) {
+        Bricks.Spec s = Bricks.find("media");
+        return Magnets.size(parts, player, size, want, s.smin(), MediaLayout.maxSize(294), s.sstep(),
+                v -> new int[]{294, MediaLayout.at(v, 294).height(true)}, NARROW);
+    }
+
+    /** The sheet's + from 17 sp: 18 sp, then no further, the largest size whose artwork and five controls fit 294 dp. */
+    public static void testOnANarrowHomeThePlusStopsAtTheLargestSizeThatFits() {
+        List<Magnets.Box> parts = List.of(NARROW_PLAYER, NARROW_FAVOURITES);
+        Magnets.Sized one = narrowPlus(parts, NARROW_PLAYER, 17, 18);
+        eq(new Magnets.Sized(18, NARROW_PLAYER.sized(294, 134), null), one, "one step from 17 sp: 18 sp, two 67 dp rows");
+        eq(new Magnets.Sized(18, one.box(), null), narrowPlus(parts, one.box(), 18, 21), "three more: still 18 sp, nobody named");
+    }
+
+    /**
+     * Why the CI's + stayed at 17 sp: GanimedeRule.seed() turns the button on, its start (272, 636) lies on the favourites
+     * (ending at 644), so it goes 8 dp under them, and the 8 dp the favourites move would put them on its margin (spec 229
+     * point 3, as in the test above). The button stopped it, not the size limit.
+     */
+    public static void testOnTheCisNarrowHomeTheButtonAtItsStartStopsThePlusAt17() {
+        List<Magnets.Box> parts = List.of(NARROW_PLAYER, NARROW_FAVOURITES);
+        Magnets.Box button = ButtonPlace.place(java.util.Map.of(), parts, NARROW, new ButtonPlace.Window(0, 732, false));
+        eq(box(Magnets.BUTTON, 272, 652, 60, 60), button, "8 dp under the favourites (644)");
+        eq(new Magnets.Sized(17, NARROW_PLAYER, Magnets.BUTTON), narrowPlus(List.of(NARROW_PLAYER, NARROW_FAVOURITES, button), NARROW_PLAYER, 17, 18),
+                "17 sp kept and the button named");
+    }
+
 }

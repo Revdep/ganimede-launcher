@@ -423,7 +423,7 @@ final class BrickOverlay extends FrameLayout {
     void resize(Bricks.Spec s, int want) {
         Magnets.Box b = home.find(s.id());
         if (b == null) return;
-        Magnets.Sized r = Magnets.size(home.walls(), b, home.size(s), want, s.smin(), s.smax(), s.sstep(), v -> home.foot(s.id(), v), home.area);
+        Magnets.Sized r = Magnets.size(home.walls(), b, home.size(s), want, s.smin(), home.maxSize(s), s.sstep(), v -> home.foot(s.id(), v), home.area);
         if (r.size() != home.size(s)) {
             hold(s, r.size(), sizing ? down : home.boxes);
             if (!sizing) save(s);

@@ -139,9 +139,19 @@ final class MagnetFrame extends FrameLayout {
         built++;
     }
 
-    /** The size a part has now, inside its limits. */
+    /** The size a part has now, inside its limits; the saved one stays as it is. */
     int size(Bricks.Spec s) {
-        return Bricks.clampSize(s, p.getInt(s.ksize(), s.sdef()));
+        return Math.min(Bricks.clampSize(s, p.getInt(s.ksize(), s.sdef())), maxSize(s));
+    }
+
+    /** The largest size a part can take here: the player's is what its piece fits (issue 234). */
+    int maxSize(Bricks.Spec s) {
+        return s.id().equals("media") ? MediaLayout.maxSize(mediaWidth()) : s.smax();
+    }
+
+    /** The player's piece width in dp. */
+    private int mediaWidth() {
+        return Math.min(MEDIA_W, area.w() - Magnets.BAND - 2 * Magnets.EDGE);
     }
 
     /** Whether a part shows at all: a part switched off takes no room (spec 7). */
@@ -164,10 +174,7 @@ final class MagnetFrame extends FrameLayout {
             case "clock": return clock.box(size / 70f, Math.round((area.w() - 2 * Magnets.EDGE) * d));
             case "line": return new int[]{wide(LINE_W, LINE_SP, size), Bricks.textRowsDp(1, linePx(line.date.getTypeface(), size), d)};
             case "event": return new int[]{wide(EVENT_W, EVENT_SP, size), Bricks.textRowsDp(EVENT_ROWS, linePx(events.face, size), d)};
-            case "media": {
-                return new int[]{Math.min(MEDIA_W, area.w() - Magnets.BAND - 2 * Magnets.EDGE),
-                        MediaLayout.at(size).height(p.getBoolean("music_on_headset", true))};
-            }
+            case "media": return new int[]{mediaWidth(), MediaLayout.at(size, mediaWidth()).height(p.getBoolean("music_on_headset", true))};
             case "apps": return apps(size);
             default: {
                 float sp = getResources().getDisplayMetrics().scaledDensity;
@@ -305,7 +312,8 @@ final class MagnetFrame extends FrameLayout {
             Magnets.Box at = Magnets.find(start(area, false).boxes(), "media").orElse(null);
             if (at != null) before.add(new Magnets.Box("media", p.getInt(s.kx(), at.x()), p.getInt(s.ky(), at.y()), at.w(), 0));
         }
-        int height = on("media") ? MediaRow.geometry(p).height(p.getBoolean("music_on_headset", true)) : 0;
+        int[] f = foot("media", size(MediaRow.SPEC));
+        int height = f == null ? 0 : f[1];
         return Magnets.reflow(before, "media", height, area).stream()
                 .filter(b -> !b.id().equals(Magnets.BUTTON)).collect(Collectors.toList()); // Stream.toList is API 34
     }

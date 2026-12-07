@@ -1,15 +1,21 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -30,12 +36,17 @@ public final class PreviewParityFlow {
     private ActivityScenario<Activity> home, settings;
     private CalendarKit calendar;
     private MediaKit media;
+    private MediaSession session;
 
     @After public void close() {
         if (settings != null) settings.close();
         if (home != null) home.close();
         if (calendar != null) calendar.close();
         if (media != null) media.close();
+        if (session != null) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(session::release);
+            Notifications.listenerOff();
+        }
     }
 
     /**
@@ -73,6 +84,60 @@ public final class PreviewParityFlow {
         assertEquals("media row top, as a fraction of the screen", m, shown[0], TOLERANCE);
         assertEquals("events top, as a fraction of the screen", e, shown[1], TOLERANCE);
         assertEquals("apps top, as a fraction of the screen", a, shown[2], TOLERANCE);
+    }
+
+    /**
+     * Issue 234: with a session that can seek (a real MediaSession of this process, invented track), the preview draws the
+     * five controls where the Home has them, as fractions of the player row; on the Home they take taps, in the preview
+     * none has a click listener or is clickable. A real click() cannot reach them: the miniature is drawn scaled
+     * (SettingsZoom), so Espresso sees under 90 % of each view on screen (CI 47726513306).
+     */
+    @Test public void seekKeysWhereTheHomeHasThemWithoutTaps() {
+        ganimede.seed().commit();
+        Notifications.listenerOn();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            session = new MediaSession(InstrumentationRegistry.getInstrumentation().getTargetContext(), "preview-taps-e2e");
+            session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "Brano e2e")
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, 100_000).build());
+            session.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO)
+                    .setState(PlaybackState.STATE_PAUSED, 30_000, 1f).build());
+            session.setActive(true);
+        });
+        home = WidgetPanelKit.launchHome();
+        View row = WidgetPanelKit.capture(R.id.home_media_row);
+        MediaKit.awaitHomeRow(row);
+        onView(withId(R.id.media_seek_back)).check(matches(isDisplayed()));
+        onView(withId(R.id.media_seek_forward)).check(matches(isDisplayed()));
+        float[][] onHome = new float[MediaKit.CONTROLS.length][];
+        for (int i = 0; i < onHome.length; i++) {
+            View control = row.findViewById(MediaKit.CONTROLS[i]);
+            assertTrue(MediaKit.CONTROL_NAMES[i] + " takes taps on the Home", control.hasOnClickListeners());
+            onHome[i] = inRow(row, control);
+        }
+        WidgetPanelKit.destroyForRelaunch(home);
+        home = null;
+
+        settings = SettingsPress.openCustomize();
+        View preview = WidgetPanelKit.capture(R.id.preview_media);
+        MediaKit.awaitPreviewRow(preview);
+        for (int i = 0; i < onHome.length; i++) {
+            View control = preview.findViewById(MediaKit.CONTROLS[i]);
+            assertTrue(MediaKit.CONTROL_NAMES[i] + " is shown in the preview", control != null && control.isShown());
+            assertTrue(MediaKit.CONTROL_NAMES[i] + " takes no taps in the preview", !control.hasOnClickListeners() && !control.isClickable());
+            float[] shown = inRow(preview, control);
+            String[] edge = {"left", "right", "top", "bottom"};
+            for (int e = 0; e < edge.length; e++)
+                assertEquals(MediaKit.CONTROL_NAMES[i] + " " + edge[e] + ", as a fraction of the row (Home vs preview)",
+                        onHome[i][e], shown[e], 0.01f);
+        }
+    }
+
+    /** {left, right, top, bottom} of a control as fractions of its row's width and height, scale of the miniature included. */
+    private static float[] inRow(View row, View control) {
+        android.graphics.Rect r = PreviewFrame.bounds(row), c = PreviewFrame.bounds(control);
+        return new float[]{(c.left - r.left) / (float) r.width(), (c.right - r.left) / (float) r.width(),
+                (c.top - r.top) / (float) r.height(), (c.bottom - r.top) / (float) r.height()};
     }
 
     /** Issue 168 D / 172: the button is drawn where the Home has it, from fab_left and fab_y. */
