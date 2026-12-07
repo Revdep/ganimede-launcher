@@ -263,6 +263,22 @@ tapid() { # tapid resource-id [label]: taps the centre of that view, scrolling d
   done
   ko "no view with id $1 to tap${2:+ (for $2)}"; return 1
 }
+# tabin id: Customize's tabs are a strip that scrolls sideways; swipes it until the tab is whole on screen (a tab out of view is not even
+# in the dump), then taps it. The tab may be on either side of the view (the picked one is scrolled into view): the strip goes back
+# to its start first (Schermo, always the first tab, whole on screen), then on towards its end. Never found: 1, no ko (the caller
+# says which case)
+tabin() {
+  local n=0 p t y start=0
+  while [ $n -lt 12 ]; do
+    if p=$(rcx "$1") && [ "${p% *}" -gt 80 ] && [ "${p% *}" -lt $((W - 80)) ]; then A shell input tap $p; return 0; fi
+    y=; for t in screen clock line apps alpha media event folders look; do p=$(rcx "settings_brick_$t") && { y=${p#* }; break; }; done
+    [ -n "$y" ] || return 1
+    [ $start = 0 ] && p=$(rcx settings_brick_screen) && [ "${p% *}" -gt 80 ] && start=1
+    if [ $start = 0 ]; then A shell input swipe 100 "$y" $((W - 100)) "$y" 300; else A shell input swipe $((W - 100)) "$y" 100 "$y" 300; fi
+    rm -f "$SCR"; n=$((n + 1))
+  done
+  return 1
+}
 mv_to() { A shell input motionevent MOVE "$1" "$2"; } # a finger already down
 # The A-Z list, opened from the drawn alphabet (a tap on its letters browses, no keyboard), then pulled up until nothing moves.
 list_bottom() {
@@ -487,6 +503,11 @@ clear_text() { A shell input keyevent KEYCODE_MOVE_END; A shell input keyevent $
 # seed [setp's settings ...]: a configured app without the wizard: onboarded, favourites, Italian, the
 # home role, and the settings given, all in one start (the APK must be installed). Leaves the home screen in front.
 SEED_FAV="com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity" # seed's favourites
+# The user's configuration of issue 194 (rule 25), for seed: the photo sections of Personalizza use it (shots194, shots238)
+SEED194=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font sans-serif-condensed string clock_style dayofweek int alpha_size 12
+  boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
+  int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
+  boolean line_positions_migrated true)
 seed() {
   local f="$OUT/seed.xml"
   A shell am force-stop $PK; noclock

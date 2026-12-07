@@ -137,12 +137,11 @@ public final class IconsCardFlow {
         assertFalse("an old icon style is still offered", pageHas(OLD));
     }
 
-    /** Settings > Personalizza > the Temi pill (the icon card), as the shell's pg_settings, stap and pill did. */
+    /** Settings > Personalizza > the Temi tab > its options button (the icon card), as the shell's pg_settings, stap and pill did. */
     static void themes(GanimedeRule ganimede) throws InterruptedException {
         ganimede.openSettings();
         tap(withId(R.id.settings_customize));
-        SettingsPress.openMore();
-        tap(withId(R.id.settings_themes));
+        SettingsPress.openFromTab(R.id.settings_brick_look); // issue 238
         onView(withId(R.id.settings_pack_none)).perform(centred()).check(matches(isDisplayed()));
     }
 

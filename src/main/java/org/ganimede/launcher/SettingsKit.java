@@ -605,7 +605,7 @@ final class SettingsKit {
 
     /** A tile as chosen or not: an accent ground and "✓ " before its name (its last child), and what TalkBack reads. */
     private void mark(LinearLayout tile, String name, boolean on) {
-        GradientDrawable g = ui.round(on ? Colors.alpha(ui.accent, 0x33) : ui.pal().faint, 18);
+        GradientDrawable g = ui.round(on ? Ui.soft(ui.accent) : ui.pal().faint, 18);
         if (on) g.setStroke(ui.dp(2), ui.accent);
         tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), g, null));
         TextView label = (TextView) tile.getChildAt(tile.getChildCount() - 1);
@@ -681,7 +681,7 @@ final class SettingsKit {
         b.setIncludeFontPadding(false);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(ui.dp(48));
-        GradientDrawable tonal = ui.round(Colors.alpha(ui.accent, 0x33), 17);
+        GradientDrawable tonal = ui.round(Ui.soft(ui.accent), 17);
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(ui.accent, 0x44)),
                 new InsetDrawable(tonal, 0, ui.dp(7), 0, ui.dp(7)), null));
         b.setPadding(ui.dp(18), 0, ui.dp(18), 0); // after the background, which would reset it to the inset's padding

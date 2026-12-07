@@ -2,22 +2,6 @@
 # with the apps tab, each with the "More for" sheet open. Not a test: run.sh skips it unless asked (ONLY=shots194); the photos
 # are in $OUT: main's editor first (e2e/legacy/ganimede-main.apk), then this build over it. "Before" is local main, not GitHub's
 # (the last release): gh workflow run e2e.yml --ref <branch> --field only=shots194 --field legacy=<local main's commit>.
-SEED194=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font sans-serif-condensed string clock_style dayofweek int alpha_size 12
-  boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
-  int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
-  boolean line_positions_migrated true)
-# tabin id: the tabs are a strip that scrolls sideways; swipes it until the tab is whole on screen (a tab out of view is not even in the
-# dump), then taps it
-tabin() {
-  local n=0 p t
-  while [ $n -lt 8 ]; do
-    if p=$(rcx "$1") && [ "${p% *}" -gt 80 ] && [ "${p% *}" -lt $((W - 80)) ]; then A shell input tap $p; return 0; fi
-    for t in screen clock line apps alpha media event; do p=$(rcx "settings_brick_$t") && break; done
-    [ -n "$p" ] && A shell input swipe $((W - 100)) "${p#* }" 100 "${p#* }" 300
-    rm -f "$SCR"; n=$((n + 1))
-  done
-  return 1
-}
 # tab194 tab name: the tab picked (its column shows), photographed, then its "More for" sheet open, photographed, closed by Back
 tab194() {
   tabin "settings_brick_$1" && wait_until 10 eval 'rcx magnet_handle >/dev/null'; wait_until 10 settled

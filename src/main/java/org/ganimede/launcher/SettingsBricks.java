@@ -22,6 +22,7 @@ import android.util.TypedValue;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
@@ -43,8 +44,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * The Customize and button editors: the preview, the column of size and position on its right, the tabs (the whole screen or one home
- * part) and "More for <part>", a sheet with the part's other options.
+ * The Customize and button editors: the preview, the column of size and position on its right, the tabs (the whole screen, one home
+ * part, the folders or the themes) and the options button under them, which opens the picked tab's other options.
  */
 final class SettingsBricks {
     private static final Set<String> KEYS = Preferences.UNDO_KEYS;
@@ -209,6 +210,8 @@ final class SettingsBricks {
                 case "event" -> chip.setId(R.id.settings_brick_event);
                 case "apps" -> chip.setId(R.id.settings_brick_apps);
                 case "alpha" -> chip.setId(R.id.settings_brick_alpha);
+                case "folders" -> chip.setId(R.id.settings_brick_folders);
+                case "look" -> chip.setId(R.id.settings_brick_look);
             }
             chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             chip.setGravity(Gravity.CENTER);
@@ -233,55 +236,64 @@ final class SettingsBricks {
         return line;
     }
 
-    // ---- one brick each: the options of the sheet "More for <part>"
+    // ---- one brick each: the options of the picked tab's sheet
 
-    /** The row under the tabs: "More for <part>" and, at its end, what it holds; it opens the part's options in a sheet from the bottom. */
+    /**
+     * The button under the tabs (issue 238, mock A1): a soft fill in the accent, the "tune" icon in its circle, "Options" for
+     * the picked tab over what it holds, and ›. It opens the part's options in a sheet from the bottom; for the folders their
+     * sheet over Customize (Back returns to it, issue 201), for the themes the Themes page (Back returns to Customize).
+     */
     private void moreRow(Brick b) {
-        String id = b == null ? Brick.SCREEN : b.id, name = kit.ui.tr(b == null ? "Whole screen" : b.title);
-        moreRow(kit.pinned, R.id.personalize_more, name, kit.ui.tr(SUMMARY.get(id)), () -> more(name, c -> brickOptions(b, c)));
-    }
-
-    private void moreRow(LinearLayout parent, int id, String name, String summary, Runnable open) {
-        String title = kit.ui.f("More for %s", name);
-        LinearLayout row = new LinearLayout(kit.activity());
-        row.setId(id);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(kit.ui.dp(48));
-        int side = parent == kit.pinned ? kit.ui.dp(16) : 0;
-        row.setPadding(side, 0, side, 0);
-        row.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
-        row.setContentDescription(title + ". " + summary);
-        row.setOnClickListener(v -> open.run());
-        TextView heading = kit.text(title, 16, kit.ui.pal().text);
-        TextView what = kit.text(summary, 13, kit.ui.pal().veilText);
-        LinearLayout words = new LinearLayout(kit.activity()) {
-            @Override protected void onMeasure(int w, int h) {
-                boolean stacked = MoreRow.stacked(heading.getPaint().measureText(title), what.getPaint().measureText(summary),
-                        kit.ui.dp(12), MeasureSpec.getSize(w));
-                int orientation = stacked ? VERTICAL : HORIZONTAL;
-                if (getOrientation() != orientation) {
-                    setOrientation(orientation);
-                    heading.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : -2, -2));
-                    what.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : 0, -2, stacked ? 0 : 1));
-                    what.setPaddingRelative(stacked ? 0 : kit.ui.dp(8), 0, kit.ui.dp(4), 0);
-                    what.setGravity(stacked ? Gravity.START : Gravity.END);
-                }
-                super.onMeasure(w, h);
+        Options o = OPTIONS.get(picked);
+        String title = kit.ui.tr(o.title()), summary = kit.ui.tr(o.summary());
+        int accent = kit.ui.accentText(); // the accent as read on the page, so even the White accent's fill stands out by day
+        LinearLayout button = new LinearLayout(kit.activity());
+        button.setId(R.id.personalize_more);
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setMinimumHeight(kit.ui.dp(80)); // the mock's 80 dp, taller only when its words need it (the largest font)
+        button.setPadding(kit.ui.dp(16), kit.ui.dp(12), kit.ui.dp(16), kit.ui.dp(12));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(accent, 0x44)), kit.ui.round(Ui.soft(accent), 24), null));
+        button.setContentDescription(title + ". " + summary);
+        button.setOnClickListener(v -> {
+            switch (picked) {
+                case "folders" -> FolderSheet.global(kit);
+                case "look" -> kit.open(Page.THEMES);
+                default -> more(kit.ui.tr(b == null ? "Whole screen" : b.title), c -> brickOptions(b, c));
             }
-        };
+        });
+        View icon = new View(kit.activity());
+        icon.setBackground(new LayerDrawable(new Drawable[]{SettingsKit.oval(Ui.soft(accent)),
+                new InsetDrawable(new Glyph("tune", accent), kit.ui.dp(10))}));
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(kit.ui.dp(40), kit.ui.dp(40));
+        at.setMarginEnd(kit.ui.dp(16));
+        button.addView(icon, at);
+        LinearLayout words = new LinearLayout(kit.activity());
         words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(heading, new LinearLayout.LayoutParams(-1, -2));
-        words.addView(what, new LinearLayout.LayoutParams(-1, -2));
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(kit.text("›", 16, kit.ui.pal().veilText));
-        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        TextView heading = kit.text(title, 16, kit.ui.pal().text);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        words.addView(heading);
+        words.addView(kit.text(summary, 13, kit.ui.pal().veilText));
+        button.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        button.addView(kit.text("›", 20, accent));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(kit.ui.dp(16), 0, kit.ui.dp(16), 0);
+        kit.pinned.addView(button, lp);
     }
 
-    private static final Map<String, String> SUMMARY = Map.of(Brick.SCREEN, "Hand · Status bar · Wallpaper", "clock", "Style · Align · 24-hour clock",
-            "line", "Date · Weather · Battery", "media", "Player · Music apps", "event", "Calendar · Background",
-            "apps", "Space · Names · Column", "alpha", "Show · Letter colour");
+    /** Each tab's button: "Options" for the part over what its sheet holds. */
+    private record Options(String title, String summary) {}
+    private static final Map<String, Options> OPTIONS = Map.of(
+            Brick.SCREEN, new Options("Screen options", "Hand · Status bar · Wallpaper"),
+            "clock", new Options("Clock options", "Style · Align · 24-hour clock"),
+            "line", new Options("Date and weather options", "Date · Weather · Battery"),
+            "media", new Options("Media player options", "Player · Music apps"),
+            "event", new Options("Next events options", "Calendar · Background"),
+            "apps", new Options("Apps options", "Space · Names · Column"),
+            "alpha", new Options("Alphabet options", "Show · Letter colour"),
+            "folders", new Options("Folder options", "Background · Columns · Rows"),
+            "look", new Options("Theme options", "Font · Colours · Icons"));
 
-    /** The open "More for" sheet and its body: the body is filled again when the page is built again (a choice made in it). */
+    /** The open options sheet and its body: the body is filled again when the page is built again (a choice made in it). */
     private Motion more;
     private LinearLayout moreBody;
 
@@ -295,12 +307,6 @@ final class SettingsBricks {
         more.setOnDismissListener(d -> more = null);
         ((Ui.Owner) kit.activity()).own(more); // it goes with the screen (rotation)
         more.show();
-    }
-
-    /** Leaves the sheet for one of the pages opened from "More for Whole screen". */
-    private void pageOf(Page page) {
-        more.dismiss();
-        kit.open(page);
     }
 
     private void options(Consumer<LinearLayout> fill) {
@@ -371,11 +377,6 @@ final class SettingsBricks {
 
     /** No part picked: what belongs to the whole screen. */
     private void screen(LinearLayout c) {
-        kit.link(c, "palette", kit.ui.tr("Themes"), null, () -> pageOf(Page.THEMES)).setId(R.id.settings_themes);
-        kit.link(c, "folder", kit.ui.tr("Folders"), null, () -> { // the folders' sheet over Customize: Back returns to it (issue 201)
-            more.dismiss();
-            FolderSheet.global(kit);
-        }).setId(R.id.settings_folders);
         kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
         kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);
@@ -525,9 +526,39 @@ final class SettingsBricks {
         hintView = hint;
         kit.pinned.addView(hint, new LinearLayout.LayoutParams(-1, -2));
         kit.toggle(kit.box, kit.ui.tr("Show the Ganimede button"), null, "fab", false, kit::render).setId(R.id.settings_button_toggle);
-        moreRow(kit.box, R.id.button_more, kit.ui.tr("Ganimede button"), kit.ui.tr("Icon · Gestures"),
-                () -> more(kit.ui.tr("Ganimede button"), look::button));
-        rail(R.id.button_rail, kit.ui.tr("Ganimede button") + ": ", kit.prefs().getBoolean("left_handed", false),
+        // the button page's row: "More for" it and, at its end, what it holds; it opens the button's options in a sheet from the bottom
+        String name = kit.ui.tr("Ganimede button"), title = kit.ui.f("More for %s", name), summary = kit.ui.tr("Icon · Gestures");
+        LinearLayout row = new LinearLayout(kit.activity());
+        row.setId(R.id.button_more);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(kit.ui.dp(48));
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
+        row.setContentDescription(title + ". " + summary);
+        row.setOnClickListener(v -> more(name, look::button));
+        TextView heading = kit.text(title, 16, kit.ui.pal().text);
+        TextView what = kit.text(summary, 13, kit.ui.pal().veilText);
+        LinearLayout words = new LinearLayout(kit.activity()) {
+            @Override protected void onMeasure(int w, int h) {
+                boolean stacked = MoreRow.stacked(heading.getPaint().measureText(title), what.getPaint().measureText(summary),
+                        kit.ui.dp(12), MeasureSpec.getSize(w));
+                int orientation = stacked ? VERTICAL : HORIZONTAL;
+                if (getOrientation() != orientation) {
+                    setOrientation(orientation);
+                    heading.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : -2, -2));
+                    what.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : 0, -2, stacked ? 0 : 1));
+                    what.setPaddingRelative(stacked ? 0 : kit.ui.dp(8), 0, kit.ui.dp(4), 0);
+                    what.setGravity(stacked ? Gravity.START : Gravity.END);
+                }
+                super.onMeasure(w, h);
+            }
+        };
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        words.addView(what, new LinearLayout.LayoutParams(-1, -2));
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(kit.text("›", 16, kit.ui.pal().veilText));
+        kit.box.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        rail(R.id.button_rail, name + ": ", kit.prefs().getBoolean("left_handed", false),
                 () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), 1)),
                 () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), -1)),
                 preview::buttonReset, preview::buttonNudge, () -> {

@@ -23,7 +23,7 @@ import java.util.function.Predicate;
 
 /**
  * Issue 201: the "Personalizza cartella" Fader sheet, opened for one folder from the Home or for every folder from
- * Settings › Personalizza › Altro › Cartelle. Views by id, read from the sheet's own window, so a rebuilt content is read
+ * Settings › Personalizza › the Cartelle tab › its options button (issue 238). Views by id, read from the sheet's own window, so a rebuilt content is read
  * afresh; waits by ViewConditionIdlingResource.
  */
 final class FolderFaderKit {
@@ -31,14 +31,14 @@ final class FolderFaderKit {
             R.id.folder_fader_label, R.id.folder_fader_icon};
     static final String[] NAMES = {"Opacità", "Colonne", "Righe", "Etichette", "Icone"};
 
-    /** Settings › Personalizza › Altro › Cartelle (a 48 dp row): the sheet on the folders' global values, open and at rest. */
+    /** Settings › Personalizza › the Cartelle tab (48 dp) › its options button: the sheet on the folders' global values, open and at rest. */
     static ActivityScenario<Activity> openGlobal() {
         ActivityScenario<Activity> settings = SettingsPress.openCustomize();
-        SettingsPress.openMore();
-        onView(withId(R.id.settings_folders)).check((row, missing) -> {
+        onView(withId(R.id.settings_brick_folders)).check((tab, missing) -> {
             if (missing != null) throw missing;
-            assertTrue("the Cartelle row is a 48 dp touch target", row.getHeight() >= 48 * row.getResources().getDisplayMetrics().density - 1);
-        }).perform(scrollTo(), click());
+            assertTrue("the Cartelle tab is a 48 dp touch target", tab.getHeight() >= 48 * tab.getResources().getDisplayMetrics().density - 1);
+        });
+        SettingsPress.openFromTab(R.id.settings_brick_folders);
         ready();
         return settings;
     }

@@ -62,6 +62,18 @@ final class SettingsPress {
         awaitReady(withId(R.id.menu_sheet));
     }
 
+    /** Customize's tab {@code tab} picked (the strip scrolls sideways): the options button under the tabs is then its own. */
+    static void pickTab(int tab) {
+        onView(withId(tab)).perform(scrollTo(), click());
+        awaitReady(withId(R.id.personalize_more));
+    }
+
+    /** Issue 238: the tab picked, then its options button: what opens next is that tab's (Cartelle's sheet, the Temi page). */
+    static void openFromTab(int tab) {
+        pickTab(tab);
+        onView(withId(R.id.personalize_more)).perform(click());
+    }
+
     /** Back closes that sheet; the page is ready again once its window has the focus back. */
     static void closeMore() {
         androidx.test.espresso.Espresso.pressBack();

@@ -382,6 +382,17 @@ final class ItSettings {
         it("Calendar · Background", "Calendario · Sfondo");
         it("Space · Names · Column", "Spazio · Nomi · Colonna");
         it("Show · Letter colour", "Mostra · Colore lettere");
+        it("Background · Columns · Rows", "Sfondo · Colonne · Righe");
+        it("Font · Colours · Icons", "Font · Colori · Icone");
+        it("Screen options", "Opzioni dello schermo");
+        it("Clock options", "Opzioni dell'orologio");
+        it("Date and weather options", "Opzioni di data e meteo");
+        it("Media player options", "Opzioni del lettore musicale");
+        it("Next events options", "Opzioni dei prossimi eventi");
+        it("Apps options", "Opzioni delle app");
+        it("Alphabet options", "Opzioni dell'alfabeto");
+        it("Folder options", "Opzioni delle cartelle");
+        it("Theme options", "Opzioni dei temi");
         it("Size",
                 "Dimensione");
         it("Smaller",

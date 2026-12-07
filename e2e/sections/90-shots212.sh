@@ -22,7 +22,8 @@ sheet212() { # sheet212 prefix: the folder's sheet at 2 columns, photographed, C
 }
 global212() { # global212 photo-name: the folders' sheet, photographed
   pg_settings; stap "Personalizza"; wait_until 10 settled
-  tapid personalize_more "$1" && { wait_until 10 eval 'rcx settings_folders >/dev/null'; tapid settings_folders "$1"; } || return 1
+  if wait_until 10 eval 'rcx settings_brick_screen >/dev/null' && tabin settings_brick_folders; then tapid personalize_more "$1" || return 1 # issue 238: its tab
+  else tapid personalize_more "$1" && { wait_until 10 eval 'rcx settings_folders >/dev/null'; tapid settings_folders "$1"; } || return 1; fi # main before 238
   wait_until 10 eval 'rcx folder_look_preview >/dev/null' && wait_until 10 settled || { ko "the folders' sheet did not open for $1"; return 1; }
   shot "$1" # the next photo restarts the Home (start_home), Settings goes with it
 }

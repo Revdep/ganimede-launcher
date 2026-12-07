@@ -1,6 +1,5 @@
 package org.ganimede.launcher;
 
-import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Search;
 
 import android.graphics.Typeface;
@@ -217,7 +216,7 @@ final class SettingsWizard {
     /** Shows a row as ticked or not: its check mark, and its state for TalkBack (the row holds the check). */
     private void tick(TextView check, boolean on) {
         check.setText(on ? "✓" : "");
-        check.setBackground(kit.ui.round(on ? Colors.alpha(kit.ui.accent, 0x33) : kit.ui.pal().faint, 8));
+        check.setBackground(kit.ui.round(on ? Ui.soft(kit.ui.accent) : kit.ui.pal().faint, 8));
         SettingsKit.selectable((View) check.getParent(), on);
     }
 }

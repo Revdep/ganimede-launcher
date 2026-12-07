@@ -59,8 +59,8 @@ public final class PersonalizeFaderLayoutFlow {
         float dp = preview.getResources().getDisplayMetrics().density;
         Rect p = WidgetPanelKit.bounds(preview), r = WidgetPanelKit.bounds(rail), window = WidgetPanelKit.bounds(preview.getRootView());
         assertTrue("the preview at the left edge, within 16 dp: " + p, p.left - window.left <= 16 * dp + 1);
-        float want = Math.min(268, window.width() / dp - 144);
-        assertEquals("the preview is min(268, window - 144) dp wide: " + p, want * dp, p.width(), dp);
+        // its width (min(268, window − 144) dp, less when the pinned controls take its height) is core, rule 27 (issue 238):
+        // BricksTest.testCustomizesPreviewAsksFor268DpOrWhatTheColumnAndMarginsLeave, …ShortenedForThePinnedControlsIsNarrower…
         assertTrue("the controls column is to the right of the preview: " + r + " / " + p, r.left >= p.right - 1);
         assertEquals("and 96 dp wide: " + r, 96 * dp, r.width(), dp);
         assertEquals("no slider in the column: the size is the - / + and the dot on the part", 0, seekBars(rail));
@@ -145,9 +145,7 @@ public final class PersonalizeFaderLayoutFlow {
 
     @Test public void sizeOfNamesHasOneControlNotInThemes() {
         open();
-        onView(withId(R.id.settings_brick_screen)).perform(click());
-        SettingsPress.openMore();
-        onView(withId(R.id.settings_themes)).perform(click());
+        SettingsPress.openFromTab(R.id.settings_brick_look); // issue 238: Temi is its own tab again
         SettingsPress.awaitReady(withId(R.id.settings_themes_title));
         onView(allOf(withId(R.id.settings_slider), withContentDescription("Dimensione nomi delle app (%)"))).check(doesNotExist());
     }
@@ -162,9 +160,7 @@ public final class PersonalizeFaderLayoutFlow {
     @Test public void resetIsOnlyOnTheHomePage() {
         open();
         onView(withId(R.id.settings_reset)).check(matches(isDisplayed()));
-        onView(withId(R.id.settings_brick_screen)).perform(click());
-        SettingsPress.openMore();
-        onView(withId(R.id.settings_themes)).perform(click());
+        SettingsPress.openFromTab(R.id.settings_brick_look); // issue 238: Temi is its own tab again
         SettingsPress.awaitReady(withId(R.id.settings_themes_title));
         onView(withId(R.id.settings_reset)).check(matches(not(isDisplayed())));
     }

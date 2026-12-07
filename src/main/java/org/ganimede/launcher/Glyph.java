@@ -18,7 +18,7 @@ final class Glyph extends Drawable {
             "eyeoff", "backup", "globe", "info", "folder", "widget", "close", "image", "gear", "star", "edit", "trash", "up",
             "down", "music", "pause", "pin", "shortcut", "plus", "panelPlus", "panelGear", "grid", "list", "check", "lock", "contrast", "type", "clock",
             "camera", "flash", "play", "apps", "layers", "arrow", "hand", "alert", "link", "reset", "previous", "next",
-            "seekBack", "seekForward"};
+            "seekBack", "seekForward", "tune"};
 
     private final String name;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -403,6 +403,16 @@ final class Glyph extends Drawable {
                     c.drawLine(9, 7 + i * 5, 20, 7 + i * 5, paint);
                 }
                 break;
+            case "tune": { // three lines, each with its knob (the settings' sliders)
+                Paint f = new Paint(paint);
+                f.setStyle(Paint.Style.FILL);
+                float[] knob = {15, 7.5f, 12};
+                for (int i = 0; i < 3; i++) {
+                    c.drawLine(3, 6 + i * 6, 21, 6 + i * 6, paint);
+                    c.drawCircle(knob[i], 6 + i * 6, 2.5f, f);
+                }
+                break;
+            }
             case "check":
                 p.moveTo(5, 12.5f);
                 p.lineTo(10, 17.5f);

@@ -355,6 +355,7 @@ public final class BlurSettingsFlow {
      */
     @Test public void onAScrolledSheetTheHeldRowStaysByTheFingerAndTheScrollComesBack() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        ganimede.fontScale(2f); // issue 238: without Temi and Cartelle the Whole screen sheet fits; at the largest font it scrolls again
         ganimede.seed().putBoolean("blur_on", true).commit();
         slowAnimators(() -> {
             Matcher<View> bar = SettingsPress.control(R.id.blur_control, R.id.settings_slider);

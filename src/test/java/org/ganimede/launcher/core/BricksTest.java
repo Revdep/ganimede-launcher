@@ -74,24 +74,27 @@ public class BricksTest {
 
     private static final java.util.Map<String, String> ITALIAN = java.util.Map.of("Whole screen", "Tutto lo schermo", "Clock", "Orologio",
             "Date and weather", "Data e meteo", "Media player", "Lettore musicale", "Next events", "Prossimi eventi", "Apps", "App",
-            "Alphabet", "Alfabeto");
+            "Alphabet", "Alfabeto", "Folders", "Cartelle", "Themes", "Temi");
 
-    /** Issue 171: the strip is sorted by the name shown, "Whole screen" (not a part, the screen itself) stays first. */
+    /**
+     * Issue 171: the strip is sorted by the name shown, "Whole screen" (not a part, the screen itself) stays first. Issue 238
+     * (spec 4): Cartelle and Temi are tabs again, at C and at T.
+     */
     public static void testPillsInAlphabeticalOrderItalian() {
-        eq(java.util.List.of("screen", "alpha", "apps", "line", "media", "clock", "event"), pillIds(ITALIAN, java.util.Locale.ITALIAN),
-                "Alfabeto, App, Data e meteo, Lettore musicale, Orologio, Prossimi eventi after Tutto lo schermo");
+        eq(java.util.List.of("screen", "alpha", "apps", "folders", "line", "media", "clock", "event", "look"), pillIds(ITALIAN, java.util.Locale.ITALIAN),
+                "Alfabeto, App, Cartelle, Data e meteo, Lettore musicale, Orologio, Prossimi eventi, Temi after Tutto lo schermo");
     }
 
     public static void testPillsInAlphabeticalOrderEnglish() {
-        eq(java.util.List.of("screen", "alpha", "apps", "clock", "line", "media", "event"), pillIds(java.util.Map.of(), java.util.Locale.ENGLISH),
-                "Alphabet, Apps, Clock, Date and weather, Media player, Next events after Whole screen");
+        eq(java.util.List.of("screen", "alpha", "apps", "clock", "line", "folders", "media", "event", "look"), pillIds(java.util.Map.of(), java.util.Locale.ENGLISH),
+                "Alphabet, Apps, Clock, Date and weather, Folders, Media player, Next events, Themes after Whole screen");
     }
 
     /** The order is the locale's (case and accents folded), not the code points': "abc" < "Alphabet", "Écoute" between "Date" and "Fiche". */
     public static void testPillsSortByTheLocalesRulesNotByCodePoints() {
-        eq(java.util.List.of("screen", "apps", "alpha", "line", "clock", "media", "event"),
+        eq(java.util.List.of("screen", "apps", "alpha", "line", "clock", "folders", "media", "event", "look"),
                 pillIds(java.util.Map.of("Apps", "abc", "Clock", "Écoute"), java.util.Locale.ENGLISH),
-                "abc, Alphabet, Date and weather, Écoute, Media player, Next events");
+                "abc, Alphabet, Date and weather, Écoute, Folders, Media player, Next events, Themes");
     }
 
     /** What the home stacks does not change: only the strip is sorted. */
@@ -138,6 +141,31 @@ public class BricksTest {
         eq(862 + 50, Bricks.previewHeight(969, 862, 50, 0), "a shorter sheet leaves 50 px: the preview takes them back");
         eq(969, Bricks.previewHeight(969, 862, 400, 0), "never taller than its own height");
         eq(0, Bricks.previewHeight(969, 100, 0, 500), "never below nothing");
+    }
+
+    /**
+     * Rule 27, issue 238 (PersonalizeFaderLayoutFlow.previewLeftControlsRight, CI 47908510735): Customize's preview asks for
+     * the height of a miniature min(268 dp, window − 144 dp) wide (the 96 dp column and the margins beside it) in the
+     * phone's shape; dp rounded to px as Ui.dp does. The CI phone: 1080 × 2424 px at 2.625 (268 dp = 704 px, 144 dp = 378 px).
+     */
+    public static void testCustomizesPreviewAsksFor268DpOrWhatTheColumnAndMarginsLeave() {
+        eq(1576, Bricks.customizeHeight(1080, 1080, 2424, 2.625f), "the CI phone: 1080 − 378 = 702 px < 704 wide, 702 × 2424 / 1080 = 1575.6 px tall");
+        eq(858, Bricks.customizeHeight(1600, 1600, 2560, 2f), "a tablet: 268 dp = 536 px < 1600 − 288, 536 × 2560 / 1600 = 857.6 px tall");
+        eq(1404, Bricks.customizeHeight(1080, 1080, 2340, 3f), "a 360 dp phone: 1080 − 432 = 648 px < 804 wide, 648 × 2340 / 1080 = 1404 px tall");
+        eq(1576, Bricks.customizeHeight(0, 1080, 2424, 2.625f), "a window not laid out yet (width 0): the screen's width");
+        eq(0, Bricks.customizeHeight(300, 1080, 2424, 2.625f), "a window narrower than the column and the margins (300 < 378 px): no preview, never a negative height");
+    }
+
+    /**
+     * Rule 27, issue 238 (user, 7/12: the 80 dp button stays, the preview is shorter by about 32 dp and that is accepted):
+     * the miniature keeps the phone's shape, so the height the pinned controls leave it limits its width too.
+     */
+    public static void testThePreviewShortenedForThePinnedControlsIsNarrowerInThePhonesShape() {
+        eq(702, Bricks.previewWidth(1576, 1080, 2424), "at its full height on the CI phone: 1576 × 1080 / 2424 = 702.2 px, min(268, window − 144) dp");
+        eq(665, Bricks.previewWidth(Bricks.previewHeight(1576, 1576, 0, 84), 1080, 2424),
+                "the controls lack 32 dp = 84 px: 1492 px tall, 1492 × 1080 / 2424 = 664.8 px wide, narrower than 702");
+        eq(536, Bricks.previewWidth(858, 1600, 2560), "the tablet: 858 × 1600 / 2560 = 536.25 px, its 268 dp");
+        eq(0, Bricks.previewWidth(0, 1080, 2424), "no height left: no width");
     }
 
     /** Rule 27: SettingsPagesFlow.previewButtonCannotLeaveTheWizard, without a tap on the small preview. */

@@ -39,6 +39,18 @@ public final class Bricks {
         return Math.max(0, Math.min(want, now + free - lack));
     }
 
+    /**
+     * Customize's preview height (px): a miniature in the {@code screenW} by {@code screenH} phone's shape, 268 dp wide, less
+     * where the 96 dp column and the 16 dp margins (144 dp) need the {@code window}'s width (the screen's while it is 0).
+     */
+    public static int customizeHeight(int window, int screenW, int screenH, float density) {
+        int wide = Math.min(Math.round(268 * density), (window > 0 ? window : screenW) - Math.round(144 * density));
+        return Math.round((float) Math.max(0, wide) * screenH / screenW);
+    }
+
+    /** The width (px) of a miniature {@code height} px tall in the {@code screenW} by {@code screenH} phone's shape. */
+    public static int previewWidth(int height, int screenW, int screenH) { return Math.round((float) height * screenW / screenH); }
+
     /** A preview mark follows its Home part after the miniature's scale; all four dimensions round to pixels. */
     public static int[] previewMark(float left, float top, float width, float height, float scale) {
         return new int[]{Math.round(left * scale), Math.round(top * scale), Math.round(width * scale), Math.round(height * scale)};
@@ -104,12 +116,14 @@ public final class Bricks {
     }
 
     /**
-     * What Customize's tabs offer, as {id, title}: the screen first, then the bricks in the alphabetical order of their
-     * names as shown (name maps a title to it) in the rules of the locale.
+     * What Customize's tabs offer, as {id, title}: the screen first, then the bricks, the themes and the folders in the
+     * alphabetical order of their names as shown (name maps a title to it) in the rules of the locale.
      */
     public static java.util.List<String[]> pills(java.util.function.Function<String, String> name, java.util.Locale locale) {
         java.util.List<String[]> pills = new java.util.ArrayList<>();
         for (Spec s : of()) pills.add(new String[]{s.id(), s.title()});
+        pills.add(new String[]{"look", "Themes"});
+        pills.add(new String[]{"folders", "Folders"});
         java.text.Collator collator = java.text.Collator.getInstance(locale);
         pills.sort((a, b) -> collator.compare(name.apply(a[1]), name.apply(b[1])));
         pills.add(0, new String[]{SCREEN, "Whole screen"});

@@ -92,8 +92,7 @@ public final class UiThemeFlow {
         onView(withId(R.id.settings_customize)).check(themed("night: Settings did not turn dark with light text", true, false));
         ganimede.awaitResumed(ganimede.settingsClass(), () -> ganimede.night(false));
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click()); // a page with section labels, in the accent colour
-        SettingsPress.openMore();
-        onView(withId(R.id.settings_themes)).perform(scrollTo(), click()); // issue 201: Cartelle is a sheet now, Temi keeps a labelled page
+        SettingsPress.openFromTab(R.id.settings_brick_look); // issue 238: Temi's tab and its button; the page keeps its section label
         onView(withId(R.id.settings_themes_title)).check(readable("day: the section label “TEMI” is under 4.5:1 on the page", 2));
     }
 

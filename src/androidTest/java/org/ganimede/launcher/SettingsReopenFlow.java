@@ -69,7 +69,8 @@ public final class SettingsReopenFlow {
         onView(withId(R.id.settings_customize)).perform(scrollTo(), click());
         onView(withId(R.id.settings_brick_screen)).check(SettingsPress.selected(true));
         onView(withId(R.id.settings_brick_clock)).check(SettingsPress.selected(false));
-        onView(withId(R.id.personalize_more)).check(matches(withContentDescription(startsWith("Altro per Tutto lo schermo"))));
+        // the whole screen's button: its title and summary as TalkBack reads them (issue 238, spec 2)
+        onView(withId(R.id.personalize_more)).check(matches(withContentDescription("Opzioni dello schermo. Mano · Barra di stato · Sfondo")));
         // no part picked: the sheet has no place to show and its arrows are off (issue 184)
         onView(withId(R.id.settings_position_value)).check(matches(withText("")));
         onView(withId(R.id.settings_position_right)).check(matches(not(isEnabled())));

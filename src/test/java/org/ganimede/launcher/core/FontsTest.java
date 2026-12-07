@@ -76,6 +76,25 @@ public class FontsTest {
         eq(Fonts.face(null), Fonts.face(Fonts.FAMILIES[row]), "the Default row draws the face of nothing saved");
     }
 
+    /**
+     * Rule 27, issue 238 (e2e 07-list's font step, old style, rule 23): Sottile, Maiuscoletto and Monospaziato draw the Home
+     * apart from Predefinito. The clock of a fresh Home ("overlap", the style nothing saved draws) is drawn in the Home's
+     * font, so it changes with the choice like the date, the labels and the alphabet; and each of the three draws with a
+     * font Ganimede carries, while Predefinito is the phone's own family (issue 092: a maker's font replacing every alias
+     * would otherwise draw the three alike).
+     */
+    public static void testSottileMaiuscolettoAndMonospaziatoDrawTheHomeApartFromPredefinito() {
+        eq(java.util.Optional.empty(), Fonts.clock("overlap"), "a fresh Home's clock style draws the time in the Home's font");
+        Fonts.Face predefinito = Fonts.face("sans-serif");
+        eq(null, predefinito.asset(), "Predefinito is the phone's own family, no file of Ganimede's");
+        for (String[] choice : new String[][]{{"Sottile", "sans-serif-thin", "fonts/Roboto.ttf"},
+                {"Maiuscoletto", "sans-serif-smallcaps", "fonts/CarroisGothicSC-Regular.ttf"}, {"Monospaziato", "monospace", "fonts/RobotoMono.ttf"}}) {
+            Fonts.Face face = Fonts.face(choice[1]);
+            eq(choice[2], face.asset(), choice[0] + " (" + choice[1] + ") draws with the font Ganimede carries, not the phone's alias");
+            yes(!face.equals(predefinito), choice[0] + " draws apart from Predefinito: " + face + " / " + predefinito);
+        }
+    }
+
     /** Spec 218: four clock tiles after 187, three files, no extra Home font choices. */
     public static void testTheFourApprovedClockStylesUseTheSuppliedFreeFonts() {
         for (String style : new String[]{"big3", "ios5"})

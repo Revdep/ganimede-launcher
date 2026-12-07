@@ -101,6 +101,11 @@ final class Ui {
         return systemDark() ? Colors.onDark(accent) : Colors.onLight(accent);
     }
 
+    /** The soft fill of {@code accent}: the ground of the tonal buttons, the chosen tiles and Customize's options button. */
+    static int soft(int accent) {
+        return Colors.alpha(accent, 0x33);
+    }
+
     /** Light text on the wallpaper (the default), which gets a shadow; dark text gets none. */
     boolean light() {
         return fg == Colors.WHITE;

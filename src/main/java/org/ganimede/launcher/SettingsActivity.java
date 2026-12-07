@@ -397,12 +397,10 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         bar.setTranslationZ(stuck > 0 ? kit.ui.dp(2) : 0); // drawn and touched over the rows passing under it
     }
 
-    /** Customize's preview height (px): 268 dp wide, less where the 96 dp column and the 16 dp margins need the width of this window. */
+    /** Customize's preview height (px) in this window (Bricks.customizeHeight). */
     private int customizeHeight() {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-        int window = getWindow().getDecorView().getWidth();
-        int wide = Math.min(kit.ui.dp(268), (window > 0 ? window : m.widthPixels) - kit.ui.dp(144));
-        return Math.round((float) wide * m.heightPixels / m.widthPixels);
+        return Bricks.customizeHeight(getWindow().getDecorView().getWidth(), m.widthPixels, m.heightPixels, m.density);
     }
 
     @Override

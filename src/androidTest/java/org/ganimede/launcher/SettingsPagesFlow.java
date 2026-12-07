@@ -56,12 +56,12 @@ import java.util.Set;
  * <pre>
  * Customize: themes and fonts; the folder look is its own pill, Temi no longer carries it   customizeThemesFontsAndFolderPill
  *   “Personalizza” opens its page (“Tutto lo schermo”)                open("Personalizza", "Tutto lo schermo")
- *   Customize opens its Themes pill                                   Temi tapped, “TEMI” present
+ *   Customize opens its Themes pill                                   Temi tab, its button tapped, “TEMI” present (issue 238)
  *   look: theme preset: clock_style = vertical (not before)           changes(clock_style, vertical): Bosco nebbioso
  *   look: font choice: font = monospace (not before)                  changes(font, monospace): Monospaziato
  *   back on the settings home (×3)                                    back(): the Customize row of the settings home displayed
- *   Customize has a Cartelle pill with the folder controls            Cartelle tapped; Colore dello sfondo, Opacità…, Colonne present
- *   Temi no longer shows the folder controls                          Temi tapped: Colonne, Colore dello sfondo doesNotExist (whole page)
+ *   Customize has a Cartelle pill with the folder controls            Cartelle tab, its button; Colore dello sfondo, Opacità…, Colonne present
+ *   Temi no longer shows the folder controls                          Temi tab, its button: Colonne, Colore dello sfondo doesNotExist (whole page)
  * Customize has no Ganimede button link or switch (issue 172); the button page toggles and its double tap   customizeHasNoButtonLink, buttonPageFromSettings
  *   “Personalizza” opens its page (“Tutto lo schermo”)             open("Personalizza", "Tutto lo schermo")
  *   sees “Uso con la mano sinistra (specchiato)”                      Tutto lo schermo tapped, the row present
@@ -86,34 +86,34 @@ public final class SettingsPagesFlow {
     public void customizeThemesFontsAndFolderPill() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
-        SettingsPress.openMore();
-        tap(withId(R.id.settings_themes));
+        SettingsPress.openFromTab(R.id.settings_brick_look); // issue 238: Temi is its own tab again, its button opens the page
         present(withId(R.id.settings_themes_title));
         ganimede.changes("clock_style", "vertical", () -> tap(allOf(withId(R.id.settings_preset), withTagValue(is((Object) "Misty forest")))));
         ganimede.changes("font", "monospace", () -> tap(choice("monospace")));
         pressBack(); // the Themes page is under Customize: back to it
 
-        SettingsPress.openMore();
-        tap(withId(R.id.settings_folders)); // issue 201: the folders' Fader sheet over Customize
+        SettingsPress.openFromTab(R.id.settings_brick_folders); // issue 201: the folders' Fader sheet over Customize; 238: from its tab
         FolderFaderKit.ready();
         for (int control : new int[]{R.id.folder_background_automatic, R.id.folder_rail, R.id.folder_fader_columns}) present(withId(control));
         pressBack();
         SettingsPress.awaitReady(withId(R.id.personalize_more)); // Back closes the sheet: Customize again
-        SettingsPress.openMore();
-        tap(withId(R.id.settings_themes));
+        SettingsPress.openFromTab(R.id.settings_brick_look);
         present(withId(R.id.settings_themes_title));
         onView(withId(R.id.folder_fader_columns)).check(doesNotExist());
         onView(withId(R.id.folder_background_automatic)).check(doesNotExist());
         backHome();
     }
 
-    /** Issue 171: the strip of pills, read in the order it is drawn; "Tutto lo schermo" first, the rest sorted by the Italian names. */
+    /**
+     * Issue 171: the strip of pills, read in the order it is drawn; "Tutto lo schermo" first, the rest sorted by the Italian names.
+     * Issue 238 (spec 4): Cartelle and Temi are tabs again, at C and at T.
+     */
     @Test
     public void customizePillsAreAlphabetical() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_customize), withId(R.id.settings_brick_screen));
-        int[] expected = {R.id.settings_brick_screen, R.id.settings_brick_alpha, R.id.settings_brick_apps,
-                R.id.settings_brick_line, R.id.settings_brick_media, R.id.settings_brick_clock, R.id.settings_brick_event};
+        int[] expected = {R.id.settings_brick_screen, R.id.settings_brick_alpha, R.id.settings_brick_apps, R.id.settings_brick_folders,
+                R.id.settings_brick_line, R.id.settings_brick_media, R.id.settings_brick_clock, R.id.settings_brick_event, R.id.settings_brick_look};
         onView(withId(R.id.settings_brick_screen)).check((first, missing) -> {
             if (missing != null) throw missing;
             ViewGroup strip = (ViewGroup) first.getParent();
@@ -122,7 +122,7 @@ public final class SettingsPagesFlow {
                 shown[i] = strip.getChildAt(i).getId();
                 assertEquals("only the picked tab is underlined (selected)", shown[i] == R.id.settings_brick_screen, strip.getChildAt(i).isSelected());
             }
-            assertEquals("Tutto lo schermo, Alfabeto, App, Data e meteo, Lettore musicale, Orologio, Prossimi eventi",
+            assertEquals("Tutto lo schermo, Alfabeto, App, Cartelle, Data e meteo, Lettore musicale, Orologio, Prossimi eventi, Temi",
                     java.util.Arrays.toString(expected), java.util.Arrays.toString(shown));
         });
     }
@@ -142,9 +142,9 @@ public final class SettingsPagesFlow {
             ViewGroup page = (ViewGroup) card.getParent();
             boolean blur = Build.VERSION.SDK_INT >= 31; // issue 200: the blur controls are Android 12's
             assertEquals(blur
-                    ? "the sheet's body from Android 12: the Themes and Folders links, the three switches, two headings, two tile rows, the wallpaper's blur slider and the blur switch (off: no strength slider, issue 200)"
-                    : "the sheet's body below Android 12: the Themes and Folders links, the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows",
-                    blur ? 11 : 9, card.getChildCount());
+                    ? "the sheet's body from Android 12: the three switches, two headings, two tile rows, the wallpaper's blur slider and the blur switch (off: no strength slider, issue 200); Themes and Folders are tabs (issue 238)"
+                    : "the sheet's body below Android 12: the three switches (the bottom edge slider is gone, spec 184 point 11), two headings, two tile rows; Themes and Folders are tabs (issue 238)",
+                    blur ? 9 : 7, card.getChildCount());
             if (blur) assertEquals("the wallpaper's blur slider is a row of the sheet's body", card, ((View) page.findViewById(R.id.blur_home_control)).getParent());
             java.util.Set<String> keys = new java.util.HashSet<>();
             for (View row : WidgetPanelKit.<View>descendantsWithId(page, R.id.settings_toggle))
@@ -154,8 +154,7 @@ public final class SettingsPagesFlow {
             for (View child : WidgetPanelKit.descendants(page, View.class)) {
                 if (!child.isClickable()) continue;
                 assertTrue("Customize has an unexpected clickable row: " + child,
-                        child.getId() == R.id.settings_toggle || child.getId() == R.id.settings_themes || child.getId() == R.id.settings_folders
-                        || child.getId() == R.id.settings_slider_less
+                        child.getId() == R.id.settings_toggle || child.getId() == R.id.settings_slider_less
                         || child.getId() == R.id.settings_slider_more || child.getId() == R.id.settings_slider_value
                         || child.getId() == R.id.settings_tile || child.getId() == R.id.settings_slider);
             }
