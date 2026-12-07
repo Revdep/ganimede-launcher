@@ -43,17 +43,25 @@ public final class EmptySearchFoldersFlow {
                 .putString("folder:button", "{\"name\":\"Ganimede\",\"apps\":[]}").commit());
     }
 
-    /** The list's rows, as "folder:<id>" for a folder and the row's class name for any other. */
-    private static List<String> rows() {
+    /** The list's rows, as {@link #rows(ListView)} has them. */
+    static List<String> rows() {
         List<String> rows = new ArrayList<>();
         onView(withId(R.id.app_list)).check((view, missing) -> {
             if (missing != null) throw missing;
-            ListView list = (ListView) view;
-            for (int i = 0; i < list.getAdapter().getCount(); i++) {
-                Object row = list.getAdapter().getItem(i);
-                rows.add(row instanceof AppList.FolderRow ? "folder:" + ((AppList.FolderRow) row).id : row.getClass().getSimpleName());
-            }
+            rows.addAll(rows((ListView) view));
         });
+        return rows;
+    }
+
+    /** The adapter's rows (main thread): "folder:<id>" for a folder, "app:<key>" for an app, "title:<text>" for a letter or heading, the class name for any other. */
+    static List<String> rows(ListView list) {
+        List<String> rows = new ArrayList<>();
+        for (int i = 0; i < list.getAdapter().getCount(); i++) {
+            Object row = list.getAdapter().getItem(i);
+            rows.add(row instanceof AppList.FolderRow ? "folder:" + ((AppList.FolderRow) row).id
+                    : row instanceof Apps.Item ? "app:" + ((Apps.Item) row).key
+                    : row instanceof String ? "title:" + row : row.getClass().getSimpleName());
+        }
         return rows;
     }
 

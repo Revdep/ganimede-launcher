@@ -144,6 +144,7 @@
     <item type="id" name="menu_settings" />
     <item type="id" name="home_favourites_panel" />
     <item type="id" name="app_hidden_section" />
+    <item type="id" name="app_recent_section" />
     <item type="id" name="menu_favourite" />
     <item type="id" name="menu_hide" />
     <item type="id" name="menu_notifications" />

@@ -244,6 +244,29 @@ public final class Search {
         return out;
     }
 
+    /** At most this many rows in the empty search's "Recently installed apps" (issue 236): rows, not packages. */
+    static final int RECENT_MAX = 5;
+    /** An app is recent for this long after its first install: 7 x 24 h. */
+    static final long RECENT_FOR = 7 * 24 * 3_600_000L;
+
+    /**
+     * The empty search's "Recently installed apps" (issue 236), as indexes into the apps (one entry per row): those of the
+     * personal profile first installed in [install, install + 7 x 24 h) before {@code now}, never a system app nor an
+     * unknown (0) or future time; newest first, then by name ignoring case; at most {@link #RECENT_MAX}. None outside the
+     * empty search.
+     */
+    public static List<Integer> recentlyInstalled(Shown what, List<Long> firstInstall, List<Boolean> system, List<Boolean> personal, List<String> names, long now) {
+        List<Integer> out = new ArrayList<>();
+        if (what != Shown.FOLDERS) return out;
+        for (int i = 0; i < names.size(); i++) {
+            long t = firstInstall.get(i);
+            if (personal.get(i) && !system.get(i) && t > 0 && t <= now && now - t < RECENT_FOR) out.add(i);
+        }
+        out.sort((a, b) -> firstInstall.get(a).equals(firstInstall.get(b))
+                ? names.get(a).compareToIgnoreCase(names.get(b)) : Long.compare(firstInstall.get(b), firstInstall.get(a)));
+        return new ArrayList<>(out.subList(0, Math.min(RECENT_MAX, out.size())));
+    }
+
     /** One row of the drawer: a section letter, or a folder, or the apps (indexes into the names) it holds; a row with none of them is the line before the folders. */
     public record Row(String letter, String folder, List<Integer> apps) {
         /** The line before the folders. */

@@ -294,11 +294,9 @@ public final class SearchDefectFlow {
         assertTrue("rows ordered by bounds: " + above + " above " + below, bounds[0].bottom <= bounds[1].top);
     }
 
+    /** Issue 164 after 236: the seed has no folder, so the empty query's only rows are the recently installed apps' section, if any. */
     private static void assertEmptySearch() {
-        onView(withId(R.id.app_list)).check((view, missing) -> {
-            if (missing != null) throw missing;
-            assertEquals("empty query has no rows", 0, ((ListView) view).getCount());
-        });
+        RecentInstallsFlow.assertEmptySearch(java.util.List.of());
         onView(withId(R.id.home_alphabet)).check(matches(not(isDisplayed())));
     }
 

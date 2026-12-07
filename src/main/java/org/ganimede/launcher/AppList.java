@@ -13,6 +13,8 @@ import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Process;
+import android.os.UserHandle;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
@@ -124,7 +126,8 @@ final class AppList {
             }
         });
         search.setOnFocusChangeListener((view, focused) -> { if (focused) startSearch(); });
-        search.setOnEditorActionListener((v, id, ev) -> { // "Go" opens the first result
+        search.setOnEditorActionListener((v, id, ev) -> { // "Go" opens the first result; with nothing typed, nothing (issue 236)
+            if (Search.shown(search.getText().toString(), searching) != Search.Shown.RESULTS) return false; // as rebuild decides
             for (Object r : rows) {
                 if (r instanceof Item) { launcher.launch((Item) r, v); return true; }
                 if (r instanceof Extra) { ((Extra) r).action.run(); return true; }
@@ -206,6 +209,15 @@ final class AppList {
                 else if (r.folder() != null) rows.add(new FolderRow(r.folder()));
                 else rows.add(shown.get(r.apps().get(0)));
             }
+            List<Long> installs = new ArrayList<>();
+            List<Boolean> system = new ArrayList<>();
+            List<Boolean> personal = new ArrayList<>();
+            List<String> labels = new ArrayList<>();
+            UserHandle me = Process.myUserHandle();
+            for (Item it : visible) { installs.add(it.firstInstall); system.add(it.system); personal.add(it.info.getUser().equals(me)); labels.add(apps.label(it)); }
+            List<Integer> recent = Search.recentlyInstalled(what, installs, system, personal, labels, System.currentTimeMillis());
+            if (!recent.isEmpty()) rows.add(ui.tr("Recently installed apps")); // under the folders, only with apps under it
+            for (int i : recent) rows.add(visible.get(i));
         }
         adapter.notifyDataSetChanged();
     }
@@ -330,10 +342,11 @@ final class AppList {
         }
     }
 
-    /** A section letter ("Hidden" and "Web" too) in the accent. */
+    /** A section letter ("Hidden", "Recently installed apps" and "Web" too) in the accent. */
     private TextView sectionRow(String text) {
         TextView h = ui.text(15, true);
-        h.setId(ui.tr("Hidden").equals(text) ? R.id.app_hidden_section : R.id.section_letter);
+        h.setId(ui.tr("Hidden").equals(text) ? R.id.app_hidden_section
+                : ui.tr("Recently installed apps").equals(text) ? R.id.app_recent_section : R.id.section_letter);
         h.setTextColor(Colors.sectionColour(ui.accent));
         h.setText(text);
         h.setPaddingRelative(ui.dp(14), ui.dp(18), 0, ui.dp(4));

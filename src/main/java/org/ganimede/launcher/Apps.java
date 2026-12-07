@@ -9,6 +9,7 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.ShortcutInfo;
@@ -44,10 +45,18 @@ final class Apps {
         volatile String resolvedFor;
         /**
          * Its app's install as of this Item: the APK path, which changes with every update (an update may bring a new
-         * icon of its own), in its own profile. Android 11+ installs each update under a new random /data/app/~~…/
-         * directory; 8 to 10 alternate /data/app/<pkg>-1 and -2, which still differs from the install before.
+         * icon of its own), and its first install time. Android 11+ installs each update under a new
+         * random /data/app/~~…/ directory; 8 to 10 alternate /data/app/<pkg>-1 and -2, which still differs from the
+         * install before, unless it was removed and installed again in between: the time tells that apart (issue 236).
          */
         final String installed;
+        /**
+         * When the app was first installed (a reinstall starts again, an update does not; issue 236), as the personal user's
+         * PackageManager reports it (LauncherActivityInfo.getFirstInstallTime): so only the personal profile's times count.
+         */
+        final long firstInstall;
+        /** A preinstalled app (FLAG_SYSTEM, updated or not): never "recently installed". */
+        final boolean system;
         /** The glyph of the app's category when it has no icon in the built-in set (issue 087), else null. */
         BuiltinIcon category;
 
@@ -57,7 +66,9 @@ final class Apps {
             pkg = info.getComponentName().getPackageName();
             notifGroup = NotifService.group(pkg, info.getUser());
             label = info.getLabel().toString();
-            installed = String.valueOf(info.getApplicationInfo().sourceDir);
+            firstInstall = info.getFirstInstallTime();
+            system = (info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            installed = info.getApplicationInfo().sourceDir + "@" + firstInstall;
         }
     }
 

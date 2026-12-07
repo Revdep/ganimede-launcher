@@ -76,7 +76,7 @@ public final class FolderPopupFlow {
     private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity";
     private static final String CLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
     private static final String CONTACTS = "com.google.android.contacts/com.android.contacts.activities.PeopleActivity";
-    private static final String FIXTURE_PKG = "org.ganimede.fixture", FIXTURE = FIXTURE_PKG + "/" + FIXTURE_PKG + ".Open";
+    static final String FIXTURE_PKG = "org.ganimede.fixture", FIXTURE = FIXTURE_PKG + "/" + FIXTURE_PKG + ".Open";
     private static final String SHORTCUT = "s:org.ganimede.e2e|zz1|Zz Posta";
     /** Clock, a pinned shortcut and Calendar, the folder Scorciatoie on the favourites. */
     private static final String SC = "{\"name\":\"Scorciatoie\",\"where\":\"fav\",\"apps\":[\"" + CLOCK + "\",\"" + SHORTCUT
@@ -281,7 +281,7 @@ public final class FolderPopupFlow {
      * A copy of the fixture app's installed APK, to update or reinstall it from. A run that died between pm uninstall and its
      * finally left the app out and its copy behind: the app goes back in from that copy first.
      */
-    private static String keepFixtureApk() {
+    static String keepFixtureApk() {
         String copy = "/data/local/tmp/ganimede-fixture.apk";
         if (!Shell.run("pm path " + FIXTURE_PKG).contains("package:")) reinstall(copy);
         String path = Shell.run("pm path " + FIXTURE_PKG).trim().replaceFirst("^package:", "");
@@ -291,7 +291,7 @@ public final class FolderPopupFlow {
     }
 
     /** Installs the fixture app from {@code apk} with the permission it was given; returns what pm install said. */
-    private static String reinstall(String apk) {
+    static String reinstall(String apk) {
         String out = Shell.run("pm install -r " + apk);
         Shell.run("pm grant " + FIXTURE_PKG + " android.permission.POST_NOTIFICATIONS");
         return out;

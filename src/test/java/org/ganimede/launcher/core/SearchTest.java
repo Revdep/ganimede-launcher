@@ -116,6 +116,87 @@ public class SearchTest {
         eq(Map.of(), Search.foldersFor(Search.Shown.RESULTS, USER_FOLDERS, List.of()), "spec 2: typing hides the folders");
     }
 
+    // Issue 236. API asked of the dev: Search.recentlyInstalled(Shown what, List<Long> firstInstall, List<Boolean> system,
+    // List<Boolean> personal, List<String> names, long now): for the visible apps (one entry per row), the indexes of those in the empty search's
+    // section "Recently installed apps", newest first, ties by name ignoring case, at most 5 (a core constant); first install in
+    // [install, install + 7 x 24 h), never a FLAG_SYSTEM app nor one of another profile (spec 10), a time of 0 or in the future never.
+    private static final long NOW = 1_000_000_000_000L, D = 86_400_000L, H = 3_600_000L;
+
+    /** The names of the apps recentlyInstalled picks, in its order; personal: the app is of the personal profile (spec 10). */
+    private static List<String> recent(Search.Shown what, List<String> names, List<Long> installed, List<Boolean> system, List<Boolean> personal) {
+        List<String> out = new java.util.ArrayList<>();
+        for (int i : Search.recentlyInstalled(what, installed, system, personal, names, NOW)) out.add(names.get(i));
+        return out;
+    }
+
+    /** The same for apps of the personal profile. */
+    private static List<String> recent(Search.Shown what, List<String> names, List<Long> installed, List<Boolean> system) {
+        return recent(what, names, installed, system, java.util.Collections.nCopies(names.size(), true));
+    }
+
+    /** The same for user apps (none of them a system app) in the empty search. */
+    private static List<String> recent(List<String> names, List<Long> installed) {
+        return recent(Search.Shown.FOLDERS, names, installed, java.util.Collections.nCopies(names.size(), false));
+    }
+
+    public static void testAnAppInstalledInTheLastSevenDaysIsRecent() {
+        eq(List.of("A"), recent(List.of("A"), List.of(NOW)), "spec 2: installed right now: recent");
+        eq(List.of("A"), recent(List.of("A"), List.of(NOW - 7 * D + 1)), "spec 2: 1 ms before the seven days are up: still recent");
+        eq(List.of(), recent(List.of("A"), List.of(NOW - 7 * D)), "spec 2: exactly 7 x 24 h after its install: gone (the window is open on the right)");
+        eq(List.of(), recent(List.of("A"), List.of(NOW - 8 * D)), "spec 2: installed eight days ago: gone");
+    }
+
+    public static void testAnInstallTimeInTheFutureOrUnknownIsNotRecent() {
+        eq(List.of(), recent(List.of("A"), List.of(NOW + 1)), "an install 1 ms in the future (the clock set back): not recent");
+        eq(List.of(), recent(List.of("A"), List.of(0L)), "an unknown install time (0): not recent");
+        eq(List.of(), recent(List.of(), List.of()), "no app: no recent app");
+    }
+
+    public static void testTheMostRecentComesFirstThenByName() {
+        eq(List.of("Alfa", "zeta", "Beta"), recent(List.of("Beta", "zeta", "Alfa"), List.of(NOW - 3 * D, NOW - D, NOW - D)),
+                "spec 5: newest first; Alfa and zeta installed together go by name, ignoring case; Beta, older, last");
+    }
+
+    public static void testTheRecentAppsStopAtFive() {
+        eq(List.of("A", "B", "C", "D", "E"), recent(List.of("G", "F", "E", "D", "C", "B", "A"),
+                        List.of(NOW - 7 * H, NOW - 6 * H, NOW - 5 * H, NOW - 4 * H, NOW - 3 * H, NOW - 2 * H, NOW - H)),
+                "spec 4: seven recent apps: the five newest, A (1 h ago) to E (5 h ago)");
+        eq(List.of("A", "B", "C", "D", "E"), recent(List.of("E", "D", "C", "B", "A"),
+                        List.of(NOW - 5 * H, NOW - 4 * H, NOW - 3 * H, NOW - 2 * H, NOW - H)),
+                "spec 4: exactly five recent apps: all five");
+        eq(List.of("Fixture", "Fixture due toni", "Fixture mono", "Older 1", "Older 2"),
+                recent(List.of("Older 3", "Fixture mono", "Older 1", "Fixture", "Older 2", "Fixture due toni"),
+                        List.of(NOW - 5 * D, NOW - 2 * D, NOW - 3 * D, NOW - 2 * D, NOW - 4 * D, NOW - 2 * D)),
+                "spec 4: rows count, not packages: the package's three rows (one install time) and the two newest of the others");
+    }
+
+    public static void testAPreinstalledSystemAppIsNeverRecent() {
+        eq(List.of("User app"), recent(Search.Shown.FOLDERS, List.of("System app", "User app"), List.of(NOW, NOW), List.of(true, false)),
+                "spec 9: a system app installed now is out, a user app installed now is in");
+        eq(List.of(), recent(Search.Shown.FOLDERS, List.of("Updated system app"), List.of(NOW - H), List.of(true)),
+                "spec 9: an updated system app (FLAG_SYSTEM still set) with a recent time: out");
+    }
+
+    public static void testAnAppOfAnotherProfileIsNeverRecent() {
+        eq(List.of("Personal app"), recent(Search.Shown.FOLDERS, List.of("Work app", "Personal app"), List.of(NOW, NOW),
+                        List.of(false, false), List.of(false, true)),
+                "spec 10: an app of the work profile or the private space installed now is out, a personal one installed now is in");
+        eq(List.of("Personal 1", "Personal 2"), recent(Search.Shown.FOLDERS,
+                        List.of("Work 1", "Personal 2", "Work 2", "Personal 1", "Work 3", "Work 4", "Work 5"),
+                        List.of(NOW - H, NOW - 4 * H, NOW - 2 * H, NOW - 3 * H, NOW - H, NOW - H, NOW - H),
+                        java.util.Collections.nCopies(7, false), List.of(false, true, false, true, false, false, false)),
+                "spec 10 with spec 4: five newer apps of other profiles take none of the five places; both personal apps, newest first");
+    }
+
+    public static void testTheRecentAppsShowOnlyInTheEmptySearch() {
+        List<String> names = List.of("Beta", "Alfa");
+        List<Long> installed = List.of(NOW - 2 * H, NOW - H);
+        List<Boolean> user = List.of(false, false);
+        eq(List.of("Alfa", "Beta"), recent(Search.Shown.FOLDERS, names, installed, user), "spec 7: the empty search has the section");
+        eq(List.of(), recent(Search.Shown.RESULTS, names, installed, user), "spec 7: while typing, no section (the apps are ordinary results)");
+        eq(List.of(), recent(Search.Shown.LIST, names, installed, user), "spec 12: the A-Z list has no section");
+    }
+
     // Spec 1, 3, 5 (a guard, green today): with no app, drawerRows is the folders by name, without the button's, no line.
     public static void testDrawerRowsWithoutAppsListsEveryFolderByNameWithoutTheButton() {
         eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),

@@ -74,6 +74,7 @@ final class T {
         it("Long-press any app in the list to add it here.\nSwipe up to search or touch the letters to see all apps.",
                 "Tieni premuta un'app nell'elenco per aggiungerla qui.\nScorri in su per cercare o tocca le lettere per vedere tutte le app.");
         it("Hidden", "Nascoste");
+        it("Recently installed apps", "App installate di recente");
         it("Contacts", "Contatti");
         it("Show all (%d)", "Mostra tutti (%d)");
         it("Shortcuts", "Scorciatoie");
