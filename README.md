@@ -1,15 +1,40 @@
-# Ganimede Launcher
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/ganimede-dark.png">
+    <img alt="Ganimede Launcher" src="docs/brand/ganimede-light.png" width="360">
+  </picture>
+</h1>
+
+<p align="center"><b>Your own orbit.</b><br>Your device. Your space. Your rules.</p>
+
+<p align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.ganimede.launcher%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FRevdep%2Fganimede-launcher%22%2C%22author%22%3A%22Revdep%22%2C%22name%22%3A%22Ganimede%20Launcher%22%7D"><img alt="Get it on Obtainium" src="docs/brand/badge_obtainium.png" height="36"></a></p>
 
 A free, fully offline Android launcher with no Google dependencies.
 
 Ganimede's home screen is a clock, a vertical favourites column and an alphabet index along the screen edge.
 
-The app is localised in English and Italian. It is currently in **beta**; see [Releases](../../releases) for the
-latest version.
+The app is localised in English, Italian, French, Spanish and Portuguese. It is currently in **beta**; see
+[Releases](../../releases) for the latest version.
+
+## What makes Ganimede different
+
+- **Listen to voice messages without sending a "listened" receipt.** Voice messages from WhatsApp, Telegram and other
+  chat apps play straight from their notification. Ganimede plays them, not the chat app, so the sender never sees that
+  you listened.
+- **A button that does what you want.** The Ganimede button takes the icon you choose, even your own picture, and its
+  own action for tap, double tap, triple tap and long press. Its pop-up holds apps and a widget.
+- **Widgets at a usable size, one swipe away.** A sideways swipe on the home screen opens the widget panel: pages of
+  full-width widgets whose height you set, so a calendar or a weather widget finally has room to be read.
+- **Countless home screen combinations.** The clock, widgets, apps and the alphabet are blocks you move and resize
+  freely, snapping to a 4 dp grid. Add 15 clock styles, icon shapes and icon packs, fonts, colours and folder looks, so
+  your home screen can look like no one else's.
+- **Themes you can share in a message.** Copy your theme and paste it in any chat: whoever pastes it into Ganimede gets
+  the same look.
 
 ## Features
 
-- **Home screen**: clock, date, weather, next calendar event and media controls.
+- **Home screen**: clock, date, weather, next calendar event and media controls; with two or more media apps, a
+  sideways swipe on the player switches between them. Swipe a favourite sideways to read its notifications.
 - **Search**: apps, contacts, shortcuts and settings. Web search providers are opened in the browser.
 - **Notifications**: badges, previews, a full notification panel, a digest delivered every 6–7 hours, and break
   reminders.
@@ -39,8 +64,11 @@ without any of them.
 
 ## Installation
 
-The recommended way to install and receive updates is [Obtainium](https://github.com/ImranR98/Obtainium): add this
-repository's URL and install the APK from [Releases](../../releases). Then set Ganimede as the default home app.
+The recommended way to install and receive updates is [Obtainium](https://github.com/ImranR98/Obtainium):
+[add Ganimede to Obtainium][obtainium-add] with one tap, or add this repository's URL by hand, then install the
+APK from [Releases](../../releases). Then set Ganimede as the default home app.
+
+[obtainium-add]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.ganimede.launcher%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FRevdep%2Fganimede-launcher%22%2C%22author%22%3A%22Revdep%22%2C%22name%22%3A%22Ganimede%20Launcher%22%7D
 
 When an APK is sideloaded, Android 13 and later may block notification access and the accessibility service. To allow
 them, open *App info → ⋮ → Allow restricted settings*.
@@ -96,6 +124,18 @@ The same file holds app categories, used to draw a glyph for apps without an Arc
 curated table `tools/icons/categories/curated.tsv` and from
 [heysupratim/android-app-categories](https://github.com/heysupratim/android-app-categories) at commit
 `05ba4fb166ae3e5dd66ee50645ac8a6186259216` (public domain, [Unlicense](https://unlicense.org/); data from 2017).
+
+### Images
+
+`docs/brand/badge_obtainium.png` is the "Get it on Obtainium" badge from
+[ImranR98/Obtainium](https://github.com/ImranR98/Obtainium) (GPL-3.0), trimmed of its transparent border.
+
+## Acknowledgements
+
+None of this would have been possible without the great [@UZ4ever](https://github.com/UZ4ever) and
+[@Ralf979](https://github.com/Ralf979), who put up with me and helped hunt down most of the bugs along the way, and
+[@Federicokalik](https://github.com/Federicokalik), who designed the logo and the graphics. A special mention goes to
+Claude, who lent us its firepower to write code quickly.
 
 ## License
 
