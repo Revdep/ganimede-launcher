@@ -47,5 +47,15 @@ public final class Wave {
         return Math.max(0, Math.min(64 * d + fromEdge, width / 2f - 68 * sp)) * progress;
     }
 
+    /** y for ListView.setSelectionFromTop that puts a row's top at 20% of the display: list content top on screen in px, never negative. */
+    public static int listOffset(int displayHeight, int contentTop) {
+        return Math.max(0, (int) (0.2f * displayHeight) - contentTop);
+    }
+
+    /** The letter under the finger: half again as large as the others (text = the size they are drawn at, px). */
+    public static float pickedSize(float text) {
+        return text * 1.5f;
+    }
+
     private Wave() {}
 }

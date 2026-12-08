@@ -10,6 +10,7 @@ import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
+import org.ganimede.launcher.core.Wave;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
@@ -18,6 +19,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
@@ -72,6 +74,7 @@ public class MainActivity extends Activity implements Actions.Home {
 
     private FrameLayout root;
     boolean listMode;
+    private Runnable jump; // the last letter's list jump, maybe still posted waiting for the layout
     private boolean started, notificationsStale, isResumed;
     private long lastEnter;
     /** Why the Home shows, when known before onResume: a cold start (until Apps.load's first read is drawn), or a new intent between a pause and a resume. */
@@ -496,6 +499,7 @@ public class MainActivity extends Activity implements Actions.Home {
     // ---------------------------------------------------------------- home vs list
 
     void onLetter(String l) {
+        list.list.removeCallbacks(jump); // a jump still waiting for the layout is an older letter: the newest letter wins
         if (listMode && list.searching) return;
         if (AlphabetView.STAR.equals(l)) {
             showHome();
@@ -503,7 +507,22 @@ public class MainActivity extends Activity implements Actions.Home {
         }
         if (!listMode) showList(false);
         int i = list.indexOf(l);
-        if (i >= 0) list.list.setSelectionFromTop(i, 0);
+        if (i < 0) return;
+        // i is the letter's header, an app row follows it: that row's top goes to 20% of the display, once the list is laid out.
+        jump = () -> {
+            int[] at = new int[2];
+            list.list.getLocationOnScreen(at);
+            list.list.setSelectionFromTop(i + 1, Wave.listOffset(displayHeight(), at[1] + list.list.getPaddingTop()));
+        };
+        if (list.list.isLayoutRequested()) list.list.post(jump); else jump.run();
+    }
+
+    @SuppressWarnings("deprecation") // getRealSize is the API 26-29 way to the display size
+    private int displayHeight() {
+        if (Build.VERSION.SDK_INT >= 30) return getWindowManager().getMaximumWindowMetrics().getBounds().height();
+        Point size = new Point();
+        getWindowManager().getDefaultDisplay().getRealSize(size);
+        return size.y;
     }
 
     @Override

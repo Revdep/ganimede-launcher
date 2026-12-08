@@ -139,8 +139,7 @@ public class AlphabetView extends View {
     protected void onDraw(Canvas c) {
         if (!showLetters && progress == 0) return;
         float step = step(), top = top(), amp = amplitude(), height = step * letters.length;
-        float x0 = mirrored() ? centre() : width() - centre();
-        paint.setTextSize(textSize());
+        float x0 = mirrored() ? centre() : width() - centre(), text = textSize();
         paint.setAlpha(255);
         // Shadow radius 4, dy 2 (integer/shadow_radius, integer/shadow_dy), under light letters only.
         paint.setShadowLayer(Colors.luminance(color) > 0.5f ? 4 * d : 0, 0, 2 * d, 0x66000000);
@@ -148,6 +147,7 @@ public class AlphabetView extends View {
             float y = top + step * (i + 0.5f);
             float pull = lastY < 0 ? 0 : Wave.pull(i, letters.length, lastY, top, step, height, amp);
             paint.setColor(i == picked ? accent : color);
+            paint.setTextSize(i == picked ? Wave.pickedSize(text) : text); // before the baseline below: the big letter stays centred on its row
             if (!showLetters) paint.setAlpha((int) (255 * progress)); // hidden letters fade in while touched
             c.drawText(letters[i], mirrored() ? x0 + pull : x0 - pull, y + paint.getTextSize() / 3, paint);
         }
