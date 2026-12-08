@@ -380,7 +380,7 @@ final class Folders {
             if (roomFor(id, WidgetPages.HANDLE_MIN_DP)) widgets.pick(id); // the smallest widget: else the list is not opened
         }));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose("f:" + id)));
-        rows.add(item(R.id.menu_customize_folder, "gear", ui.tr("Customize folder"), () -> customize(id)));
+        rows.add(item(R.id.menu_customize_folder, "gear", ui.tr("Customise folder"), () -> customize(id)));
         rows.add(item(R.id.menu_rename, "edit", ui.tr("Rename"), () -> {
             EditText input = new EditText(ui.dialogContext());
             input.setId(R.id.ask_input);
@@ -418,7 +418,7 @@ final class Folders {
             }
         };
         if (!id.equals("button")) {
-            FolderSheet.show(kit, ui.tr("Customize folder"), own, () -> preview(id), card -> maxRows(id, card));
+            FolderSheet.show(kit, ui.tr("Customise folder"), own, () -> preview(id), card -> maxRows(id, card));
             return;
         }
         kit.box.setOrientation(LinearLayout.VERTICAL);
@@ -436,7 +436,7 @@ final class Folders {
         draw[0].run();
         ScrollView scroll = new ScrollView(ui.a);
         scroll.addView(kit.box);
-        ui.ask().setTitle(ui.tr("Customize folder")).setView(scroll)
+        ui.ask().setTitle(ui.tr("Customise folder")).setView(scroll)
                 .setNeutralButton(ui.tr("Use the defaults"), (d, w) -> own.put(null, FolderSheet.ALL))
                 .setNegativeButton(ui.tr("Close"), null).show();
     }
@@ -837,7 +837,7 @@ final class Folders {
     }
 
     /**
-     * The "Customize folder" sheet's live preview (issue 201): the card that a folder named {@code name}, with the own values
+     * The "Customise folder" sheet's live preview (issue 201): the card that a folder named {@code name}, with the own values
      * {@code own} gives (value()), draws in its pop-up, without widgets; {@code fill} makes its entries.
      */
     private static View preview(Ui ui, String name, Function<String, Integer> own, int general, Fill fill) {

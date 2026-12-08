@@ -76,6 +76,10 @@ final class SettingsWizard {
         h.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(10));
         if (Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
         kit.box.addView(h);
+        if (text == null) { // no description: the title keeps the gap a description would leave
+            h.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(24));
+            return;
+        }
         TextView s = kit.text(text, 16, kit.ui.pal().veilText);
         s.setLineSpacing(0, 1.25f);
         s.setPadding(kit.ui.dp(8), 0, kit.ui.dp(8), kit.ui.dp(24));
@@ -86,30 +90,30 @@ final class SettingsWizard {
         LinearLayout c;
         switch (page) {
             case W_LANG:
-                hero(page, kit.ui.tr("Welcome to Ganimede"), kit.ui.tr("A fast, private home screen: no Google, no ads, no internet. Let's set it up in a minute. First, your language."));
+                hero(page, kit.ui.tr("Welcome to Ganimede"), kit.ui.tr("Choose your language."));
                 c = kit.card();
                 kit.languages(c);
                 pages.restoreRow(c);
                 break;
             case W_HOME:
-                hero(page, kit.ui.tr("Make it your home"), kit.ui.tr("One quick permission. It opens a small window right here and brings you back."));
+                hero(page, kit.ui.tr("Make it your home"), kit.ui.tr("Set Ganimede as your Home app."));
                 c = kit.card();
                 perms.homeRow(c, "Ganimede opens when you press Home");
-                kit.para(c, kit.ui.tr("You can skip this and allow it later in Settings."), 14, kit.ui.pal().subText);
+                kit.para(c, kit.ui.tr("You can do it later in Settings."), 14, kit.ui.pal().subText);
                 break;
             case W_CUSTOM:
-                hero(page, kit.ui.tr("Make it yours"), kit.ui.tr("Pick your apps, icons, font, clock and the Ganimede button now, or start with the default setup and change things later."));
+                hero(page, kit.ui.tr("Make it yours"), kit.ui.tr("Choose your apps, icons, font, clock and button now, or start with the default settings."));
                 c = kit.card();
-                kit.link(c, "edit", kit.ui.tr("Customize now"), kit.ui.tr("Five short steps"), () -> next(page));
-                kit.row(c, "check", kit.ui.tr("Use the default setup"), kit.ui.tr("Start right away; everything is in Settings"),
+                kit.link(c, "edit", kit.ui.tr("Customise now"), kit.ui.tr("5 steps"), () -> next(page));
+                kit.row(c, "check", kit.ui.tr("Use default settings"), null,
                         () -> kit.open(Page.W_DONE));
                 break;
             case W_FAVS:
-                hero(page, kit.ui.tr("Your favourite apps"), kit.ui.tr("Tick the apps you use most. They go on the home screen; the rest are one swipe away."));
+                hero(page, kit.ui.tr("Your favourite apps"), kit.ui.tr("Tick the apps you use most: they go on Home."));
                 favouriteChoices();
                 break;
             case W_ICONS:
-                hero(page, kit.ui.tr("Icons"), kit.ui.tr("How app icons look. The preview above changes as you choose."));
+                hero(page, kit.ui.tr("Icons"), null);
                 c = kit.card();
                 look.iconChoices(c);
                 kit.sub(c, kit.ui.tr("Icon pack"));
@@ -117,26 +121,26 @@ final class SettingsWizard {
                 look.categoryIcons(c);
                 break;
             case W_FONT:
-                hero(page, kit.ui.tr("Font"), kit.ui.tr("Each one is shown in its own letters."));
+                hero(page, kit.ui.tr("Font"), null);
                 look.fontChoices(kit.card());
                 break;
             case W_CLOCK:
-                hero(page, kit.ui.tr("Clock"), kit.ui.tr("Sixteen styles, from a simple time to words and a flip clock."));
+                hero(page, kit.ui.tr("Clock"), null);
                 look.clockChoices(kit.card());
                 break;
             case W_BUTTON:
-                hero(page, kit.ui.tr("The Ganimede button"), kit.ui.tr("A round button that does what you choose: one tap, a double or triple tap, or a long press can open an app or a shortcut, take a screenshot, turn on the flashlight, open the camera, switch light and dark, and more. Drag it anywhere; it snaps to the nearest edge."));
+                hero(page, kit.ui.tr("The Ganimede button"), kit.ui.tr("A button that does what you choose with a tap, double or triple tap and long-press: open an app, take a screenshot, turn on the flashlight and more. Drag it wherever you like."));
                 c = kit.card();
                 kit.toggle(c, kit.ui.tr("Use the Ganimede button"), null, "fab", false, kit::render);
                 if (kit.prefs().getBoolean("fab", false)) look.buttonGestures(c);
-                else kit.para(c, kit.ui.tr("Leave it off for now and try it later in Settings → Ganimede button."), 14, kit.ui.pal().subText);
+                else kit.para(c, kit.ui.tr("You can turn it on later in Settings → Ganimede button."), 14, kit.ui.pal().subText);
                 break;
             default: // w_done
-                hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for folders and settings. Long-press an app for its options."));
+                hero(page, kit.ui.tr("All set"), kit.ui.tr("Swipe up to search apps, contacts and shortcuts. Long-press Home for folders and settings. Long-press an app for its options."));
                 c = kit.card();
                 pages.widgetSwitch(c, R.id.wizard_widget_panel_enabled);
                 pages.eventSwitch(c, R.id.wizard_event_enabled, kit::render);
-                kit.row(c, "gear", kit.ui.tr("Everything can be changed in Settings"), kit.ui.tr("Long-press the home screen → Ganimede settings"), null);
+                kit.para(c, kit.ui.tr("Long-press Home → Ganimede settings"), 14, kit.ui.pal().subText);
         }
     }
 

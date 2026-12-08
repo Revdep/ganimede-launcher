@@ -51,7 +51,7 @@ wait_until 5 squircle && ok "the wizard saves the Squircle plate" || ko "the wiz
 hsee "Quadrato arrotondato" "✓ Squircle" && tap "Quadrato arrotondato"
 wait_until 5 has "✓ Quadrato arrotondato" && label_whole "✓ Quadrato arrotondato" 45 60 && ok "tile “Quadrato arrotondato” shows its whole label" || ko "tile “✓ Quadrato arrotondato” is cut"
 tap "Avanti"
-expect "Ognuno è mostrato" && shot 06-font; tap "Avanti"
+expect "Carattere" && shot 06-font; tap "Avanti"
 tap "Avanti" # clock-step description and style count: TranslationsTest (rule 27)
 expect "Il pulsante Ganimede" && tap "Usa il pulsante Ganimede"; shot 08-button
 tap "Avanti"

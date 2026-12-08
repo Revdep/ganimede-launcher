@@ -93,16 +93,14 @@ public class TranslationsTest {
     }
 
     /** Rule 27: replaces the shell's text polling at wizard step W_CLOCK. */
-    public static void testWizardClockStepDescribesAllSixteenStylesInBothLanguages() throws IOException {
+    public static void testWizardClockStepOffersAllSixteenStylesWithoutADescription() throws IOException {
         eq(16, ClockText.STYLES.length, "wizard offers sixteen styles, including No clock");
         eq(ClockText.STYLES.length, ClockText.NAMES.length, "one tile name per style");
-        String summary = "Sixteen styles, from a simple time to words and a flip clock.";
         String wizard = read(MAIN.resolve("SettingsWizard.java"));
         String step = wizard.substring(wizard.indexOf("case W_CLOCK:"), wizard.indexOf("case W_BUTTON:"));
-        yes(step.contains("kit.ui.tr(\"" + summary + "\")"), "clock step uses the matching description");
+        yes(step.contains("hero(page, kit.ui.tr(\"Clock\"), null)"), "clock step has a title and no description");
         yes(step.contains("look.clockChoices(kit.card())"), "clock step offers the shared style choices");
-        yes(read(MAIN.resolve("T.java")).contains("it(\"" + summary
-                + "\", \"Sedici stili, dall'ora semplice alle parole e all'orologio a palette.\")"), "Italian clock-step description");
+        eq(false, read(MAIN.resolve("T.java")).contains("Sixteen styles"), "no Italian description left");
         eq(false, read(Path.of("e2e/sections/01-wizard.sh")).contains("expect \"Sedici stili\""), "the replaced shell check is removed");
     }
 

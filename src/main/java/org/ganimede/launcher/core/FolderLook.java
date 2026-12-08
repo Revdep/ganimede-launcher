@@ -199,7 +199,7 @@ public record FolderLook(int color, int columns, int text) {
     }
 
     /**
-     * What the "Customize folder" sheet's column edits (issue 201), in the order of its tiles: the English short name the
+     * What the "Customise folder" sheet's column edits (issue 201), in the order of its tiles: the English short name the
      * screen translates, the folder's JSON key (every folder's setting is "folder_" + key) and today's range and step.
      */
     public enum Knob {

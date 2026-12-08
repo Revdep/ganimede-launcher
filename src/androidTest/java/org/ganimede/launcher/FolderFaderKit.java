@@ -146,13 +146,13 @@ final class FolderFaderKit {
         awaitSheet("colour tile picked", r -> checked(r.findViewById(id)));
     }
 
-    /** ↻ asks first, as today (Specifica 13): "Vuoi impostare la dimensione di default?", answered yes or no. */
+    /** ↻ asks first, as today (Specifica 13): "Tornare alla dimensione standard?", answered yes or no. */
     static void reset(boolean yes) {
         View window = root();
         onView(rail(R.id.settings_position_reset)).perform(click());
         WidgetPanelKit.inFocusedDialog(android.R.id.message).check((v, e) -> {
             if (e != null) throw e;
-            assertEquals("the reset asks first", "Vuoi impostare la dimensione di default?", ((TextView) v).getText().toString());
+            assertEquals("the reset asks first", "Tornare alla dimensione standard?", ((TextView) v).getText().toString());
         });
         WidgetPanelKit.answerConfirmation(yes ? R.id.ask_positive : R.id.ask_negative, android.R.id.message, window);
     }

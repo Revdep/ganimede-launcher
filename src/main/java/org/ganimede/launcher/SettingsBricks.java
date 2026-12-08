@@ -160,7 +160,7 @@ final class SettingsBricks {
         if (hintView != null) hintView.setText(s == null ? kit.ui.tr(IDLE) : s);
     }
 
-    private static final String IDLE = "Try it: drag a part next to another (it snaps), then onto another; touch the clock and pull the green dot.";
+    private static final String IDLE = "Drag an item: it snaps to the others. Tap the clock and pull the green dot to resize it.";
 
     private void showUndo() {
         undo.setVisibility(history != null && history.canUndo() ? View.VISIBLE : View.GONE);
@@ -343,7 +343,7 @@ final class SettingsBricks {
     }
 
     private void clock(LinearLayout c) {
-        kit.sub(c, kit.ui.tr("Line it up"));
+        kit.sub(c, kit.ui.tr("Align"));
         kit.tiles(c, 3, -1, kit.tr(new String[]{"Left", "Centre", "Right"}), null, preview.edit::align);
         look.clockChoices(c);
     }
@@ -358,13 +358,13 @@ final class SettingsBricks {
 
     private void apps(LinearLayout c) {
         kit.stepper(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8, 1);
-        kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
+        kit.toggle(c, kit.ui.tr("Hide names of favourites"), null, "hide_labels", false, kit::render);
         kit.stepper(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100, 5);
         kit.stepper(c, kit.ui.tr("Height of the column (%)"), "list_apps_h", 20, 95, 58, 5);
     }
 
     private void alphabet(LinearLayout c) {
-        kit.toggle(c, kit.ui.tr("Show the alphabet"), kit.ui.tr("Touch the letters to jump through your apps"), "alpha_home", true, kit::render);
+        kit.toggle(c, kit.ui.tr("Show alphabet"), kit.ui.tr("Tap a letter to jump to apps"), "alpha_home", true, kit::render);
         kit.sub(c, kit.ui.tr("Letter colour"));
         int[] accents = SettingsLook.accents(), tints = new int[accents.length + 1];
         String[] accentNames = SettingsLook.accentNames(), names = new String[tints.length];
@@ -372,7 +372,7 @@ final class SettingsBricks {
         for (int i = 1; i < tints.length; i++) { tints[i] = accents[i - 1]; names[i] = kit.ui.tr(accentNames[i - 1]); }
         kit.tiles(c, tints.length, Choices.index(tints, kit.prefs().getInt("alpha_tint", 0)), names,
                 i -> i == 0 ? samples.aa(!kit.ui.light(), kit.ui.face) : samples.swatch(tints[i]), i -> kit.put("alpha_tint", tints[i]));
-        kit.para(c, kit.ui.tr("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back."), 14, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("The alphabet responds even when hidden. The edge stays free for the Back gesture."), 14, kit.ui.pal().subText);
     }
 
     /** No part picked: what belongs to the whole screen. */
@@ -381,19 +381,19 @@ final class SettingsBricks {
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);
         int[] dims = {0, 35, 60, 85};
         String[] names = kit.tr(new String[]{"Off", "Light", "Medium", "Strong"});
-        kit.sub(c, kit.ui.tr("Darken the wallpaper on the home screen"));
+        kit.sub(c, kit.ui.tr("Darken Home wallpaper"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim_home", 0)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim_home", dims[i]));
         boolean blur = Build.VERSION.SDK_INT >= Blur.API; // window blurs are Android 12's
         boolean drawn = WindowBlur.enabled(kit.activity().getWindow()); // else greyed, and why (issue 203); the page is built again when it changes
         Consumer<View> grey = row -> SettingsKit.usable(row, drawn);
         if (blur) grey.accept(slider(c, R.id.blur_home_control, "Blur the wallpaper", "blur_home", 0));
-        kit.sub(c, kit.ui.tr("Dim the wallpaper behind the app list"));
+        kit.sub(c, kit.ui.tr("Darken wallpaper behind the app list"));
         kit.tiles(c, dims.length, Choices.index(dims, kit.prefs().getInt("dim", 60)), names,
                 i -> samples.dimTile(dims[i]), i -> kit.put("dim", dims[i]));
         if (!blur) return;
         String why = drawn ? null : kit.ui.tr(WindowBlur.reason(kit.activity())); // the greyed switch's summary: TalkBack says it on the row
-        grey.accept(kit.toggle(c, kit.ui.tr("Enable blur"), why, "blur_on", false, kit::render));
+        grey.accept(kit.toggle(c, kit.ui.tr("Blur"), why, "blur_on", false, kit::render));
         if (kit.prefs().getBoolean("blur_on", false)) grey.accept(slider(c, R.id.blur_control, "Blur strength", "blur", 50));
     }
 
@@ -526,7 +526,7 @@ final class SettingsBricks {
         kit.pinned.addView(hint, new LinearLayout.LayoutParams(-1, -2));
         kit.toggle(kit.box, kit.ui.tr("Show the Ganimede button"), null, "fab", false, kit::render).setId(R.id.settings_button_toggle);
         // the button page's row: "More for" it and, at its end, what it holds; it opens the button's options in a sheet from the bottom
-        String name = kit.ui.tr("Ganimede button"), title = kit.ui.f("More for %s", name), summary = kit.ui.tr("Icon · Gestures");
+        String name = kit.ui.tr("Ganimede button"), title = kit.ui.f("More options: %s", name), summary = kit.ui.tr("Icon · Gestures");
         LinearLayout row = new LinearLayout(kit.activity());
         row.setId(R.id.button_more);
         row.setGravity(Gravity.CENTER_VERTICAL);

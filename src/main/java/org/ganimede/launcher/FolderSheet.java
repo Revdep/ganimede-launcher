@@ -25,7 +25,7 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
 /**
- * "Customize folder" in the Fader style of issue 194 (issue 201): a bottom sheet with the folder's live preview, the 194
+ * "Customise folder" in the Fader style of issue 194 (issue 201): a bottom sheet with the folder's live preview, the 194
  * column on the value the picked tile names, five tiles (opacity, columns, rows, labels, icons), the background colours
  * and two pills. The same sheet edits one folder (its JSON) or every folder (Settings › Customize › Folders, folder_*).
  */
@@ -174,7 +174,7 @@ final class FolderSheet {
             level().put(v, FolderLook.BG);
             draw();
         });
-        if (folder == null) kit.para(content, kit.ui.tr("Pop-up folders can hold apps and widgets; the Ganimede button has its own. Long-press an empty part of the home screen to make one."),
+        if (folder == null) kit.para(content, kit.ui.tr("Long-press the home screen to create a folder. It can hold apps and widgets."),
                 14, kit.ui.pal().subText).setId(R.id.folder_hint);
         pills(width);
         show();

@@ -7,7 +7,7 @@ import java.util.List;
 
 import org.ganimede.launcher.core.BadgeBands.Band;
 
-/** "Colore secondo il numero" (issue 161): the badge's colour bands, from 1 up with no maximum, edited without gaps or overlaps. */
+/** "Colore per numero di notifiche" (issue 161): the badge's colour bands, from 1 up with no maximum, edited without gaps or overlaps. */
 public class BadgeBandsTest {
     /** The four default colours of the approved mock (design/ganimede-notifiche.figcraft). */
     private static final int GREEN = 0xFF8AD5A3, YELLOW = 0xFFF3D779, ORANGE = 0xFFF5AD70, RED = 0xFFF28F98;

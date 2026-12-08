@@ -78,14 +78,14 @@ final class SettingsLook {
             grid.addView(samples.presetCard(pr, () -> preset(pr, 2)), lp);
         }
         LinearLayout c = kit.card();
-        kit.row(c, "layers", kit.ui.tr("Copy my theme"), kit.ui.tr("Share it in a message"), this::copyTheme);
-        kit.row(c, "edit", kit.ui.tr("Paste a copied theme"), null, this::pasteTheme);
+        kit.row(c, "layers", kit.ui.tr("Copy theme"), null, this::copyTheme);
+        kit.row(c, "edit", kit.ui.tr("Paste theme"), null, this::pasteTheme);
 
         fontChoices(kit.card("Font"));
 
         c = kit.card("Colours");
         kit.sub(c, kit.ui.tr("Text colour"));
-        kit.tiles(c, 2, kit.ui.light() ? 0 : 1, new String[]{kit.ui.tr("Light, for dark wallpapers"), kit.ui.tr("Dark, for light wallpapers")},
+        kit.tiles(c, 2, kit.ui.light() ? 0 : 1, new String[]{kit.ui.tr("Light (dark wallpapers)"), kit.ui.tr("Dark (light wallpapers)")},
                 i -> samples.aa(i == 1, kit.ui.face), i -> kit.redraw("text_color", i == 0 ? "light" : "dark"));
         kit.sub(c, kit.ui.tr("Theme colour"));
         kit.tiles(c, ACCENTS.length, Choices.index(ACCENTS, kit.ui.accent), kit.tr(ACCENT_NAMES), i -> samples.swatch(ACCENTS[i]), i -> kit.redraw("accent", ACCENTS[i]));
@@ -95,12 +95,12 @@ final class SettingsLook {
         categoryIcons(c);
         // The preview follows the finger.
         kit.slider(c, kit.ui.tr("Icon size"), IconLook.SIZE_KEY, Bricks.ICON_MIN, Bricks.ICON_MAX, IconLook.DEFAULT_SIZE, Bricks.STEP);
-        kit.toggle(c, kit.ui.tr("Hide app names of favourites"), null, "hide_labels", false, kit::render);
+        kit.toggle(c, kit.ui.tr("Hide names of favourites"), null, "hide_labels", false, kit::render);
 
         iconPacks(kit.card("Icon pack"));
 
         c = kit.card("Wallpaper");
-        kit.row(c, "image", kit.ui.tr("Change wallpaper"), kit.ui.tr("Pick one that suits your theme"),
+        kit.row(c, "image", kit.ui.tr("Change wallpaper"), null,
                 () -> Ui.start(kit.activity(), Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), kit.ui.tr("Wallpaper"))));
     }
 
@@ -131,12 +131,12 @@ final class SettingsLook {
         kit.sub(c, kit.ui.tr("Icon style"));
         iconRow(c, "Icon style", IconLook.GLYPHS, IconLook.GLYPH_NAMES, l.glyph(), "icon_glyph", R.id.settings_icon_glyph,
                 v -> IconLook.of(v, l.container(), l.fill(), l.color()));
-        kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow change the stroke only for Arcticons (built-in) icons; the others take the same colour and plate."),
+        kit.para(c, kit.ui.tr("Line, Bold, Sharp, Duotone and Hollow only apply to Arcticons icons."),
                 13, kit.ui.pal().subText);
         EnumSet<IconLook.Row> rows = l.rows(IconSet.PACK.equals(p.getString("icon_pack", "")));
         if (rows.contains(IconLook.Row.PLATE)) {
-            kit.sub(c, kit.ui.tr("Plate"));
-            iconRow(c, "Plate", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container", R.id.settings_icon_container,
+            kit.sub(c, kit.ui.tr("Icon shape"));
+            iconRow(c, "Icon shape", IconLook.CONTAINERS, IconLook.CONTAINER_NAMES, l.container(), "icon_container", R.id.settings_icon_container,
                     v -> IconLook.of(l.glyph(), v, l.fill(), l.color()));
         }
         if (rows.contains(IconLook.Row.FILL)) {
@@ -162,14 +162,14 @@ final class SettingsLook {
     void categoryIcons(LinearLayout c) {
         SharedPreferences p = kit.prefs();
         if (IconLook.read(k -> p.getString(k, null)).rows(IconSet.PACK.equals(p.getString("icon_pack", ""))).contains(IconLook.Row.CATEGORY))
-            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("A glyph for apps that have no icon in the set"), IconPacks.CATEGORY_KEY, true, kit::render)
+            kit.toggle(c, kit.ui.tr("Category icons"), kit.ui.tr("For apps with no icon in the pack"), IconPacks.CATEGORY_KEY, true, kit::render)
                     .setId(R.id.settings_icon_category);
     }
 
     void iconPacks(LinearLayout c) {
         List<String> ids = new ArrayList<>(), names = new ArrayList<>();
         ids.add("");
-        names.add(kit.ui.tr("None (apps' own icons)"));
+        names.add(kit.ui.tr("None (original icons)"));
         ids.add(IconSet.PACK);
         names.add(kit.ui.tr("Arcticons (built-in)"));
         for (Map.Entry<String, String> e : IconPacks.packs(kit.activity()).entrySet()) { ids.add(e.getKey()); names.add(e.getValue()); }
@@ -192,7 +192,7 @@ final class SettingsLook {
         String pack = asking;
         if (pack == null) return;
         Ui.dialog(kit.activity())
-                .setMessage(kit.ui.tr("Overwrite the icons you customised with the new icon pack?"))
+                .setMessage(kit.ui.tr("Overwrite your customised icons with the new icon pack?"))
                 .setPositiveButton(kit.ui.tr("Yes"), (d, w) -> setPack(pack, true))
                 .setNegativeButton(kit.ui.tr("No"), (d, w) -> setPack(pack, false))
                 .setNeutralButton(kit.ui.tr("Make a backup"), (d, w) -> { backingUp = true; backup.run(); })
@@ -268,8 +268,8 @@ final class SettingsLook {
             if (i == 3) row.setId(R.id.settings_button_long);
         }
         if (!notes) return;
-        kit.para(c, kit.ui.tr("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly."), 14, kit.ui.pal().subText);
-        kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock)."), 14, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("With double or triple tap on, a single tap responds with a slight delay."), 14, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Screenshot, lock, recent apps, power menu and quick settings need Quick Lock (Settings → Gestures)."), 14, kit.ui.pal().subText);
     }
 
     private void chooseAction(String gesture) {
@@ -307,7 +307,7 @@ final class SettingsLook {
             // Only the default home app can read shortcuts.
         }
         if (l.isEmpty()) {
-            kit.ui.toastLong(kit.ui.tr(perms.isHome() ? "This app has no shortcuts" : "Make Ganimede your home app first to use app shortcuts"));
+            kit.ui.toastLong(kit.ui.tr(perms.isHome() ? "This app has no shortcuts" : "To use app shortcuts, set Ganimede as your default Home app"));
             return;
         }
         String[] names = new String[l.size()];
@@ -322,7 +322,7 @@ final class SettingsLook {
     private void pickMine(String gesture) {
         JSONArray mine = Sunflower.links(kit.activity());
         if (mine.length() == 0) {
-            kit.ui.toastLong(kit.ui.tr("No shortcuts yet: add some in Search & shortcuts → My shortcuts"));
+            kit.ui.toastLong(kit.ui.tr("No shortcuts. Add them in Search & shortcuts → My shortcuts"));
             return;
         }
         String[] names = new String[mine.length()];
@@ -342,7 +342,7 @@ final class SettingsLook {
 
     private void preset(Object[] kv, int from) {
         restyle(java.util.Arrays.copyOfRange(kv, from, kv.length));
-        kit.ui.toast(kit.ui.tr("Theme applied. Pick a matching wallpaper to finish the look."));
+        kit.ui.toast(kit.ui.tr("Theme applied"));
     }
 
     /** Saves setting/value pairs, each as its own type. */
@@ -365,9 +365,9 @@ final class SettingsLook {
             Map<String, ?> all = kit.prefs().getAll();
             for (String k : Preferences.THEME_KEYS) if (all.containsKey(k)) o.put(k, all.get(k));
             kit.activity().getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Ganimede theme", o.toString()));
-            kit.ui.toast(kit.ui.tr("Theme copied: paste it in a message to share it"));
+            kit.ui.toast(kit.ui.tr("Theme copied"));
         } catch (Exception e) {
-            kit.ui.toast(kit.ui.tr("Could not copy the theme"));
+            kit.ui.toast(kit.ui.tr("Copy failed"));
         }
     }
 
@@ -390,7 +390,7 @@ final class SettingsLook {
             for (Map.Entry<String, Object> e : theme.entrySet()) { kv.add(e.getKey()); kv.add(e.getValue()); }
             preset(kv.toArray(), 0);
         } catch (Exception | StackOverflowError e) { // deeply nested JSON overflows the parser's stack
-            kit.ui.toast(kit.ui.tr("The clipboard doesn't hold a Ganimede theme"));
+            kit.ui.toast(kit.ui.tr("No theme on the clipboard"));
         }
     }
 }

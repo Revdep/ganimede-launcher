@@ -46,7 +46,7 @@ final class Actions {
             {"ganimede_notifs", "Notifications (Ganimede)", "bell"},
             {"shade", "Notification shade", "down"},
             {"quick_settings", "Quick settings", "gear"},
-            {"theme_toggle", "Switch light / dark look", "contrast"},
+            {"theme_toggle", "Switch light / dark mode", "contrast"},
             {"screenshot", "Screenshot", "image"},
             {"camera", "Camera", "camera"},
             {"video", "Video camera", "camera"},

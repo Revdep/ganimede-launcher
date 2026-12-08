@@ -56,7 +56,7 @@ final class SettingsBadge {
 
     /** The "Aspetto del badge" row of Notifiche, a badge counting 6 in the chosen look beside it (mock screen 02). */
     static void row(SettingsKit kit, LinearLayout card) {
-        LinearLayout r = kit.link(card, "bell", kit.ui.tr("Badge look"), kit.ui.tr("Shape and colours"), () -> kit.open(Page.BADGE_LOOK));
+        LinearLayout r = kit.link(card, "bell", kit.ui.tr("Badge appearance"), kit.ui.tr("Shape and colours"), () -> kit.open(Page.BADGE_LOOK));
         r.setId(R.id.settings_badge_look);
         r.addView(sample(kit, 6), r.getChildCount() - 1); // before the ›
     }
@@ -102,16 +102,15 @@ final class SettingsBadge {
 
         int[] colors = FolderControls.colours();
         String[] names = FolderControls.colourNames(kit);
-        ids(FolderControls.swatches(kit, c, kit.ui.tr("Bubble colour"), colors, names, FolderControls.picked(colors, look.bubble()),
+        ids(FolderControls.swatches(kit, c, kit.ui.tr("Dot colour"), colors, names, FolderControls.picked(colors, look.bubble()),
                 v -> FolderLook.automatic(v) ? BadgeBands.RED : v, v -> kit.redraw(BadgeLook.BUBBLE_KEY, v)), R.id.badge_bubble);
         int automaticText = new BadgeLook(look.shape(), look.bubble(), 0, look.byCount(), look.bands()).textOn(look.fill(COUNTS[1]));
         ids(FolderControls.swatches(kit, c, kit.ui.tr("Text colour"), colors, names, FolderControls.picked(colors, look.text()),
                 v -> FolderLook.automatic(v) ? automaticText : v, v -> kit.redraw(BadgeLook.TEXT_KEY, v)), R.id.badge_text);
 
         c = kit.card();
-        kit.toggle(c, kit.ui.tr("Colour by count"), look.byCount() ? null : kit.ui.tr("Uses the bubble colour"), BadgeLook.BY_COUNT_KEY, false, kit::render);
+        kit.toggle(c, kit.ui.tr("Colour by number of notifications"), look.byCount() ? null : kit.ui.tr("Uses the bubble colour"), BadgeLook.BY_COUNT_KEY, false, kit::render);
         if (!look.byCount()) {
-            kit.para(c, kit.ui.tr("The chosen colour applies to every badge."), 14, kit.ui.pal().subText).setId(R.id.badge_single_note);
             return;
         }
         BadgeBands bands = look.bands();
@@ -168,7 +167,7 @@ final class SettingsBadge {
         from.setId(R.id.badge_band_from);
         from.setEnabled(false); // it follows the band before: no gaps, no overlaps
         kit.row(c, null, 0, kit.text(kit.ui.tr("From"), 17, kit.ui.pal().text),
-                kit.summary(band == 0 ? null : kit.ui.f("Follows the band before (%s)", range(list.get(band - 1)))), null).addView(from);
+                kit.summary(band == 0 ? null : kit.ui.f("Follows the previous band (%s)", range(list.get(band - 1)))), null).addView(from);
         TextView next = band == list.size() - 1 ? null : kit.summary(" ");
         List<TextView> chips = new ArrayList<>();
         TextView gone = kit.summary(" ");
@@ -185,8 +184,8 @@ final class SettingsBadge {
             SettingsKit.describe(header, name, null);
             if (next != null) next.setText(kit.ui.f("The next band starts from %d", now.get(band).to() + 1));
             for (int i = 0; i < chips.size(); i++) chips.get(i).setText(range(now.get(i)));
-            gone.setText(now.size() == 1 ? kit.ui.tr("The only band stays") : band == 0 ? kit.ui.f("The next band starts from %d", 1) : band == now.size() - 1
-                    ? kit.ui.tr("The band before becomes “and more”") : kit.ui.f("The band before grows up to %d", now.get(band).to()));
+            gone.setText(now.size() == 1 ? kit.ui.tr("The only band is kept") : band == 0 ? kit.ui.f("The next band starts from %d", 1) : band == now.size() - 1
+                    ? kit.ui.tr("The previous band becomes “and more”") : kit.ui.f("The previous band extends to %d", now.get(band).to()));
             SettingsKit.describe(remove, deleteTitle, gone);
         };
         if (next != null) kit.stepper(c, kit.ui.tr("To"), kit.ui.tr("End of band"), next, b.to(), d -> {

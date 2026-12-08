@@ -195,7 +195,7 @@ final class Notices {
             else if (leftMs > 0) awaitBind(onlyPkg, leftMs - BIND_STEP_MS);
             else {
                 // Access on but never bound: only switching it off and on binds it again (requestRebind cannot)
-                ui.toast(ui.tr("Notifications are not connected: switch access off and on again for Ganimede"));
+                ui.toast(ui.tr("Notifications disconnected: turn notification access off and on again for Ganimede"));
                 ui.settings();
             }
         };

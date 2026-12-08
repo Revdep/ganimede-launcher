@@ -157,12 +157,12 @@ public final class WidgetPanel2Flow {
         });
     }
 
-    @Test public void theEnabledWidgetCategoryUsesAccesoToMatchSpento() {
+    @Test public void theEnabledWidgetCategoryUsesAttivoToMatchDisattivato() {
         ganimede.seed().putBoolean(Preferences.WIDGET_PANEL_KEY, true).commit();
         openSettings(false);
         onView(withId(R.id.settings_widgets)).perform(scrollTo()).check((view, missing) -> {
             if (missing != null) throw missing;
-            assertEquals("symmetric enabled/disabled wording", "Widget. Acceso", String.valueOf(view.getContentDescription()));
+            assertEquals("symmetric enabled/disabled wording", "Widget. Attivo", String.valueOf(view.getContentDescription()));
         });
     }
 

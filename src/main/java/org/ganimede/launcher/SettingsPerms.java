@@ -16,6 +16,8 @@ import android.widget.LinearLayout;
 
 import org.ganimede.launcher.core.Access;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /** What Ganimede needs allowed: whether it is, and the way to ask for it. */
@@ -58,14 +60,20 @@ final class SettingsPerms {
         return kit.activity().checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Important things that are switched on but not allowed. */
-    int missing() {
-        int n = (isHome() ? 0 : 1) + (notifAllowed() ? 0 : 1);
-        if (kit.prefs().getBoolean("quick_lock", false) && !lockAllowed()) n++;
-        if (kit.prefs().getBoolean("contacts_search", false) && !granted(Manifest.permission.READ_CONTACTS)) n++;
+    static final String HOME = "Default home app", NOTIFICATIONS = "Notification access", LOCK = "Accessibility (Quick Lock and button actions)",
+            CONTACTS = "Contacts", POST = "Notifications permission",
+            LOCK_WHY = "Only for system actions: lock, screenshot, recent apps, power menu, notifications and quick settings. It doesn't read the screen.";
+
+    /** Titles, as the Privacy page shows them, of the important things that are switched on but not allowed. */
+    List<String> missing() {
+        List<String> names = new ArrayList<>();
+        if (!isHome()) names.add(kit.ui.tr(HOME));
+        if (!notifAllowed()) names.add(kit.ui.tr(NOTIFICATIONS));
+        if (kit.prefs().getBoolean("quick_lock", false) && !lockAllowed()) names.add(kit.ui.tr(LOCK));
+        if (kit.prefs().getBoolean("contacts_search", false) && !granted(Manifest.permission.READ_CONTACTS)) names.add(kit.ui.tr(CONTACTS));
         if (Build.VERSION.SDK_INT >= 33 && !kit.prefs().getStringSet("breaker_apps", Set.of()).isEmpty()
-                && !granted(Manifest.permission.POST_NOTIFICATIONS)) n++;
-        return n;
+                && !granted(Manifest.permission.POST_NOTIFICATIONS)) names.add(kit.ui.tr(POST));
+        return names;
     }
 
     /**
@@ -92,7 +100,7 @@ final class SettingsPerms {
     /** The answer to fixHome's window: Ganimede is home now, or nothing changed. */
     void homeResult(int res) {
         if (isHome()) {
-            kit.ui.toast(kit.ui.tr("Ganimede is now your home screen"));
+            kit.ui.toast(kit.ui.tr("Ganimede is now your Home screen"));
             return;
         }
         kit.save("return_to_settings", null); // nothing changed: no need to come back
@@ -152,8 +160,8 @@ final class SettingsPerms {
     }
 
     /** The two rows every setup page shows; why: what it is for, on that page. */
-    void homeRow(LinearLayout c, String why) { kit.perm(c, isHome(), kit.ui.tr("Default home app"), kit.ui.tr(why), this::fixHome).setId(R.id.settings_permission_home); }
-    void notifRow(LinearLayout c, String why) { kit.perm(c, notifAllowed(), kit.ui.tr("Notification access"), kit.ui.tr(why), this::fixNotif).setId(R.id.settings_permission_notifications); }
+    void homeRow(LinearLayout c, String why) { kit.perm(c, isHome(), kit.ui.tr(HOME), kit.ui.tr(why), this::fixHome).setId(R.id.settings_permission_home); }
+    void notifRow(LinearLayout c, String why) { kit.perm(c, notifAllowed(), kit.ui.tr(NOTIFICATIONS), kit.ui.tr(why), this::fixNotif).setId(R.id.settings_permission_notifications); }
 
     void fixLock() { explain(Kind.LOCK, null); }
 
@@ -162,7 +170,7 @@ final class SettingsPerms {
         if (step == Access.Step.GRANTED) return;
         if (step == Access.Step.APP_INFO) {
             // Android stops asking after two refusals: send the person to App info instead.
-            kit.ui.toast(kit.ui.tr("Allow it under Permissions in App info"));
+            kit.ui.toast(kit.ui.tr("Allow it in App info → Permissions"));
             Ui.appInfo(kit.activity());
             return;
         }

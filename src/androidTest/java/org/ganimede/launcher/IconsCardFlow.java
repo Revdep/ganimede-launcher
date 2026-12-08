@@ -77,7 +77,7 @@ import java.util.regex.Pattern;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class IconsCardFlow {
-    private static final String S = "Stile delle icone: ", P = "Piastra: ", C = "Colore: ";
+    private static final String S = "Stile delle icone: ", P = "Forma icona: ", C = "Colore: ";
     private static final String[] STYLES = {"Originale", "Linea", "Marcato", "Spigoloso", "Bicolore", "Contorno"};
     private static final Pattern CUTOUT = Pattern.compile("(?i)Cutout|Ritaglio");
     private static final Pattern OLD = Pattern.compile("(?i)Cutout|Ritaglio|Colorata|Monocromatica|Tinted|Monochrome");
@@ -128,11 +128,11 @@ public final class IconsCardFlow {
 
         tapNamed(glyphTile("bold"), S + "Marcato");
         ganimede.awaitPref("icon_glyph", "bold");
-        tapNamed(tile(R.id.settings_icon_container, IconLook.CONTAINERS, "none"), P + "Nessuna piastra");
+        tapNamed(tile(R.id.settings_icon_container, IconLook.CONTAINERS, "none"), P + "Nessuna forma");
         ganimede.awaitPref("icon_container", "none");
         tapNamed(tile(R.id.settings_icon_color, IconLook.COLORS, "text"), C + "Colore del testo");
         ganimede.awaitPref("icon_color", "text");
-        tapNamed(glyphTile("dot"), S + "Puntini (minimal)");
+        tapNamed(glyphTile("dot"), S + "Puntini");
         ganimede.awaitPref("icon_glyph", "dot");
         assertFalse("an old icon style is still offered", pageHas(OLD));
     }

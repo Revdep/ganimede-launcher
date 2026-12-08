@@ -19,7 +19,7 @@ public class BadgeLookTest {
     public static void testNothingSavedIsARoundBadgeInTheBubbleColour() {
         BadgeLook d = BadgeLook.read(Map.of());
         eq("round", d.shape(), "today's round badge stays the default");
-        eq(false, d.byCount(), "\"Colore secondo il numero\" is off by default (issue 230)");
+        eq(false, d.byCount(), "\"Colore per numero di notifiche\" is off by default (issue 230)");
         eq(BadgeBands.defaults().list(), d.bands().list(), "with the default bands, ready for when it is turned on");
         yes(FolderLook.automatic(d.bubble()), "the bubble colour is Automatic by default");
         yes(FolderLook.automatic(d.text()), "the text colour is Automatic by default");
@@ -56,7 +56,7 @@ public class BadgeLookTest {
         Preferences.oldDefaults(file.keySet()).forEach(restored::putIfAbsent);
         BadgeLook back = BadgeLook.read(restored);
         eq("teardrop", back.shape(), "the file's shape replaces the phone's");
-        eq(false, back.byCount(), "no badge_by_count in the file: \"Colore secondo il numero\" comes back off, not the phone's on");
+        eq(false, back.byCount(), "no badge_by_count in the file: \"Colore per numero di notifiche\" comes back off, not the phone's on");
         eq(LAVENDER, back.fill(2), "so 2 notifications take the file's lavender bubble, not the band's green");
     }
 

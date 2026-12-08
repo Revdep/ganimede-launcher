@@ -54,8 +54,8 @@ public final class Blur {
      * ({@code powerSave}), blurs turned off in Developer options ({@code blursOff}), else a phone without blur.
      */
     public static String reason(boolean powerSave, boolean blursOff) {
-        return powerSave ? "Blur turned off by the system: battery saver is on"
-                : blursOff ? "Blur turned off by the system: blurs are off in Developer options"
-                : "Blur turned off by the system: this phone does not support blur";
+        return powerSave ? "Blur off: battery saver is on"
+                : blursOff ? "Blur off: disabled in Developer options"
+                : "This phone doesn't support blur";
     }
 }

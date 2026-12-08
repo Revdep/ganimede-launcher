@@ -269,9 +269,9 @@ final class SettingsKit {
         line.addView(button[0]);
     }
 
-    /** "Set the default size?": {@code reset} on Yes. */
+    /** "Reset to default size?": {@code reset} on Yes. */
     void askDefaultSize(Runnable reset) {
-        android.app.AlertDialog dialog = Ui.dialog(a).setMessage(ui.tr("Set the default size?"))
+        android.app.AlertDialog dialog = Ui.dialog(a).setMessage(ui.tr("Reset to default size?"))
                 .setPositiveButton(ui.tr("Yes"), (d, w) -> reset.run()).setNegativeButton(ui.tr("No"), null).show();
         dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setId(R.id.ask_positive);
         dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setId(R.id.ask_negative);

@@ -5,7 +5,7 @@
 1. Installa Ganimede con [Obtainium](https://github.com/ImranR98/Obtainium) (vedi il README) e aprilo.
 2. La procedura guidata ti chiede la lingua (lì puoi anche ripristinare un backup) e di scegliere Ganimede come
    **app Home predefinita**. Poi puoi toccare "Personalizza adesso" (preferiti, icone, carattere, orologio e pulsante
-   Ganimede, con l'anteprima del telefono) oppure "Usa la configurazione standard". L'ultimo passo, "Tutto pronto",
+   Ganimede, con l'anteprima del telefono) oppure "Usa le impostazioni standard". L'ultimo passo, "Tutto pronto",
    accende o spegne il pannello widget. Tutto si cambia dopo.
 3. Facoltativo: consenti l'accesso alle notifiche (per pallini e anteprime). Se l'interruttore è grigio o dice
    "Impostazione con restrizioni": Info app → ⋮ in alto a destra → "Consenti impostazioni con restrizioni", poi riprova.

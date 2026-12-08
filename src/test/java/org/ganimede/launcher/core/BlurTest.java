@@ -103,13 +103,13 @@ public class BlurTest {
     // blur controls stay, greyed, over a line that says why: battery saver (PowerManager.isPowerSaveMode), blurs turned off in
     // Developer options (Settings.Global disable_window_blurs = 1), else a phone without blur. Battery saver is named first.
     public static void testTheLineSaysWhyTheSystemDrawsNoBlur() {
-        eq("Blur turned off by the system: battery saver is on", Blur.reason(true, false),
+        eq("Blur off: battery saver is on", Blur.reason(true, false),
                 "battery saver on, blurs allowed in Developer options: the line names battery saver");
-        eq("Blur turned off by the system: blurs are off in Developer options", Blur.reason(false, true),
+        eq("Blur off: disabled in Developer options", Blur.reason(false, true),
                 "battery saver off, disable_window_blurs = 1: the line names Developer options");
-        eq("Blur turned off by the system: this phone does not support blur", Blur.reason(false, false),
+        eq("This phone doesn't support blur", Blur.reason(false, false),
                 "neither battery saver nor Developer options: the phone itself draws no blur");
-        eq("Blur turned off by the system: battery saver is on", Blur.reason(true, true),
+        eq("Blur off: battery saver is on", Blur.reason(true, true),
                 "battery saver on and blurs off in Developer options: battery saver, the one the person can undo from the quick settings");
     }
 

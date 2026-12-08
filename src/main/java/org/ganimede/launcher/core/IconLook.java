@@ -19,8 +19,8 @@ public record IconLook(String glyph, String container, String fill, String color
     public static final String[] FILLS = {"solid", "soft"};
     public static final String[] COLORS = {"accent", "text"};
     /** What the settings call each of the four, in the same order. */
-    public static final String[] GLYPH_NAMES = {"Original", "Line", "Bold", "Sharp", "Duotone", "Hollow", "Dots (minimal)"};
-    public static final String[] CONTAINER_NAMES = {"No plate", "Squircle", "Circle", "Rounded square", "Teardrop"};
+    public static final String[] GLYPH_NAMES = {"Original", "Line", "Bold", "Sharp", "Duotone", "Hollow", "Dots"};
+    public static final String[] CONTAINER_NAMES = {"No shape", "Squircle", "Circle", "Rounded square", "Teardrop"};
     public static final String[] FILL_NAMES = {"Solid", "Soft"};
     public static final String[] COLOR_NAMES = {"Theme colour", "Text colour"};
     /** The four settings of the icon model. */

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The badge's colour bands by count (issue 161, "Colore secondo il numero"): from 1 up, each band starting right after the
+ * The badge's colour bands by count (issue 161, "Colore per numero di notifiche"): from 1 up, each band starting right after the
  * one before, none empty, the last open ("e oltre"). Immutable: every edit returns new bands that keep those rules.
  */
 public final class BadgeBands {

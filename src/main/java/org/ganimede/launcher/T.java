@@ -71,8 +71,8 @@ final class T {
         it("All apps", "Tutte le app");
         it("Search apps, contacts, shortcuts…", "Cerca app, contatti, scorciatoie…");
         it("Launcher settings", "Impostazioni launcher");
-        it("Long-press any app in the list to add it here.\nSwipe up to search or touch the letters to see all apps.",
-                "Tieni premuta un'app nell'elenco per aggiungerla qui.\nScorri in su per cercare o tocca le lettere per vedere tutte le app.");
+        it("Long-press an app in the list to add it here.",
+                "Tieni premuta un'app nell'elenco per aggiungerla qui.");
         it("Hidden", "Nascoste");
         it("Recently installed apps", "App installate di recente");
         it("Contacts", "Contatti");
@@ -140,7 +140,7 @@ final class T {
         it("Folder", "Cartella");
         it("+ New folder", "+ Nuova cartella");
         it("Choose apps", "Scegli app");
-        it("Customize folder", "Personalizza cartella");
+        it("Customise folder", "Personalizza cartella");
         it("Use the defaults", "Usa i valori predefiniti");
         it("Rows", "Righe");
         it("None", "Nessuno");
@@ -153,7 +153,7 @@ final class T {
         it("No notifications", "Nessuna notifica");
         it("%s, 1 notification", "%s, 1 notifica");
         it("%s, %d notifications", "%s, %d notifiche");
-        it("Notifications are not connected: switch access off and on again for Ganimede", "Notifiche non collegate: spegni e riaccendi l'accesso per Ganimede");
+        it("Notifications disconnected: turn notification access off and on again for Ganimede", "Notifiche scollegate: disattiva e riattiva l'accesso alle notifiche per Ganimede");
         it("Allow notification access in settings first", "Prima consenti l'accesso alle notifiche nelle impostazioni");
         it("Clear all", "Cancella tutte");
         it("Dismiss", "Ignora");
@@ -247,8 +247,8 @@ final class T {
         it("Ganimede button", "Pulsante Ganimede");
         it("Button icon", "Icona del pulsante");
         it("Default icon", "Predefinita");
-        it("Gray", "Grigia");
-        it("Your own image…", "Immagine personale…");
+        it("Grey", "Grigia");
+        it("Choose an image…", "Scegli un'immagine…");
         it("That image could not be used", "Non è stato possibile usare quell'immagine");
         it("Tap", "Tocco");
         it("Double tap", "Doppio tocco");
@@ -260,7 +260,7 @@ final class T {
         it("Notifications (Ganimede)", "Notifiche (Ganimede)");
         it("Notification shade", "Tendina notifiche");
         it("Quick settings", "Impostazioni rapide");
-        it("Switch light / dark look", "Cambia aspetto chiaro / scuro");
+        it("Switch light / dark mode", "Cambia aspetto chiaro / scuro");
         it("Screenshot", "Screenshot");
         it("Camera", "Fotocamera");
         it("Video camera", "Videocamera");
@@ -276,22 +276,22 @@ final class T {
         it("Open %s", "Apri %s");
         it("An app that is no longer installed", "Un'app non più installata");
         it("This phone has no flashlight", "Questo telefono non ha la torcia");
-        it("Off", "Spento");
+        it("Off", "Disattivato");
         it("Show the Ganimede button", "Mostra il pulsante Ganimede");
-        it("A round button in the bottom corner", "Un pulsante rotondo nell'angolo in basso");
+        it("A customisable button", "Un pulsante personalizzabile");
         it("Gestures", "Gesti");
-        it("Double and triple tap wait a moment for the next tap; leave them on “Nothing” and a single tap answers instantly.",
-                "Doppio e triplo tocco aspettano un attimo il tocco successivo; lasciali su “Niente” e il tocco singolo risponde subito.");
-        it("Screenshot, lock, recent apps, power menu and quick settings use Ganimede's accessibility switch (Settings → Gestures → Quick Lock).",
-                "Screenshot, blocco, app recenti, menu di spegnimento e impostazioni rapide usano l'interruttore di accessibilità di Ganimede (Impostazioni → Gesti → Blocco rapido).");
+        it("With double or triple tap on, a single tap responds with a slight delay.",
+                "Con doppio o triplo tocco attivi, il tocco singolo risponde con un attimo di ritardo.");
+        it("Screenshot, lock, recent apps, power menu and quick settings need Quick Lock (Settings → Gestures).",
+                "Screenshot, blocco, app recenti, spegnimento e impostazioni rapide richiedono Blocco rapido (Impostazioni → Gesti).");
         it("Open an app…", "Apri un'app…");
         it("An app's shortcut…", "Una scorciatoia di un'app…");
         it("One of my shortcuts…", "Una delle mie scorciatoie…");
         it("This app has no shortcuts", "Questa app non ha scorciatoie");
-        it("Make Ganimede your home app first to use app shortcuts", "Per usare le scorciatoie delle app imposta prima Ganimede come app home");
-        it("No shortcuts yet: add some in Search & shortcuts → My shortcuts", "Ancora nessuna scorciatoia: aggiungile in Ricerca e scorciatoie → Le mie scorciatoie");
+        it("To use app shortcuts, set Ganimede as your default Home app", "Per usare le scorciatoie delle app, imposta Ganimede come Home predefinita");
+        it("No shortcuts. Add them in Search & shortcuts → My shortcuts", "Nessuna scorciatoia. Aggiungile in Ricerca e scorciatoie → Le mie scorciatoie");
         // Layout and alphabet
-        it("Ganimede is now your home screen", "Ganimede ora è la tua schermata Home");
+        it("Ganimede is now your Home screen", "Ganimede ora è la tua schermata Home");
         // Setup wizard
         it("Back", "Indietro");
         it("Next", "Avanti");
@@ -314,57 +314,52 @@ final class T {
         it("The Ganimede button", "Il pulsante Ganimede");
         it("All set", "Tutto pronto");
         it("Welcome to Ganimede", "Benvenuto in Ganimede");
-        it("A fast, private home screen: no Google, no ads, no internet. Let's set it up in a minute. First, your language.",
-                "Una schermata Home veloce e riservata: niente Google, niente pubblicità, niente internet. La configuriamo in un minuto. Per prima cosa, la lingua.");
-        it("One quick permission. It opens a small window right here and brings you back.",
-                "Un permesso veloce. Apre una piccola finestra qui e poi ti riporta indietro.");
+        it("Choose your language.",
+                "Scegli la lingua.");
+        it("Set Ganimede as your Home app.",
+                "Imposta Ganimede come app Home.");
         it("Ganimede opens when you press Home", "Ganimede si apre quando premi Home");
-        it("You can skip this and allow it later in Settings.", "Puoi saltarlo e consentirlo più tardi nelle Impostazioni.");
-        it("Pick your apps, icons, font, clock and the Ganimede button now, or start with the default setup and change things later.",
-                "Scegli adesso app, icone, carattere, orologio e pulsante Ganimede, oppure parti con la configurazione standard e cambia tutto dopo.");
-        it("Customize now", "Personalizza adesso");
-        it("Five short steps", "Cinque passi brevi");
-        it("Use the default setup", "Usa la configurazione standard");
-        it("Start right away; everything is in Settings", "Inizia subito; trovi tutto nelle Impostazioni");
-        it("Tick the apps you use most. They go on the home screen; the rest are one swipe away.",
-                "Spunta le app che usi di più. Vanno nella schermata Home; le altre sono a uno scorrimento di distanza.");
-        it("How app icons look. The preview above changes as you choose.", "Come appaiono le icone delle app. L'anteprima qui sopra cambia mentre scegli.");
+        it("You can do it later in Settings.", "Puoi farlo più tardi nelle Impostazioni.");
+        it("Choose your apps, icons, font, clock and button now, or start with the default settings.",
+                "Scegli ora app, icone, carattere, orologio e pulsante, o parti dalle impostazioni standard.");
+        it("Customise now", "Personalizza adesso");
+        it("5 steps", "5 passi");
+        it("Use default settings", "Usa le impostazioni standard");
+        it("Tick the apps you use most: they go on Home.",
+                "Spunta le app che usi di più: andranno sulla Home.");
         it("Icon pack", "Pacchetto icone");
-        it("Overwrite the icons you customised with the new icon pack?", "Vuoi sovrascrivere le icone che hai personalizzato col nuovo icon pack?");
+        it("Overwrite your customised icons with the new icon pack?", "Vuoi sovrascrivere le icone che hai personalizzato col nuovo icon pack?");
         it("Yes", "Sì");
         it("No", "No");
         it("Make a backup", "Fai un backup");
-        it("Each one is shown in its own letters.", "Ognuno è mostrato con le sue lettere.");
-        it("Sixteen styles, from a simple time to words and a flip clock.", "Sedici stili, dall'ora semplice alle parole e all'orologio a palette.");
-        it("A round button that does what you choose: one tap, a double or triple tap, or a long press can open an app or a shortcut, take a screenshot, turn on the flashlight, open the camera, switch light and dark, and more. Drag it anywhere; it snaps to the nearest edge.",
-                "Un pulsante rotondo che fa quello che scegli: un tocco, un doppio o triplo tocco o una pressione lunga possono aprire un'app o una scorciatoia, fare uno screenshot, accendere la torcia, aprire la fotocamera, passare da chiaro a scuro e altro. Trascinalo dove vuoi: si aggancia al bordo più vicino.");
+        it("A button that does what you choose with a tap, double or triple tap and long-press: open an app, take a screenshot, turn on the flashlight and more. Drag it wherever you like.",
+                "Un pulsante che fa quello che scegli con tocco, doppio o triplo tocco e pressione lunga: aprire un'app, fare uno screenshot, accendere la torcia e altro. Trascinalo dove vuoi.");
         it("Use the Ganimede button", "Usa il pulsante Ganimede");
-        it("Leave it off for now and try it later in Settings → Ganimede button.", "Lascialo spento per ora e provalo più tardi in Impostazioni → Pulsante Ganimede.");
-        it("Swipe up to search apps, contacts and shortcuts. Long-press the home screen for folders and settings. Long-press an app for its options.",
+        it("You can turn it on later in Settings → Ganimede button.", "Puoi attivarlo più tardi in Impostazioni → Pulsante Ganimede.");
+        it("Swipe up to search apps, contacts and shortcuts. Long-press Home for folders and settings. Long-press an app for its options.",
                 "Scorri in su per cercare app, contatti e scorciatoie. Tieni premuto sulla Home per cartelle e impostazioni. Tieni premuta un'app per le sue opzioni.");
-        it("Everything can be changed in Settings", "Puoi cambiare tutto nelle Impostazioni");
-        it("Long-press the home screen → Ganimede settings", "Tieni premuto sulla Home → Impostazioni Ganimede");
-        it("Run the setup wizard again", "Rifai la configurazione guidata");
+        it("Long-press Home → Ganimede settings", "Tieni premuto sulla Home → Impostazioni Ganimede");
+        it("Repeat the initial setup", "Ripeti la configurazione iniziale");
         // Layout
         it("Icon size", "Dimensione icone");
-        it("Default size", "Dimensione di default");
-        it("Set the default size?", "Vuoi impostare la dimensione di default?");
+        it("Default size", "Dimensione standard");
+        it("Reset to default size?", "Tornare alla dimensione standard?");
         it("Yes", "Sì");
         it("No", "No");
-        it("Arrange pages", "Regola pagine");
+        it("Arrange pages", "Ordina pagine");
         it("App name size (%)", "Dimensione nomi delle app (%)");
         it("Original", "Originale");
         it("Squircle", "Squircle");
         it("Circle", "Cerchio");
         it("Rounded square", "Quadrato arrotondato");
         it("Teardrop", "Goccia");
-        it("No plate", "Nessuna piastra");
+        it("No shape", "Nessuna forma");
         it("Line", "Linea");
         it("Bold", "Marcato");
         it("Sharp", "Spigoloso");
         it("Duotone", "Bicolore");
         it("Hollow", "Contorno");
-        it("Dots (minimal)", "Puntini (minimal)");
+        it("Dots", "Puntini");
         it("Add to home screen", "Aggiungi alla Home");
         it("Clock, tap for alarms", "Orologio, tocca per le sveglie");
         it("Tap to open", "Tocca per aprire");
@@ -391,8 +386,8 @@ final class T {
         it("Alphabet: touch and slide to jump to apps", "Alfabeto: tocca e scorri per saltare alle app");
         it("Letter colour", "Colore lettere");
         it("Same as the text", "Come il testo");
-        it("The alphabet answers touches inside its column, even when hidden. The very edge stays free for Back.",
-                "L'alfabeto risponde ai tocchi dentro la sua colonna, anche se è nascosto. Il bordo estremo resta libero per Indietro.");
+        it("The alphabet responds even when hidden. The edge stays free for the Back gesture.",
+                "L'alfabeto risponde anche quando è nascosto. Il bordo resta sempre libero per il gesto Indietro.");
         it("Quick actions", "Azioni rapide");
         it("Search “%s” in %s", "Cerca “%s” in %s");
         it("Search “%s” on %s", "Cerca “%s” su %s");
@@ -402,7 +397,7 @@ final class T {
         it("New contact", "Nuovo contatto");
         it("New email", "Nuova email");
         it("New message", "Nuovo messaggio");
-        it("Phone dialer", "Tastierino telefono");
+        it("Phone keypad", "Tastierino telefono");
         it("Take a photo", "Scatta una foto");
         it("Record a video", "Registra un video");
     }

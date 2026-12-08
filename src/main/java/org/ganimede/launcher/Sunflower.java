@@ -62,7 +62,7 @@ final class Sunflower {
             {"New alarm", android.provider.AlarmClock.ACTION_SET_ALARM}, {"New timer", android.provider.AlarmClock.ACTION_SET_TIMER},
             {"Alarms", android.provider.AlarmClock.ACTION_SHOW_ALARMS}, {"New event", Intent.ACTION_INSERT + "|event"},
             {"New contact", Intent.ACTION_INSERT + "|contact"}, {"New email", Intent.ACTION_SENDTO + "|mailto:"},
-            {"New message", Intent.ACTION_SENDTO + "|smsto:"}, {"Phone dialer", Intent.ACTION_DIAL},
+            {"New message", Intent.ACTION_SENDTO + "|smsto:"}, {"Phone keypad", Intent.ACTION_DIAL},
             {"Take a photo", android.provider.MediaStore.ACTION_IMAGE_CAPTURE},
             {"Record a video", android.provider.MediaStore.ACTION_VIDEO_CAPTURE}};
 

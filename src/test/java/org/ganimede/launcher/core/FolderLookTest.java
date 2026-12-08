@@ -276,7 +276,7 @@ public class FolderLookTest {
 
     /**
      * Issue 197 Specifica 1 and 2, from FolderLabelRowsFlow.controlsInSettingsAndPerFolder (rule 27): Settings puts every
-     * folder at nessuno (0) and 2 rows; "Customize folder" on Due starts from those values and goes one step up, its own 60 %
+     * folder at nessuno (0) and 2 rows; "Customise folder" on Due starts from those values and goes one step up, its own 60 %
      * and 3 rows; Nove, untouched, keeps the folders' values; "Use the defaults" takes Due's own values away (null again).
      */
     public static void testOneFoldersOwnValuesWinOverTheFoldersDefaultsUntilUseTheDefaults() {

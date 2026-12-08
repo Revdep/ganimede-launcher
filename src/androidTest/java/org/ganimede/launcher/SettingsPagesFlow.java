@@ -329,13 +329,6 @@ public final class SettingsPagesFlow {
         back();
     }
 
-    /** Issue 161 (platform review, P2): the "Notifiche" row of the settings home says what is in it, as mock 01. */
-    @Test
-    public void notificationsRowSaysWhatItHolds() throws Exception {
-        settings(ganimede.seed());
-        onView(SettingsPress.control(R.id.settings_notifications, R.id.settings_summary)).check(text("Badge, riepilogo, anteprima"));
-    }
-
     /**
      * Issue 161, mock 01: "Benessere" opens the group of "Il telefono", with "Privacy e permessi", no longer the card of
      * "Gesti" and "Notifiche" (the rows' parent is their card).
@@ -350,7 +343,7 @@ public final class SettingsPagesFlow {
     }
 
     /**
-     * Issue 161, mock 02: on Notifiche (Android 13 and later) the row is "Invia notifiche", its line "<state> · promemoria
+     * Issue 161, mock 02: on Notifiche (Android 13 and later) the row is "Permesso notifiche", its line "<state> · promemoria
      * pausa", "Consentito · promemoria pausa" once allowed. Read from the row's TalkBack description (title. summary) and its
      * settings_summary.
      */
@@ -364,7 +357,7 @@ public final class SettingsPagesFlow {
         onView(withId(R.id.settings_post_notifications)).check((row, missing) -> {
             if (missing != null) throw missing;
             String said = String.valueOf(row.getContentDescription());
-            assertTrue("the row is “Invia notifiche”: " + said, said.startsWith("Invia notifiche. "));
+            assertTrue("the row is “Permesso notifiche”: " + said, said.startsWith("Permesso notifiche. "));
             String summary = ((TextView) row.findViewById(R.id.settings_summary)).getText().toString();
             if (allowed) assertEquals("allowed, as mock 02", "Consentito · promemoria pausa", summary);
             else assertTrue("its line ends with what it is for: " + summary, summary.endsWith(" · promemoria pausa"));
@@ -444,9 +437,8 @@ public final class SettingsPagesFlow {
     @Test
     public void language() throws Exception {
         settings(ganimede.seed());
-        open(withId(R.id.settings_language), withId(R.id.settings_language_note));
-        languageNote("en", "The whole launcher switches language right away.");
-        languageNote("it", "Tutto il launcher cambia lingua all'istante.");
+        open(withId(R.id.settings_language), choice("it"));
+        for (String lang : T.LANGS) if (!lang.isEmpty()) chooseLanguage(lang); // each one offered, the seed's own "it" after "en"
         back();
     }
 
@@ -665,12 +657,17 @@ public final class SettingsPagesFlow {
         onView(withId(android.R.id.message)).inRoot(isDialog()).check(text(T.t(InstrumentationRegistry.getInstrumentation().getTargetContext(), "This replaces your current setup and can't be undone.")));
     }
 
-    /** The language page after choosing that language: built again, its note said in it. */
-    private void languageNote(String lang, String note) throws InterruptedException {
-        View old = WidgetPanelKit.capture(R.id.settings_language_note);
+    /** The language page after choosing that language: built again, its first row ("Phone language") said in it. */
+    private void chooseLanguage(String lang) throws InterruptedException {
+        View old = WidgetPanelKit.capture(choice(lang));
         ganimede.changes("lang", lang, () -> tap(choice(lang)));
         ViewConditionIdlingResource.await("the page is built again", old, v -> !v.isAttachedToWindow());
-        onView(withId(R.id.settings_language_note)).check(text(note));
+        String said = T.t(InstrumentationRegistry.getInstrumentation().getTargetContext(), "Phone language");
+        if (!lang.equals("en")) assertNotEquals(lang + ": the English text is translated", "Phone language", said);
+        onView(choice("")).check((row, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals(lang + ": the page is said in it", said, WidgetPanelKit.descendants(row, TextView.class).get(0).getText().toString());
+        });
     }
 
     /** Settings opened fresh on the settings home, once these prefs are written. */

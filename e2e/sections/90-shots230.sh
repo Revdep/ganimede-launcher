@@ -1,5 +1,5 @@
 # Issue 230, rule 26: photos of the badge on the user's kind of setup (the 184 seed, no badge_* key saved), no personal data.
-# Before (main's build, "Colore secondo il numero" on by default): the Home with the fixture's badge at 2 and at 6, two band
+# Before (main's build, "Colore per numero di notifiche" on by default): the Home with the fixture's badge at 2 and at 6, two band
 # colours. After the real update path (this build installed over main's, no force-stop: Android re-binds the listener): the
 # same Home at 2 and 6, both badges the bubble red; Notifiche › Aspetto del badge with the switch off and no bands.
 # The fixture app (three launcher entries, one package) is the only app that posts on demand: one package has one count, so
@@ -43,17 +43,14 @@ if [ -f "$LEGACY_APK" ]; then
   A install -r -d "$APK" >/dev/null || ko "this build did not install over main's"
   homes230 230 update
 else ko "no $LEGACY_APK"; homes230 230 seed; fi
-# Notifiche › Aspetto del badge, scrolled to "Colore secondo il numero": off, so its single-colour note and no bands
+# Notifiche › Aspetto del badge, "Colore per numero di notifiche" off: the saved setting is not true
 pg_settings
 tapid settings_notifications
 wait_until 10 eval 'rcx settings_badge_look >/dev/null' && wait_until 10 settled || ko "the Notifiche page did not open"
 tapid settings_badge_look
 wait_until 10 eval 'rcx badge_preview >/dev/null' && wait_until 10 settled || ko "Aspetto del badge did not open"
-for n in 0 1 2 3; do # the note sits right under the switch: on screen, the switch is too
-  rcx badge_single_note >/dev/null && break; _scroll
-done
-wait_until 10 eval 'rcx badge_single_note >/dev/null' && wait_until 10 settled && ok "Colore secondo il numero is off after the update" \
-  || ko "no single-colour note: Colore secondo il numero is not off after the update"
+wait_until 10 pref_lacks badge_by_count true && ok "Colore per numero di notifiche is off after the update" \
+  || ko "Colore per numero di notifiche is not off after the update"
 shot 230-badge-look
 for f in 230-before-home-2 230-before-home-6 230-home-2 230-home-6 230-badge-look; do
   [ -s "$OUT/$f.png" ] && ok "photo $f.png taken" || ko "no photo $f.png"

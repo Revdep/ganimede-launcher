@@ -93,6 +93,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         };
         root.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = topBar = new LinearLayout(this);
+        top.setId(R.id.settings_top_bar);
         top.setGravity(Gravity.CENTER_VERTICAL);
         back = new TextView(this);
         back.setText("←");
@@ -104,7 +105,11 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         top.addView(back, new LinearLayout.LayoutParams(kit.ui.dp(48), kit.ui.dp(48)));
         title = kit.text("", 28, kit.ui.pal().text);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setId(R.id.settings_title);
         title.setPadding(kit.ui.dp(8), 0, 0, 0);
+        // One line always: the bar keeps its height when "Undo" appears; a long title shrinks instead of wrapping.
+        title.setMaxLines(1);
+        title.setAutoSizeTextTypeUniformWithConfiguration(14, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView undo = kit.pill("", () -> bricks.undo());

@@ -221,6 +221,8 @@
     <item type="id" name="settings_gestures" />
     <item type="id" name="settings_wellbeing" />
     <item type="id" name="settings_privacy" />
+    <item type="id" name="settings_top_bar" />
+    <item type="id" name="settings_title" />
     <item type="id" name="settings_backup" />
     <item type="id" name="settings_language" />
     <item type="id" name="settings_about" />
@@ -233,7 +235,6 @@
     <item type="id" name="settings_backup_create" />
     <item type="id" name="settings_backup_restore" />
     <item type="id" name="settings_wizard_restart" />
-    <item type="id" name="settings_language_note" />
     <item type="id" name="settings_hidden_none" />
     <item type="id" name="settings_permission_calendar" />
     <item type="id" name="settings_permission_contacts" />
@@ -316,6 +317,5 @@
     <item type="id" name="badge_band_header" />
     <item type="id" name="badge_band_strip" />
     <item type="id" name="badge_band_chip" />
-    <item type="id" name="badge_single_note" />
     <item type="id" name="badge_shape_sample" />
 </resources>

@@ -364,7 +364,7 @@ final class BrickOverlay extends FrameLayout {
             hint("x " + me.x() + " · y " + me.y() + " dp" + to);
         } else {
             put(land, grown(rect(drag.land()), px(4)));
-            hint(String.format(tr("Taken by «%s»: release it and it goes to the nearest free place (dashed)."), name(drag.blockers().get(0).id())));
+            hint(String.format(tr("Taken by «%s»: release it and it goes to the nearest free spot."), name(drag.blockers().get(0).id())));
         }
     }
 
@@ -404,7 +404,7 @@ final class BrickOverlay extends FrameLayout {
         Bricks.Spec s = Bricks.find(to.id());
         if (to.x() != from.x() || to.y() != from.y()) {
             home.keep().putInt(s.kx(), to.x()).putInt(s.ky(), to.y()).apply();
-            hint(tr("Done: the other parts did not move."));
+            hint(tr("Done"));
         }
         if (onChange != null) onChange.run();
     }
@@ -474,7 +474,7 @@ final class BrickOverlay extends FrameLayout {
         for (Magnets.Box s : home.start(home.area, false).boxes()) if (s.id().equals(b.id())) moveTo(b, b.at(s.x(), s.y()));
     }
 
-    /** "Line it up": the picked part to the start limit (0), the centre (1) or the end limit (2) of its row. */
+    /** "Align": the picked part to the start limit (0), the centre (1) or the end limit (2) of its row. */
     void align(int where) {
         Magnets.Box b = home.find(selected);
         if (b == null) return;
@@ -506,7 +506,7 @@ final class BrickOverlay extends FrameLayout {
 
     /** A change refused: the part that stopped it flashes red for 700 ms and the hint names it. */
     private void blocked(String by) {
-        if (by.equals(Magnets.BORDER)) { hint(tr("Blocked: edge of the screen.")); return; }
+        if (by.equals(Magnets.BORDER)) { hint(tr("Screen edge")); return; }
         hint(String.format(tr("Blocked: it would touch «%s». Nothing overlaps."), name(by)));
         Magnets.Box b = wall(by);
         if (b == null) return;

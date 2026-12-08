@@ -207,8 +207,8 @@ public final class SearchDefectFlow {
         }
     }
 
-    @Test public void englishHomeHintSeparatesSearchFromFullList() { hint("en"); }
-    @Test public void italianHomeHintSeparatesSearchFromFullList() { hint("it"); }
+    @Test public void englishHomeHintSaysHowToAddAFavourite() { hint("en"); }
+    @Test public void italianHomeHintSaysHowToAddAFavourite() { hint("it"); }
 
     private void hint(String language) {
         assertTrue(ganimede.seed().putString("fav", "").putString("lang", language).commit());
@@ -223,9 +223,9 @@ public final class SearchDefectFlow {
             // Assert copy on the id-selected view; text never locates a view.
             onView(withId(hintId)).check(matches(isDisplayed())).check((view, missing) -> {
                 if (missing != null) throw missing;
-                assertEquals("swipe up searches; letters browse", language.equals("it")
-                        ? "Tieni premuta un'app nell'elenco per aggiungerla qui.\nScorri in su per cercare o tocca le lettere per vedere tutte le app."
-                        : "Long-press any app in the list to add it here.\nSwipe up to search or touch the letters to see all apps.",
+                assertEquals("the hint says how to add a favourite", language.equals("it")
+                        ? "Tieni premuta un'app nell'elenco per aggiungerla qui."
+                        : "Long-press an app in the list to add it here.",
                         ((TextView) view).getText().toString());
             });
         }

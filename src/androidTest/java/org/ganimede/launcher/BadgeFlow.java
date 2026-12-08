@@ -144,7 +144,7 @@ public final class BadgeFlow {
     }
 
     /**
-     * Issues 161 and 230, the user's setup (no badge setting saved): "Colore secondo il numero" is off by default, so 2
+     * Issues 161 and 230, the user's setup (no badge setting saved): "Colore per numero di notifiche" is off by default, so 2
      * notifications are the Automatico bubble's red, round, black text.
      */
     @Test

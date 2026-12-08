@@ -61,7 +61,7 @@ public final class FabIconFlow {
         ganimede.seed().commit();
         ganimede.launchHome();
         buttonPage();
-        String[] names = {"Predefinita", "Grigia", "Colori", "Immagine personale…"};
+        String[] names = {"Predefinita", "Grigia", "Colori", "Scegli un'immagine…"};
         for (int i = 0; i < ButtonIcon.VALUES.length; i++) {
             String name = GROUP + names[i];
             onView(tile(ButtonIcon.VALUES[i])).perform(scrollTo()).check(matches(isDisplayed())).check((tile, missing) -> {

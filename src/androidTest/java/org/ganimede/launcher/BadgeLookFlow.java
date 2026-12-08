@@ -47,7 +47,7 @@ import java.util.function.Function;
  *                              (prefs "use:"+key), most used first, each with an entry_badge (Entries.addBadge) counting 2, 6, 11, 15
  * badge_shape                  a shape tile, tag: "round" / "square" / "teardrop" (BadgeLook.SHAPES)
  * badge_bubble, badge_text     a colour swatch, tag: its colour as an Integer, 0 for Automatico
- * settings_toggle "badge_by_count"  "Colore secondo il numero" (SettingsKit.toggle)
+ * settings_toggle "badge_by_count"  "Colore per numero di notifiche" (SettingsKit.toggle)
  * badge_band                   a band's row (shown only with the switch on), tag: its index as an Integer, in order; in it
  *                              badge_band_range ("1–3", en dash; the last "13+"), badge_band_delete (the bin), badge_band_edit (the pencil)
  * badge_band_add               "+ Aggiungi fascia"
@@ -81,7 +81,7 @@ public final class BadgeLookFlow {
     }
 
     /**
-     * Issue 230, Specifica approvata: at a clean state "Colore secondo il numero" is off, the page lists no band and no
+     * Issue 230, Specifica approvata: at a clean state "Colore per numero di notifiche" is off, the page lists no band and no
      * "+ Aggiungi fascia", and every preview badge is the Automatico bubble red. Turning it on saves it and lists the default
      * bands and "+ Aggiungi fascia".
      */
@@ -227,16 +227,6 @@ public final class BadgeLookFlow {
     }
 
     // Lot 161, one red pass for CI and the reviews (rule 22): the parts of mocks 03-05 still missing, and the names.
-
-    /** Mock 04: with "Colore secondo il numero" off, a note under it says the colour goes to every badge (badge_single_note); on, none. */
-    @Test
-    public void switchOffSaysTheColourGoesToEveryBadge() throws Exception {
-        open(byCount());
-        onView(withId(R.id.badge_single_note)).check(doesNotExist());
-        ganimede.changes("badge_by_count", false, () -> tap(SettingsPress.toggle("badge_by_count")));
-        SettingsPress.awaitReady(withId(R.id.badge_single_note));
-        onView(withId(R.id.badge_single_note)).check(text("the switch-off note", "Il colore scelto si applica a tutti i badge."));
-    }
 
     /**
      * Mock 03 (platform review, P2): each shape tile's picture (badge_shape_sample, a GradientDrawable) is grey, the chosen
@@ -386,7 +376,7 @@ public final class BadgeLookFlow {
         };
     }
 
-    /** The clean seed with "Colore secondo il numero" turned on (off by default since issue 230): the bands' tests. */
+    /** The clean seed with "Colore per numero di notifiche" turned on (off by default since issue 230): the bands' tests. */
     private SharedPreferences.Editor byCount() {
         return ganimede.seed().putBoolean("badge_by_count", true);
     }

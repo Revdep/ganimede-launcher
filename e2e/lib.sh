@@ -295,7 +295,7 @@ list_bottom() {
 
 # bounds of the first node whose text (or content-desc with "desc:") is exactly $1: "x1 y1 x2 y2", empty if none
 bounds() {
-  local attr=text v="$1" r; case "$v" in desc:*) attr=content-desc; v="${v#desc:}";; esac
+  local attr=text v="$1" r; case "$v" in desc:*) attr=content-desc; v="${v#desc:}";; id:*) attr=resource-id; v="$PK:id/${v#id:}";; esac
   # a screen dump now and then comes back empty: try again
   _bounds_try() { r=$(screen | grep -o "$attr=\"$v\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[' | tr ']' ' ' | tr ',' ' '); [ -n "$r" ]; }
   wait_until 3 _bounds_try && echo "$r"

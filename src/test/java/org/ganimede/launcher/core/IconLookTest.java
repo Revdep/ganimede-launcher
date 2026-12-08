@@ -34,9 +34,9 @@ public class IconLookTest {
         eq(IconLook.CONTAINERS.length, IconLook.CONTAINER_NAMES.length, "container labels");
         eq(IconLook.FILLS.length, IconLook.FILL_NAMES.length, "fill labels");
         eq(IconLook.COLORS.length, IconLook.COLOR_NAMES.length, "colour labels");
-        eq(List.of("original=Original", "line=Line", "bold=Bold", "sharp=Sharp", "duotone=Duotone", "hollow=Hollow", "dot=Dots (minimal)"),
+        eq(List.of("original=Original", "line=Line", "bold=Bold", "sharp=Sharp", "duotone=Duotone", "hollow=Hollow", "dot=Dots"),
                 FontsTest.pairs(IconLook.GLYPHS, IconLook.GLYPH_NAMES), "each glyph with its label");
-        eq(List.of("none=No plate", "squircle=Squircle", "circle=Circle", "square=Rounded square", "teardrop=Teardrop"),
+        eq(List.of("none=No shape", "squircle=Squircle", "circle=Circle", "square=Rounded square", "teardrop=Teardrop"),
                 FontsTest.pairs(IconLook.CONTAINERS, IconLook.CONTAINER_NAMES), "each plate with its label");
         eq(List.of("solid=Solid", "soft=Soft"), FontsTest.pairs(IconLook.FILLS, IconLook.FILL_NAMES), "each fill with its label");
         eq(List.of("accent=Theme colour", "text=Text colour"), FontsTest.pairs(IconLook.COLORS, IconLook.COLOR_NAMES), "each colour with its label");

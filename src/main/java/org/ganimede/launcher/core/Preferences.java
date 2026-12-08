@@ -99,7 +99,7 @@ public final class Preferences {
 
     /** Theme presets: name, description, then setting/value pairs. */
     public static final Object[][] PRESETS = {
-            {"Lavender wave", "Overlapping clock, round tinted icons", "clock_style", "overlap", "font", "sans-serif",
+            {"Lavender wave", "Overlapping clock, round coloured icons", "clock_style", "overlap", "font", "sans-serif",
                     "text_color", "light", "accent", Colors.ACCENT,
                     "icon_glyph", "line", "icon_container", "circle", "icon_fill", "solid", "icon_color", "accent",
                     "hide_labels", false, "alpha_home", true, "fab", false},

@@ -66,7 +66,7 @@ public final class MagnetPreviewFlow {
     /** The parts' boxes in the preview: each view (or mark) is exactly its part's box. */
     private static final int[] PARTS = {R.id.preview_clock_mark, R.id.preview_line, R.id.preview_event_mark,
             R.id.preview_media_mark, R.id.settings_preview_favourite_rows};
-    private static final String DONE = "Fatto: gli altri pezzi non si sono mossi.", BLOCKED = "Bloccato: toccherebbe «";
+    private static final String DONE = "Fatto", BLOCKED = "Bloccato: toccherebbe «";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
     private ActivityScenario<Activity> settings, home;

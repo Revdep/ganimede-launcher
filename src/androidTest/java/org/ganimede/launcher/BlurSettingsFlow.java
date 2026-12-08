@@ -104,7 +104,7 @@ public final class BlurSettingsFlow {
         return w[0];
     }
 
-    /** The "Enable blur" switch's summary in the sheet: why the system draws no blurs, while it draws none; else null. */
+    /** The "Blur" switch's summary in the sheet: why the system draws no blurs, while it draws none; else null. */
     private static TextView reason(View sheet) {
         View enable = sheet.findViewWithTag("blur_on");
         return enable == null ? null : enable.findViewById(R.id.settings_summary);

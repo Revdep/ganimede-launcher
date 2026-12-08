@@ -10,9 +10,9 @@ nx() { echo $((($1 - FX) * 1000 / FW)); }
 parity() { [ -n "$2" ] && [ -n "$3" ] && near "$2" "$3" 15 && ok "$1: home $2, preview $3" || ko "$1: home $2, preview $3 (thousandths of the frame)"; }
 # frame home: the whole screen
 home_frame() { FX=0; FY=0; FW=$W; FH=$H; }
-# frame preview: the miniature's phone inside the box named by its description (4 dp above, 8 dp under, centred)
+# frame preview: the miniature's phone inside the preview's view, found by id (4 dp above, 8 dp under, centred)
 preview_frame() {
-  local b; b=$(bounds "desc:Anteprima della tua schermata Home"); [ -n "$b" ] || return 1
+  local b; b=$(bounds "id:settings_preview"); [ -n "$b" ] || return 1
   set -- $b
   FY=$(($2 + $(dp 4))); FH=$(($4 - $(dp 8) - FY)); FW=$((FH * W / H)); FX=$((($1 + $3 - FW) / 2))
 }

@@ -28,7 +28,7 @@ import java.util.List;
  * Issue 162, the wiring: a folder pop-up on a light pastel card with a light accent draws its Edit link in an accent readable
  * on that card (4.5:1, core's ColorsTest) and keeps it when a notification arrives while it is open. Issue 161 (Specifica
  * approvata, "fill no longer takes the accent"): the badges are not in the accent any more, in the pop-up or on the home: they
- * take BadgeLook.fill(count): with "Colore secondo il numero" on (seeded: off by default since issue 230) the 1-3 band's green
+ * take BadgeLook.fill(count): with "Colore per numero di notifiche" on (seeded: off by default since issue 230) the 1-3 band's green
  * 0xFF8AD5A3, and textOn(fill), black on it.
  * Colours are read from the views, never from pixels.
  */

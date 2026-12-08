@@ -1,9 +1,9 @@
 # Issue 161, rule 26: photos of the badge and the Notifiche page on the user's configuration (the 184 seed, no badge_* key: the
-# default look, but for "Colore secondo il numero", off by default since issue 230 and turned on here so the photos keep the
+# default look, but for "Colore per numero di notifiche", off by default since issue 230 and turned on here so the photos keep the
 # bands), no personal data. The fixture app (three launcher entries, one package) is among the favourites and posts n
 # notifications, so its badge counts n: 2, 6, 11 and 15, one photo each (one package has one count). Before and after: the Home
 # at each count, the first Settings page, Benessere. After only: Notifiche, Aspetto del badge with the preview, the same with
-# "Colore secondo il numero" off, Modifica fascia of the 4–8 band.
+# "Colore per numero di notifiche" off, Modifica fascia of the 4–8 band.
 # Not a test: run.sh skips it unless asked (ONLY=shots161); the photos are in $OUT, 161-*: main's build first
 # (e2e/legacy/ganimede-main.apk), then this build over it. "Before" is the merge-base, or any commit:
 # gh workflow run e2e.yml --ref <branch> --field only=shots161 [--field legacy=<commit>].
@@ -76,11 +76,8 @@ if [ -n "${b:-}" ]; then
   shot 161-band-edit
   A shell input keyevent KEYCODE_BACK; wait_until 10 eval 'rcx badge_preview >/dev/null'; wait_until 10 settled
 else ko "no Modifica fascia 4–8 button"; fi
-for n in 0 1 2 3; do
-  rm -f "$SCR"; has "Colore secondo il numero" && break; _scroll
-done
-tap "Colore secondo il numero"
-wait_until 10 eval 'rcx badge_single_note >/dev/null' && wait_until 10 settled || ko "the colour by count did not turn off"
+stap "Colore per numero di notifiche"
+wait_until 10 pref_lacks badge_by_count true && wait_until 10 settled || ko "the colour by count did not turn off"
 shot 161-badge-look-single
 for p in 161-before 161; do
   for f in home-2 home-6 home-11 home-15 settings wellbeing; do

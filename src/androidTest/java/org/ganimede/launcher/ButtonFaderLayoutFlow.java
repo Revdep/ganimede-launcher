@@ -193,7 +193,7 @@ public final class ButtonFaderLayoutFlow {
         View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
         List<View> tiles = WidgetPanelKit.descendantsWithId(sheet, R.id.settings_tile);
         assertEquals("exactly the existing four icon choices", 4, tiles.size());
-        String[] names = {"Predefinita", "Grigia", "Colori", "Immagine personale…"};
+        String[] names = {"Predefinita", "Grigia", "Colori", "Scegli un'immagine…"};
         Rect first = WidgetPanelKit.bounds(tiles.get(0)), sheetBounds = WidgetPanelKit.bounds(sheet);
         View row = WidgetPanelKit.capture(R.id.settings_button_icons_1);
         for (int i = 0; i < tiles.size(); i++) {

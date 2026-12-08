@@ -369,7 +369,7 @@ final class SettingsPreview extends FrameLayout {
         Motion.refreshAll(); // the open "More for" sheet previews the pop-ups' blur
         QuickButton.paint(fab, p, accent);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);
-        setContentDescription(T.t(c, "Preview of your home screen"));
+        setContentDescription(T.t(c, "Home screen preview"));
         home.requestLayout();
         invalidate();
     }
@@ -458,7 +458,7 @@ final class SettingsPreview extends FrameLayout {
             hint.setTextSize(15);
             style(hint, fg, face, false);
             hint.setAlpha(0.8f);
-            hint.setText(T.t(c, "Long-press any app in the list to add it here.\nSwipe up to search or touch the letters to see all apps."));
+            hint.setText(T.t(c, "Long-press an app in the list to add it here."));
             favs.addView(hint);
             return;
         }

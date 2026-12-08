@@ -23,7 +23,7 @@ import java.io.InputStream;
 /** The quick button's included images and its safely sized private custom image. */
 final class ButtonIcon {
     static final String[] VALUES = {"default", "gray", "colour", "custom"};
-    static final String[] NAMES = {"Default icon", "Gray", "Colours", "Your own image…"};
+    static final String[] NAMES = {"Default icon", "Grey", "Colours", "Choose an image…"};
     static final String CUSTOM_FILE = "fab-icon.png";
     private static final int DECODE_SIZE = 384, SAVED_SIZE = 192;
     private static final long MAX_SOURCE_BYTES = 64L * 1024 * 1024;
