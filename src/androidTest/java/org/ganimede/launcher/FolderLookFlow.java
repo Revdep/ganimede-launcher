@@ -491,7 +491,7 @@ public final class FolderLookFlow {
             height[0] = row.getHeight();
         });
         pressBack();
-        ViewConditionIdlingResource.await("Home after search", WidgetPanelKit.capture(R.id.home_screen), v -> v.isShown() && v.hasWindowFocus());
+        ViewConditionIdlingResource.await("Home after search", WidgetPanelKit.awaitHomeFocus(), View::isShown);
         return height[0];
     }
     private void grew(String what, int before, int after, int dps) { assertTrue(what, Math.abs(after - before - dps * dp) <= 2); }

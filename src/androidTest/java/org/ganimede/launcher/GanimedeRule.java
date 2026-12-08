@@ -240,7 +240,7 @@ public final class GanimedeRule extends ExternalResource {
     }
 
     /** Makes {@code change}, then waits (an IdlingResource woken through {@code listen}, which returns its stop) until {@code done}. */
-    private static void change(String name, BooleanSupplier done, Function<Runnable, Runnable> listen, Runnable change) {
+    static void change(String name, BooleanSupplier done, Function<Runnable, Runnable> listen, Runnable change) {
         IdlingResource.ResourceCallback[] waiting = new IdlingResource.ResourceCallback[1];
         IdlingResource applied = new IdlingResource() {
             @Override public String getName() { return name; }
@@ -250,9 +250,11 @@ public final class GanimedeRule extends ExternalResource {
         Runnable stop = listen.apply(() -> {
             if (waiting[0] != null && done.getAsBoolean()) waiting[0].onTransitionToIdle();
         });
-        change.run();
-        IdlingRegistry.getInstance().register(applied);
-        try { Espresso.onIdle(); } finally {
+        try {
+            change.run();
+            IdlingRegistry.getInstance().register(applied);
+            Espresso.onIdle();
+        } finally {
             IdlingRegistry.getInstance().unregister(applied);
             stop.run();
         }

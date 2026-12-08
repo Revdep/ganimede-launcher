@@ -52,7 +52,7 @@ public final class PinShortcutFlow {
         WidgetPanelKit.awaitHomeFocus();
         int homeTask = home.getTaskId();
         // a browser page in front asks, as Firefox and Chrome do (the fixture's PinPage)
-        Intent page = new Intent().setClassName("org.ganimede.fixture", "org.ganimede.fixture.PinPage").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent page = new Intent().setClassName("org.ganimede.fixture", "org.ganimede.fixture.PinPage").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         Activity pin = ganimede.awaitResumed(GanimedeRule.PKG + ".PinActivity",
                 () -> InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(page));
         // The system asks with NEW_TASK | CLEAR_TASK: sharing the Home's affinity, the choice cleared the HOME task and opened

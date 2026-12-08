@@ -40,6 +40,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.view.Choreographer;
+import android.view.FrameMetrics;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -47,6 +49,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.ListAdapter;
 import android.widget.ListView;
+import android.view.Window;
 import android.view.WindowInsets;
 
 import androidx.test.espresso.ViewInteraction;
@@ -79,6 +82,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -197,7 +201,8 @@ final class WidgetPanelKit implements AutoCloseable {
         return awaitPanel();
     }
 
-    static View awaitHomeFocus() {
+    /** The Home the test launched, resumed or not yet. */
+    static Activity homeActivity() {
         ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
         Activity[] owner = new Activity[1];
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
@@ -210,13 +215,48 @@ final class WidgetPanelKit implements AutoCloseable {
             }
         });
         assertNotNull("Home was launched", owner[0]);
-        View window = owner[0].getWindow().getDecorView();
+        return owner[0];
+    }
+
+    static View awaitHomeFocus() {
+        ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        Activity home = homeActivity();
+        View window = home.getWindow().getDecorView();
         ViewConditionIdlingResource.await("Home resumed with window focus", window,
-                v -> v.hasWindowFocus() && monitor.getLifecycleStageOf(owner[0]) == Stage.RESUMED);
+                v -> v.hasWindowFocus() && monitor.getLifecycleStageOf(home) == Stage.RESUMED);
+        awaitFrameOnScreen(home.getWindow());
         View[] found = new View[1];
         onView(withId(R.id.home_screen)).inRoot(withDecorView(is(window)))
                 .check((view, missing) -> { if (missing != null) throw missing; found[0] = view; });
         return found[0];
+    }
+
+    /**
+     * Redraws the window and waits until it reports a frame drawn after the wait began (issue 232): focus and RESUMED come
+     * before the window's first frame is on screen, and a touch in between goes to Android's input sink (NO_INPUT_CHANNEL).
+     */
+    private static void awaitFrameOnScreen(Window window) {
+        long began = System.nanoTime(); // FrameMetrics' timestamps are System.nanoTime()'s
+        AtomicBoolean drawn = new AtomicBoolean();
+        // Redraws every frame, not once: a single invalidate can take a vsync from before the wait or be dropped, and a still Home draws nothing else.
+        Choreographer.FrameCallback redraw = new Choreographer.FrameCallback() {
+            @Override public void doFrame(long vsync) {
+                if (drawn.get()) return;
+                window.getDecorView().invalidate();
+                Choreographer.getInstance().postFrameCallback(this);
+            }
+        };
+        GanimedeRule.change("a frame of the Home drawn after the wait began on screen", drawn::get, wake -> {
+            Window.OnFrameMetricsAvailableListener shown = (w, frame, dropped) -> {
+                if (frame.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) >= began) { drawn.set(true); wake.run(); }
+            };
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(
+                    () -> window.addOnFrameMetricsAvailableListener(shown, new Handler(Looper.getMainLooper())));
+            return () -> InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                window.removeOnFrameMetricsAvailableListener(shown);
+                Choreographer.getInstance().removeFrameCallback(redraw);
+            });
+        }, () -> InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> Choreographer.getInstance().postFrameCallback(redraw)));
     }
 
     static boolean atRightEdge(View panel) {

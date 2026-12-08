@@ -34,8 +34,6 @@ import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
-import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -88,9 +86,8 @@ public final class MotionSideFlow {
 
     private Shown open() {
         Shown[] result = new Shown[1];
+        Activity activity = WidgetPanelKit.homeActivity();
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            Activity activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                    .iterator().next();
             Ui ui = new Ui(activity, ganimede.prefs());
             LinearLayout panel = new LinearLayout(activity);
             panel.setId(panelId);
