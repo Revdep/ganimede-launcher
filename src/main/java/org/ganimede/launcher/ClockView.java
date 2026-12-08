@@ -385,7 +385,7 @@ public class ClockView extends View {
             }
             case "words": {
                 text(30, false);
-                String[] lines = words(hh, hour, min);
+                String[] lines = Words.in(locale.getLanguage(), hh, min);
                 float y = p.getTextSize();
                 for (String l : lines) {
                     if (l.isEmpty()) continue;
@@ -422,7 +422,7 @@ public class ClockView extends View {
                 p.setTextAlign(Paint.Align.LEFT);
                 clockText(c, bounds, hs + ":" + ms, w / 2 - dayW / 2, mid);
                 p.setTextAlign(Paint.Align.RIGHT);
-                clockDateText(c, bounds, dateBounds, fmt("MMM d", now).toUpperCase(locale), w / 2 + dayW / 2, mid);
+                clockDateText(c, bounds, dateBounds, fmt(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd"), now).toUpperCase(locale).replace(".", ""), w / 2 + dayW / 2, mid);
                 p.setLetterSpacing(0);
                 break;
             }
@@ -500,11 +500,6 @@ public class ClockView extends View {
                 clockText(c, bounds, ms, x, base);
             }
         }
-    }
-
-    private String[] words(int hh, int hour, int min) {
-        return locale.getLanguage().equals("it") ? Words.italian(h24 ? hour : hh, min)
-                : new String[]{"it's", Words.hour(hh), Words.minutes(min)};
     }
 
     private String fmt(String pattern, Calendar c) {

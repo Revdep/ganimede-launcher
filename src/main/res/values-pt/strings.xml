@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_label">Configurações do Ganimede</string>
+    <string name="breezy_receiver_label">Ganimede Launcher</string>
+    <string name="lock_service_label">Bloqueio rápido do Ganimede</string>
+    <string name="lock_service_description">Permite que o Ganimede desligue a tela quando você toca duas vezes na tela inicial e execute as ações do sistema do botão Ganimede (captura de tela, apps recentes, menu liga/desliga, painel de notificações, configurações rápidas). Usa apenas essas ações e nunca lê o que está na tela.</string>
+</resources>

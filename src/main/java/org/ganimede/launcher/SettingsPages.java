@@ -351,11 +351,6 @@ final class SettingsPages {
         return Summary.upcoming(Prefs.live(kit.activity()).getLong("summary_last", 0), System.currentTimeMillis());
     }
 
-    private String langName() {
-        String l = kit.prefs().getString("lang", "");
-        return l.equals("it") ? "Italiano" : l.equals("en") ? "English" : kit.ui.tr("Phone language");
-    }
-
     /** Opens the file picker; false (with a toast) when it can't. */
     private boolean pick(Intent i, int req) {
         if (job != null) { // one at a time: a backup and a restore read and replace the same settings

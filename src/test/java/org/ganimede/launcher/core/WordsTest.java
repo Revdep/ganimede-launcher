@@ -4,7 +4,7 @@ import static org.ganimede.launcher.Expect.eq;
 
 import java.util.Arrays;
 
-/** The "Words" clock: the time spelled out in English and Italian. */
+/** The "Words" clock: the time spelled out in English, Italian, French, Spanish and Portuguese. */
 public class WordsTest {
     public static void testEnglishHoursAndMinutes() {
         eq("four", Words.hour(4), "an hour");
@@ -46,6 +46,53 @@ public class WordsTest {
         eq("trentuno", Words.itNumber(31), "the vowel before uno drops");
         eq("ventitré", Words.itNumber(23), "tre takes an accent after a tens");
         eq("tre", Words.itNumber(3), "a bare tre has none");
+    }
+
+    public static void testFrenchLines() {
+        eq(line("il est", "minuit", "pile"), Words.french(0, 0), "midnight");
+        eq(line("il est", "une heure", "un"), Words.french(1, 1), "one o'clock is singular");
+        eq(line("il est", "quatre heures", "quinze"), Words.french(4, 15), "a quarter past");
+        eq(line("il est", "vingt et une heures", "vingt et un"), Words.french(21, 21), "21 takes et and the feminine une");
+        eq(line("il est", "douze heures", "dix-sept"), Words.french(12, 17), "noon, seventeen");
+        eq("seize", Words.frNumber(16), "sixteen");
+        eq("vingt-deux", Words.frNumber(22), "compounds take a hyphen");
+        eq("trente et un", Words.frNumber(31), "thirty-one");
+        eq("quarante et un", Words.frNumber(41), "forty-one");
+        eq("cinquante et un", Words.frNumber(51), "fifty-one");
+        eq("cinquante-neuf", Words.frNumber(59), "fifty-nine");
+    }
+
+    public static void testSpanishLines() {
+        eq(line("es", "medianoche", "en punto"), Words.spanish(0, 0), "midnight is singular");
+        eq(line("es la", "una", "y diez"), Words.spanish(1, 10), "one o'clock is singular");
+        eq(line("son las", "cuatro", "y quince"), Words.spanish(4, 15), "a quarter past");
+        eq(line("son las", "veintiuna", "y veintiuno"), Words.spanish(21, 21), "the hour 21 is feminine, the minute masculine");
+        eq("dieciséis", Words.esNumber(16), "sixteen");
+        eq("veintidós", Words.esNumber(22), "accent on veintidós");
+        eq("veintinueve", Words.esNumber(29), "twenty-nine");
+        eq("treinta", Words.esNumber(30), "thirty");
+        eq("treinta y uno", Words.esNumber(31), "thirty-one");
+        eq("cincuenta y nueve", Words.esNumber(59), "fifty-nine");
+    }
+
+    public static void testPortugueseLines() {
+        eq(line("é", "meia-noite", "em ponto"), Words.portuguese(0, 0), "midnight is singular");
+        eq(line("é", "uma", "e dez"), Words.portuguese(1, 10), "one o'clock is singular and feminine");
+        eq(line("são", "duas", "e um"), Words.portuguese(2, 1), "hours feminine, minutes masculine");
+        eq(line("são", "quatro", "e quinze"), Words.portuguese(4, 15), "a quarter past");
+        eq(line("são", "vinte e uma", "e vinte e um"), Words.portuguese(21, 21), "21 hours feminine, 21 minutes masculine");
+        eq(line("são", "vinte e duas", "e dois"), Words.portuguese(22, 2), "22 hours feminine");
+        eq("dezesseis", Words.ptNumber(16), "sixteen, Brazilian spelling");
+        eq("cinquenta e nove", Words.ptNumber(59), "fifty-nine");
+    }
+
+    public static void testWordsInPicksTheLanguageOrNull() {
+        eq(Words.italian(4, 0), Words.in("it", 4, 0), "Italian");
+        eq(Words.french(4, 0), Words.in("fr", 4, 0), "French");
+        eq(Words.spanish(4, 0), Words.in("es", 4, 0), "Spanish");
+        eq(Words.portuguese(4, 0), Words.in("pt", 4, 0), "Portuguese");
+        eq(line("it's", "four", "o'clock"), Words.in("en", 4, 0), "English is the default");
+        eq(line("it's", "four", "oh five"), Words.in("de", 4, 5), "a language the clock does not speak");
     }
 
     private static String[] line(String... s) {

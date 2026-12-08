@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Every English text the screens look up through T / ui.tr / ui.f has an Italian entry (read from the sources). */
+/** Every English text the screens look up through T / ui.tr / ui.f has an entry in every language (read from the sources). */
 public class TranslationsTest {
     private static String read(Path p) throws IOException { return new String(Files.readAllBytes(p), java.nio.charset.StandardCharsets.UTF_8); } // Files.readString is not in the android.jar the tests compile against
 
@@ -24,7 +24,19 @@ public class TranslationsTest {
     private static final Pattern CALL = Pattern.compile("\\.(?:tr|f)\\(");
     /** A text that is one branch of a ternary ("c ? \"a\" : c2 ? \"b\" : \"c\""). */
     private static final Pattern BRANCH = Pattern.compile("[?:]\\s*" + LIT + "\\s*(?=[:)])");
-    private static final Pattern KEY = Pattern.compile("\\bit\\(\\s*" + LIT + "\\s*,");
+    private static final String[] LANGUAGES = {"it", "fr", "es", "pt"};
+    private static final Pattern ENTRY = Pattern.compile("(?:\\bit|\\bfr|\\bes|\\bpt)\\(\\s*" + LIT + "\\s*,\\s*" + LIT + "\\s*\\)");
+    private static final Pattern PLACEHOLDER = Pattern.compile("%(?:(\\d+)\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?([a-zA-Z%])");
+
+    /** The call that adds one entry of the language's table: it("English", "Italiano"), fr(…), es(…), pt(…). */
+    private static Pattern key(String lang) { return Pattern.compile("\\b" + lang + "\\(\\s*" + LIT + "\\s*,"); }
+
+    /** The files holding the language's table: Italian has the home screen's and the settings'. */
+    private static String[] tableFiles(String lang) {
+        return lang.equals("it") ? new String[]{"T.java", "ItSettings.java"} : new String[]{Character.toUpperCase(lang.charAt(0)) + lang.substring(1) + ".java"};
+    }
+
+    private static Set<String> have(String lang) throws IOException { return scan(key(lang), tableFiles(lang)); }
 
     private static String unescape(String s) {
         return s.replace("\\\"", "\"").replace("\\n", "\n").replace("\\\\", "\\");
@@ -107,17 +119,19 @@ public class TranslationsTest {
     /** Names Android shows in its own screens (Accessibility, Recents): the product name, or a translated string. */
     public static void testManifestLabelsAreTranslated() throws IOException {
         String manifest = read(Path.of("src/main/AndroidManifest.xml"));
-        Set<String> en = resources("values"), it = resources("values-it"), wrong = new TreeSet<>();
+        Set<String> en = resources("values"), wrong = new TreeSet<>();
         Matcher m = Pattern.compile("android:(?:label|description)=\"([^\"]*)\"").matcher(manifest);
         while (m.find()) {
             String v = m.group(1);
-            if (v.startsWith("@string/") ? !en.contains(v.substring(8)) || !it.contains(v.substring(8))
+            if (v.startsWith("@string/") ? !en.contains(v.substring(8))
                     : !Set.of("Ganimede", "Ganimede Launcher").contains(v)) wrong.add(v);
         }
-        eq(Set.of(), wrong, "manifest labels that are fixed English text or lack an Italian string");
-        Set<String> untranslated = new TreeSet<>(en);
-        untranslated.removeAll(it);
-        eq(Set.of(), untranslated, "strings.xml entries without an Italian one");
+        eq(Set.of(), wrong, "manifest labels that are fixed English text");
+        for (String lang : LANGUAGES) {
+            Set<String> translated = resources("values-" + lang), untranslated = new TreeSet<>(en);
+            untranslated.removeAll(translated);
+            eq(Set.of(), untranslated, "strings.xml entries without a " + lang + " one");
+        }
     }
 
     private static Set<String> resources(String dir) throws IOException {
@@ -127,25 +141,102 @@ public class TranslationsTest {
         return names;
     }
 
-    public static void testEveryUsedEnglishTextHasItalian() throws IOException {
-        Set<String> have = scan(KEY, "T.java", "ItSettings.java");
-        yes(have.size() > 300, "the translation tables were found");
-        Set<String> missing = scan(USED);
-        missing.addAll(branches());
-        missing.removeAll(have);
-        eq(Set.of(), missing, "English texts without an Italian entry");
+    public static void testEveryUsedEnglishTextHasATranslationInEveryLanguage() throws IOException {
+        Set<String> used = scan(USED);
+        used.addAll(branches());
+        for (String lang : LANGUAGES) {
+            Set<String> have = have(lang), missing = new TreeSet<>(used);
+            yes(have.size() > 300, lang + ": the translation table was found");
+            missing.removeAll(have);
+            eq(Set.of(), missing, lang + ": English texts without an entry");
+        }
+    }
+
+    /** Texts the sources pass through a variable (a title field, a constant) have an Italian entry; every language has all of them. */
+    public static void testEveryLanguageHasEveryKeyOfTheItalianTable() throws IOException {
+        Set<String> italian = have("it");
+        for (String lang : LANGUAGES) {
+            Set<String> missing = new TreeSet<>(italian);
+            missing.removeAll(have(lang));
+            eq(Set.of(), missing, lang + ": keys of the Italian table without an entry");
+        }
     }
 
     /** Texts the sources pass through a variable (a name table, a title field), which the literal scan cannot see. */
-    public static void testEveryTextHeldInATableHasItalian() throws IOException {
-        Set<String> have = scan(KEY, "T.java", "ItSettings.java"), held = new TreeSet<>(), missing = new TreeSet<>();
+    public static void testEveryTextHeldInATableHasATranslationInEveryLanguage() throws IOException {
+        Set<String> held = new TreeSet<>();
         for (String[] names : new String[][]{Fonts.NAMES, ClockText.NAMES, IconLook.GLYPH_NAMES, IconLook.CONTAINER_NAMES, IconLook.FILL_NAMES,
                 IconLook.COLOR_NAMES, Wx.TXT}) held.addAll(java.util.Arrays.asList(names));
         for (Bricks.Spec b : Bricks.of()) held.add(b.title());
         for (Object[] preset : Preferences.PRESETS) { held.add((String) preset[0]); held.add((String) preset[1]); }
         yes(held.size() > 40, "the tables were read");
-        for (String h : held) if (!have.contains(h)) missing.add(h);
-        eq(Set.of(), missing, "table texts without an Italian entry");
+        for (String lang : LANGUAGES) {
+            Set<String> missing = new TreeSet<>(held);
+            missing.removeAll(have(lang));
+            eq(Set.of(), missing, lang + ": table texts without an entry");
+        }
+    }
+
+    /** A translation keeps the English text's placeholders: same count and type, each position once (%1$s may move, %s may not). */
+    public static void testTranslationsKeepThePlaceholdersOfTheEnglishText() throws IOException {
+        for (String lang : LANGUAGES) {
+            int seen = 0;
+            for (String file : tableFiles(lang)) {
+                Matcher m = ENTRY.matcher(read(MAIN.resolve(file)));
+                while (m.find()) {
+                    seen++;
+                    String english = joined(m.group(1)), translated = joined(m.group(2));
+                    eq(placeholders(english), placeholders(translated), lang + ": placeholders of \"" + english + "\" in \"" + translated + "\"");
+                }
+            }
+            yes(seen > 300, lang + ": the entries were read");
+        }
+    }
+
+    /** Badge appearance offers a colour by name (the bands' four, the accents' eight): no two share one, in any language. */
+    public static void testTheBadgePagesTwelveColourNamesAreAllDifferentInEveryLanguage() throws IOException {
+        Matcher accents = Pattern.compile("ACCENT_NAMES = \\{([^}]*)\\}").matcher(read(MAIN.resolve("SettingsLook.java")));
+        yes(accents.find(), "the accent names were found");
+        java.util.List<String> english = new java.util.ArrayList<>(java.util.List.of("Green", "Yellow", "Orange", "Light red"));
+        Matcher name = PART.matcher(accents.group(1));
+        while (name.find()) english.add(name.group(1));
+        eq(12, english.size(), "four band colours and eight accents");
+        for (String lang : new String[]{"en", "it", "fr", "es", "pt"}) {
+            Set<String> seen = new TreeSet<>();
+            for (String en : english) {
+                String shown = lang.equals("en") ? en : table(lang).getOrDefault(en, en);
+                yes(seen.add(shown), lang + ": \"" + shown + "\" names two colours of the badge page (" + en + ")");
+            }
+        }
+    }
+
+    /** The language's table as English text to its text. */
+    private static java.util.Map<String, String> table(String lang) throws IOException {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        for (String file : tableFiles(lang)) {
+            Matcher m = ENTRY.matcher(read(MAIN.resolve(file)));
+            while (m.find()) out.put(joined(m.group(1)), joined(m.group(2)));
+        }
+        return out;
+    }
+
+    private static String joined(String literals) {
+        StringBuilder text = new StringBuilder();
+        Matcher part = PART.matcher(literals);
+        while (part.find()) text.append(unescape(part.group(1)));
+        return text.toString();
+    }
+
+    /** Position (explicit, or in order) to conversion, plus how many literal percent signs. */
+    private static java.util.Map<String, Integer> placeholders(String text) {
+        java.util.Map<String, Integer> out = new java.util.TreeMap<>();
+        Matcher m = PLACEHOLDER.matcher(text);
+        int next = 1;
+        while (m.find()) {
+            String position = m.group(2).equals("%") ? "%%" : m.group(1) != null ? m.group(1) + "$" + m.group(2) : next++ + "$" + m.group(2);
+            out.merge(position, 1, Integer::sum);
+        }
+        return out;
     }
 
     public static void testTheScansFoundTheTextsTheyAreMeantToCheck() throws IOException {

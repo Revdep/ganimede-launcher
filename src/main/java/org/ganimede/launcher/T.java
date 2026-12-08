@@ -2,22 +2,29 @@ package org.ganimede.launcher;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.LocaleList;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.ganimede.launcher.core.Choices;
+
 /**
  * Translations. Text is written in English in the code and looked up here by that English text.
- * Language comes from the "lang" setting: "en", "it", or "" for the phone's language. Changes apply at once
- * because every screen reads T on each rebuild.
- * Settings-screen strings live in ItSettings.IT; home-screen strings, and those both use, in IT below (once each).
+ * Language comes from the "lang" setting: one of LANGS, or "" for the phone's language (English when the phone's is not
+ * offered). Changes apply at once because every screen reads T on each rebuild.
+ * Italian: settings-screen strings live in ItSettings.IT; home-screen strings, and those both use, in IT below (once each).
+ * French, Spanish and Portuguese: one table each, Fr, Es, Pt.
  */
 final class T {
-    static final String[] LANGS = {"", "en", "it"};
-    static final String[] LANG_NAMES = {"Phone language / Lingua del telefono", "English", "Italiano"};
+    static final String[] LANGS = {"", "en", "it", "fr", "es", "pt"};
+    static final String[] LANG_NAMES = {"Phone language", "English", "Italiano", "Français", "Español", "Português"};
 
     private static final Map<String, String> IT = new HashMap<>();
+    private static final Map<String, Map<String, String>> TABLES = Map.of("it", IT, "fr", Fr.FR, "es", Es.ES, "pt", Pt.PT);
     /**
      * English shown for a key that is not its own English: two screens say "Now", which Italian tells apart (the calendar's
      * «Adesso», the forecast's hour «Ora»), so the hour keeps a key of its own.
@@ -31,17 +38,32 @@ final class T {
         if (k == null || k.equals("lang")) lang = p.getString("lang", ""); // null: everything was cleared (a restore)
     };
 
-    static boolean italian(Context c) {
+    /** The language in use, one of LANGS (never ""). */
+    static String language(Context c) {
         if (lang == null) {
             SharedPreferences p = Prefs.of(c);
             p.registerOnSharedPreferenceChangeListener(WATCH);
             lang = p.getString("lang", "");
         }
-        return (lang.isEmpty() ? Locale.getDefault().getLanguage() : lang).equals("it");
+        return Choices.language(LANGS, lang, lang.isEmpty() ? phoneLanguages() : List.of());
+    }
+
+    /** The phone's languages, the one it prefers first. */
+    private static List<String> phoneLanguages() {
+        LocaleList preferred = LocaleList.getDefault();
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < preferred.size(); i++) out.add(preferred.get(i).getLanguage());
+        return out;
+    }
+
+    /** A language's name for a row or a summary: the phone's said in the language in use, the others each in their own. */
+    static String langName(Context c, String value) {
+        return value.isEmpty() ? t(c, LANG_NAMES[0]) : Choices.label(LANG_NAMES, LANGS, value);
     }
 
     static Locale locale(Context c) {
-        return italian(c) ? Locale.ITALIAN : Locale.ENGLISH;
+        String l = language(c);
+        return Locale.forLanguageTag(l.equals("pt") ? "pt-BR" : l);
     }
 
     static void refresh(SharedPreferences p) {
@@ -50,10 +72,8 @@ final class T {
 
     /** The text in the chosen language (falls back to the English text). */
     static String t(Context c, String en) {
-        if (!italian(c)) return EN.getOrDefault(en, en);
-        String s = IT.get(en);
-        if (s == null) s = ItSettings.IT.get(en);
-        return s == null ? en : s;
+        String s = TABLES.getOrDefault(language(c), Map.of()).get(en);
+        return s != null ? s : EN.getOrDefault(en, en);
     }
 
     /** Translated format string: t(c, "Search %s for “%s”") then String.format. */
@@ -400,6 +420,7 @@ final class T {
         it("Phone keypad", "Tastierino telefono");
         it("Take a photo", "Scatta una foto");
         it("Record a video", "Registra un video");
+        ItSettings.IT.forEach(IT::putIfAbsent);
     }
 
     private T() {}

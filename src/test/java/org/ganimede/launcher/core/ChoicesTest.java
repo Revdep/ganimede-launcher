@@ -2,6 +2,8 @@ package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
 
+import java.util.List;
+
 public class ChoicesTest {
     private static final String[] VALUES = {"a", "b", "c"}, NAMES = {"Alpha", "Beta", "Gamma"};
 
@@ -19,5 +21,15 @@ public class ChoicesTest {
     public static void testTheSummaryNamesTheChoiceOrShowsTheStoredValue() {
         eq("Beta", Choices.label(NAMES, VALUES, "b"), "a known value has its name");
         eq("z", Choices.label(NAMES, VALUES, "z"), "an unknown value shows itself, not the first name");
+    }
+
+    public static void testTheLanguageIsTheChosenOneOrThePhonesOrEnglish() {
+        String[] offered = {"", "en", "it", "fr"};
+        eq("fr", Choices.language(offered, "fr", List.of("it")), "a chosen language wins over the phone's");
+        eq("it", Choices.language(offered, "", List.of("it")), "the phone's language when none is chosen");
+        eq("en", Choices.language(offered, "", List.of("de")), "a phone language not offered falls back to English");
+        eq("en", Choices.language(offered, "pt", List.of("it")), "a stored language no longer offered falls back to English");
+        eq("fr", Choices.language(offered, "", List.of("de", "fr", "it")), "the first of the phone's languages that is offered");
+        eq("en", Choices.language(offered, "", List.of()), "a phone with no language falls back to English");
     }
 }

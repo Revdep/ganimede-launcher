@@ -639,7 +639,11 @@ final class SettingsKit {
     }
 
     /** The language, as rows (the settings and the wizard's first step). */
-    void languages(LinearLayout card) { radios(card, T.LANG_NAMES, T.LANGS, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> redraw("lang", T.LANGS[i])); }
+    void languages(LinearLayout card) {
+        String[] names = new String[T.LANGS.length];
+        for (int i = 0; i < names.length; i++) names[i] = T.langName(a, T.LANGS[i]);
+        radios(card, names, T.LANGS, Choices.index(T.LANGS, p.getString("lang", "")), null, null, i -> redraw("lang", T.LANGS[i]));
+    }
 
     /** A permission row: ✓ when allowed, otherwise a clear "Allow" button. */
     LinearLayout perm(LinearLayout card, boolean ok, String title, String why, Runnable fix) {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_label">Paramètres de Ganimede</string>
+    <string name="breezy_receiver_label">Ganimede Launcher</string>
+    <string name="lock_service_label">Verrouillage rapide de Ganimede</string>
+    <string name="lock_service_description">Permet à Ganimede d\'éteindre l\'écran quand vous appuyez deux fois sur l\'écran d\'accueil, et d\'exécuter les actions système du bouton Ganimede (capture d\'écran, applis récentes, menu d\'alimentation, volet des notifications, réglages rapides). Il n\'utilise que ces actions et ne lit jamais ce qui s\'affiche à l\'écran.</string>
+</resources>
