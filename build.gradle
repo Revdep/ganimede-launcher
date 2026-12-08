@@ -7,8 +7,8 @@ android {
         applicationId 'org.ganimede.launcher'
         minSdk 26
         targetSdk 35
-        versionCode 11
-        versionName '0.0.15'
+        versionCode 13
+        versionName '0.0.16'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         testInstrumentationRunnerArguments clearPackageData: 'true', useTestStorageService: 'true'
         testProguardFiles 'proguard-test-rules.pro'

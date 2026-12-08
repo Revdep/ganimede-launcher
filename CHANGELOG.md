@@ -5,6 +5,34 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.16] - 2026-12-08
+
+### Added
+- Folders: a widget in a folder can be resized with a handle, moved to another folder or to the widget panel, and reordered by dragging, as in the widget panel; the widget panel can move a widget into a folder.
+- When the widget panel is off, moving a widget there asks to turn it on and opens Settings on its switch, which flashes; the widget follows once the panel is on.
+- Search: apps installed in the last 7 days appear under the folders in the empty search.
+- Music player: with two or more media apps, a sideways swipe on the player switches between them.
+
+### Changed
+- A folder with a widget never grows past the rows that fit under the status bar: apps and widgets together. When there is no more room a short message says so.
+- Music player: the 10 s keys use the app's own rewind and fast forward when it has them.
+- Customize: the options button in the accent colour, and Folders and Themes as tabs again.
+
+### Removed
+- The "Hide status bar" option, which did not work.
+
+## [0.0.15.1] - 2026-12-07
+
+### Added
+- Music player: buttons to go back and forward 10 seconds, beside previous and next; they hide when the playing app cannot seek.
+
+### Changed
+- Music player controls take only the room their icon needs, so the title has more space.
+
+### Fixed
+- "Add to Home screen" from Firefox or Chrome shows where to put the shortcut again, above the page.
+- The Home no longer stops on Android 8 to 13 when the music player is shown.
+
 ## [0.0.15] - 2026-12-06
 
 ### Added
