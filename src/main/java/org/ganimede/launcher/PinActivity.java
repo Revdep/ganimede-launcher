@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.FolderOrder;
 import org.ganimede.launcher.core.Safe;
 import org.ganimede.launcher.core.WidgetPages;
 import android.app.Activity;
@@ -65,6 +66,13 @@ public class PinActivity extends Activity {
         }
     }
 
+    /** The Home's look read here, for what this screen measures as the Home draws it. */
+    private Ui ui(SharedPreferences p) {
+        Ui ui = new Ui(this, p);
+        ui.read();
+        return ui;
+    }
+
     /** A dialog answer: the request may have expired or its app gone meanwhile, then nothing is added. */
     private void guarded(Runnable r) {
         try {
@@ -83,12 +91,14 @@ public class PinActivity extends Activity {
         if (entry == null) { finish(); return; }
         String label = Entries.shortcutName(entry);
         Layout layout = new Layout(this, p);
-        List<String> ids = layout.folderIds(), names = new ArrayList<>();
+        List<String> ids = FolderOrder.destinations(layout.folderIds(), null, id -> layout.folderName(id, T.t(this, "Folder"))), names = new ArrayList<>();
         names.add("★  " + T.t(this, "Add to favourites"));
         for (String id : ids) names.add("▦  " + layout.folderName(id, T.t(this, "Folder")));
         Ui.dialog(this)
                 .setTitle(T.f(this, "Add “%s”", label + " · " + app))
                 .setItems(names.toArray(new String[0]), (d, w) -> guarded(() -> {
+                    // a folder with a widget and no room for a new row (issue 237): refused before the request is accepted
+                    if (w > 0 && !Folders.takesAnotherApp(ui(p), layout.folder(ids.get(w - 1)), layout.iconSize())) return;
                     if (!req.accept()) return;
                     if (w == 0) {
                         List<String> fav = layout.favourites();

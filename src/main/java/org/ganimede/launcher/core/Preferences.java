@@ -2,6 +2,7 @@ package org.ganimede.launcher.core;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** Pure preference migrations applied before a screen reads its settings. */
@@ -15,6 +16,29 @@ public final class Preferences {
             "list_clock_size", "last_moved", "home_bottom", "line_positions_migrated", "event_positions_migrated",
             "media_positions_migrated", "clock_placed_migrated");
     public static final String WIDGET_PANEL_KEY = "panel_enabled";
+    /** Issue 237: a widget waiting to move into the panel once it is on. */
+    public static final String PENDING_MOVE_KEY = "pending_move";
+
+    /** "Move to…" the panel while it was off: {@code widget} of {@code folder} goes there once the panel is on. */
+    public record WaitingMove(String folder, String widget) {
+        /** As saved under PENDING_MOVE_KEY: the folder, then the widget, on two lines. */
+        public String stored() {
+            return folder + "\n" + widget;
+        }
+    }
+
+    /**
+     * The waiting move to make now, back on the Home: once only (the caller removes it whatever this says), with the panel on,
+     * and with the widget still in its folder ({@code widgetsOf}: a folder's saved widgets); else empty.
+     */
+    public static Optional<WaitingMove> due(Object stored, boolean panelOn, java.util.function.Function<String, java.util.List<String>> widgetsOf) {
+        if (!panelOn || !(stored instanceof String s)) return Optional.empty();
+        int at = s.lastIndexOf('\n');
+        if (at < 0) return Optional.empty();
+        WaitingMove m = new WaitingMove(s.substring(0, at), s.substring(at + 1));
+        for (WidgetPages.Widget w : FolderOrder.widgets(widgetsOf.apply(m.folder()))) if (w.id.equals(m.widget())) return Optional.of(m);
+        return Optional.empty();
+    }
 
     /** Existing installs and backups without a choice keep their widget panel. */
     public static boolean widgetPanelEnabled(Map<String, ?> current) {
@@ -33,7 +57,7 @@ public final class Preferences {
             "m_apps_x", "m_apps_y", "list_apps_h", "icon_size", "fav_gap", "hide_labels", "label_scale",
             "alpha_home", "m_alpha_x", "m_alpha_y", "alpha_size", "alpha_tint", "left_handed", "fab",
             ButtonPlace.X, ButtonPlace.Y, "fab_left", "fab_y", ButtonSize.KEY, "fab_icon", "fab_tap", "fab_double", "fab_triple", "fab_long",
-            "hide_status_bar", "rotate", "dim", "dim_home", "blur_home", "blur_on", "blur",
+            "rotate", "dim", "dim_home", "blur_home", "blur_on", "blur",
             "font", "text_color", "accent", "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_pack", "icon_category",
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
             FolderLook.LABEL_KEY, FolderLook.ROWS_KEY);
@@ -69,7 +93,7 @@ public final class Preferences {
     /** Settings that make up a theme (shared with "copy theme"). */
     public static final String[] THEME_KEYS = {"clock_style", "font", "text_color", "accent",
             "icon_glyph", "icon_container", "icon_fill", "icon_color", "icon_size",
-            "hide_labels", "show_battery", "show_date", "alpha_home", "fab", "dim", "dim_home", "blur_home", "blur_on", "blur", "hide_status_bar",
+            "hide_labels", "show_battery", "show_date", "alpha_home", "fab", "dim", "dim_home", "blur_home", "blur_on", "blur",
             FolderLook.BACKGROUND_KEY, FolderLook.ALPHA_KEY, FolderLook.COLUMNS_KEY, FolderLook.ICON_KEY,
             FolderLook.LABEL_KEY, FolderLook.ROWS_KEY};
 
@@ -97,7 +121,7 @@ public final class Preferences {
      * the Ganimede button's place (QuickButton.style moves it). A change in these needs no rebuild.
      */
     private static final Set<String> NOT_DRAWN = Set.of("summary_held", "summary_last", "summary_count", "icon_pack_loaded",
-            "return_to_settings", "pending_widget", "pending_widget_for", "stack", Backup.WEATHER, ButtonPlace.X, ButtonPlace.Y,
+            "return_to_settings", "pending_widget", "pending_widget_for", PENDING_MOVE_KEY, "stack", Backup.WEATHER, ButtonPlace.X, ButtonPlace.Y,
             "fab_left", "fab_y");
 
     /** Whether a written setting changes what the home draws. Unknown keys do, so a forgotten one costs a rebuild, never a stale screen. */

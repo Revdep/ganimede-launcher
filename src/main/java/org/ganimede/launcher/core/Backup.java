@@ -58,7 +58,7 @@ public final class Backup {
             "line_size", "i", "media_size", "i", "event_size", "i", "clock_dp", "i", "left_handed", "b",
             "m_placed", "b",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
-            "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "blur_home", "i", "blur_on", "b", "blur", "i", "hide_status_bar", "b", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
+            "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "blur_home", "i", "blur_on", "b", "blur", "i", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
             "music_hearing_aids", "b", "music_apps", "set", "suggest", "b", "smart_sort", "b", "swipe_search", "b",
             "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s",
@@ -159,11 +159,11 @@ public final class Backup {
         return parts.length == 2 && Safe.restorableLink(parts[1]) ? v : null;
     }
 
-    /** The widget ids of this phone's folders (null: a broken folder, skipped; negative: not a widget). */
-    public static List<Integer> folderWidgets(List<int[]> folders) {
+    /** The widget ids of this phone's folders from their saved entries ("id" or "id:height"; null: a broken folder, skipped; no id or negative: not a widget). */
+    public static List<Integer> folderWidgetIds(List<List<String>> folders) {
         List<Integer> ids = new ArrayList<>();
-        for (int[] f : folders)
-            if (f != null) for (int id : f) if (id >= 0) ids.add(id);
+        for (List<String> f : folders)
+            if (f != null) for (String entry : f) { int id = WidgetPages.appWidgetId(entry); if (id >= 0) ids.add(id); }
         return ids;
     }
 

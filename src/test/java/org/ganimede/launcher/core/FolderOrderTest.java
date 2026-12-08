@@ -123,4 +123,80 @@ public class FolderOrderTest {
         eq("Pulsante rapido", FolderOrder.title("f1", "Pulsante rapido"), "a folder may be called that");
         eq("Work", FolderOrder.title("button", "Work"), "a name the user chose");
     }
+
+    // ---- issue 237: a folder's widgets are stored as the panel's are, "id" or "id:height" (dp), one page of WidgetPages
+
+    public static void testAResizedFolderWidgetKeepsTheOthersAndTheirOrder() {
+        List<String> stored = List.of("12", "34:120");
+        eq(List.of("12:200", "34:120"), FolderOrder.resizedWidget(stored, "12", 200), "12 pulled to 200 dp; 34 keeps its 120, in order");
+        eq(List.of("12", "34:120"), FolderOrder.resizedWidget(List.of("12:200", "34:120"), "12", 0), "0 is the natural height again: no :height");
+        eq(stored, FolderOrder.resizedWidget(stored, "99", 200), "a widget no longer in the folder changes nothing");
+    }
+
+    public static void testAnOpenPopUpIsNotRebuiltByAResizeOrAReorder() {
+        var plain = FolderOrder.looks(List.of(), List.of("12", "34"), k -> "", k -> null);
+        eq(plain, FolderOrder.looks(List.of(), List.of("12:200", "34"), k -> "", k -> null),
+                "a height chosen with the handle is drawn by the open pop-up already: no rebuild under the finger");
+        eq(plain, FolderOrder.looks(List.of(), List.of("34", "12"), k -> "", k -> null), "a reorder alone: no rebuild");
+        eq(false, plain.equals(FolderOrder.looks(List.of(), List.of("12", "56"), k -> "", k -> null)),
+                "another widget in place of 34: rebuilt");
+    }
+
+    public static void testADroppedFolderWidgetTakesTheSlotUnderTheFinger() {
+        // three widgets of 100 dp: midpoints at 50, 150, 250; the dropped one's own place does not count
+        List<String> stored = List.of("1:100", "2:100", "3:100");
+        eq(List.of("3:100", "1:100", "2:100"), FolderOrder.droppedWidget(stored, "3", 40, Map.of()),
+                "dropped at y 40, above the first one's middle (50): first");
+        eq(List.of("1:100", "3:100", "2:100"), FolderOrder.droppedWidget(stored, "3", 120, Map.of()),
+                "dropped at y 120, past the first's middle (50) and before the second's (150): second, heights kept");
+        eq(List.of("2", "1", "3"), FolderOrder.droppedWidget(List.of("1", "2", "3"), "1", 130, Map.of("1", 80, "2", 80, "3", 80)),
+                "natural heights of 80: the second's middle is 120, so y 130 puts 1 after 2");
+    }
+
+    public static void testDestinationsLeaveOutTheSourceAndTheButton() {
+        Map<String, String> names = Map.of("a", "Alfa", "b", "Beta", "button", "Ganimede");
+        eq(List.of("b"), FolderOrder.destinations(List.of("a", "button", "b"), "a", names::get),
+                "from folder a: neither a itself nor the Ganimede button, which is not a folder");
+        eq(List.of(), FolderOrder.destinations(List.of("a", "button"), "a", names::get), "no other folder: nothing to offer");
+    }
+
+    public static void testDestinationsAreInAlphabeticalOrderOfTheirNames() {
+        Map<String, String> names = Map.of("z", "Zeta", "b", "alfa", "c", "Beta", "e", "\u00c8lite", "f", "Fiori");
+        eq(List.of("b", "c", "e", "f", "z"), FolderOrder.destinations(List.of("z", "f", "b", "e", "c"), null, names::get),
+                "by name as a person reads it: lower case \"alfa\" before \"Beta\", \"\u00c8lite\" among the E's, not by code point");
+    }
+
+    public static void testFromThePanelEveryFolderButTheButtonIsADestination() {
+        Map<String, String> names = Map.of("a", "Alfa", "b", "Beta", "button", "Ganimede");
+        eq(List.of("a", "b"), FolderOrder.destinations(List.of("a", "button", "b"), null, names::get),
+                "from the widget panel (no source folder): every folder but the button");
+        eq(List.of(), FolderOrder.destinations(List.of("button"), null, names::get), "only the button: no folder, the command is hidden");
+    }
+
+    public static void testAMovedWidgetLeavesOneListAndIsFirstInTheOther() {
+        // a folder's widgets are one page of the stored form: "12:200,34"
+        eq(java.util.Optional.of(new WidgetPages.Moved("34", "12:200,56")), WidgetPages.moved("12:200,34", "56", "12"),
+                "out of the source, first in the destination, with its 200 dp");
+        eq(java.util.Optional.of(new WidgetPages.Moved("34", "12:200,56")), WidgetPages.moved("12:200,34", "12,56", "12"),
+                "already in the destination (a write cut short): there once, first, with its height");
+        eq(java.util.Optional.of(new WidgetPages.Moved("", "12:200")), WidgetPages.moved("12:200", "", "12"), "the only widget into an empty folder");
+    }
+
+    public static void testAWidgetNoLongerInTheSourceIsNotMoved() {
+        // lot 237 defect 8: Layout.moveWidget wrote both lists anyway and Folders said "Moved to…"; the core says so, not with null
+        eq(java.util.Optional.empty(), WidgetPages.moved("34", "56", "12"),
+                "12 left the folder meanwhile (a pop-up out of date): not moved (empty), so nothing is written and nothing said");
+        eq(java.util.Optional.empty(), WidgetPages.moved("1|3", "56", "9"), "the same from the panel: 9 is on no page, not moved");
+    }
+
+    public static void testOnlyTheEntriesAPopUpDrawsTakeItsRows() {
+        // lot 237 defect 7: the Home counted the drawn entries, a pinned shortcut (PinActivity) every stored one
+        java.util.function.Predicate<String> installed = k -> !k.equals("gone/.Gone");
+        List<String> stored = List.of("a/.A", "s:p/id/Note", "gone/.Gone");
+        eq(2, FolderOrder.drawn(stored, installed), "an installed app and a shortcut are drawn; an uninstalled app takes no place");
+        List<String> threeAndGone = List.of("a/.A", "b/.B", "c/.C", "gone/.Gone");
+        int drawn = FolderOrder.drawn(threeAndGone, installed);
+        eq(false, FolderLook.rowsFit(drawn, drawn + 1, 3, 120, 100, true),
+                "3 columns, 3 drawn: one more opens a second row, 120 px in 100 free, refused (4 stored to 5 would wrongly fit in row 2)");
+    }
 }

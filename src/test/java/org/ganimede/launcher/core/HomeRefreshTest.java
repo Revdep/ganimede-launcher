@@ -58,13 +58,10 @@ public class HomeRefreshTest {
         yes(HomeRefresh.changed("ab", ""), "a search typed before going Home is cleared");
     }
 
-    public static void testOrientationAndBarOnlyOnChange() {
+    public static void testOrientationOnlyOnChange() {
         yes(!HomeRefresh.changed(UNSPECIFIED, UNSPECIFIED), "rotate unchanged: no setRequestedOrientation");
         yes(HomeRefresh.changed(UNSPECIFIED, PORTRAIT), "rotate switched off: portrait requested");
         yes(HomeRefresh.changed(null, UNSPECIFIED), "not applied yet in this activity: requested once");
-        yes(!HomeRefresh.changed(true, true), "status bar still hidden: no hide() call");
-        yes(HomeRefresh.changed(false, true), "hide_status_bar switched on");
-        yes(HomeRefresh.changed(null, false), "bar state not applied yet: applied once");
     }
 
     public static void testBatteryLevelFromTheStickyIntentExtras() {

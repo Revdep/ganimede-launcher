@@ -326,7 +326,6 @@ final class SettingsPreview extends FrameLayout {
         int battery = Outlook.battery(c);
         style(status, fg, face, false);
         status.setText(Prefs.time(c, System.currentTimeMillis()) + (battery > 0 ? "        " + battery + "%" : ""));
-        status.setVisibility(p.getBoolean("hide_status_bar", false) ? INVISIBLE : VISIBLE);
 
         boolean light = fg == Colors.WHITE;
         line.look(p, fg, face, light);

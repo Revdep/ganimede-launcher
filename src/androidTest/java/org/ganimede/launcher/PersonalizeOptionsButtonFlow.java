@@ -216,9 +216,9 @@ public final class PersonalizeOptionsButtonFlow {
         List<String> rows = new ArrayList<>();
         for (int i = 0; i < body.getChildCount(); i++) rows.add(row(body.getChildAt(i)));
         List<String> today = Build.VERSION.SDK_INT >= 31 // issue 200: the blur controls are Android 12's; blur off, no strength slider
-                ? List.of("toggle left_handed", "toggle hide_status_bar", "toggle rotate", "Scurisci lo sfondo della Home", "tiles",
+                ? List.of("toggle left_handed", "toggle rotate", "Scurisci lo sfondo della Home", "tiles",
                         "blur_home_control", "Scurisci lo sfondo dietro l'elenco app", "tiles", "toggle blur_on")
-                : List.of("toggle left_handed", "toggle hide_status_bar", "toggle rotate", "Scurisci lo sfondo della Home", "tiles",
+                : List.of("toggle left_handed", "toggle rotate", "Scurisci lo sfondo della Home", "tiles",
                         "Scurisci lo sfondo dietro l'elenco app", "tiles");
         assertEquals("the Whole screen sheet's rows, top to bottom", today, rows);
     }

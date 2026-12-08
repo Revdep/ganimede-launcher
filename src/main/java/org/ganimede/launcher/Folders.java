@@ -9,21 +9,24 @@ import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.FolderLook.Knob;
 import org.ganimede.launcher.core.FolderOrder;
+import org.ganimede.launcher.core.Preferences;
+import org.ganimede.launcher.core.WidgetPages;
 
 import android.app.Dialog;
+import android.appwidget.AppWidgetManager;
 import android.graphics.Insets;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
-import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowMetrics;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -35,6 +38,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +52,8 @@ import java.util.stream.IntStream;
 
 /** Pop-up folders: creating one, putting things in, its menu, and the pop-up itself (its widgets, then its apps). */
 final class Folders {
+    /** What a folder without room for something says (issue 237). */
+    static final String FULL = "No more room here, use another folder";
     private static final String BG = FolderLook.BG, ALPHA = Knob.OPACITY.key, COLUMNS = Knob.COLUMNS.key, ICON = Knob.ICON.key;
 
     private final Ui ui;
@@ -66,6 +72,8 @@ final class Folders {
     private Set<String> popupLook; // what it shows of each entry (see looks)
     private int popupIcon;         // its icons' size in dp, kept by a rebuild as the window keeps its width
     private FolderDrag popupDrag;  // its icons' touch handling: no rebuild under a finger
+    private WidgetColumn popupColumn; // its widgets (null: none, or the button's), the one being resized
+    private int resizeLimit;       // the dp the widget being resized can reach (resizeStarts): its height and the folder's free room
 
     Folders(Ui ui, Sheets sheets, Layout layout, Apps apps, Entries entries, Widgets widgets,
             IconPicker icons, Runnable refresh, BiConsumer<String, String> entryMenu) {
@@ -85,24 +93,164 @@ final class Folders {
         if (layout.editFolder(id, "apps", a -> { a.remove(entry); return a; })) refresh.run();
     }
 
-    /** A folder's widget offers "Remove widget": its long-press menu (as an entry's) and a TalkBack action. */
-    private void removable(View v, String id, String widget) {
-        ui.onLongPress(v, x -> {
-            sheets.show(ui.tr("Widget"), List.of(item(R.id.menu_remove_widget, "close", ui.tr("Remove widget"), () -> removeWidget(id, widget))));
-            return true;
-        });
-        v.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_remove_widget, ui.tr("Remove widget")));
-            }
+    /** What a folder's widgets do: a long press opens their menu, a drag dismisses it; they are resized and removed here. */
+    private WidgetColumn.Owner widgetOwner(String id) {
+        return new WidgetColumn.Owner() {
+            @Override public void held(FrameLayout cell) { widgetMenu(id, cell); }
 
-            @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
-                if (action != R.id.action_remove_widget) return super.performAccessibilityAction(host, action, args);
-                removeWidget(id, widget);
-                return true;
-            }
-        });
+            @Override public void dragging(boolean started) { if (started) sheets.dismissLast(); }
+
+            @Override public int reorder(FrameLayout cell, float y) { return reorderWidget(id, cell, y); }
+
+            @Override public void resize(FrameLayout cell, int requestedDp, boolean save) { resizeWidget(id, cell, requestedDp, save); }
+
+            // the room once per gesture or TalkBack step, as it is then: another widget grown since, a rotation
+            @Override public void resizeStarts(FrameLayout cell) { resizeLimit = limitDp(id, (String) cell.getTag()); }
+
+            @Override public void resizeEnded() { reshowIfChanged(); } // what waited for the finger
+
+            @Override public void remove(FrameLayout cell) { removeWidget(id, (String) cell.getTag()); }
+        };
+    }
+
+    /** A folder's widget's long-press menu: "Resize", "Move to…", "Remove widget". */
+    private void widgetMenu(String id, FrameLayout cell) {
+        String widget = (String) cell.getTag();
+        sheets.show(ui.tr("Widget"), List.of(
+                item(R.id.menu_resize_widget, "down", ui.tr("Resize"), () -> {
+                    if (popupColumn == null || popupColumn.editing == cell) return;
+                    popupColumn.exit();
+                    popupColumn.edit(cell, List.of());
+                    bottomInView(cell);
+                }),
+                item(R.id.menu_move_widget, "arrow", ui.tr("Move to…"), () -> moveMenu(id, widget)),
+                item(R.id.menu_remove_widget, "close", ui.tr("Remove widget"), () -> removeWidget(id, widget))));
+    }
+
+    /**
+     * "Move to…" for the widget of the folder {@code from}: the widget panel first, then the other folders by name (Specifica
+     * 7); from the panel (null), the folders only (Specifica 16).
+     */
+    private void moveMenu(String from, String widget) {
+        List<Sheets.Row> rows = new ArrayList<>();
+        if (from != null) rows.add(item(R.id.menu_move_to_panel, "widget", ui.tr("Widget panel"), () -> toPanel(from, widget)));
+        for (String id : destinations(from)) rows.add(item(R.id.menu_move_to_folder, "folder", layout.folderName(id, ui.tr("Folder")),
+                () -> toFolder(from == null ? "stack" : from, widget, id)));
+        sheets.show(ui.tr("Move to…"), rows);
+    }
+
+    /** The widget panel's "Move to…" for its widget (Specifica 16); null when there is no folder to move it to. */
+    Runnable moveOut(String widget) {
+        return destinations(null).isEmpty() ? null : () -> moveMenu(null, widget);
+    }
+
+    /** The widget, the same one with its height, first on the panel's first page (Specifica 8); the panel is never full. */
+    private void toPanel(String from, String widget) {
+        if (!Prefs.widgetPanelEnabled(ui.prefs)) {
+            askPanel(from, widget);
+            return;
+        }
+        if (!layout.moveWidget(from, "stack", widget)) return;
+        refresh.run();
+        ui.toast(ui.tr("Moved to the widget panel"));
+    }
+
+    /**
+     * The panel is off (Specifica 9): "Yes" opens Settings on its switch, flashing, and leaves the move waiting for the Home's
+     * return (moveWaiting); "No" changes nothing.
+     */
+    private void askPanel(String from, String widget) {
+        ui.ask().setMessage(ui.tr("The widget panel is off. Turn it on now?"))
+                .setNegativeButton(ui.tr("No"), null)
+                .setPositiveButton(ui.tr("Yes"), (d, w) -> {
+                    ui.prefs.edit().putString(Preferences.PENDING_MOVE_KEY, new Preferences.WaitingMove(from, widget).stored()).apply();
+                    if (popup != null) popup.dismiss(); // Back from Settings is the Home
+                    ui.settings(Page.WIDGETS, R.id.widget_panel_enabled);
+                }).show();
+    }
+
+    /**
+     * Back on the Home after that "Yes" (Specifica 10): the widget moves to the panel once, if the panel is now on and the widget
+     * still in its folder; the waiting move goes either way.
+     */
+    void moveWaiting() {
+        if (!ui.prefs.contains(Preferences.PENDING_MOVE_KEY)) return;
+        Object stored = ui.prefs.getAll().get(Preferences.PENDING_MOVE_KEY);
+        ui.prefs.edit().remove(Preferences.PENDING_MOVE_KEY).apply();
+        Preferences.due(stored, Prefs.widgetPanelEnabled(ui.prefs), f -> Layout.strings(layout.folder(f).optJSONArray("widgets")))
+                .ifPresent(m -> toPanel(m.folder(), m.widget()));
+    }
+
+    /** The folders a widget of {@code from} (null: of the panel) or an app can go to (FolderOrder.destinations). */
+    private List<String> destinations(String from) {
+        return FolderOrder.destinations(layout.folderIds(), from, id -> layout.folderName(id, ui.tr("Folder")));
+    }
+
+    /**
+     * The widget, the same one with its height, first into the folder {@code to} from {@code from} (a folder, or "stack"),
+     * when it has room (Specifica 5, 8); the open pop-up and panel follow (refresh).
+     */
+    private void toFolder(String from, String widget, String to) {
+        if (!roomFor(to, heightDp(from, widget)) || !layout.moveWidget(from, to, widget)) return;
+        refresh.run();
+        ui.toast(ui.f("Moved to %s", layout.folderName(to, ui.tr("Folder"))));
+    }
+
+    /** The dp the widget takes in {@code target}, a folder or the panel ("stack") (heightsDp); 0 when no longer bound there. */
+    private int heightDp(String target, String widget) {
+        return heightsDp(ui, layout.widgetsIn(target)).getOrDefault(widget, 0);
+    }
+
+    /**
+     * The widget at the handle's height for a finger at {@code requestedDp} (FolderLook.handle), never past the folder's room;
+     * saved, as "id:height", when {@code save}, saying so when the finger asked for more.
+     */
+    private void resizeWidget(String id, FrameLayout cell, int requestedDp, boolean save) {
+        String widget = (String) cell.getTag();
+        FolderLook.Handle h = FolderLook.handle(requestedDp, resizeLimit);
+        popupColumn.setHeightDp(cell, h.height());
+        if (!save) return;
+        if (h.full()) ui.toast(ui.tr(FULL));
+        if (layout.editFolder(id, "widgets", w -> FolderOrder.resizedWidget(w, widget, h.height()))) refresh.run();
+        if (cell.isAttachedToWindow()) bottomInView(cell); // unless that refresh drew the pop-up again
+    }
+
+    /** The bottom of the widget {@code cell}, where its handle is, brought into view in a list that scrolls, once laid out. */
+    private void bottomInView(FrameLayout cell) {
+        SettingsKit.afterLayout(cell, () -> cell.requestRectangleOnScreen(
+                new Rect(0, cell.getHeight() - ui.dp(WidgetPages.HANDLE_MIN_DP), cell.getWidth(), cell.getHeight()), true));
+    }
+
+    /** Saves the folder {@code id}'s widget dropped at {@code y} px of its column (FolderOrder.droppedWidget); its new slot there, or -1. */
+    private int reorderWidget(String id, FrameLayout cell, float y) {
+        String widget = (String) cell.getTag();
+        List<String> before = Layout.strings(layout.folder(id).optJSONArray("widgets"));
+        Map<String, Integer> natural = naturalDp(ui, before);
+        List<String> after = FolderOrder.droppedWidget(before, widget, Math.round(y / ui.a.getResources().getDisplayMetrics().density), natural);
+        if (after.equals(before) || !layout.editFolder(id, "widgets", w -> after)) return -1;
+        refresh.run();
+        int slot = 0; // among the widgets the column shows: those still bound
+        for (WidgetPages.Widget w : FolderOrder.widgets(after)) {
+            if (w.id.equals(widget)) break;
+            if (natural.containsKey(w.id)) slot++;
+        }
+        return slot;
+    }
+
+    /** The dp the folder {@code id}'s widget can reach: its own height and the folder's free room. */
+    private int limitDp(String id, String widget) {
+        return (int) ((freePx(id) + widgetPx(ui, layout.folder(id)).getOrDefault(widget, 0)) / ui.a.getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * Whether the folder {@code target} has room for a widget {@code heightDp} tall (FolderLook.fits), saying so when it has
+     * not; the widget panel and the Ganimede button have no limit.
+     */
+    boolean roomFor(String target, int heightDp) {
+        if (target.equals("button") || WidgetPages.isStack(target)) return true;
+        boolean fits = FolderLook.fits(ui.dp(heightDp), freePx(target));
+        if (!fits) ui.toast(ui.tr(FULL));
+        return fits;
     }
 
     /** Once confirmed: out of the folder and freed at the host; the open pop-up follows (reshowIfChanged). */
@@ -135,13 +283,13 @@ final class Folders {
      * other app on top closed): if its entries now look different (an entry taken out or uninstalled, renamed, a new icon) it
      * is built again. A reorder alone changes nothing here, the pop-up already shows it; an open menu or dialog is
      * waited for, so the new pop-up never covers it, and so is a finger on an icon (FolderDrag calls back once it
-     * lifts).
+     * lifts) or on a widget's height handle (resizeEnded calls back).
      * The entry TalkBack was on keeps its focus.
      */
     void reshowIfChanged() {
         if (popup == null || !popup.isShowing() || popup.closing()) return; // closing: tapped away, or an app opening
         if (!popup.getWindow().getDecorView().hasWindowFocus()) return;
-        if (popupDrag.busy() || looks(popupId).equals(popupLook)) return;
+        if (popupDrag.busy() || popupColumn != null && popupColumn.resizing || looks(popupId).equals(popupLook)) return;
         String focused = popupDrag.focused();
         int scrolled = scroll(popupRoot).getScrollY();
         FrameLayout root = popupRoot; // the same window: only what it holds is made again
@@ -208,8 +356,10 @@ final class Folders {
     void choose(String entry, boolean favourite) {
         List<Sheets.Row> rows = new ArrayList<>();
         rows.add(item(R.id.menu_new_folder, "plus", ui.tr("+ New folder").replace("+ ", ""), () -> create(entry, favourite)));
-        for (String id : layout.folderIds()) {
-            rows.add(item("folder", layout.folderName(id, ui.tr("Folder")), () -> {
+        for (String id : destinations(null)) {
+            rows.add(item(R.id.menu_move_to_folder, "folder", layout.folderName(id, ui.tr("Folder")), () -> {
+                List<String> inside = layout.folderApps(id);
+                if (!inside.contains(entry) && !appsFit(id, drawn(inside), drawn(inside) + 1)) return;
                 if (!layout.editFolder(id, "apps", a -> { if (!a.contains(entry)) a.add(entry); return a; })) return;
                 refresh.run();
                 ui.toast(ui.f("Added to %s", layout.folderName(id, "")));
@@ -226,7 +376,9 @@ final class Folders {
             refresh.run();
         }));
         rows.add(item(R.id.menu_choose_apps, "check", ui.tr("Choose apps"), () -> chooseApps(id)));
-        rows.add(item(R.id.menu_add_widget, "widget", ui.tr("Add widget"), () -> widgets.pick(id)));
+        rows.add(item(R.id.menu_add_widget, "widget", ui.tr("Add widget"), () -> {
+            if (roomFor(id, WidgetPages.HANDLE_MIN_DP)) widgets.pick(id); // the smallest widget: else the list is not opened
+        }));
         rows.add(item("image", ui.tr("Icon…"), () -> icons.choose("f:" + id)));
         rows.add(item(R.id.menu_customize_folder, "gear", ui.tr("Customize folder"), () -> customize(id)));
         rows.add(item(R.id.menu_rename, "edit", ui.tr("Rename"), () -> {
@@ -335,9 +487,11 @@ final class Folders {
                 .setPositiveButton(ui.tr("Save"), (d, w) -> {
                     List<String> checked = new ArrayList<>();
                     for (int i = 0; i < on.length; i++) if (on[i]) checked.add(listed.get(i));
+                    List<String> chosen = FolderOrder.chosen(inside, listed, checked);
+                    if (!appsFit(id, drawn(inside), drawn(chosen))) return; // a new row with no room: nothing saved
                     try {
                         if (!f.has("name")) f.put("name", defaultName(id));
-                        f.put("apps", new JSONArray(FolderOrder.chosen(inside, listed, checked)));
+                        f.put("apps", new JSONArray(chosen));
                     } catch (Exception ignored) { return; }
                     save(id, f);
                     show(id, null); // show the result right away
@@ -372,6 +526,11 @@ final class Folders {
                 p.topMargin = tb[0];
                 p.bottomMargin = tb[1];
             }
+
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) endResizeOutside(e); // the touch then goes on as it would
+                return super.dispatchTouchEvent(e);
+            }
         };
         root.setId(R.id.folder_popup);
         JSONObject f = layout.folder(id);
@@ -383,12 +542,17 @@ final class Folders {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.setMargins(m, m, m, m);
         root.setLayoutParams(lp);
-        Motion shown = Motion.pop(ui, root, from == null ? null : Launcher.iconIn(from)); // out of the folder's icon, back into it
+        Motion shown = Motion.pop(ui, root, from == null ? null : Launcher.iconIn(from)) // out of the folder's icon, back into it
+                .onBack(() -> { // Back first ends a widget's resize
+                    if (popupColumn == null || popupColumn.editing == null) return false;
+                    popupColumn.exit();
+                    return true;
+                });
         dlg[0] = popup = shown;
         shown.setTitle(name(id, f)); // what TalkBack announces when the window opens
         shown.setOnDismissListener(x -> { // an older pop-up ending after its rebuild must not clear the new one
             release(root);
-            if (popup == shown) { popup = null; popupId = null; popupLook = null; popupDrag = null; }
+            if (popup == shown) { popup = null; popupId = null; popupLook = null; popupDrag = null; popupColumn = null; }
         });
         dlg[0].show();
         popupId = id;
@@ -396,6 +560,16 @@ final class Folders {
         popupRoot = root;
         dlg[0].getWindow().getDecorView().getViewTreeObserver()
                 .addOnWindowFocusChangeListener(has -> { if (has) reshowIfChanged(); });
+    }
+
+    /** A touch in the pop-up outside the widget being resized ends the resize (Specifica 3). */
+    private void endResizeOutside(MotionEvent e) {
+        FrameLayout cell = popupColumn == null ? null : popupColumn.editing;
+        if (cell == null) return;
+        int[] at = new int[2];
+        cell.getLocationOnScreen(at);
+        if (e.getRawX() < at[0] || e.getRawX() >= at[0] + cell.getWidth() || e.getRawY() < at[1] || e.getRawY() >= at[1] + cell.getHeight())
+            popupColumn.exit();
     }
 
     /** The window's height, already laid out. */
@@ -417,10 +591,59 @@ final class Folders {
      * columns}: the card's fixed part and a row as card() lays them out on this screen, as Settings has no card to measure.
      */
     static int maxRows(Ui ui, int icon, int label, int columns) {
-        int fixed = ui.dp(TOP_DP + BOTTOM_DP) + measured(title(ui, "Ag")) + measured(edit(ui));
-        int row = measured(Entries.sample(ui, columns > 1, popupIcon(ui, icon, columns), FolderLook.LABEL_SP * label / 100f, GAP_DP));
         int[] room = room(ui);
-        return FolderLook.maxRows(fixed, row, room[0], room[1], ui.dp(24));
+        return FolderLook.maxRows(fixedPx(ui), sampleRow(ui, icon, label, columns), room[0], room[1], ui.dp(24));
+    }
+
+    /** A card's all but its list, as card() lays it out on this screen: paddings, a title, "Edit pop-up". */
+    private static int fixedPx(Ui ui) {
+        return ui.dp(TOP_DP + BOTTOM_DP) + measured(title(ui, "Ag")) + measured(edit(ui));
+    }
+
+    /** A row of sample apps in {@code columns}, with {@code icon} dp icons and names at {@code label} %, as card() lays it out. */
+    private static int sampleRow(Ui ui, int icon, int label, int columns) {
+        return measured(Entries.sample(ui, columns > 1, popupIcon(ui, icon, columns), FolderLook.LABEL_SP * label / 100f, GAP_DP));
+    }
+
+    /**
+     * Whether the folder {@code f}, measured as {@code m} (its rows of apps, all but its list), takes its drawn apps going from
+     * {@code before} to {@code after} (FolderLook.rowsFit, Specifica 5): a limit only with a widget; says so when not.
+     */
+    private static boolean appsFit(Ui ui, JSONObject f, Measured m, int before, int after, int general) {
+        Function<String, Integer> own = key -> number(f, key);
+        int columns = look(ui, own).columns();
+        Collection<Integer> widgets = widgetPx(ui, f).values();
+        int row = m.rows().length > 0 ? IntStream.of(m.rows()).max().getAsInt()
+                : sampleRow(ui, value(ui, Knob.ICON, own, general), value(ui, Knob.LABEL, own, general), columns);
+        boolean fits = FolderLook.rowsFit(before, after, columns, row, freePx(ui, m, widgets), !widgets.isEmpty());
+        if (!fits) ui.toast(ui.tr(FULL));
+        return fits;
+    }
+
+    /** The same on the Home: the folder {@code id} measured on its preview, as drawn (only when it has a widget). */
+    private boolean appsFit(String id, int before, int after) {
+        JSONObject f = layout.folder(id);
+        return after <= before || Layout.strings(f.optJSONArray("widgets")).isEmpty()
+                || appsFit(ui, f, measure(preview(id)), before, after, layout.iconSize());
+    }
+
+    /**
+     * Whether a shortcut pinned from another app goes into the folder {@code f} (PinActivity, Specifica 5): always without a
+     * widget; else, as there is no Home to draw the folder there, its drawn entries (as the Home counts them) are measured as
+     * Settings measures a card, one sample row for each row of them.
+     */
+    static boolean takesAnotherApp(Ui ui, JSONObject f, int general) {
+        if (Layout.strings(f.optJSONArray("widgets")).isEmpty()) return true;
+        Function<String, Integer> own = key -> number(f, key);
+        int columns = look(ui, own).columns(), n = FolderOrder.drawn(Layout.strings(f.optJSONArray("apps")), k -> Apps.labelOf(ui.a, k) != null);
+        int[] rows = new int[(n + columns - 1) / columns];
+        java.util.Arrays.fill(rows, sampleRow(ui, value(ui, Knob.ICON, own, general), value(ui, Knob.LABEL, own, general), columns));
+        return appsFit(ui, f, new Measured(fixedPx(ui), rows), n, n + 1, general);
+    }
+
+    /** How many of these entries a pop-up draws (appViews, FolderOrder.drawn). */
+    private int drawn(List<String> entries) {
+        return FolderOrder.drawn(entries, k -> apps.find(k) != null);
     }
 
     /**
@@ -429,12 +652,52 @@ final class Folders {
      * the folder's widgets, which the preview does not draw, as its pop-up gives them their height.
      */
     private int maxRows(String id, View card) {
+        Measured m = measure(card);
+        int[] room = room(ui);
+        int fixed = m.fixed();
+        for (int w : widgetPx(ui, layout.folder(id)).values()) fixed += w;
+        return FolderLook.maxRows(fixed, m.rows(), room[0], room[1], ui.dp(24));
+    }
+
+    /** A preview card's rows of apps and all the rest, which holds no widget (px). */
+    private record Measured(int fixed, int[] rows) { }
+
+    /** The preview {@code card} measured unscrolled at the Home's width, as its pop-up lays it out. */
+    private Measured measure(View card) {
         Card c = (Card) card;
         c.measure(cardSpecs(ui)[0], View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); // no room: Card caps nothing
-        int[] rowPx = c.rowPx(), room = room(ui);
-        int fixed = c.getMeasuredHeight() - IntStream.of(rowPx).sum();
-        for (View w : widgetViews(layout.folder(id)).values()) fixed += w.getLayoutParams().height; // the card's LinearLayout's exact height
-        return FolderLook.maxRows(fixed, rowPx, room[0], room[1], ui.dp(24));
+        int[] rowPx = c.rowPx();
+        return new Measured(c.getMeasuredHeight() - IntStream.of(rowPx).sum(), rowPx);
+    }
+
+    /** A folder's free room in px (FolderLook.freeRoom): measured as {@code m}, with widgets of {@code widgetPx}. */
+    private static int freePx(Ui ui, Measured m, Collection<Integer> widgetPx) {
+        int[] room = room(ui);
+        return FolderLook.freeRoom(room[0], room[1], ui.dp(24), m.fixed(), m.rows(), widgetPx.stream().mapToInt(Integer::intValue).toArray());
+    }
+
+    /** The folder {@code id}'s free room in px, measured on its preview as drawn, with its widgets. */
+    private int freePx(String id) {
+        return freePx(ui, measure(preview(id)), widgetPx(ui, layout.folder(id)).values());
+    }
+
+    /** The px each of the folder {@code f}'s bound widgets takes in its pop-up, by id, in order: as Widgets.view sizes them. */
+    private static Map<String, Integer> widgetPx(Ui ui, JSONObject f) {
+        Map<String, Integer> out = heightsDp(ui, List.of(FolderOrder.widgets(Layout.strings(f.optJSONArray("widgets")))));
+        out.replaceAll((id, dp) -> ui.dp(dp));
+        return out;
+    }
+
+    /** The dp each of these stored widgets still bound takes, by id, in order: its chosen height, else its natural one. */
+    private static Map<String, Integer> heightsDp(Ui ui, List<List<WidgetPages.Widget>> pages) {
+        Map<String, Integer> natural = Widgets.naturalHeightsDp(ui.a, AppWidgetManager.getInstance(ui.a), pages), out = new LinkedHashMap<>();
+        for (List<WidgetPages.Widget> page : pages) for (WidgetPages.Widget w : page) if (natural.containsKey(w.id)) out.put(w.id, WidgetPages.heightOf(w, natural));
+        return out;
+    }
+
+    /** The natural height in dp of each of these stored folder widgets still bound, by id. */
+    private static Map<String, Integer> naturalDp(Ui ui, List<String> stored) {
+        return Widgets.naturalHeightsDp(ui.a, AppWidgetManager.getInstance(ui.a), List.of(FolderOrder.widgets(stored)));
     }
 
     /** The window's height and the part of it between the bars, which the pop-up's window (fitsSystemWindows) keeps its card in. */
@@ -527,11 +790,23 @@ final class Folders {
         JSONObject f = layout.folder(id);
         FolderLook look = look(f);
         List<View> shown = new ArrayList<>();
-        widgetViews(f).forEach((w, v) -> {
-            v.setId(R.id.folder_widget);
-            if (!button) removable(v, id, w);
-            shown.add(v);
+        Map<String, View> views = widgetViews(f);
+        popupColumn = null;
+        if (button) views.values().forEach(v -> { // not a folder: its widgets have no menu (Specifica 14), each in a cell as a folder's
+            FrameLayout cell = new FrameLayout(ui.a);
+            cell.setId(R.id.folder_widget);
+            cell.addView(v, new FrameLayout.LayoutParams(-1, v.getLayoutParams().height));
+            shown.add(cell);
         });
+        else if (!views.isEmpty()) {
+            WidgetColumn column = popupColumn = new WidgetColumn(ui, widgetOwner(id));
+            LinearLayout content = column.content();
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setOnClickListener(v -> column.exit()); // as the panel's: the presses a widget leaves are the column's
+            views.forEach((w, v) -> content.addView(column.cell(R.id.folder_widget, w, v,
+                    List.of(new WidgetColumn.Action(R.id.action_move_widget, ui.tr("Move to…"), c -> { moveMenu(id, w); return true; })))));
+            shown.add(content);
+        }
         float labelSp = FolderLook.LABEL_SP * (button ? FolderLook.DEFAULT_LABEL : value(Knob.LABEL, f)) / 100f;
         return card(ui, name(id, f), look, button ? 0 : value(Knob.ROWS, f), button, shown, () -> {
             FolderDrag drag = popupDrag = new FolderDrag(ui, entry -> entryMenu.accept(entry, id), sheets::dismissLast,
@@ -546,12 +821,12 @@ final class Folders {
         }, () -> { dlg[0].dismiss(); menu(id); });
     }
 
-    /** The folder {@code f}'s widgets still bound, by stored id, in order, sized for its pop-up (Widgets.view). */
+    /** The folder {@code f}'s widgets still bound, by id, in order, at their pop-up height (Widgets.view). */
     private Map<String, View> widgetViews(JSONObject f) {
         Map<String, View> out = new LinkedHashMap<>();
-        for (String w : Layout.strings(f.optJSONArray("widgets"))) {
+        for (WidgetPages.Widget w : FolderOrder.widgets(Layout.strings(f.optJSONArray("widgets")))) {
             View v = widgets.view(w);
-            if (v != null) out.put(w, v);
+            if (v != null) out.put(w.id, v);
         }
         return out;
     }
@@ -647,6 +922,7 @@ final class Folders {
             }
             if (edit != null && widgets.isEmpty() && appViews.isEmpty()) {
                 TextView e = ui.text(15, false);
+                e.setId(R.id.folder_empty);
                 e.setText(ui.tr("This pop-up is empty. Add apps or a widget below."));
                 e.setAlpha(0.8f);
                 list.addView(e);

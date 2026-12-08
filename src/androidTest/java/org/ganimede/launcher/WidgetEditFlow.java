@@ -465,14 +465,7 @@ public final class WidgetEditFlow {
 
     private float density() { return app.getResources().getDisplayMetrics().density; }
 
-    /** Moves the finger from the view's centre by (dx, dy) pixels. */
-    private static ViewAction drag(float dx, float dy) {
-        CoordinatesProvider to = view -> {
-            Rect b = WidgetPanelKit.bounds(view);
-            return new float[]{b.centerX() + dx, b.centerY() + dy};
-        };
-        return new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, to, Press.FINGER);
-    }
+    private static ViewAction drag(float dx, float dy) { return WidgetPanelKit.dragBy(dx, dy); }
 
     /** Puts the finger down on the widget and leaves it there. */
     private ViewAction pressAndHold() {

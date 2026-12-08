@@ -4,12 +4,14 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.KeyRepeat;
+import org.ganimede.launcher.core.SettingsOpen;
 import org.ganimede.launcher.core.SliderSteps;
 
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -688,6 +690,33 @@ final class SettingsKit {
         b.setContentDescription(s);
         b.setOnClickListener(v -> click.run());
         return b;
+    }
+
+    /** A flashed row's strongest mark (issue 237). */
+    private static final int FLASH_ALPHA = 0x66;
+
+    /**
+     * Brings {@code row} into view, with TalkBack's focus, and flashes it (issue 237, SettingsOpen): three beats of the accent,
+     * marked (activated) meanwhile; with the system's animations off it stays marked as long, at its strongest.
+     */
+    void flash(View row) {
+        row.requestRectangleOnScreen(new Rect(0, 0, row.getWidth(), row.getHeight()), true);
+        row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        GradientDrawable mark = new GradientDrawable();
+        mark.setColor(ui.accent);
+        row.setForeground(mark);
+        long start = SystemClock.uptimeMillis();
+        boolean beats = Anim.on();
+        new Runnable() {
+            @Override public void run() {
+                long ms = SystemClock.uptimeMillis() - start;
+                boolean marked = SettingsOpen.marked(ms);
+                row.setActivated(marked);
+                mark.setAlpha(Math.round(FLASH_ALPHA * (beats ? SettingsOpen.beat(ms / (float) SettingsOpen.FLASH_MS) : 1)));
+                if (marked) row.postOnAnimation(this);
+                else row.setForeground(null);
+            }
+        }.run();
     }
 
     static void afterLayout(View v, Runnable r) {

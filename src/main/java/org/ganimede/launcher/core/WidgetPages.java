@@ -3,6 +3,7 @@ package org.ganimede.launcher.core;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** The widget pages stored in {@code stack}; height 0 means the provider's natural height. */
@@ -81,6 +82,14 @@ public final class WidgetPages {
             if (!savedWidgets.isEmpty()) savedPages.add(String.join(",", savedWidgets));
         }
         return String.join("|", savedPages);
+    }
+
+    /** The app widget id of a stored widget ("id" or "id:height"), or -1 when the text isn't one. */
+    public static int appWidgetId(String stored) {
+        if (stored == null) return -1;
+        int colon = stored.indexOf(':');
+        try { return Integer.parseInt((colon < 0 ? stored : stored.substring(0, colon)).trim()); }
+        catch (NumberFormatException e) { return -1; }
     }
 
     /** Zero-based stack page named by the target, or -1 when the target is a folder. */
@@ -207,7 +216,8 @@ public final class WidgetPages {
         return out;
     }
 
-    private static int heightOf(Widget widget, Map<String, Integer> naturalHeights) {
+    /** The height a widget takes: its chosen one, else its natural one (0 when unknown). */
+    public static int heightOf(Widget widget, Map<String, Integer> naturalHeights) {
         Integer natural = naturalHeights == null ? null : naturalHeights.get(widget.id);
         return widget.height > 0 ? widget.height : Math.max(0, natural == null ? 0 : natural);
     }
@@ -270,6 +280,25 @@ public final class WidgetPages {
         if (pages != null) for (List<Widget> page : pages) if (page != null && !page.isEmpty())
             out.add(new ArrayList<>(page));
         return out;
+    }
+
+    /** A move's outcome: the source and the destination stored again. */
+    public record Moved(String from, String to) { }
+
+    /**
+     * The widget {@code id}, with its height, out of {@code from} and first into {@code to} (stored pages: the panel's, or a
+     * folder's as one page). A page it leaves empty goes; one already in {@code to} (a write cut short) is there once; one no
+     * longer in {@code from} is not moved: empty, nothing to write and nothing to say.
+     */
+    public static Optional<Moved> moved(String from, String to, String id) {
+        List<List<Widget>> source = parse(from), target = parse(to);
+        Widget moved = null;
+        for (List<Widget> page : source) for (Widget widget : page) if (widget.id.equals(id)) moved = widget;
+        if (moved == null) return Optional.empty();
+        target = remove(target, id);
+        if (target.isEmpty()) target.add(new ArrayList<>());
+        target.get(0).add(0, moved);
+        return Optional.of(new Moved(serialize(remove(source, id)), serialize(target)));
     }
 
     private WidgetPages() {}

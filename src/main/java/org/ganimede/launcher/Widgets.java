@@ -20,9 +20,7 @@ import android.os.Bundle;
 import android.os.UserHandle;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.GestureDetector;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.util.SizeF;
 import android.widget.ArrayAdapter;
@@ -40,6 +38,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.function.BiPredicate;
 import java.util.concurrent.Executors;
 
 /** App-widget hosting, picking and binding for the widget panel and pop-up folders. */
@@ -61,6 +60,8 @@ final class Widgets {
     private String addedPanelWidget;
     /** One live host view per id: a rebuild moves these views instead of recreating their remote UI. */
     private final Map<String, AppWidgetHostView> views = new HashMap<>();
+    /** Whether a target has room for a widget so tall (dp), saying so when not (Folders.roomFor): every target has, by default. */
+    private BiPredicate<String, Integer> room = (target, heightDp) -> true;
 
     Widgets(Activity a, Ui ui, Layout layout, Handler handler, Runnable refresh) {
         this.a = a;
@@ -70,49 +71,12 @@ final class Widgets {
         this.handler = handler;
         host = new AppWidgetHost(a, 1024) {
             @Override protected AppWidgetHostView onCreateView(Context context, int id, AppWidgetProviderInfo info) {
-                AppWidgetHostView view = new HostView(context);
+                AppWidgetHostView view = new AppWidgetHostView(context);
                 view.setExecutor(UPDATES); // inflate RemoteViews and load their images off the opening frame
                 return view;
             }
         };
         awm = AppWidgetManager.getInstance(a);
-    }
-
-    /**
-     * A hosted widget whose long-click listener (a pop-up's "Remove widget") also fires over the widget's own buttons,
-     * as Launcher3's widgets do; the rest of that touch is then taken from them, so no button is pressed. Without a
-     * listener (the widget panel, which handles its own presses) it is a plain AppWidgetHostView.
-     */
-    private static final class HostView extends AppWidgetHostView {
-        private final GestureDetector press;
-        private boolean held; // a long press fired during this touch
-
-        HostView(Context c) {
-            super(c);
-            press = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
-                @Override public void onLongPress(MotionEvent e) {
-                    held = performLongClick();
-                    if (!held) return;
-                    requestDisallowInterceptTouchEvent(false); // a widget's list may have disallowed it on DOWN
-                    getParent().requestDisallowInterceptTouchEvent(true); // nor scrolls nor pulls the pop-up away
-                }
-            });
-        }
-
-        @Override public boolean dispatchTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) held = false;
-            if (isLongClickable()) press.onTouchEvent(e);
-            return super.dispatchTouchEvent(e);
-        }
-
-        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
-            return held || super.onInterceptTouchEvent(e);
-        }
-
-        //noinspection ClickableViewAccessibility: the long press is detected in dispatchTouchEvent; TalkBack calls performLongClick
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            return held || isLongClickable() || super.onTouchEvent(e); // long-clickable: keep the touch, press detects it
-        }
     }
 
     /**
@@ -155,21 +119,18 @@ final class Widgets {
         }
     }
 
+    /** Sets the room check every widget added to a folder passes, before it takes an id and once it is set up. */
+    void room(BiPredicate<String, Integer> check) {
+        room = check;
+    }
+
     List<String> stack() {
         return layout.widgetStack();
     }
 
-    /** A stored widget id, or -1 when the text isn't one. */
-    private static int id(String s) {
-        if (s == null) return -1;
-        int colon = s.indexOf(':');
-        try { return Integer.parseInt((colon < 0 ? s : s.substring(0, colon)).trim()); }
-        catch (NumberFormatException e) { return -1; }
-    }
-
-    /** A widget by its stored id, sized for a pop-up; null when it's gone or the id isn't one. */
-    View view(String stored) {
-        return view(stored, 0, false, 0, a.getResources().getDisplayMetrics().widthPixels);
+    /** A folder's widget, sized for its pop-up at its chosen height or its natural one; null when it's gone or the id isn't one. */
+    View view(WidgetPages.Widget widget) {
+        return view(widget.id, widget.height, false, 0, a.getResources().getDisplayMetrics().widthPixels);
     }
 
     /** A widget page's host view, at its chosen height or its provider's natural height. */
@@ -178,7 +139,7 @@ final class Widgets {
     }
 
     private View view(String stored, int chosenHeightDp, boolean panel, int capacityDp, int availableWidth) {
-        int id = id(stored);
+        int id = WidgetPages.appWidgetId(stored);
         if (id < 0) return null;
         AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
         String key = String.valueOf(id);
@@ -209,7 +170,7 @@ final class Widgets {
                                                  List<List<WidgetPages.Widget>> pages) {
         Map<String, Integer> heights = new HashMap<>();
         for (List<WidgetPages.Widget> page : pages) for (WidgetPages.Widget widget : page) {
-            int widgetId = id(widget.id);
+            int widgetId = WidgetPages.appWidgetId(widget.id);
             AppWidgetProviderInfo info = widgetId < 0 ? null : manager.getAppWidgetInfo(widgetId);
             if (info != null) heights.put(widget.id, naturalHeightDp(context, info));
         }
@@ -289,12 +250,12 @@ final class Widgets {
         for (String w : stored) delete(w);
     }
 
-    /** Frees a widget taken off the stack or out of a folder, unless the stack still holds it. */
+    /** Frees a widget taken off the stack or out of a folder, unless the stack still holds it (whatever height each saves). */
     void delete(String stored) {
-        if (!stack().contains(stored) && id(stored) >= 0) {
-            views.remove(String.valueOf(id(stored)));
-            host.deleteAppWidgetId(id(stored));
-        }
+        int id = WidgetPages.appWidgetId(stored);
+        if (id < 0 || stack().stream().anyMatch(s -> WidgetPages.appWidgetId(s) == id)) return;
+        views.remove(String.valueOf(id));
+        host.deleteAppWidgetId(id);
     }
 
     /**
@@ -363,10 +324,11 @@ final class Widgets {
                 ui.ask().setTitle(ui.tr("Add widget"))
                         .setAdapter(R.id.widget_picker_list, adapter, (d, w) -> bind(adapter.getItem(w), forTarget)).show();
             });
-        }).start();
+        }, "widget-picker").start();
     }
 
     private void bind(AppWidgetProviderInfo info, String forTarget) {
+        if (!room.test(forTarget, naturalHeightDp(a, info))) return; // refused before an id is taken: none is left behind
         target = forTarget;
         pending = host.allocateAppWidgetId();
         // Survives Android recreating the home while the permission or setup screen is open.
@@ -403,7 +365,7 @@ final class Widgets {
 
     boolean reconfigurable(String stored) {
         if (Build.VERSION.SDK_INT < 28) return false;
-        AppWidgetProviderInfo info = awm.getAppWidgetInfo(id(stored));
+        AppWidgetProviderInfo info = awm.getAppWidgetInfo(WidgetPages.appWidgetId(stored));
         return info != null && info.configure != null
                 && (info.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) != 0;
     }
@@ -411,7 +373,7 @@ final class Widgets {
     boolean reconfigure(String stored) {
         if (!reconfigurable(stored)) return false;
         try {
-            host.startAppWidgetConfigureActivityForResult(a, id(stored), 0, REQ_RECONFIGURE, null);
+            host.startAppWidgetConfigureActivityForResult(a, WidgetPages.appWidgetId(stored), 0, REQ_RECONFIGURE, null);
             return true;
         } catch (RuntimeException unavailable) {
             Ui.cantOpen(a);
@@ -432,6 +394,9 @@ final class Widgets {
                     panelCapacity > 0 ? panelCapacity : panelCapacityDp(a));
             addedPanelWidget = String.valueOf(id);
         } else {
+            AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
+            // the folder may have changed while the widget was being set up (a recreated Home): no room, its id is freed
+            if (info != null && !room.test(target, naturalHeightDp(a, info))) { host.deleteAppWidgetId(id); return; }
             JSONObject f = layout.folder(target);
             List<String> w = Layout.strings(f.optJSONArray("widgets"));
             w.add(String.valueOf(id));

@@ -314,6 +314,16 @@ public final class WidgetPanel2Flow {
         });
     }
 
+    /** Lot 237 defect 4: on a page, "Move up" only below its first widget, "Move down" only above its last one. */
+    @Test public void talkBackOffersNoMoveUpOnTheTopWidgetNorMoveDownOnTheBottomOne() {
+        List<Integer> ids = openTwoWidgets();
+        List<Integer> top = WidgetPanelKit.actions(WidgetPanelKit.cell(ids.get(0))), bottom = WidgetPanelKit.actions(WidgetPanelKit.cell(ids.get(1)));
+        assertTrue("the top widget offers Move up", !top.contains(R.id.action_move_up));
+        assertTrue("the top widget lost Move down", top.contains(R.id.action_move_down));
+        assertTrue("the bottom widget offers Move down", !bottom.contains(R.id.action_move_down));
+        assertTrue("the bottom widget lost Move up", bottom.contains(R.id.action_move_up));
+    }
+
     @Test public void draggingTheFirstWidgetBelowTheSecondSavesTheOrderAndSwapsTheirBounds() {
         List<Integer> ids = openTwoWidgets();
         int first = ids.get(0), second = ids.get(1);

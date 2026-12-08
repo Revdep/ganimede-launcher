@@ -61,6 +61,22 @@ final class Hand {
         ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
     }
 
+    /**
+     * A tap on the view's centre, then the main thread run past the long-press timeout (as {@link #press} holds it): a long
+     * press the tap wrongly left running has fired by now.
+     */
+    void tap() {
+        float[] centre = GeneralLocation.CENTER.calculateCoordinates(view);
+        downAt(centre[0], centre[1]);
+        release();
+        ui.loopMainThreadForAtLeast(ViewConfiguration.getLongPressTimeout() + 100);
+    }
+
+    /** Whether a menu sheet is open in any window of the app. */
+    boolean menuOpen() {
+        return menuSheet() != null;
+    }
+
     /** Down at (x, y) on screen, not held: a drag starts there (a handle drawn smaller than its view, in the preview). */
     void downAt(float x, float y) {
         at = new float[]{x, y};

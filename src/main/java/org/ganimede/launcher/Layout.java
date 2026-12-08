@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -194,6 +195,37 @@ final class Layout {
         JSONObject f = folder(id);
         try { f.put(list, new JSONArray(change.apply(strings(f.optJSONArray(list))))); } catch (Exception e) { return false; }
         saveFolder(id, f);
+        return true;
+    }
+
+    /** The widgets of a folder or of the panel ("stack"), as stored: pages, a folder being one. */
+    List<List<WidgetPages.Widget>> widgetsIn(String target) {
+        return WidgetPages.parse(storedWidgets(target));
+    }
+
+    private String storedWidgets(String target) {
+        return WidgetPages.isStack(target) ? prefs.getString("stack", "") : String.join(",", strings(folder(target).optJSONArray("widgets")));
+    }
+
+    /**
+     * Moves a widget, with its height, out of a folder or the panel ("stack") and first into another (WidgetPages.moved), in
+     * one write: never in two places, nor in none. False, and nothing written, if it is no longer in {@code from} or can't be
+     * written.
+     */
+    boolean moveWidget(String from, String to, String widget) {
+        Optional<WidgetPages.Moved> moved = WidgetPages.moved(storedWidgets(from), storedWidgets(to), widget);
+        if (moved.isEmpty()) return false;
+        SharedPreferences.Editor e = prefs.edit();
+        if (!putWidgets(e, from, moved.get().from()) || !putWidgets(e, to, moved.get().to())) return false;
+        e.apply();
+        return true;
+    }
+
+    private boolean putWidgets(SharedPreferences.Editor e, String target, String stored) {
+        if (WidgetPages.isStack(target)) { e.putString("stack", stored); return true; }
+        JSONObject f = folder(target);
+        try { f.put("widgets", new JSONArray(stored.isEmpty() ? List.of() : List.of(stored.split(",")))); } catch (Exception broken) { return false; }
+        e.putString("folder:" + target, f.toString());
         return true;
     }
 

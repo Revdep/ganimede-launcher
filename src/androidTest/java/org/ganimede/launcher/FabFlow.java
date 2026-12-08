@@ -2,7 +2,6 @@ package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
-import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -57,7 +56,7 @@ public final class FabFlow {
         ganimede.seed().putString("folder:button", "{\"name\":\"Pulsante rapido\",\"apps\":[]}").commit();
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
             View button = WidgetPanelKit.capture(R.id.ganimede_button);
-            View popup = openPopUp(button);
+            View popup = WidgetPanelKit.openButtonPopUp(button);
             onView(withId(R.id.folder_title)).check(matches(isDisplayed())).check((view, missing) -> {
                 if (missing != null) throw missing;
                 assertEquals("Pulsante Ganimede", ((TextView) view).getText().toString());
@@ -79,7 +78,7 @@ public final class FabFlow {
         ganimede.seed().commit();
         try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
             View button = WidgetPanelKit.capture(R.id.ganimede_button);
-            View popup = openPopUp(button);
+            View popup = WidgetPanelKit.openButtonPopUp(button);
             FolderLookFlow.assertGrowsOutOf(WidgetPanelKit.bounds(button), "the Ganimede button");
             pressBack();
             ViewConditionIdlingResource.await("button pop-up closed", popup, v -> !v.isAttachedToWindow());
@@ -189,12 +188,4 @@ public final class FabFlow {
     }
 
     /** Taps the button once it is laid out; the pop-up, once open at full size. */
-    private static View openPopUp(View button) {
-        ViewConditionIdlingResource.await("button laid out", button, v -> v.isLaidOut() && v.getWidth() > 0);
-        onView(withId(R.id.ganimede_button)).perform(click());
-        View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
-        ViewConditionIdlingResource.await("button pop-up open", popup,
-                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getAlpha() == 1);
-        return popup;
-    }
 }

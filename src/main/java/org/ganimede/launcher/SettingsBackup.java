@@ -86,17 +86,14 @@ final class SettingsBackup {
             for (Iterator<String> it = vals.keys(); it.hasNext(); ) inFile.add(it.next());
             for (Map.Entry<String, Object> d : Preferences.oldDefaults(inFile).entrySet()) restored.putIfAbsent(d.getKey(), d.getValue()); // an old file's icons stay as they were
             Map<String, ?> old = prefs.getAll();
-            List<int[]> folders = new ArrayList<>();
+            List<List<String>> folders = new ArrayList<>();
             for (Map.Entry<String, ?> f : old.entrySet()) {
                 if (!f.getKey().startsWith("folder:") || !(f.getValue() instanceof String)) continue;
                 try {
-                    JSONArray ws = new JSONObject((String) f.getValue()).optJSONArray("widgets");
-                    int[] ids = new int[ws == null ? 0 : ws.length()];
-                    for (int i = 0; i < ids.length; i++) ids[i] = ws.optInt(i, -1);
-                    folders.add(ids);
+                    folders.add(Layout.strings(new JSONObject((String) f.getValue()).optJSONArray("widgets")));
                 } catch (Exception broken) { folders.add(null); } // a broken folder has no widgets to free
             }
-            List<Integer> widgetIds = Backup.folderWidgets(folders);
+            List<Integer> widgetIds = Backup.folderWidgetIds(folders);
             Map<String, Object> values = Backup.kept(old); // this phone's own state, then the file's settings
             values.putAll(restored);
             SharedPreferences.Editor e = prefs.edit().clear();

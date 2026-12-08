@@ -261,4 +261,23 @@ public class WidgetPagesTest {
         eq("1|2", moved("1|2", null, 1, 250), "no id");
         eq("1|2", moved("1|2", "1", 0, 250), "no direction");
     }
+
+    // ---- issue 237: "Move to…" between a folder (one page: "12:200,34") and the panel's stack
+
+    public static void testAWidgetMovedInIsFirstOnTheFirstPageWithItsHeight() {
+        eq(java.util.Optional.of(new WidgetPages.Moved("", "9:100,1,2|3")), WidgetPages.moved("9:100", "1,2|3", "9"),
+                "from a folder into the panel: first place of the first page, with its 100 dp");
+        eq(java.util.Optional.of(new WidgetPages.Moved("", "9:100")), WidgetPages.moved("9:100", "", "9"), "an empty panel: a page of its own");
+        eq(java.util.Optional.of(new WidgetPages.Moved("", "9,1,2|3")), WidgetPages.moved("9", "1,2|3", "9"), "no height chosen: still none, the natural one");
+        // the saved boundaries stay; what no longer fits the first page is shown on the next ones, whole
+        eq("9:200,1|2|3", WidgetPages.serialize(WidgetPages.spill(WidgetPages.parse("9:200,1,2|3"), Map.of("1", 150, "2", 150), 400)),
+                "capacity 400: 9 (200) and 1 (150) fit, 2 (150) would make 500 and is shown on a page after, 3 keeps its own");
+    }
+
+    public static void testAWidgetMovedOutLeavesNoEmptyPageAndTakesItsHeight() {
+        eq(java.util.Optional.of(new WidgetPages.Moved("1|3", "9:100,56")), WidgetPages.moved("1,9:100|3", "56", "9"),
+                "from the panel into a folder: out of its page, first in the folder, with its 100 dp");
+        eq(java.util.Optional.of(new WidgetPages.Moved("1", "9")), WidgetPages.moved("1|9", "", "9"), "the page it leaves empty goes, as with a removal");
+        eq(java.util.Optional.of(new WidgetPages.Moved("", "9")), WidgetPages.moved("9", "", "9"), "the panel's last widget: an empty stack");
+    }
 }

@@ -289,6 +289,15 @@ final class WidgetPanelKit implements AutoCloseable {
         return night == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 0xFFFFFFFF : 0xFF000000;
     }
 
+    /** Moves the finger from the view's centre by (dx, dy) pixels, slowly, and lifts it there (a handle pulled). */
+    static ViewAction dragBy(float dx, float dy) {
+        androidx.test.espresso.action.CoordinatesProvider to = view -> {
+            Rect b = bounds(view);
+            return new float[]{b.centerX() + dx, b.centerY() + dy};
+        };
+        return new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, to, Press.FINGER);
+    }
+
     /** Down on the view's centre, moves it by dy pixels, then the system cancels the gesture (a swipe from the edge takes it). */
     static ViewAction dragThenCancel(float dy) {
         return new ViewAction() {
@@ -494,6 +503,24 @@ final class WidgetPanelKit implements AutoCloseable {
         int[] xy = new int[2];
         view.getLocationOnScreen(xy);
         return new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight());
+    }
+
+    /** Taps the Ganimede button {@code button} once laid out; its pop-up, open and at rest. */
+    static View openButtonPopUp(View button) {
+        ViewConditionIdlingResource.await("button laid out", button, v -> v.isLaidOut() && v.getWidth() > 0);
+        onView(withId(R.id.ganimede_button)).perform(androidx.test.espresso.action.ViewActions.click());
+        View popup = captureInDialog(R.id.folder_popup);
+        ViewConditionIdlingResource.await("button pop-up open", popup,
+                v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getAlpha() == 1);
+        return popup;
+    }
+
+    /** The TalkBack action ids the view {@code view} offers. */
+    static List<Integer> actions(Matcher<View> view) {
+        List<Integer> out = new ArrayList<>();
+        for (android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction a : capture(view).createAccessibilityNodeInfo().getActionList())
+            out.add(a.getId());
+        return out;
     }
 
     static List<View> pages(View carousel) {

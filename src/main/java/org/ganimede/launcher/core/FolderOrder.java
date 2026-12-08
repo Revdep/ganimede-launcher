@@ -61,22 +61,36 @@ public final class FolderOrder {
         return out;
     }
 
-    /** A copy of a folder's widget ids without `id` (absent: unchanged, a pop-up out of date), the others in order. */
+    /** A copy of a folder's widgets without the widget `id` (absent: unchanged, a pop-up out of date), the others in order. */
     public static List<String> withoutWidget(List<String> widgets, String id) {
-        List<String> out = new ArrayList<>(widgets);
-        out.remove(id);
-        return out;
+        return stored(WidgetPages.remove(page(widgets), id));
+    }
+
+    /** A folder's widget entries, stored as the panel's ("id" or "id:height", dp), read as one page of WidgetPages. */
+    public static List<WidgetPages.Widget> widgets(List<String> stored) {
+        List<List<WidgetPages.Widget>> pages = page(stored);
+        return pages.isEmpty() ? new ArrayList<>() : pages.get(0);
+    }
+
+    private static List<List<WidgetPages.Widget>> page(List<String> stored) {
+        return WidgetPages.parse(String.join(",", stored));
+    }
+
+    /** The folder's widget entries of that page. */
+    private static List<String> stored(List<List<WidgetPages.Widget>> page) {
+        String s = WidgetPages.serialize(page);
+        return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(List.of(s.split(",")));
     }
 
     /**
-     * What an open pop-up draws, order aside: each widget id, and each stored entry with its name and icon (icon: a
-     * stable key of the icon drawn, null for an entry not drawn). Equal looks: nothing to rebuild; a reorder alone keeps
-     * the look.
+     * What an open pop-up draws, order and widget heights aside (it draws them already): each widget id, and each stored
+     * entry with its name and icon (icon: a stable key of the icon drawn, null for an entry not drawn). Equal looks: nothing
+     * to rebuild; a reorder or a resize alone keeps the look.
      */
     public static Set<String> looks(List<String> stored, List<String> widgets, Function<String, String> name,
                                     Function<String, String> icon) {
         Set<String> out = new HashSet<>();
-        for (String w : widgets) out.add("widget " + w);
+        for (String w : WidgetPages.ids(page(widgets))) out.add("widget " + w);
         for (String k : stored) {
             String drawn = icon.apply(k);
             if (drawn != null) out.add(k + "\n" + name.apply(k) + "\n" + drawn);
@@ -91,6 +105,32 @@ public final class FolderOrder {
      */
     public static String drawnIcon(String picked, String updated) {
         return picked + "@" + updated;
+    }
+
+    /** The folder's widgets with {@code id} at {@code height} dp, 0 the natural one (WidgetPages.resize). */
+    public static List<String> resizedWidget(List<String> widgets, String id, int height) {
+        return stored(WidgetPages.resize(page(widgets), id, height));
+    }
+
+    /** The folder's widgets with {@code id} dropped at {@code dropY} dp (WidgetPages.reorderAt, the folder being one page). */
+    public static List<String> droppedWidget(List<String> widgets, String id, int dropY, java.util.Map<String, Integer> naturalHeights) {
+        return stored(WidgetPages.reorderAt(page(widgets), id, dropY, naturalHeights));
+    }
+
+    /**
+     * Where "Move to..." sends a widget of folder {@code from} (null: of the widget panel), and where "Add to pop-up folder..."
+     * puts an app: every folder but {@code from} and the Ganimede button (no folder for the user), by name as one reads them.
+     */
+    public static List<String> destinations(List<String> folderIds, String from, Function<String, String> name) {
+        List<String> out = new ArrayList<>(folderIds);
+        out.removeIf(id -> id.equals("button") || id.equals(from));
+        out.sort(java.util.Comparator.comparing(name, java.text.Collator.getInstance()));
+        return out;
+    }
+
+    /** How many of a folder's entries its pop-up draws, which take its rows: shortcuts, and apps still {@code installed}. */
+    public static int drawn(List<String> entries, java.util.function.Predicate<String> installed) {
+        return (int) entries.stream().filter(k -> k.startsWith("s:") || installed.test(k)).count();
     }
 
     private FolderOrder() { }

@@ -230,12 +230,13 @@ public class MainActivity extends Activity implements Actions.Home {
                 this::refreshAll);
         folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
+        widgets.room(folders::roomFor);
         menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll, () -> listMode);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode,
                 () -> { clearAlphabetEdgeDrag(); screen.alpha.setVisibility(View.GONE); });
         fab = new QuickButton(ui, handler, this);
-        widgetPanel = new WidgetPanel(ui, layout, widgets, fab);
+        widgetPanel = new WidgetPanel(ui, layout, widgets, fab, folders::moveOut);
         screen = new HomeScreen(this, prefs, handler, ui, menus, media, list, fab, drag, root);
         View content = screen.build();
         look = new HomeLook(this, prefs, ui, list, fab, screen, () -> listMode);
@@ -640,6 +641,7 @@ public class MainActivity extends Activity implements Actions.Home {
             // Wait for Android's own "go home" transition to end, or it lands on top of the setup again.
             handler.postDelayed(ui::settings, 700);
         }
+        folders.moveWaiting(); // a widget waiting for the panel to be turned on in Settings (issue 237)
         BreakReceiver.cancel(this); // back home: no break reminder needed
         IntentFilter f = new IntentFilter();
         for (String action : HomeRefresh.tickActions(prefs.getBoolean("show_battery", false))) f.addAction(action);

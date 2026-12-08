@@ -119,6 +119,41 @@ public record FolderLook(int color, int columns, int text) {
         return Math.max(1, k);
     }
 
+    /**
+     * The px a folder still has for widgets (issue 237): the room of X rows of apps, the tallest card ({@link #popupBottom}
+     * less {@code margin}) under {@code fixedPx} (all but its list: title, "Edit pop-up", paddings), less every row of apps
+     * and every widget; never negative.
+     */
+    public static int freeRoom(int windowPx, int usablePx, int margin, int fixedPx, int[] rowPx, int[] widgetPx) {
+        long free = popupBottom(windowPx, usablePx, margin) - margin - fixedPx;
+        for (int px : rowPx) free -= px;
+        for (int px : widgetPx) free -= px;
+        return (int) Math.max(0, free);
+    }
+
+    /** Whether something {@code height} tall goes, whole, into {@code free}. */
+    public static boolean fits(int height, int free) {
+        return height <= free;
+    }
+
+    /** A folder widget's handle: the height it takes, and whether the finger asked past the room ("No more room here"). */
+    public record Handle(int height, boolean full) { }
+
+    /** The handle at {@code requested} dp, on its 4 dp step and at least 48 dp, stopped at {@code limit}: its height plus the free room. */
+    public static Handle handle(int requested, int limit) {
+        return new Handle(Math.min(limit, Math.max(WidgetPages.HANDLE_MIN_DP, Snap.grid(requested, WidgetPages.HANDLE_STEP_DP))),
+                requested > limit);
+    }
+
+    /**
+     * Whether a folder's apps going from {@code before} to {@code after} still fit (issue 237): only in a folder with widgets,
+     * the rows they add ({@code columns} to a row, {@code rowPx} each) must go into its free room; taking apps out always fits.
+     */
+    public static boolean rowsFit(int before, int after, int columns, int rowPx, int freePx, boolean hasWidgets) {
+        int c = Math.max(1, columns), added = (after + c - 1) / c - (before + c - 1) / c;
+        return !hasWidgets || added <= 0 || (long) added * rowPx <= freePx;
+    }
+
     /** A folder's names in % of LABEL_SP: its own, else the folders' default, else 100; on the slider's steps, 0 = none. */
     public static int labelScale(Integer folder, Integer folders) {
         Integer own = folder != null ? folder : folders;

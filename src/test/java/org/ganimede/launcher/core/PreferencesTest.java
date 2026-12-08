@@ -152,4 +152,28 @@ public class PreferencesTest {
         eq(Map.of(), Preferences.upgrade(Map.of("fab_icon", "gray", "font", "sans-serif-condensed", "fav", "a", "icon_size", 44)),
                 "a 0.0.15 file is left as it is");
     }
+
+    // ---- issue 237: "Move to..." the panel while it is off: "Yes" opens Settings and leaves a waiting move, done once on
+    // the Home's return. Preferences.WaitingMove(folder, widget) stored under PENDING_MOVE_KEY; due(stored, panelOn,
+    // widgetsOf) is the move to make now, or null; either way the caller then removes the key.
+
+    public static void testAWaitingMoveHappensOnceAndOnlyWithThePanelOn() {
+        Object stored = new Preferences.WaitingMove("wid", "12").stored();
+        java.util.function.Function<String, java.util.List<String>> before =
+                f -> f.equals("wid") ? java.util.List.of("12:200", "34") : java.util.List.of();
+        // lot 237 defect 10: no move to make is Optional.empty(), not null
+        eq(java.util.Optional.of(new Preferences.WaitingMove("wid", "12")), Preferences.due(stored, true, before),
+                "panel turned on, widget 12 still in wid (with its height): it moves");
+        eq(java.util.Optional.empty(), Preferences.due(stored, false, before), "panel left off: it stays in the folder");
+        eq(java.util.Optional.empty(), Preferences.due(stored, true, f -> java.util.List.of("34")), "12 left the folder meanwhile: nothing happens");
+        eq(java.util.Optional.empty(), Preferences.due(stored, true, f -> java.util.List.of()), "the folder is gone: nothing happens");
+        eq(java.util.Optional.empty(), Preferences.due(null, true, before), "no waiting move");
+        eq(java.util.Optional.empty(), Preferences.due("garbage", true, before), "a damaged value: nothing happens");
+        eq(java.util.Optional.empty(), Preferences.due(5, true, before), "a value of the wrong type: nothing happens");
+    }
+
+    public static void testAWaitingMoveDoesNotRebuildTheHome() {
+        eq(false, Preferences.rebuildsHome(Preferences.PENDING_MOVE_KEY, false, false),
+                "writing or removing the waiting move draws nothing: no rebuild");
+    }
 }

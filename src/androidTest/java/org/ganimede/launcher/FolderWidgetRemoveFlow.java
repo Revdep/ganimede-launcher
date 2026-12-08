@@ -1,27 +1,17 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
-import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import android.app.Activity;
-import android.appwidget.AppWidgetHost;
-import android.content.Context;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.ImageView;
 
-import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
-import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.After;
@@ -40,18 +30,13 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 30)
 public final class FolderWidgetRemoveFlow {
-    private static final String CALENDAR = "com.google.android.calendar/com.android.calendar.AllInOneActivity",
-            CLOCK = "com.google.android.deskclock/com.android.deskclock.DeskClock";
-    private static final List<String> APPS = List.of(CALENDAR, CLOCK);
+    private static final List<String> APPS = FolderWidgetKit.APPS;
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
-    private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
-    private final WidgetPanelKit kit = new WidgetPanelKit();
-    private ActivityScenario<Activity> home;
+    private final FolderWidgetKit kit = new FolderWidgetKit(ganimede);
     private int widget;
 
     @After public void close() {
-        if (home != null) home.close();
         kit.close();
     }
 
@@ -64,9 +49,8 @@ public final class FolderWidgetRemoveFlow {
         WidgetPanelKit.answerConfirmation(R.id.ask_positive, R.id.ask_positive, popup);
 
         assertRemoved(popup);
-        WidgetPanelKit.destroyForRelaunch(home);
-        home = launchHome();
-        assertRemoved(openFolder());
+        kit.launchHome();
+        assertRemoved(FolderWidgetKit.openFolder("wid"));
     }
 
     @Test
@@ -77,9 +61,8 @@ public final class FolderWidgetRemoveFlow {
         WidgetPanelKit.tapInSheet(R.id.menu_remove_widget);
         WidgetPanelKit.answerConfirmation(R.id.ask_negative, R.id.ask_negative, popup);
 
-        assertEquals("Cancel keeps the widget saved in the folder", new JSONArray(List.of(String.valueOf(widget))).toString(),
-                folder().getJSONArray("widgets").toString());
-        assertTrue("Cancel keeps the widget's id bound at the host", bound().contains(widget));
+        assertEquals("Cancel keeps the widget saved in the folder", List.of(String.valueOf(widget)), kit.savedWidgets("wid"));
+        assertTrue("Cancel keeps the widget's id bound at the host", kit.bound().contains(widget));
         assertEquals("Cancel keeps the widget in the open pop-up", 1,
                 WidgetPanelKit.descendantsWithId(popup, R.id.folder_widget).size());
     }
@@ -102,35 +85,11 @@ public final class FolderWidgetRemoveFlow {
     // ---- the folder: Calendar, Clock and one real Stopwatch widget
 
     private View openFolderWithAWidget() throws Exception {
-        Notifications.noClock();
-        widget = kit.stopwatches(1).get(0);
-        assertTrue("folder fixture saved", ganimede.seed().putString("fav", "f:wid")
-                .putString("folder:wid", new JSONObject().put("name", "ConWidget").put("where", "fav")
-                        .put("apps", new JSONArray(APPS)).put("widgets", new JSONArray(List.of(String.valueOf(widget)))).toString())
-                .commit());
-        home = launchHome();
-        View popup = openFolder();
+        widget = kit.saveTheUsersFolder();
+        kit.launchHome();
+        View popup = FolderWidgetKit.openFolder("wid");
         assertEquals("the widget is in the pop-up before the gesture", 1,
                 WidgetPanelKit.descendantsWithId(popup, R.id.folder_widget).size());
-        return popup;
-    }
-
-    /** The Home once the folder's two miniature icons are drawn (they come with the asynchronous app load). */
-    private static ActivityScenario<Activity> launchHome() {
-        ActivityScenario<Activity> scenario = WidgetPanelKit.launchHome();
-        ViewConditionIdlingResource.await("the folder's apps loaded", WidgetPanelKit.capture(R.id.home_screen), v -> {
-            View row = v.findViewById(R.id.folder_row);
-            return row != null && WidgetPanelKit.descendants(row, ImageView.class).size() == APPS.size();
-        });
-        return scenario;
-    }
-
-    private static View openFolder() {
-        View homeView = WidgetPanelKit.capture(R.id.home_screen);
-        onView(withId(R.id.folder_row)).inRoot(withDecorView(is(homeView.getRootView()))).perform(click());
-        View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
-        ViewConditionIdlingResource.await("folder opening", popup, v -> v.hasWindowFocus()
-                && v.isLaidOut() && v.getScaleX() == 1 && v.getScaleY() == 1 && v.getAlpha() == 1);
         return popup;
     }
 
@@ -142,23 +101,11 @@ public final class FolderWidgetRemoveFlow {
         });
         assertEquals("the pop-up still shows both apps", APPS.size(),
                 WidgetPanelKit.descendantsWithId(popup.findViewById(R.id.folder_card), R.id.folder_entry).size());
-        JSONObject f = folder();
+        JSONObject f = kit.saved("wid");
         assertEquals("the folder keeps its name", "ConWidget", f.getString("name"));
-        assertEquals("the folder keeps its apps in order", new JSONArray(APPS).toString(), f.getJSONArray("apps").toString());
-        JSONArray left = f.optJSONArray("widgets");
-        assertEquals("no widget left saved in the folder", 0, left == null ? 0 : left.length());
+        assertEquals("the folder keeps its apps in order", APPS, kit.savedApps("wid"));
+        assertEquals("no widget left saved in the folder", List.of(), kit.savedWidgets("wid"));
         assertTrue("the folder is still a favourite", ganimede.prefs().getString("fav", "").contains("f:wid"));
-        assertTrue("the removed widget's id is still bound at the host", !bound().contains(widget));
-    }
-
-    private JSONObject folder() throws JSONException {
-        return new JSONObject(ganimede.prefs().getString("folder:wid", "{}"));
-    }
-
-    /** The ids the launcher's widget host (Widgets: host id 1024) still holds. */
-    private List<Integer> bound() {
-        List<Integer> out = new ArrayList<>();
-        for (int id : new AppWidgetHost(app, 1024).getAppWidgetIds()) out.add(id);
-        return out;
+        assertTrue("the removed widget's id is still bound at the host", !kit.bound().contains(widget));
     }
 }

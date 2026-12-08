@@ -13,7 +13,6 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.view.View;
-import android.view.WindowInsets;
 
 import java.util.function.BooleanSupplier;
 
@@ -90,17 +89,6 @@ final class HomeLook {
         fab.show(!inList);
         veil();
         blur();
-        statusBar();
-    }
-
-    /** The status bar as "hide_status_bar" says, asked for only when it shows otherwise (a swipe from the top reveals it). */
-    private void statusBar() {
-        if (Build.VERSION.SDK_INT < 30 || activity.getWindow().getInsetsController() == null) return;
-        boolean hide = prefs.getBoolean("hide_status_bar", false);
-        WindowInsets now = activity.getWindow().getDecorView().getRootWindowInsets();
-        if (!HomeRefresh.changed(now == null ? null : !now.isVisible(WindowInsets.Type.statusBars()), hide)) return;
-        if (hide) activity.getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
-        else activity.getWindow().getInsetsController().show(WindowInsets.Type.statusBars());
     }
 
     /** The veil over the wallpaper: the Home's ("dim_home") or the A-Z list's ("dim"), a cold start's too. */

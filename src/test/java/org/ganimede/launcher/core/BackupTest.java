@@ -171,6 +171,12 @@ public class BackupTest {
         yes(Backup.restorable("fav") && Backup.restorable("icon_size") && Backup.restorable("folder:1"), "the List's settings still do");
     }
 
+    /** A backup made before the status bar option was removed: its key is skipped, the rest comes back, and it is not written to a new file. */
+    public static void testTheRemovedHideStatusBarKeyIsSkipped() {
+        yes(!Backup.restorable("hide_status_bar") && !Backup.travels("hide_status_bar"), "not restored from an old file, not written to a new one");
+        yes(Backup.restorable("rotate"), "the settings beside it still travel");
+    }
+
     public static void testFabIconIsOneOfTheFourSupportedValues() {
         yes(Backup.fits("fab_icon", "default") && Backup.fits("fab_icon", "gray")
                 && Backup.fits("fab_icon", "colour") && Backup.fits("fab_icon", "custom"),
@@ -205,7 +211,7 @@ public class BackupTest {
         yes(!Backup.travels("stack") && !Backup.travels("wx"), "panel widget ids and weather are not written to a backup");
         yes(Backup.travels("folder:3"), "folders are written (restore drops their widget ids)");
         yes(!Backup.kept(Map.of("folder:3", "{\"widgets\":[4]}")).containsKey("folder:3"), "this phone's folder is replaced by the file's");
-        eq(List.of(4), Backup.folderWidgets(List.of(new int[]{4})), "and its widgets are freed");
+        eq(List.of(4), Backup.folderWidgetIds(List.of(List.of("4"))), "and its widgets are freed");
     }
 
     /** Was the shell step "restore keeps this phone's stack": pages and heights, exactly as the panel stores them. */
@@ -301,12 +307,6 @@ public class BackupTest {
         eq("link:a|content://x", Backup.fabLinkTravels("other", "link:a|content://x"), "only the fab keys");
     }
 
-    public static void testABrokenFolderDoesNotStopTheOthersWidgetsBeingFreed() {
-        eq(List.of(3, 4, 9), Backup.folderWidgets(java.util.Arrays.asList(new int[]{3, 4}, null, new int[]{-1, 9})),
-                "the broken folder is skipped, a negative id is not a widget");
-        eq(List.of(), Backup.folderWidgets(List.of()), "no folders");
-    }
-
     private static Map<String, Object> roundTrip(Map<String, Object> original) {
         Map<String, Object> restored = new HashMap<>(Backup.kept(Map.of()));
         original.forEach((key, value) -> {
@@ -368,5 +368,23 @@ public class BackupTest {
         eq(new Magnets.Box(Magnets.BUTTON, 16, 372, 60, 60), ButtonPlace.place(old, List.of(), new Magnets.Area(400, 800),
                         new ButtonPlace.Window(0, 800, false)),
                 "and the Home draws it as an old place: 16 dp from the left, .5 x 740 = 370, 372 on the grid");
+    }
+
+    // ---- issue 237: a folder's widgets are stored as "id" or "id:height"
+
+    public static void testFolderWidgetIdsAreFreedWhateverTheirSavedHeight() {
+        eq(List.of(12, 34), Backup.folderWidgetIds(List.of(List.of("12:200", "34"))),
+                "a resized widget (12:200) is freed by a restore as a plain one (optInt read it as -1 and left it bound)");
+        eq(List.of(12, 34, 9), Backup.folderWidgetIds(java.util.Arrays.asList(List.of("12:200", "34"), null, List.of("abc", "-1", "9"))),
+                "a broken folder (null) is skipped, \"abc\" is no id, a negative one is no widget");
+        eq(List.of(), Backup.folderWidgetIds(List.of()), "no folders: nothing to free");
+    }
+
+    public static void testAWaitingMoveNeitherTravelsNorOutlivesARestore() {
+        String k = Preferences.PENDING_MOVE_KEY;
+        yes(!Backup.travels(k), k + ": a move waiting for the panel is never written to a backup file");
+        yes(!Backup.restorable(k), k + ": nor read from one");
+        yes(!Backup.kept(Map.of(k, new Preferences.WaitingMove("wid", "12").stored())).containsKey(k),
+                k + ": a restore drops it, as it frees the folder's widget it names");
     }
 }

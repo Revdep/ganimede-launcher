@@ -121,6 +121,12 @@ final class T {
         it("Edit widget", "Modifica widget");
         it("Remove this widget from the panel?", "Togliere questo widget dal pannello?");
         it("Remove this widget from the pop-up?", "Togliere questo widget dal pop-up?");
+        it("Resize", "Ridimensiona");
+        it("Move to…", "Sposta in…");
+        it("Moved to %s", "Spostato in %s");
+        it("Moved to the widget panel", "Spostato nel pannello widget");
+        it("The widget panel is off. Turn it on now?", "Il pannello widget non è attivo. Vuoi attivarlo ora?");
+        it("No more room here, use another folder", "Non hai più spazio qui, usa un'altra cartella");
         it("Taller", "Più alto");
         it("Shorter", "Più basso");
         it("Move to the next page", "Sposta alla pagina successiva");

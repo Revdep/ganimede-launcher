@@ -152,7 +152,6 @@ final class ItSettings {
         it("Show the alphabet", "Mostra l'alfabeto");
         it("Touch the letters to jump through your apps", "Tocca le lettere per scorrere tra le tue app");
         it("A round button in the bottom corner with its own pop-up", "Un pulsante tondo nell'angolo in basso con il suo pop-up");
-        it("Hide status bar", "Nascondi la barra di stato");
         it("Allow home screen rotation", "Consenti la rotazione della schermata Home");
         it("Dim the wallpaper behind the app list", "Scurisci lo sfondo dietro l'elenco app");
         it("Darken the wallpaper on the home screen", "Scurisci lo sfondo della Home");

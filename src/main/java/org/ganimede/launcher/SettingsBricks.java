@@ -378,7 +378,6 @@ final class SettingsBricks {
     /** No part picked: what belongs to the whole screen. */
     private void screen(LinearLayout c) {
         kit.toggle(c, kit.ui.tr("Left-hand use (mirrored)"), kit.ui.tr("Alphabet on the left, everything aligned to the right"), "left_handed", false, kit::render);
-        kit.toggle(c, kit.ui.tr("Hide status bar"), null, "hide_status_bar", false, kit::render);
         kit.toggle(c, kit.ui.tr("Allow home screen rotation"), null, "rotate", false, null);
         int[] dims = {0, 35, 60, 85};
         String[] names = kit.tr(new String[]{"Off", "Light", "Medium", "Strong"});

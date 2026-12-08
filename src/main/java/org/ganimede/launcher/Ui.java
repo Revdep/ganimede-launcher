@@ -333,6 +333,11 @@ final class Ui {
         a.startActivity(new Intent(a, SettingsActivity.class));
     }
 
+    /** Settings on {@code page}, its row {@code flash} (a view id) in view and flashing (issue 237); Back is the Home. */
+    void settings(Page page, int flash) {
+        a.startActivity(new Intent(a, SettingsActivity.class).putExtra("page", page.name()).putExtra("flash", flash));
+    }
+
     /**
      * A line of text as MagnetFrame's boxes measure it: the face's own height in whole pixels, with no font padding, and
      * no taller line for a glyph drawn from a fallback font (● or an emoji): a fixed box never makes it scroll (spec 184 point 7).

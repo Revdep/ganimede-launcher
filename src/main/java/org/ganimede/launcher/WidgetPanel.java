@@ -2,16 +2,13 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.Colors;
-import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.PanelFrame;
 import org.ganimede.launcher.core.Snap;
 import org.ganimede.launcher.core.WidgetPages;
 
-import android.content.ClipData;
 import android.content.res.ColorStateList;
 import android.animation.ValueAnimator;
-import android.animation.LayoutTransition;
 import android.graphics.Color;
 import android.widget.ScrollView;
 import android.graphics.drawable.GradientDrawable;
@@ -19,32 +16,33 @@ import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.view.DragEvent;
-import android.view.GestureDetector;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.ViewGroup;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /** The fixed-page widget carousel shown by {@link Motion#side}. */
 final class WidgetPanel {
     static final int HEADER_DP = 72, BAR_DP = 60, GAP_DP = 20, CONTENT_PADDING_DP = 8;
-    private static final int TOUCH_DP = WidgetPages.HANDLE_MIN_DP, HANDLE_BAR_DP = 28;
+    private static final int TOUCH_DP = WidgetPages.HANDLE_MIN_DP;
 
     private final Ui ui;
     private final Layout layout;
     private final Widgets widgets;
     private final QuickButton button;
+    /** "Move to…" a folder for a widget (Folders.moveOut): null when there is no folder. */
+    private final Function<String, Runnable> moveOut;
     private Motion motion;
     private FrameLayout panel;
     private Carousel carousel;
@@ -55,14 +53,29 @@ final class WidgetPanel {
     private List<List<WidgetPages.Widget>> shownPages = List.of();
     private Map<String, Integer> naturalHeights;
     private String focusWidget;
-    /** The widget being edited (long-pressed): it alone shows the remove button and the height handle. */
-    private FrameLayout editing;
+    /** Every page's widgets: the one being edited (long-pressed) alone shows the remove button and the height handle. */
+    private final WidgetColumn column;
 
-    WidgetPanel(Ui ui, Layout layout, Widgets widgets, QuickButton button) {
+    WidgetPanel(Ui ui, Layout layout, Widgets widgets, QuickButton button, Function<String, Runnable> moveOut) {
         this.ui = ui;
         this.layout = layout;
         this.widgets = widgets;
         this.button = button;
+        this.moveOut = moveOut;
+        column = new WidgetColumn(ui, new WidgetColumn.Owner() {
+            @Override public void held(FrameLayout cell) { enter(cell); }
+
+            @Override public void dragging(boolean started) {
+                earlierEdge.setVisibility(started ? View.VISIBLE : View.GONE);
+                laterEdge.setVisibility(started ? View.VISIBLE : View.GONE);
+            }
+
+            @Override public int reorder(FrameLayout cell, float y) { return WidgetPanel.this.reorder(cell, y); }
+
+            @Override public void resize(FrameLayout cell, int requestedDp, boolean save) { WidgetPanel.this.resize(cell, requestedDp, save); }
+
+            @Override public void remove(FrameLayout cell) { confirmRemove(cell); }
+        });
     }
 
     void show() {
@@ -72,7 +85,7 @@ final class WidgetPanel {
         try {
             build();
             Motion m = Motion.side(ui, panel, firstHeader).themed().onBack(() -> {
-                if (editing == null) return false;
+                if (column.editing == null) return false;
                 exitEdit();
                 return true;
             });
@@ -97,7 +110,7 @@ final class WidgetPanel {
         state.putInt("widget_panel_page", currentPage);
         if (!shownPages.get(currentPage).isEmpty())
             state.putString("widget_panel_anchor", shownPages.get(currentPage).get(0).id);
-        if (editing != null) state.putString("widget_panel_editing", (String) editing.getTag());
+        if (column.editing != null) state.putString("widget_panel_editing", (String) column.editing.getTag());
     }
 
     void restoreState(Bundle state) {
@@ -117,7 +130,7 @@ final class WidgetPanel {
     private void build() {
         currentPage = 0;
         shownPages = List.of();
-        editing = null;
+        column.editing = null;
         panel = new FrameLayout(ui.a);
         panel.setId(R.id.widget_panel);
         panel.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
@@ -161,10 +174,10 @@ final class WidgetPanel {
     }
 
     private void rebuild(int width, int room) {
-        String edited = editing == null ? null : (String) editing.getTag();
+        String edited = column.editing == null ? null : (String) column.editing.getTag();
         String anchor = currentPage < shownPages.size() && !shownPages.get(currentPage).isEmpty()
                 ? shownPages.get(currentPage).get(0).id : null;
-        editing = null;
+        column.editing = null;
         pagesRow.removeAllViews();
         screenWidth = width;
         capacityDp = room;
@@ -254,7 +267,7 @@ final class WidgetPanel {
         root.addView(header, new LinearLayout.LayoutParams(-1, ui.dp(HEADER_DP)));
         if (page == 0) firstHeader = header;
 
-        LinearLayout content = new EditableContent();
+        LinearLayout content = column.content();
         content.setId(R.id.widget_panel_content);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPaddingRelative(ui.dp(CONTENT_PADDING_DP), 0, ui.dp(CONTENT_PADDING_DP), 0);
@@ -337,66 +350,14 @@ final class WidgetPanel {
     }
 
     private FrameLayout cell(String id, View widget) {
-        boolean reconfigurable = widgets.reconfigurable(id);
-        FrameLayout cell = new FrameLayout(ui.a);
-        cell.setId(R.id.widget_panel_cell);
-        cell.setTag(id);
-        cell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        if (android.os.Build.VERSION.SDK_INT >= 28) cell.setScreenReaderFocusable(true);
-        cell.setFocusable(true);
-        if (widget instanceof android.appwidget.AppWidgetHostView host)
-            cell.setContentDescription(host.getAppWidgetInfo().loadLabel(ui.a.getPackageManager()));
-        widget.setLayoutParams(new FrameLayout.LayoutParams(widget.getLayoutParams().width,
-                widget.getLayoutParams().height, Gravity.CENTER_HORIZONTAL));
-        cell.addView(widget);
-        cell.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override
-            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_grow, ui.tr("Taller")));
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_shrink, ui.tr("Shorter")));
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_later, ui.tr("Move to the next page")));
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_earlier, ui.tr("Move to the previous page")));
-                if (host.getParent() instanceof ViewGroup content) {
-                    int at = content.indexOfChild(host);
-                    if (at > 0) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_up, ui.tr("Move up")));
-                    if (at < content.getChildCount() - 1)
-                        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_move_down, ui.tr("Move down")));
-                }
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_remove_widget, ui.tr("Remove widget")));
-                if (reconfigurable)
-                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_edit_widget, ui.tr("Edit widget")));
-            }
-
-            @Override
-            public boolean performAccessibilityAction(View host, int action, Bundle args) {
-                if (action == R.id.action_grow || action == R.id.action_shrink) {
-                    FrameLayout c = (FrameLayout) host;
-                    resize(c, heightDp(c) + (action == R.id.action_grow ? 1 : -1) * WidgetPages.HANDLE_STEP_DP, true);
-                } else if (action == R.id.action_move_later) move(host, 1);
-                else if (action == R.id.action_move_earlier) move(host, -1);
-                else if (action == R.id.action_remove_widget) confirmRemove((FrameLayout) host);
-                else if (action == R.id.action_edit_widget) return widgets.reconfigure((String) host.getTag());
-                else if (action == R.id.action_move_up || action == R.id.action_move_down) {
-                    if (!(host.getParent() instanceof ViewGroup content)) return false;
-                    int at = content.indexOfChild(host), to = at + (action == R.id.action_move_up ? -1 : 1);
-                    if (to < 0 || to >= content.getChildCount()) return true;
-                    View target = content.getChildAt(to);
-                    if (reorder((FrameLayout) host, action == R.id.action_move_up ? target.getTop() : target.getBottom())) {
-                        //noinspection AccessibilityFocus: keep TalkBack on the widget the user just moved
-                        host.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
-                        Ui.announce(host, ui.f("Position %1$d of %2$d", to + 1, content.getChildCount()));
-                    }
-                } else return super.performAccessibilityAction(host, action, args);
-                return true;
-            }
-        });
-        return cell;
-    }
-
-    private static int heightDp(FrameLayout cell) {
-        return Math.round(cell.getChildAt(0).getLayoutParams().height
-                / cell.getResources().getDisplayMetrics().density);
+        List<WidgetColumn.Action> actions = new ArrayList<>(List.of(
+                new WidgetColumn.Action(R.id.action_move_later, ui.tr("Move to the next page"), c -> { move(c, 1); return true; }),
+                new WidgetColumn.Action(R.id.action_move_earlier, ui.tr("Move to the previous page"), c -> { move(c, -1); return true; })));
+        if (widgets.reconfigurable(id))
+            actions.add(new WidgetColumn.Action(R.id.action_edit_widget, ui.tr("Edit widget"), c -> widgets.reconfigure(id)));
+        Runnable out = moveOut.apply(id);
+        if (out != null) actions.add(new WidgetColumn.Action(R.id.action_move_widget, ui.tr("Move to…"), c -> { out.run(); return true; }));
+        return column.cell(R.id.widget_panel_cell, id, widget, actions);
     }
 
     /** Gives the widget the handle's height for a finger at {@code requestedDp}; saves it when {@code save}. */
@@ -404,22 +365,15 @@ final class WidgetPanel {
         int others = 0;
         ViewGroup page = (ViewGroup) cell.getParent();
         for (int i = 0; i < page.getChildCount(); i++)
-            if (page.getChildAt(i) != cell) others += heightDp((FrameLayout) page.getChildAt(i));
+            if (page.getChildAt(i) != cell) others += WidgetColumn.heightDp((FrameLayout) page.getChildAt(i));
         // the page's real room: the stop is the bottom of what is drawn, whatever the system bars take
         int room = capacityDp;
         int height = WidgetPages.handleHeight(requestedDp, others, room);
-        setHeightDp(cell, WidgetPages.shownHeight(height, Math.max(1, room - others)));
+        column.setHeightDp(cell, WidgetPages.shownHeight(height, Math.max(1, room - others)));
         if (save) {
             layout.resizeStackWidget((String) cell.getTag(), height);
             if (height + others > room) rebuild();
         }
-    }
-
-    private void setHeightDp(FrameLayout cell, int dp) {
-        View widget = cell.getChildAt(0);
-        ViewGroup.LayoutParams lp = widget.getLayoutParams();
-        lp.height = ui.dp(dp);
-        widget.setLayoutParams(lp);
     }
 
     private void move(View cell, int direction) {
@@ -429,22 +383,19 @@ final class WidgetPanel {
     }
 
     /** Same-page drops and TalkBack use the same height-aware rule and saved-page slots. y is in content pixels. */
-    private boolean reorder(FrameLayout cell, float y) {
+    private int reorder(FrameLayout cell, float y) {
         String id = (String) cell.getTag();
         int page = WidgetPages.shownPageOf(shownPages, id);
-        if (page < 0) return false;
+        if (page < 0) return -1;
         List<List<WidgetPages.Widget>> updated = WidgetPages.reorderAt(shownPages, id,
                 Math.round(y / ui.a.getResources().getDisplayMetrics().density), naturalHeights);
         List<WidgetPages.Widget> before = shownPages.get(page), after = updated.get(page);
-        if (before.equals(after)) return false;
+        if (before.equals(after)) return -1;
         layout.reorderStackWidgets(before, after);
         shownPages = updated;
-        ViewGroup content = (ViewGroup) cell.getParent();
         int slot = 0;
         while (!after.get(slot).id.equals(id)) slot++;
-        content.removeView(cell);
-        content.addView(cell, slot);
-        return true;
+        return slot;
     }
 
     private void confirmRemove(FrameLayout cell) {
@@ -452,9 +403,8 @@ final class WidgetPanel {
     }
 
     private void enter(FrameLayout cell) {
-        if (editing == cell) return;
+        if (column.editing == cell) return;
         exitEdit();
-        editing = cell;
         if (widgets.reconfigurable((String) cell.getTag())) {
             ImageView edit = glyphView("edit", ui.tr("Edit widget"), 12, 12, true);
             edit.setId(R.id.widget_panel_edit);
@@ -462,60 +412,38 @@ final class WidgetPanel {
             headerOf(cell).addView(edit, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP),
                     Gravity.END | Gravity.CENTER_VERTICAL));
         }
-        cell.setForeground(outline());
-        float editorElevation = cell.getChildAt(0).getZ() + ui.dp(1); // editor controls must win hit testing over the host
-        ImageView remove = glyphView("close", ui.tr("Remove widget"), 12, 12, true);
-        remove.setId(R.id.widget_panel_remove);
-        remove.setElevation(editorElevation);
-        remove.setBackground(pageBackground(false));
-        remove.setOnClickListener(v -> confirmRemove(cell));
-        cell.addView(remove, new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END));
+        List<View> controls = new ArrayList<>();
+        controls.add(editButton("close", ui.tr("Remove widget"), R.id.widget_panel_remove, 0, v -> confirmRemove(cell)));
         for (int direction : new int[]{-1, 1}) {
-            ImageView move = glyphView("down", ui.tr(direction < 0 ? "Move to the previous page" : "Move to the next page"), 12, 12, true);
-            move.setId(direction < 0 ? R.id.widget_panel_move_earlier : R.id.widget_panel_move_later);
-            move.setElevation(editorElevation);
+            ImageView move = editButton("down", ui.tr(direction < 0 ? "Move to the previous page" : "Move to the next page"),
+                    direction < 0 ? R.id.widget_panel_move_earlier : R.id.widget_panel_move_later, direction < 0 ? 2 : 1, v -> move(cell, direction));
             // Rotate only the drawing: transforming the View would move it away from its LayoutParams touch target.
             ((Glyph) move.getDrawable()).setRotationDegrees(direction < 0 ? 90 : -90);
-            move.setBackground(pageBackground(false));
-            move.setOnClickListener(v -> move(cell, direction));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END);
-            lp.setMarginEnd(ui.dp(TOUCH_DP * (direction < 0 ? 2 : 1)));
-            cell.addView(move, lp);
+            controls.add(move);
         }
-        View handle = new View(ui.a);
-        handle.setId(R.id.widget_panel_handle);
-        handle.setElevation(editorElevation);
-        handle.setBackground(new InsetDrawable(handleLook(), 0, ui.dp(TOUCH_DP - HANDLE_BAR_DP), 0, 0)); // the bar sits at the bottom
-        //noinspection ClickableViewAccessibility: a drag; Taller and Shorter are its accessibility actions
-        handle.setOnTouchListener(new View.OnTouchListener() {
-            private float downY;
-            private int startDp;
+        Runnable out = moveOut.apply((String) cell.getTag());
+        if (out != null) controls.add(editButton("arrow", ui.tr("Move to…"), R.id.widget_panel_move_out, 3, v -> out.run())); // beside the arrows
+        column.edit(cell, controls);
+    }
 
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                int action = e.getActionMasked();
-                if (action == MotionEvent.ACTION_DOWN) {
-                    downY = e.getRawY();
-                    startDp = heightDp(cell);
-                    v.getParent().requestDisallowInterceptTouchEvent(true);
-                } else if (action == MotionEvent.ACTION_CANCEL) setHeightDp(cell, startDp); // the system took the gesture: nothing saved
-                else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)
-                    resize(cell, startDp + Math.round((e.getRawY() - downY) / v.getResources().getDisplayMetrics().density),
-                            action == MotionEvent.ACTION_UP);
-                return true;
-            }
-        });
-        cell.addView(handle, new FrameLayout.LayoutParams(-1, ui.dp(TOUCH_DP), Gravity.BOTTOM));
+    /** An edit-mode button at the cell's top end, {@code slot} touch targets in from it. */
+    private ImageView editButton(String glyph, String description, int id, int slot, View.OnClickListener click) {
+        ImageView button = glyphView(glyph, description, 12, 12, true);
+        button.setId(id);
+        button.setBackground(pageBackground(false));
+        button.setOnClickListener(click);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(TOUCH_DP), ui.dp(TOUCH_DP), Gravity.TOP | Gravity.END);
+        lp.setMarginEnd(ui.dp(TOUCH_DP * slot));
+        button.setLayoutParams(lp);
+        return button;
     }
 
     private void exitEdit() {
-        if (editing == null) return;
-        ViewGroup header = headerOf(editing);
+        if (column.editing == null) return;
+        ViewGroup header = headerOf(column.editing);
         View edit = header.findViewById(R.id.widget_panel_edit);
         if (edit != null) header.removeView(edit);
-        editing.setForeground(null);
-        editing.removeViews(1, editing.getChildCount() - 1);
-        editing = null;
+        column.exit();
     }
 
     private ViewGroup headerOf(FrameLayout cell) {
@@ -527,20 +455,6 @@ final class WidgetPanel {
         layout.removeStackWidget(id);
         widgets.delete(id);
         rebuild();
-    }
-
-    private GradientDrawable outline() {
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(ui.dp(12));
-        g.setStroke(ui.dp(2), ui.accent);
-        return g;
-    }
-
-    private GradientDrawable handleLook() {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(Colors.alpha(ui.accent, 0xB0));
-        g.setCornerRadii(new float[]{0, 0, 0, 0, ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12)});
-        return g;
     }
 
     /** A drag at either edge previews the neighbouring page; dropping uses the same rule as the move buttons. */
@@ -568,115 +482,6 @@ final class WidgetPanel {
             return true;
         });
         return strip;
-    }
-
-    private void drag(FrameLayout cell) {
-        earlierEdge.setVisibility(View.VISIBLE);
-        laterEdge.setVisibility(View.VISIBLE);
-        if (cell.startDragAndDrop(ClipData.newPlainText("widget", (String) cell.getTag()), new View.DragShadowBuilder(cell), cell, 0))
-            cell.setAlpha(0.25f);
-        else {
-            earlierEdge.setVisibility(View.GONE);
-            laterEdge.setVisibility(View.GONE);
-        }
-    }
-
-    /**
-     * A page's widgets. A long-press on one opens its edit mode (the gestures of its own view never reach a long-click
-     * listener); moving on picks it up for a same-page drop or the edge strips. Once editing, a fresh drag also picks it up.
-     */
-    private final class EditableContent extends LinearLayout {
-        private final GestureDetector detector;
-        private FrameLayout held;
-        private float downX, downY;
-
-        EditableContent() {
-            super(ui.a);
-            if (Anim.on()) {
-                LayoutTransition transition = new LayoutTransition();
-                transition.disableTransitionType(LayoutTransition.APPEARING);
-                transition.disableTransitionType(LayoutTransition.DISAPPEARING);
-                transition.setDuration(Morph.SNAP_MS);
-                transition.setAnimateParentHierarchy(false);
-                transition.setInterpolator(LayoutTransition.CHANGE_APPEARING, Anim.EASE);
-                transition.setInterpolator(LayoutTransition.CHANGE_DISAPPEARING, Anim.EASE);
-                setLayoutTransition(transition);
-            }
-            setOnDragListener((v, event) -> {
-                if (!(event.getLocalState() instanceof FrameLayout source) || source.getParent() != this) return false;
-                if (event.getAction() == DragEvent.ACTION_DROP) {
-                    float y = event.getY();
-                    // Let the framework finish the drag before reparenting its source.
-                    post(() -> reorder(source, y));
-                }
-                return true;
-            });
-            detector = new GestureDetector(ui.a, new GestureDetector.SimpleOnGestureListener() {
-                @Override public boolean onDown(MotionEvent e) { return true; }
-                @Override
-                public void onLongPress(MotionEvent e) {
-                    for (int i = 0; i < getChildCount(); i++) {
-                        View child = getChildAt(i);
-                        if (e.getY() < child.getTop() || e.getY() >= child.getBottom()
-                                || e.getX() < child.getLeft() || e.getX() >= child.getRight()) continue;
-                        if (child == editing && editorControlAt((FrameLayout) child, e.getX(), e.getY())) return;
-                        if (ui.haptics()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                        enter((FrameLayout) child);
-                        held = (FrameLayout) child;
-                        // Remote widget children can disallow interception on DOWN; the held press now belongs here.
-                        requestDisallowInterceptTouchEvent(false);
-                        getParent().requestDisallowInterceptTouchEvent(true);
-                        return;
-                    }
-                }
-            });
-        }
-
-        private boolean editorControlAt(FrameLayout cell, float x, float y) {
-            float localX = x - cell.getLeft(), localY = y - cell.getTop();
-            for (int i = 1; i < cell.getChildCount(); i++) {
-                View control = cell.getChildAt(i);
-                if (control.getVisibility() == View.VISIBLE && localX >= control.getLeft() && localX < control.getRight()
-                        && localY >= control.getTop() && localY < control.getBottom()) return true;
-            }
-            return false;
-        }
-
-        @Override public boolean dispatchTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                held = null;
-                downX = e.getRawX();
-                downY = e.getRawY();
-                // Once editing, a fresh drag starts on the widget body without needing a second long-press.
-                if (editing != null && editing.getParent() == this && e.getX() >= editing.getLeft()
-                        && e.getX() < editing.getRight() && e.getY() >= editing.getTop() && e.getY() < editing.getBottom()
-                        && !editorControlAt(editing, e.getX(), e.getY())) {
-                    held = editing;
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                }
-            }
-            // Exactly one stream, including when padding handles DOWN or a widget disallows interception.
-            detector.onTouchEvent(e);
-            return super.dispatchTouchEvent(e);
-        }
-
-        @Override
-        public boolean onInterceptTouchEvent(MotionEvent e) {
-            return held != null; // editing owns this stream: the remote widget gets no click
-        }
-
-        //noinspection ClickableViewAccessibility: edit-mode dragging; other touches go to super, controls have accessible actions
-        @Override
-        public boolean onTouchEvent(MotionEvent e) {
-            if (held == null) return super.onTouchEvent(e);
-            int action = e.getActionMasked();
-            if (action == MotionEvent.ACTION_MOVE && Gestures.pickedUp(e.getRawX() - downX, e.getRawY() - downY, ui.slop())) {
-                FrameLayout picked = held;
-                held = null;
-                drag(picked);
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) held = null;
-            return true;
-        }
     }
 
     /** A Glyph in the panel's text colour (applyLook recolours it), padded {@code h} dp sideways and {@code v} up and down. */
@@ -749,7 +554,7 @@ final class WidgetPanel {
             barButtonLook(page.findViewById(R.id.widget_panel_add), ui.accent, look);
             barButtonLook(page.findViewById(R.id.widget_panel_settings), Colors.alpha(look.text(), 0xAA), look);
             for (int id : new int[]{R.id.widget_panel_edit, R.id.widget_panel_remove,
-                    R.id.widget_panel_move_earlier, R.id.widget_panel_move_later}) {
+                    R.id.widget_panel_move_earlier, R.id.widget_panel_move_later, R.id.widget_panel_move_out}) {
                 ImageView glyph = page.findViewById(id);
                 if (glyph != null) ((Glyph) glyph.getDrawable()).setColor(look.text());
             }
@@ -833,7 +638,7 @@ final class WidgetPanel {
         earlierEdge = laterEdge = null;
         widgets.panelCapacity(0);
         button.covered(false);
-        editing = null;
+        column.editing = null;
         panel = null;
         carousel = null;
         pagesRow = null;

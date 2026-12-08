@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.History;
+import org.ganimede.launcher.core.SettingsOpen;
 
 import android.app.Activity;
 import android.app.Dialog;
@@ -28,6 +29,7 @@ import android.widget.TextView;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +45,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     private final ArrayDeque<Page> stack = new ArrayDeque<>();
     private final Bundle scrolls = new Bundle(); // page → scroll y, saved as is when Android rebuilds the screen
     private String shown = "";
+    private int flash; // the view id of the row the page opened on flashes once it is drawn (issue 237); 0: none
     private FrameLayout slot;
     private ScrollView sv;
     private LinearLayout wizBar, topBar;
@@ -170,7 +173,10 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         };
         bricks = new SettingsBricks(kit, pages, look, samples, preview, undo, reset);
         if (kept != null) bricks.adopt(kept.undo);
-        if (b == null) start(getIntent().getBooleanExtra("wizard", false) ? Page.W_LANG : Page.HOME);
+        if (b == null) {
+            start(getIntent().getBooleanExtra("wizard", false) ? Page.W_LANG : page(getIntent()));
+            flash = flash(getIntent());
+        }
         else { // rebuilt by Android (rotation): back where it was
             for (String page : b.getStringArray("stack")) stack.addLast(Page.valueOf(page));
             scrolls.putAll(b.getBundle("scrolls"));
@@ -240,8 +246,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         // Already in the wizard (e.g. Android recreated the home screen after "set as default"): carry on, don't restart.
         if (!stack.isEmpty() && stack.peek().step() >= 0) return;
         if (i.getBooleanExtra("wizard", false)) start(Page.W_LANG); // onResume, next, shows it
-        else { // opened anew from the launcher: the first page, and Customize on the whole screen
-            start(Page.HOME);
+        else { // opened anew from the launcher: the first page (or the one it names), and Customize on the whole screen
+            start(page(i));
+            flash = flash(i);
             bricks.pick(Brick.SCREEN);
             scrolls.clear();
             shown = "";
@@ -256,6 +263,25 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         if (stack.peek().step() < 0) render();
         else if (perms.isHome()) wizard.next(Page.W_DONE);
         else { start(Page.W_HOME); render(); }
+    }
+
+    /**
+     * The settings page an intent names ("page", issue 237: a Page's name; SettingsOpen.page); none, no settings page, or an
+     * intent Recents relaunches (with the extras it first came with): the first page.
+     */
+    private static Page page(Intent i) {
+        Map<String, Integer> steps = new HashMap<>();
+        for (Page p : Page.values()) steps.put(p.name(), p.step());
+        return Page.valueOf(SettingsOpen.page(fromRecents(i) ? null : i.getStringExtra("page"), steps, Page.HOME.name()));
+    }
+
+    /** The view id of the row an intent asks to flash ("flash", issue 237); 0: none, nor when Recents relaunches it. */
+    private static int flash(Intent i) {
+        return fromRecents(i) ? 0 : i.getIntExtra("flash", 0);
+    }
+
+    private static boolean fromRecents(Intent i) {
+        return (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
     }
 
     /** First run (or "Run setup again") opens the wizard; otherwise the settings home. */
@@ -370,6 +396,9 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         kit.pinned.setVisibility(kit.pinned.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         sv.scrollTo(0, y);
         SettingsKit.afterLayout(sv, () -> sv.scrollTo(0, y));
+        View row = flash == 0 ? null : kit.box.findViewById(flash);
+        flash = 0;
+        if (row != null) SettingsKit.afterLayout(sv, () -> kit.flash(row));
     }
 
     /**

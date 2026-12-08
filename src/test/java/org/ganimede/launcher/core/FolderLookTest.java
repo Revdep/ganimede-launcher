@@ -809,4 +809,54 @@ public class FolderLookTest {
     public static void testCellRoomOfACardNotLaidOutIsNoRoom() {
         yes(FolderLook.cellRoom(0, 3, 37, 5) <= 0, "a card 0 px wide gives no room, so nameSize decides nothing and fitIcon draws 0");
     }
+
+    // ---- issue 237: one rule for the room in a folder with widgets. X rows of apps is "Rows"' last step; apps' rows and
+    // widgets together never pass the height of X rows. FolderLook.freeRoom(windowPx, usablePx, margin, fixedPx, rowPx[],
+    // widgetPx[]): popupBottom - margin - fixedPx (the card but its list: title, "Edit pop-up", paddings) - every row - every
+    // widget, never negative. Window 2000, usable 1800, margin 48: cap 900, drop min(200, 450 - 48) = 200, popupBottom
+    // 450 + 200 + 900 = 1550, tallest card 1502; fixed 200 leaves 1302 for X rows of apps.
+
+    public static void testAppsAndWidgetsTogetherNeverPassTheTallestCard() {
+        int[] five = {120, 120, 120, 120, 120};
+        eq(302, FolderLook.freeRoom(2000, 1800, 48, 200, five, new int[]{300, 100}),
+                "1302 - 5 rows of 120 (600) - widgets 300 and 100 (400): 302 px free, so the 100 px widget can reach 402");
+        int[] eleven = {120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120};
+        eq(0, FolderLook.freeRoom(2000, 1800, 48, 200, eleven, new int[0]),
+                "11 rows of 120 (1320) already pass 1302: 0, never negative, full for any widget");
+        eq(0, FolderLook.freeRoom(2000, 1800, 48, 200, new int[0], new int[]{1302}), "no apps, one widget of 1302: full");
+        eq(1302, FolderLook.freeRoom(2000, 1800, 48, 200, new int[0], new int[0]), "an empty folder: the whole room of X rows");
+    }
+
+    public static void testTheRoomOfAWindowNotLaidOutIsNone() {
+        eq(0, FolderLook.freeRoom(0, 0, 48, 200, new int[0], new int[0]), "usable 0 (not laid out): no room, nothing goes in");
+    }
+
+    public static void testAWidgetGoesInOnlyWhereItFitsWhole() {
+        eq(false, FolderLook.fits(WidgetPages.HANDLE_MIN_DP, 40), "Add widget with 40 dp free, under the smallest widget (48): the list does not open");
+        eq(false, FolderLook.fits(150, 100), "a 150 dp widget tapped in the list with 100 free: refused, never put in shorter");
+        eq(true, FolderLook.fits(100, 100), "100 dp in 100 free: accepted");
+        eq(false, FolderLook.fits(350, 302), "Move to... a folder with 302 free: a 350 widget stays where it was");
+        eq(true, FolderLook.fits(302, 302), "a 302 widget goes");
+        eq(false, FolderLook.fits(48, 0), "a folder whose apps fill its X rows (free 0) takes no widget at all");
+    }
+
+    public static void testTheFolderHandleStopsAtTheRoomAndSaysSo() {
+        // limit: the widget's height plus the folder's free room (dp); full: the finger asked past it ("No more room here")
+        eq(new FolderLook.Handle(402, true), FolderLook.handle(500, 402), "500 asked, 402 allowed: stops at 402 and says so");
+        eq(new FolderLook.Handle(402, false), FolderLook.handle(402, 402), "exactly at the limit: no message");
+        eq(new FolderLook.Handle(100, false), FolderLook.handle(101, 402), "inside the room: on the 4 dp step");
+        eq(new FolderLook.Handle(48, false), FolderLook.handle(20, 402), "never under the handle's own 48 dp");
+        eq(new FolderLook.Handle(120, true), FolderLook.handle(200, 120),
+                "a folder already past X rows (free 0): its 120 dp widget can only get shorter");
+    }
+
+    public static void testANewRowOfAppsMustFitOnlyInAFolderWithAWidget() {
+        // FolderLook.rowsFit(appsBefore, appsAfter, columns, rowPx, freePx, hasWidgets)
+        eq(true, FolderLook.rowsFit(30, 31, 1, 120, 0, false), "a folder of apps only has no limit: it scrolls as today");
+        eq(false, FolderLook.rowsFit(4, 5, 1, 120, 100, true), "with a widget, a new 120 px row in 100 free: refused");
+        eq(true, FolderLook.rowsFit(4, 6, 1, 120, 240, true), "two new rows of 120 in 240 free: they fit");
+        eq(true, FolderLook.rowsFit(4, 5, 3, 120, 0, true), "3 columns, 4 apps to 5: the second row was not full, the height stays");
+        eq(false, FolderLook.rowsFit(6, 7, 3, 120, 100, true), "3 columns, 6 apps to 7: a third row, 120 in 100 free");
+        eq(true, FolderLook.rowsFit(20, 18, 1, 120, 0, true), "Choose apps that only takes apps out: saved, even past X rows");
+    }
 }

@@ -140,7 +140,8 @@ public final class BlocksAndWidgetsFlow {
 
     /** Replaces the old pixel check with real provider content, visible bounds and the provider's size options. */
     private static void assertWidget(int widgetId) {
-        View host = WidgetPanelKit.captureInDialog(R.id.folder_widget);
+        // the widget's cell carries folder_widget (issue 237); the real AppWidgetHostView is inside it
+        View host = FolderWidgetKit.hostIn(WidgetPanelKit.captureInDialog(R.id.folder_widget));
         ViewConditionIdlingResource.await("the Stopwatch's remote content laid out", host, BlocksAndWidgetsFlow::contentSized);
         // Issue 173: past 60 % of the height the list scrolls, and scrollTo() leaves a view 90 % shown as it is: the
         // widget, first in the list, is wholly shown with the list back at its top.
@@ -151,7 +152,7 @@ public final class BlocksAndWidgetsFlow {
         onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check(matches(isDisplayed()));
         onView(withId(R.id.folder_widget)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup)).check((view, missing) -> {
             if (missing != null) throw missing;
-            AppWidgetHostView widget = (AppWidgetHostView) view;
+            AppWidgetHostView widget = FolderWidgetKit.hostIn(view);
             assertEquals("the saved widget is displayed", widgetId, widget.getAppWidgetId());
             assertEquals("the selected provider is Stopwatch", WidgetPanelKit.stopwatchProvider().provider, widget.getAppWidgetInfo().provider);
             Rect visible = new Rect();
@@ -164,7 +165,8 @@ public final class BlocksAndWidgetsFlow {
     }
 
     private static boolean contentSized(View view) {
-        if (!(view instanceof AppWidgetHostView widget) || widget.getChildCount() != 1 || widget.getWidth() <= 0 || widget.getHeight() <= 0) return false;
+        AppWidgetHostView widget = (AppWidgetHostView) view;
+        if (widget.getChildCount() != 1 || widget.getWidth() <= 0 || widget.getHeight() <= 0) return false;
         View content = widget.getChildAt(0);
         // A provider layout, not AppWidgetHostView's loading/error TextView; it must not be flat in either dimension.
         return content instanceof ViewGroup group && group.getChildCount() > 0 && content.isShown()
