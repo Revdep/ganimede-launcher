@@ -5,6 +5,20 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.17] - 2026-12-09
+
+### Added
+- French, Spanish and Portuguese, chosen in Settings → Language or followed from the phone.
+- Ganimede's new identity on the app icon, the themed icon, the notification icon and the Ganimede button.
+
+### Changed
+- Italian and English texts rewritten: shorter and plainer.
+- Alphabet: the picked letter is drawn larger and brings its first app to 20% of the screen.
+- Weather: "Get Breezy Weather" opens Breezy in the installed store, or on IzzyOnDroid when there is none.
+
+### Fixed
+- Voice notes: a note whose audio arrives after its notification, as Telegram does while it is open, now gets its player, also in a pop-up already open.
+
 ## [0.0.16] - 2026-12-08
 
 ### Added
