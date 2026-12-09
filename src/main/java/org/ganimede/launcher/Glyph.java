@@ -1,5 +1,7 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.MediaLayout;
+
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
@@ -23,8 +25,6 @@ final class Glyph extends Drawable {
     private final String name;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean halo;
-    private float progress;
-    private int progressColor;
     private float rotationDegrees;
 
     Glyph(String name, int color) {
@@ -39,26 +39,6 @@ final class Glyph extends Drawable {
         paint.setColor(color);
         if (halo) paint.setShadowLayer(1.5f, 0, 0, org.ganimede.launcher.core.Colors.on(color));
         invalidateSelf();
-    }
-
-    /** A transport circle can carry the track progress, in the current theme's accent. */
-    void setProgress(float fraction, int color) {
-        progress = fraction;
-        progressColor = color;
-        invalidateSelf();
-    }
-
-    private void transportCircle(Canvas c) {
-        int color = paint.getColor();
-        if (progress > 0) paint.setColor(org.ganimede.launcher.core.Colors.alpha(color, 0x59));
-        c.drawCircle(12, 12, 9, paint);
-        if (progress > 0) {
-            paint.setColor(progressColor);
-            paint.setStrokeWidth(1.8f + .4f / 1.5f);
-            c.drawArc(new RectF(3, 3, 21, 21), -90, progress * 360, false, paint);
-            paint.setStrokeWidth(1.8f);
-        }
-        paint.setColor(color);
     }
 
     void setHalo(boolean halo) {
@@ -310,20 +290,22 @@ final class Glyph extends Drawable {
                 circularArrow(c, p);
                 break;
             case "seekBack":
-            case "seekForward": { // ↺ / ↻ with "10s" under it; mirrored in RTL so −10 s keeps pointing towards previous
-                int arrow = c.save();
-                c.translate(0, -3.2f);
-                c.scale(name.equals("seekBack") == (getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_LTR) ? -SEEK_ARROW : SEEK_ARROW,
-                        SEEK_ARROW, 12, 12);
-                paint.setStrokeWidth(1.8f / SEEK_ARROW);
-                circularArrow(c, p);
-                c.restoreToCount(arrow);
-                paint.setStrokeWidth(1.8f);
+            case "seekForward": { // ↺ / ↻ with "10" inside (issue 252), the same in every direction (issue 255)
+                MediaLayout.Arrow a = MediaLayout.seekArrow(name.equals("seekForward"));
+                c.drawArc(a.cx() - a.r(), a.cy() - a.r(), a.cx() + a.r(), a.cy() + a.r(), Math.min(a.start(), a.start() + a.sweep()),
+                        Math.abs(a.sweep()), false, paint);
+                float[] head = a.head();
+                p.moveTo(head[0], head[1]);
+                p.lineTo(head[2], head[3]);
+                p.lineTo(head[4], head[5]);
+                c.drawPath(p, paint);
                 Paint label = new Paint(paint);
                 label.setStyle(Paint.Style.FILL);
                 label.setTextAlign(Paint.Align.CENTER);
-                label.setTextSize(7);
-                c.drawText("10s", 12, 22.8f, label);
+                label.setTextSize(7.6f);
+                label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                Paint.FontMetrics m = label.getFontMetrics();
+                c.drawText("10", a.cx(), a.cy() - (m.ascent + m.descent) / 2, label);
                 break;
             }
             case "up":
@@ -346,12 +328,12 @@ final class Glyph extends Drawable {
                 c.drawPath(p, paint);
                 break;
             case "pause":
-                transportCircle(c);
+                c.drawCircle(12, 12, 9, paint);
                 c.drawLine(10, 8.5f, 10, 15.5f, paint);
                 c.drawLine(14, 8.5f, 14, 15.5f, paint);
                 break;
             case "play":
-                transportCircle(c);
+                c.drawCircle(12, 12, 9, paint);
                 p.moveTo(10, 8.5f);
                 p.lineTo(15.5f, 12);
                 p.lineTo(10, 15.5f);
@@ -491,9 +473,6 @@ final class Glyph extends Drawable {
         c.drawPath(p, paint);
     }
 
-    /** The seek keys' arrow shrinks and rises to leave "10s" room under it: arrow 2.3–15.3, text 17.8–22.8 of 24. */
-    private static final float SEEK_ARROW = .8f;
-
     private void dot(Canvas c, float x, float y) { dot(c, x, y, 1.3f); }
 
     private void dot(Canvas c, float x, float y, float r) {
@@ -502,7 +481,6 @@ final class Glyph extends Drawable {
         c.drawCircle(x, y, r, f);
     }
 
-    @Override public boolean onLayoutDirectionChanged(int layoutDirection) { return name.startsWith("seek"); }
     @Override public void setAlpha(int a) { paint.setAlpha(a); }
     @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }

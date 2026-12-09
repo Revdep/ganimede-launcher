@@ -98,6 +98,50 @@ public final class Colors {
         return veil(listMode ? dim : dimHome, darkText);
     }
 
+    /**
+     * Issue 252 point 4, the player's progress ring: the cover's dominant vivid colour (ARGB pixels, as Bitmap.getPixels
+     * gives them), the mean of the most frequent hue among its saturated, not dark, opaque pixels; none (no cover, or only
+     * greys, near blacks and whites): Ganimede's accent.
+     */
+    public static int arc(int[] cover) {
+        int[] count = new int[12];
+        long[][] sum = new long[12][3];
+        for (int c : cover == null ? new int[0] : cover) {
+            int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, max = Math.max(r, Math.max(g, b)), span = max - Math.min(r, Math.min(g, b));
+            if (c >>> 24 < 128 || max < 90 || span < .35f * max) continue; // see-through, dark or greyish
+            float hue = max == r ? (g - b) / (float) span : max == g ? 2 + (b - r) / (float) span : 4 + (r - g) / (float) span;
+            int at = Math.floorMod((int) Math.floor(hue * 2), 12); // 30° each
+            count[at]++;
+            sum[at][0] += r;
+            sum[at][1] += g;
+            sum[at][2] += b;
+        }
+        int best = 0;
+        for (int i = 1; i < 12; i++) if (count[i] > count[best]) best = i;
+        int n = count[best];
+        return n == 0 ? ACCENT : 0xFF000000 | (int) (sum[best][0] / n) << 16 | (int) (sum[best][1] / n) << 8 | (int) (sum[best][2] / n);
+    }
+
+    /**
+     * 252 D11, the black veil over the player's cover under its white ⏸ / ▶: the mock's 22 % (#38000000), darker on a
+     * light cover (the mean of its opaque pixels) until the glyph reads at 3:1 (WCAG non-text contrast). No cover: the mock's.
+     */
+    public static int coverVeil(int[] cover) {
+        long r = 0, g = 0, b = 0, n = 0;
+        for (int c : cover == null ? new int[0] : cover) {
+            if (c >>> 24 < 128) continue; // see-through: the wallpaper shows there, not the cover
+            r += c >> 16 & 255;
+            g += c >> 8 & 255;
+            b += c & 255;
+            n++;
+        }
+        int veil = 0x38;
+        if (n == 0) return veil << 24;
+        int mean = 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
+        while (veil < 255 && contrast(WHITE, over(veil << 24, mean)) < 3) veil++;
+        return veil << 24;
+    }
+
     /** The A-Z list's section letters, and the dash before its folders: the accent as chosen. */
     public static int sectionColour(int accent) { return accent; }
 

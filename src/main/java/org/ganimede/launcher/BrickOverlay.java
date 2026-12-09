@@ -341,7 +341,7 @@ final class BrickOverlay extends FrameLayout {
     }
 
     private void move(int dx, int dy) {
-        drag = Magnets.drag(home.walls(), from, dx, dy, home.area);
+        drag = Magnets.drag(home.walls(), from, dx, dy, home.area, home.size(MediaRow.SPEC));
         Magnets.Box me = drag.at();
         View v = view(me.id());
         if (v != null) {
@@ -423,9 +423,11 @@ final class BrickOverlay extends FrameLayout {
     void resize(Bricks.Spec s, int want) {
         Magnets.Box b = home.find(s.id());
         if (b == null) return;
-        Magnets.Sized r = Magnets.size(home.walls(), b, home.size(s), want, s.smin(), home.maxSize(s), s.sstep(), v -> home.foot(s.id(), v), home.area);
+        // a player above the + limit (a backup from a wider phone) is not shrunk by a +
+        int max = Math.max(home.maxSize(s), home.size(s));
+        Magnets.Sized r = Magnets.size(home.walls(), b, home.size(s), want, s.smin(), max, s.sstep(), v -> home.foot(s.id(), v), home.area);
         if (r.size() != home.size(s)) {
-            hold(s, r.size(), sizing ? down : home.boxes);
+            hold(s, r, sizing ? down : home.boxes);
             if (!sizing) save(s);
             if (onChange != null) onChange.run();
         }
@@ -435,16 +437,18 @@ final class BrickOverlay extends FrameLayout {
 
     /**
      * Holds a part's size; for the player also the places of the parts below it, moved by its change in height from where
-     * they were in {@code was} (the boxes at the finger's down), as − and + move them (review 062, defect 4).
+     * they were in {@code was} (the boxes at the finger's down), as − and + move them (review 062, defect 4), and its own
+     * x, which a centred player changes to stay centred (252 D1).
      */
-    private void hold(Bricks.Spec s, int size, List<Magnets.Box> was) {
-        p.hold(s.ksize(), size);
+    private void hold(Bricks.Spec s, Magnets.Sized r, List<Magnets.Box> was) {
+        p.hold(s.ksize(), r.size());
         if (!s.id().equals("media")) return;
         for (Magnets.Box b : home.mediaReflow(was)) {
             Bricks.Spec o = Bricks.find(b.id());
             p.hold(o.kx(), b.x());
             p.hold(o.ky(), b.y());
         }
+        p.hold(s.kx(), r.box().x());
     }
 
     /** The finger lifted off the handle: what is held is saved while the pull still counts as going on (one undo step, at onEnd). */
@@ -480,7 +484,7 @@ final class BrickOverlay extends FrameLayout {
         if (b == null) return;
         if (rtl()) where = 2 - where; // Left and Right are the screen's: in left-hand use the start edge is the right one
         int end = Magnets.end(b.id(), home.area) - b.w();
-        moveTo(b, b.at(where == 0 ? Magnets.begin(b.id(), home.area) : where == 2 ? Magnets.down(end) : Magnets.round((home.area.w() - b.w()) / 2), b.y()));
+        moveTo(b, b.at(where == 0 ? Magnets.begin(b.id(), home.area) : where == 2 ? Magnets.down(end) : Magnets.centre(b, home.area, home.size(MediaRow.SPEC)), b.y()));
     }
 
     /** Whether a drag or a pull is going on: its changes become one undo step when it ends. */

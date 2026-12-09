@@ -460,6 +460,7 @@ final class Fr {
         fr("iOS 6", "iOS 6");
         fr("Colours", "Couleurs");
         fr("Text colour", "Couleur du texte");
+        fr("Outline colour", "Couleur du contour");
         fr("Light (dark wallpapers)", "Clair (fonds d'écran sombres)");
         fr("Dark (light wallpapers)", "Sombre (fonds d'écran clairs)");
         fr("Theme colour", "Couleur du thème");

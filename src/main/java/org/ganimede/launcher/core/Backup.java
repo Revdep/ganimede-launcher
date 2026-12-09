@@ -22,6 +22,7 @@ public final class Backup {
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(WidgetPages.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(EventList.ALPHA_KEY, new int[]{0, 100});
+        RANGES.put(MediaLayout.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
         RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         RANGES.put(FolderLook.LABEL_KEY, new int[]{0, FolderLook.LABEL_MAX});
@@ -50,13 +51,14 @@ public final class Backup {
             FolderLook.LABEL_KEY, "i", FolderLook.ROWS_KEY, "i",
             WidgetPages.BACKGROUND_KEY, "i", WidgetPages.ALPHA_KEY, "i",
             EventList.BACKGROUND_KEY, "i", EventList.ALPHA_KEY, "i",
+            MediaLayout.BACKGROUND_KEY, "i", MediaLayout.ALPHA_KEY, "i", MediaLayout.TEXT_KEY, "i", MediaLayout.OUTLINE_KEY, "i",
             Preferences.WIDGET_PANEL_KEY, "b",
             BadgeLook.SHAPE_KEY, "s", BadgeLook.BUBBLE_KEY, "i", BadgeLook.TEXT_KEY, "i", BadgeLook.BY_COUNT_KEY, "b", BadgeLook.BANDS_KEY, "s",
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",
             "label_scale", "i", "show_date", "b",
             "show_battery", "b", "show_weather", "b", "alpha_home", "b", "alpha_tint", "i", "alpha_size", "i",
             "line_size", "i", "media_size", "i", "event_size", "i", "clock_dp", "i", "left_handed", "b",
-            "m_placed", "b",
+            "m_placed", "b", "m_media_centred", "b",
             "fab", "b", "fab_icon", "s", "fab_tap", "s", "fab_double", "s", "fab_triple", "s", "fab_long", "s", "fab_left", "b",
             "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "blur_home", "i", "blur_on", "b", "blur", "i", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",

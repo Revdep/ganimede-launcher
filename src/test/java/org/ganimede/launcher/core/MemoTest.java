@@ -71,4 +71,21 @@ public class MemoTest {
         folders.get("folder:1", "{\"name\":\"work\"}", MemoTest::parse);
         eq(2, computed, "the deleted folder's entry was dropped: a folder saved again with the same text is parsed anew");
     }
+
+    /**
+     * Issue 252 D8: the player's cover is read (its pixels, for the ring's colour and the veil) once per cover, not at each
+     * drawing of the row: a one-slot memo, worked out again only when the cover is another; the one before is not kept.
+     */
+    public static void testTheLastCoverIsReadOncePerCover() {
+        Memo.Last<Object, StringBuilder> covers = new Memo.Last<>();
+        Object one = new Object(), two = new Object();
+        computed = 0;
+        StringBuilder first = covers.get(one, c -> parse("one"));
+        yes(first == covers.get(one, c -> parse("one")), "the same cover drawn again: the pixels read before");
+        eq(1, computed, "read once for the same cover");
+        covers.get(two, c -> parse("two"));
+        eq(2, computed, "another cover: read");
+        covers.get(one, c -> parse("one"));
+        eq(3, computed, "one slot: the cover before the last is read again, not held");
+    }
 }

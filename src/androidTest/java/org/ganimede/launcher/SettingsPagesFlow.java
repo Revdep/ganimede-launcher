@@ -796,7 +796,7 @@ public final class SettingsPagesFlow {
             Shell.run("am broadcast -n " + Notifications.FIXTURE + "/.Media");
             ganimede.launchHome();
             ViewConditionIdlingResource.await("no media button described “Pausa”", WidgetPanelKit.awaitHomeFocus(),
-                    home -> described(home, R.id.media_play_pause, "Pausa"));
+                    home -> described(home, R.id.media_artwork, "Pausa")); // issue 252: the cover is the play/pause key
             onView(withId(R.id.media_previous)).check(described("Precedente is not described", "Precedente"));
             onView(withId(R.id.media_next)).check(described("Avanti is not described", "Avanti"));
             // Issue 234: the fixture's session can seek; TalkBack tells the 10 s keys from "Precedente" and "Avanti".

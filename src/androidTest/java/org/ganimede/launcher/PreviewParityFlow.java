@@ -25,7 +25,8 @@ import org.junit.runner.RunWith;
 /**
  * Issues 168 and 172: what Customize's preview draws is what the Home draws, same order, same places (as a fraction of
  * the screen's height), with the same settings. Ids: home_media_row (MediaRows.media), preview_media (the row in the
- * preview), settings_preview_button (the button in the preview), ganimede_button (the Home's).
+ * preview). The button's place from the old fab_left / fab_y is one rule for both (ButtonPlace.place): ButtonPlaceTest
+ * (buttonWhereTheHomeHasIt moved there by rule 27, CI 48371486000).
  */
 @RunWith(AndroidJUnit4.class)
 public final class PreviewParityFlow {
@@ -88,7 +89,7 @@ public final class PreviewParityFlow {
 
     /**
      * Issue 234: with a session that can seek (a real MediaSession of this process, invented track), the preview draws the
-     * five controls where the Home has them, as fractions of the player row; on the Home they take taps, in the preview
+     * four keys (issue 252) where the Home has them, as fractions of the player row; on the Home they take taps, in the preview
      * none has a click listener or is clickable. A real click() cannot reach them: the miniature is drawn scaled
      * (SettingsZoom), so Espresso sees under 90 % of each view on screen (CI 47726513306).
      */
@@ -138,30 +139,6 @@ public final class PreviewParityFlow {
         android.graphics.Rect r = PreviewFrame.bounds(row), c = PreviewFrame.bounds(control);
         return new float[]{(c.left - r.left) / (float) r.width(), (c.right - r.left) / (float) r.width(),
                 (c.top - r.top) / (float) r.height(), (c.bottom - r.top) / (float) r.height()};
-    }
-
-    /** Issue 168 D / 172: the button is drawn where the Home has it, from fab_left and fab_y. */
-    @Test public void buttonWhereTheHomeHasIt() {
-        ganimede.seed().putBoolean("fab", true).putBoolean("fab_left", true).putFloat("fab_y", 0.5f).commit();
-        home = WidgetPanelKit.launchHome();
-        View button = WidgetPanelKit.capture(R.id.ganimede_button);
-        float edge = 16 * FavouriteBounds.density(button);
-        ViewConditionIdlingResource.await("the home's button anchored on the left", button,
-                v -> v.isShown() && Math.abs(v.getX() - edge) < 1 && !v.getRootView().isLayoutRequested());
-        float[] onHome = PreviewFrame.onHome(button);
-        assertTrue("fixture: the Home's button is in the left half", onHome[2] < 0.5f);
-        WidgetPanelKit.destroyForRelaunch(home);
-        home = null;
-
-        settings = SettingsPress.openCustomize();
-        View preview = WidgetPanelKit.capture(R.id.settings_preview);
-        View mine = WidgetPanelKit.capture(R.id.settings_preview_button);
-        ViewConditionIdlingResource.await("the preview's button is drawn", mine, v -> v.isShown() && v.getWidth() > 0 && !v.getRootView().isLayoutRequested());
-        float[] inPreview = PreviewFrame.inPreview(preview, mine);
-        assertTrue("the preview's button is in the left half of the miniature: " + inPreview[2], inPreview[2] < 0.5f);
-        assertEquals("the preview's button is halfway down", 0.5f, inPreview[3], 0.03f);
-        assertEquals("same height as the Home's", onHome[3], inPreview[3], 0.03f);
-        assertEquals("same side as the Home's", onHome[2], inPreview[2], 0.03f);
     }
 
     /**

@@ -129,8 +129,9 @@ final class SettingsPreview extends FrameLayout {
         musicRow = MediaRows.musicRow(c, p);
         LinearLayout rows = new LinearLayout(c);
         rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false); // the ring's glow, as on the Home (252 D12)
         rows.addView(mediaRow, new LinearLayout.LayoutParams(-1, -2));
-        rows.addView(musicRow, new LinearLayout.LayoutParams(-2, -2));
+        rows.addView(MediaRows.scrolling(musicRow), new LinearLayout.LayoutParams(-1, -2));
         mediaHolder = new Placeholder(c);
         home.part("media", withHolder(rows, mediaHolder));
         favs = new LinearLayout(c);
@@ -330,7 +331,7 @@ final class SettingsPreview extends FrameLayout {
         line.updateWeather(p);
         MediaController playing = MediaRow.session(c, p);
         mediaRow.setVisibility(playing != null ? VISIBLE : INVISIBLE);
-        if (playing == null) mediaRow.look(p);
+        if (playing == null) mediaRow.look(p, face);
         else mediaRow.show(playing, p, fg, face, light, (pkg, size) -> {
             for (Apps.Item a : items) if (a.info.getComponentName().getPackageName().equals(pkg))
                 return iconView(a, look, fg, accent, size);

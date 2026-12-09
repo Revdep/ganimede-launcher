@@ -50,10 +50,21 @@ final class PlaceholderKit {
         for (int i = 0; i < PARTS.length; i++) assertEquals("part " + PARTS[i] + " stays put", before[i], after[i]);
     }
 
-    /** The part's box saved at x, y dp (m_placed set): the parts not placed here take their start places, clear of it. */
+    /**
+     * The part's box saved at x, y dp (m_placed set): the parts not placed here take their start places, clear of it. Saved
+     * as today's Ganimede saves it, the update of issue 250 done (m_media_centred): a player seeded at x 4 or at the old start
+     * stays there, as the user placed it.
+     */
     static SharedPreferences.Editor place(SharedPreferences.Editor e, String part, int x, int y) {
         Bricks.Spec s = Bricks.find(part);
-        return e.putBoolean(MagnetFrame.PLACED, true).putInt(s.kx(), x).putInt(s.ky(), y);
+        return e.putBoolean(MagnetFrame.PLACED, true).putBoolean(MagnetFrame.MEDIA_CENTRED, true).putInt(s.kx(), x).putInt(s.ky(), y);
+    }
+
+    /** The child of a MagnetFrame (the Home's or the preview's) that holds {@code inside}: the box its part was placed in. */
+    static View box(View inside) {
+        View v = inside;
+        while (!(v.getParent() instanceof MagnetFrame)) v = (View) v.getParent();
+        return v;
     }
 
     /** Each arrow changes both the mark's bounds and the part's saved place by four dp. */

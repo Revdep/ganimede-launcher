@@ -36,7 +36,6 @@ import androidx.test.espresso.action.Swipe;
 import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.ganimede.launcher.core.MediaLayout;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
@@ -119,24 +118,6 @@ public final class MagnetPreviewFlow {
         SettingsPress.awaitReady(withId(R.id.settings_position_value));
         onView(withId(R.id.settings_position_value)).check(matches(allOf(isDisplayed(), withText(xy("clock")))));
         onView(withId(R.id.settings_brick_clock)).check(SettingsPress.selected(true));
-    }
-
-    @Test public void aDragMovesThePartOnTheGridAndNothingElse() {
-        ganimede.seed().commit();
-        open();
-        Map<String, Object> before = places();
-        int y0 = (Integer) before.get("m_media_y");
-        Rect player = box(R.id.preview_media_mark);
-        assertTrue("fixture: room above the player to drag it up 40 dp", player.top - box(R.id.preview_event_mark).bottom >= 56 * dpOnScreen());
-        drag(player, player.exactCenterX(), player.exactCenterY() - 40 * dpOnScreen());
-        SharedPreferences p = ganimede.prefs();
-        int x = p.getInt("m_media_x", -1), y = p.getInt("m_media_y", -1);
-        assertTrue("the player went up: y " + y0 + " → " + y, y < y0);
-        assertEquals("x on the 4 dp grid: " + x, 0, x % 4);
-        assertEquals("y on the 4 dp grid: " + y, 0, y % 4);
-        assertEquals("the other parts did not move, no size changed", without(before, "media"), without(places(), "media"));
-        onView(withId(R.id.settings_position_value)).check(matches(withText(xy("media"))));
-        noOverlap(boxes());
     }
 
     @Test public void aPartDroppedOnAnotherLandsOnTheNearestFreePlace() {
@@ -386,19 +367,6 @@ public final class MagnetPreviewFlow {
     }
 
     /**
-     * Issue 062, defect 4 (as MagnetsTest#testPlayerSizePushesAndPullsOnlyThePiecesBelow states for − / +): the player's
-     * handle pulled smaller pulls the part below it up by as much as the player lost; the gap between them stays.
-     */
-    @Test public void aPullOfThePlayersHandleSmallerPullsThePartBelowUpByAsMuch() {
-        pullThePlayer(-1);
-    }
-
-    /** Issue 062, defect 4: the player's handle pulled bigger pushes the part below it down by as much as the player grew. */
-    @Test public void aPullOfThePlayersHandleBiggerPushesThePartBelowDownByAsMuch() {
-        pullThePlayer(1);
-    }
-
-    /**
      * While the finger holds a part within 6 dp of a neighbour's edge, a green guide marks that edge and the hint names
      * the neighbour (spec 2); left-handed, the guide is mirrored with the preview (spec 13).
      */
@@ -543,34 +511,6 @@ public final class MagnetPreviewFlow {
     }
 
     // ---- helpers
-
-    /**
-     * The player at x 8, y 300 (clear of the start's top group) at its default size, the favourites 48 dp under it, far
-     * from the bottom; the player's handle pulled 25 dp out ({@code way} 1: three sizes bigger) or in (-1: three smaller).
-     */
-    private void pullThePlayer(int way) {
-        SharedPreferences.Editor e = ganimede.seed();
-        PlaceholderKit.place(e, "media", 8, 300);
-        PlaceholderKit.place(e, "apps", 60, 460).commit();
-        open();
-        onView(withId(R.id.preview_media_mark)).perform(SettingsPress.tap());
-        settle();
-        SharedPreferences p = ganimede.prefs();
-        int y0 = p.getInt("m_apps_y", -1);
-        float dp = dpOnScreen();
-        Rect player = box(R.id.preview_media_mark), apps = box(R.id.settings_preview_favourite_rows);
-        int gap = apps.top - player.bottom;
-        assertTrue("fixture: the favourites lie under the player, " + gap + " px apart", gap > 8 * dp);
-        Rect handle = box(R.id.magnet_handle);
-        drag(handle, handle.exactCenterX() + way * 25 * dp, handle.exactCenterY() + way * 25 * dp);
-        Rect pulled = box(R.id.preview_media_mark), below = box(R.id.settings_preview_favourite_rows);
-        assertTrue("fixture: the pull changed the player's height: " + player.height() + " → " + pulled.height() + " px",
-                way * (pulled.height() - player.height()) > 8 * dp);
-        assertEquals("the favourites keep their gap under the player on screen", gap, below.top - pulled.bottom, 3);
-        boolean music = p.getBoolean("music_on_headset", true);
-        int grew = MediaLayout.at(p.getInt("media_size", -1)).height(music) - MediaLayout.at(15).height(music); // 15: the default size, none seeded
-        assertEquals("their saved place moves by the player's change in height, dp", y0 + grew, p.getInt("m_apps_y", -1));
-    }
 
     /** The clock page's tiles: "Allinea" (Left, Centre, Right), then the styles in ClockView.STYLES's order. */
     private static Matcher<View> clockTile(int index) {

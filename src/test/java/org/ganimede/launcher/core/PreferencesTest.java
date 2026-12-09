@@ -78,6 +78,12 @@ public class PreferencesTest {
             org.ganimede.launcher.Expect.yes(Preferences.UNDO_KEYS.contains(k), k + " is taken back by Undo");
     }
 
+    /** Issue 252 D16b: Customize's Undo takes the player's look back, as it does the Agenda's (event_bg, event_alpha). */
+    public static void testThePlayersLookIsAnUndoStep() {
+        for (String k : new String[]{MediaLayout.BACKGROUND_KEY, MediaLayout.ALPHA_KEY, MediaLayout.TEXT_KEY, MediaLayout.OUTLINE_KEY})
+            org.ganimede.launcher.Expect.yes(Preferences.UNDO_KEYS.contains(k), k + ": Customize's Undo takes it back");
+    }
+
     /** Issue 220: the open counts only order the list (smart sort) and pick the suggestions, refreshed lazily instead. */
     public static void testOpenCountsReorderTheListOnlyWhenShown() {
         org.ganimede.launcher.Expect.yes(Preferences.reordersList("use:com.a/com.a.Main", true, false), "smart sort orders the list by them");

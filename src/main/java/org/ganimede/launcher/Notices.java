@@ -13,7 +13,6 @@ import android.app.Dialog;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -263,7 +262,7 @@ final class Notices {
             Item it = apps.byGroup(grp);
             if (!grp.equals(lastPkg)) {
                 lastPkg = grp;
-                lastName = it == null ? appName(s.getPackageName()) : apps.label(it); // once per group, not per message
+                lastName = it == null ? Apps.appName(ui.a, s.getPackageName()) : apps.label(it); // once per group, not per message
                 String appName = lastName;
                 group = new LinearLayout(ui.a);
                 group.setOrientation(LinearLayout.VERTICAL);
@@ -580,16 +579,6 @@ final class Notices {
             float side = getTranslationX() == 0 ? 1 : Math.signum(getTranslationX());
             if (ui.haptics()) performHapticFeedback(HapticFeedbackConstants.CONFIRM);
             Anim.to(this, Morph.SNAP_MS).translationX(side * Math.max(1, getWidth())).alpha(0).withEndAction(dismiss).start();
-        }
-    }
-
-    /** An installed package's own name (for system notifications that have no app in the list). */
-    private String appName(String pkg) {
-        try {
-            PackageManager pm = ui.a.getPackageManager();
-            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
-        } catch (Exception e) {
-            return pkg;
         }
     }
 

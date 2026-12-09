@@ -31,6 +31,17 @@ public class BackupTest {
         yes(!Backup.fits(EventList.ALPHA_KEY, "50"), "opacity as text is refused");
     }
 
+    /** Issue 252 D16b: the player's look travels as the Agenda's does: four numbers (colours), the opacity 0-100. */
+    public static void testThePlayersLookTravelsInItsRanges() {
+        for (String k : new String[]{MediaLayout.BACKGROUND_KEY, MediaLayout.ALPHA_KEY, MediaLayout.TEXT_KEY, MediaLayout.OUTLINE_KEY}) {
+            eq("i", Backup.typeOf(k), k + " is a number");
+            yes(Backup.restorable(k), k + " comes back from a file");
+        }
+        yes(Backup.fits(MediaLayout.ALPHA_KEY, 0) && Backup.fits(MediaLayout.ALPHA_KEY, 100), "opacity 0 and 100 are accepted");
+        yes(!Backup.fits(MediaLayout.ALPHA_KEY, 101) && !Backup.fits(MediaLayout.ALPHA_KEY, -1), "opacity 101 and -1 are refused");
+        yes(!Backup.fits(MediaLayout.ALPHA_KEY, "50"), "opacity as text is refused");
+    }
+
     public static void testTypesByKeyAndPrefix() {
         eq("set", Backup.typeOf("hidden"), "a set");
         eq("set", Backup.typeOf("unsuggested"), "apps explicitly removed from favourites travel as a set");
@@ -353,6 +364,18 @@ public class BackupTest {
         eq(Map.of("icon_size", 56), Preferences.oldDefaults(Set.of("clock_offset", "fav")), "an old layout key: an old file");
         eq(Map.of(), Preferences.oldDefaults(Set.of("clock_offset", "icon_size")), "its own size wins");
         eq(Map.of(), Preferences.oldDefaults(Set.of("m_placed", "fav")), "a Magneti file has its own");
+    }
+
+    /**
+     * Issue 250 (D2): the mark of the centred player's update (m_media_centred) travels with the places it belongs to, as
+     * m_placed: a new file brings it back, so its player's x is not centred a second time; an old file has none, and its x is
+     * updated as on an update. A switch: on and off only.
+     */
+    public static void testTheCentredPlayersMarkTravelsWithThePlaces() {
+        yes(Backup.travels("m_media_centred") && Backup.restorable("m_media_centred"), "written to a backup and read back");
+        eq("b", Backup.typeOf("m_media_centred"), "a switch, as m_placed");
+        yes(Backup.fits("m_media_centred", true) && Backup.fits("m_media_centred", false), "on and off both come back");
+        yes(!Backup.fits("m_media_centred", "true") && !Backup.fits("m_media_centred", 1), "text or a number is refused");
     }
 
     /**

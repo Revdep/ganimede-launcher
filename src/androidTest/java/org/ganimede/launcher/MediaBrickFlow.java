@@ -5,17 +5,25 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import org.ganimede.launcher.core.Magnets;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -48,7 +56,8 @@ public final class MediaBrickFlow {
         if (calendar != null) calendar.close();
     }
 
-    private void selectPill() {
+    /** Personalizza › Lettore musicale: the player's pill picked, its sheet ready. */
+    static void selectPill() {
         onView(withId(R.id.settings_brick_media)).perform(scrollTo(), click());
         SettingsPress.awaitReady(withId(R.id.settings_position_down));
     }
@@ -227,7 +236,53 @@ public final class MediaBrickFlow {
         SettingsPress.openMore();
         onView(SettingsPress.toggle("media_player")).check(doesNotExist());
     }
-    /** Issue 189: the player's box is fixed (336 dp) whatever it plays; the arrows move all of it. */
+
+    /**
+     * Issue 252 D16 (approved 9/12): Personalizza › Lettore musicale › Altro has the player's look on the Agenda's and the
+     * badge's controls: the background colours (FolderControls' tiles, folder_background_*), its opacity
+     * (settings_media_alpha, the shared slider), the text colour (settings_media_text: Automatico, tag 0, then the palette)
+     * and the outline colour (settings_media_outline: «Nessuno», tag 0, first).
+     */
+    @Test public void thePlayersPageHasItsBackgroundOpacityTextAndOutlineRows() {
+        ganimede.seed().commit();
+        settings = SettingsPress.openCustomize();
+        selectPill();
+        SettingsPress.openMore();
+        onView(withId(R.id.folder_background_white)).perform(scrollTo()).check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_media_alpha)))).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.settings_media_text), withTagValue(is((Object) 0)))).perform(scrollTo()).check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.settings_media_outline), withTagValue(is((Object) 0)))).perform(scrollTo()).check(matches(isDisplayed()));
+    }
+
+    /**
+     * Issue 252 D16: the preview's player starts with no background (D16a, read from its drawable, never from pixels); a
+     * background colour, one step of opacity and an outline colour picked in «Altro» are saved (D16b, D16d).
+     */
+    @Test public void theLookStartsSeeThroughAndItsPicksAreSaved() {
+        media = new MediaKit();
+        ganimede.seed().commit();
+        settings = SettingsPress.openCustomize();
+        View preview = WidgetPanelKit.capture(R.id.preview_media);
+        MediaKit.awaitPreviewRow(preview);
+        onView(withId(R.id.preview_media)).check((v, missing) -> {
+            if (missing != null) throw missing;
+            Drawable d = v.getBackground();
+            assertTrue("no background by default: " + d, d == null
+                    || d instanceof GradientDrawable g && g.getColor() != null && Color.alpha(g.getColor().getDefaultColor()) == 0);
+        });
+        selectPill();
+        SettingsPress.openMore();
+        onView(withId(R.id.folder_background_white)).perform(scrollTo(), click());
+        onView(allOf(withId(R.id.settings_slider_more), isDescendantOfA(withId(R.id.settings_media_alpha)))).perform(scrollTo(), SettingsPress.tap());
+        assertEquals("one tap on + is one percent of opacity", 1, ganimede.prefs().getInt("media_alpha", -1));
+        int sky = 0xFF8AB4F8;
+        onView(allOf(withId(R.id.settings_media_outline), withTagValue(is((Object) sky)))).perform(scrollTo(), click());
+        assertEquals("the outline's colour saved", sky, ganimede.prefs().getInt("media_outline", 0));
+        // The plate drawn from these (rule 27, the drawable's check under the sheet's own window): MediaLayoutTest.testThePlayersPlateIsTheChosenColourAtItsOpacity
+    }
+
+    /** Issue 189, with issue 252: the player's box is fixed (the group, 264 dp at 15 sp) whatever it plays; the arrows move all of it. */
     @Test public void mediaKeepsItsBoxAndArrowsMoveItsWholeWidth() {
         media = new MediaKit();
         PlaceholderKit.place(ganimede.seed(), "media", X, Y).commit();
@@ -235,7 +290,8 @@ public final class MediaBrickFlow {
         View row = WidgetPanelKit.capture(R.id.home_media_row);
         MediaKit.awaitHomeRow(row);
         float dp = FavouriteBounds.density(row);
-        assertEquals("a short title still takes the whole box (px)", MagnetFrame.MEDIA_W * dp, row.getWidth(), 1f);
+        int area = (int) (((View) PlaceholderKit.box(row).getParent()).getWidth() / dp);
+        assertEquals("a short title still takes the whole box (px)", Magnets.mediaWidth(new Magnets.Area(area, 0), 15) * dp, row.getWidth(), dp);
         int before = PreviewFrame.bounds(row).left, width = row.getWidth(); // the box moves, not the row inside it
         WidgetPanelKit.destroyForRelaunch(home);
         home = null;
@@ -305,18 +361,18 @@ public final class MediaBrickFlow {
 
     private static void assertCapped(View row) {
         float dp = FavouriteBounds.density(row);
-        assertEquals("approved row height", 56 * dp, row.getHeight(), 1f);
-        int[] targets = new int[MediaKit.CONTROLS.length + 1]; // the fixture's session can seek (issue 234): five controls
+        assertEquals("the mock's group height (issue 252)", 66 * dp, row.getHeight(), dp);
+        int[] targets = new int[MediaKit.CONTROLS.length + 1]; // the fixture's session can seek (issue 234): four keys
         targets[0] = R.id.media_artwork;
         System.arraycopy(MediaKit.CONTROLS, 0, targets, 1, MediaKit.CONTROLS.length);
         for (int id : targets) {
             View target = row.findViewById(id);
             String name = row.getResources().getResourceEntryName(id);
             assertTrue(name + " is shown", target != null && target.isShown());
-            // At 15 sp: the 48 dp artwork, play's 36 dp glyph capped at 48, the others' 24 dp glyph + 8 dp a side (issue 234).
-            int side = id == R.id.media_artwork || id == R.id.media_play_pause ? 48 : 40;
-            assertEquals(name + ": " + side + " dp wide", side * dp, target.getWidth(), 1f);
-            assertEquals(name + ": " + side + " dp tall", side * dp, target.getHeight(), 1f);
+            // At 15 sp (issue 252): the ring round the cover 60 dp, each key 48.
+            int side = id == R.id.media_artwork ? 60 : 48;
+            assertEquals(name + ": " + side + " dp wide", side * dp, target.getWidth(), dp);
+            assertEquals(name + ": " + side + " dp tall", side * dp, target.getHeight(), dp);
         }
         View parent = (View) row.getParent();
         assertTrue("a long title stays inside the column", row.getRight() <= parent.getWidth() - parent.getPaddingRight());

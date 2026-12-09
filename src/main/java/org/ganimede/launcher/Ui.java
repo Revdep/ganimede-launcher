@@ -15,6 +15,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -25,6 +26,7 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -40,6 +42,11 @@ final class Ui {
     /** Where the last touch on this screen began: a pop-up opens from the thing under it. */
     float touchX = -1, touchY = -1;
     boolean touchHasGesture; // the button or a row already owns this touch
+
+    /** Clips a view round: the Ganimede button, the player's cover. */
+    static final ViewOutlineProvider OVAL = new ViewOutlineProvider() {
+        @Override public void getOutline(View v, Outline outline) { outline.setOval(0, 0, v.getWidth(), v.getHeight()); }
+    };
 
     Ui(Activity a, SharedPreferences prefs) {
         this.a = a;

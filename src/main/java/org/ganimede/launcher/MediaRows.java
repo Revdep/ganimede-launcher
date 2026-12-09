@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Magnets;
 import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.MediaPages;
 import org.ganimede.launcher.core.MediaSignature;
@@ -29,6 +30,7 @@ import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 
 import java.util.ArrayList;
@@ -89,7 +91,11 @@ final class MediaRows {
         media = new MediaRow(ui.a, R.id.home_media_row);
         beside = new MediaRow(ui.a, View.NO_ID);
         beside.clear();
-        player = new FrameLayout(ui.a); // clips the pages to the player's own room as they slide
+        player = new FrameLayout(ui.a);
+        // The pages slide inside the player's own room, the ring's glow round it too (252 D12): its edge, 4 dp out
+        player.setClipChildren(false);
+        int glow = Math.round(Magnets.EDGE * ui.a.getResources().getDisplayMetrics().density);
+        player.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.setClipBounds(new Rect(-glow, -glow, r - l + glow, b - t + glow)));
         player.addView(media, new FrameLayout.LayoutParams(-1, -2));
         player.addView(beside, new FrameLayout.LayoutParams(-1, -2));
         media.actions(new View.AccessibilityDelegate() {
@@ -246,7 +252,7 @@ final class MediaRows {
         if (now.equals(mediaShown)) return;
         mediaShown = now;
         media.setVisibility(m == null ? View.INVISIBLE : View.VISIBLE);
-        if (m == null) media.look(ui.prefs);
+        if (m == null) media.look(ui.prefs, ui.face);
         else show(media, m, ui::open);
     }
 
@@ -309,7 +315,7 @@ final class MediaRows {
 
     static void showMusic(LinearLayout music, SharedPreferences p, boolean headphones, BiFunction<String, Integer, ImageView> icon) {
         float dp = music.getResources().getDisplayMetrics().density;
-        MediaLayout.Geometry g = MediaRow.geometry(p, Math.round(music.getWidth() / dp));
+        MediaLayout.Geometry g = MediaRow.geometry(p);
         int size = Math.round(g.scaled(MediaLayout.ICON) * dp), target = Math.round(g.iconTarget() * dp);
         int margin = Math.round(g.margin() * dp);
         music.setPaddingRelative(margin, 0, margin, 0);
@@ -334,6 +340,18 @@ final class MediaRows {
         music.setVisibility(music.getChildCount() > 0 ? View.VISIBLE : p.getBoolean("music_on_headset", true) ? View.INVISIBLE : View.GONE);
     }
 
+    /**
+     * The music apps' row as both surfaces hold it under the player (252 D6): sideways scrolling, so once its 48 dp targets
+     * are wider than the piece ({@link MediaLayout.Geometry#musicScrolls}) no app is lost.
+     */
+    static HorizontalScrollView scrolling(LinearLayout music) {
+        HorizontalScrollView s = new HorizontalScrollView(music.getContext());
+        s.setHorizontalScrollBarEnabled(false);
+        s.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        s.addView(music, new FrameLayout.LayoutParams(-2, -2));
+        return s;
+    }
+
     /** Both surfaces fit to the actual piece on measure, including the first layout and width changes. */
     static LinearLayout musicRow(Context c, SharedPreferences p) {
         return new LinearLayout(c) {
@@ -346,7 +364,7 @@ final class MediaRows {
 
     private static void fitMusic(LinearLayout music, SharedPreferences p, int width) {
         float dp = music.getResources().getDisplayMetrics().density;
-        MediaLayout.Geometry g = MediaRow.geometry(p, Math.round(width / dp));
+        MediaLayout.Geometry g = MediaRow.geometry(p);
         int row = Math.round(g.row() * dp);
         if (music.getMinimumHeight() != row) music.setMinimumHeight(row); // it asks for a layout: only on a change
         MediaLayout.Music layout = g.music((width - music.getPaddingLeft() - music.getPaddingRight()) / dp, music.getChildCount());

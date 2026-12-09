@@ -33,8 +33,8 @@ import java.util.stream.Collectors;
  * these, so they always agree. Boxes never touch (Magnets.settle); the content of a box fits itself inside it.
  */
 final class MagnetFrame extends FrameLayout {
-    /** Text widths from the prototype; the player uses the approved 336 dp mock, capped to the Home area. */
-    static final int LINE_W = 110, LINE_SP = 16, EVENT_W = 189, EVENT_SP = 16, MEDIA_W = 336;
+    /** Text widths from the prototype. */
+    static final int LINE_W = 110, LINE_SP = 16, EVENT_W = 189, EVENT_SP = 16;
     /** The events reserve three full rows. */
     static final int EVENT_ROWS = 3;
 
@@ -56,9 +56,19 @@ final class MagnetFrame extends FrameLayout {
         d = getResources().getDisplayMetrics().density;
     }
 
-    /** Adds a part's view at the top start corner; its box comes at the next measure. */
+    /**
+     * Adds a part's view at the top start corner; its box comes at the next measure. The player's view reaches
+     * {@link Magnets#EDGE} dp past its box, padded back to it, so its ring's glow is drawn there (252 D12) while this frame
+     * clips every part; the parts keep 8 dp apart and the frame's edge 4.
+     */
     void part(String id, View v) {
         parts.put(id, v);
+        if (id.equals("media")) {
+            int glow = Math.round(Magnets.EDGE * d);
+            v.setPadding(glow, glow, glow, glow);
+            ((android.view.ViewGroup) v).setClipToPadding(false);
+            ((android.view.ViewGroup) v).setClipChildren(false);
+        }
         addView(v, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT)); // left margins, mirrored by apply()
     }
 
@@ -120,7 +130,7 @@ final class MagnetFrame extends FrameLayout {
     protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w), height = MeasureSpec.getSize(h);
         if (width > 0 && height > 0) {
-            Magnets.Area a = new Magnets.Area((int) (width / d), (int) (height / d));
+            Magnets.Area a = new Magnets.Area((int) (width / d), (int) (height / d), on("alpha"), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
             PlacementKey key = built < 0 ? null : PlacementKey.of(a, built, letters, lettersRead);
             if (key == null || !key.equals(placedFor)) { // a clock tick, a badge or the player row measure again: same places
                 placedFor = key;
@@ -139,19 +149,14 @@ final class MagnetFrame extends FrameLayout {
         built++;
     }
 
-    /** The size a part has now, inside its limits; the saved one stays as it is. */
+    /** The size a part has now, inside its limits: a player above its {@link #maxSize} draws that one's group (252 D5). */
     int size(Bricks.Spec s) {
-        return Math.min(Bricks.clampSize(s, p.getInt(s.ksize(), s.sdef())), maxSize(s));
+        return Bricks.clampSize(s, p.getInt(s.ksize(), s.sdef()));
     }
 
-    /** The largest size a part can take here: the player's is what its piece fits (issue 234). */
+    /** Where the size's + stops here: the player's is {@link MediaLayout#maxSize} of its room (issues 234, 252). */
     int maxSize(Bricks.Spec s) {
-        return s.id().equals("media") ? MediaLayout.maxSize(mediaWidth()) : s.smax();
-    }
-
-    /** The player's piece width in dp. */
-    private int mediaWidth() {
-        return Math.min(MEDIA_W, area.w() - Magnets.BAND - 2 * Magnets.EDGE);
+        return s.id().equals("media") ? MediaLayout.maxSize(Magnets.mediaRoom(area)) : s.smax();
     }
 
     /** Whether a part shows at all: a part switched off takes no room (spec 7). */
@@ -174,7 +179,11 @@ final class MagnetFrame extends FrameLayout {
             case "clock": return clock.box(size / 70f, Math.round((area.w() - 2 * Magnets.EDGE) * d));
             case "line": return new int[]{wide(LINE_W, LINE_SP, size), Bricks.textRowsDp(1, linePx(line.date.getTypeface(), size), d)};
             case "event": return new int[]{wide(EVENT_W, EVENT_SP, size), Bricks.textRowsDp(EVENT_ROWS, linePx(events.face, size), d)};
-            case "media": return new int[]{mediaWidth(), MediaLayout.at(size, mediaWidth()).height(p.getBoolean("music_on_headset", true))};
+            case "media": { // the player, its title's line in the Home's face as the events' (D4), the music apps' row under it
+                float line = linePx(events.face, 15 * MediaLayout.group(size, Magnets.mediaRoom(area)).text()) / d;
+                return new int[]{Magnets.mediaWidth(area, size),
+                        Magnets.mediaHeight(area, size, line) + (p.getBoolean("music_on_headset", true) ? MediaLayout.at(size).row() : 0)};
+            }
             case "apps": return apps(size);
             default: {
                 float sp = getResources().getDisplayMetrics().scaledDensity;
@@ -222,20 +231,25 @@ final class MagnetFrame extends FrameLayout {
 
     /** The same; padded: with the font's own padding, as a TextView draws it by default. */
     private int text(Typeface face, float sp, boolean padded) {
-        Paint.FontMetrics m = paint(face, sp).getFontMetrics();
+        Paint.FontMetrics m = paint(getResources(), face, sp).getFontMetrics();
         return (int) Math.ceil((padded ? m.bottom - m.top : m.descent - m.ascent) / d);
     }
 
     /** px of one line of text in this face at this size as a {@link Ui#fixedLine} lays it out: whole-pixel ascent to descent. */
     private int linePx(Typeface face, float sp) {
-        Paint.FontMetricsInt m = paint(face, sp).getFontMetricsInt();
+        return linePx(getResources(), face, sp);
+    }
+
+    /** The same for a view that draws such a line itself (the player's title: 252 D4). */
+    static int linePx(android.content.res.Resources r, Typeface face, float sp) {
+        Paint.FontMetricsInt m = paint(r, face, sp).getFontMetricsInt();
         return m.descent - m.ascent;
     }
 
-    private Paint paint(Typeface face, float sp) {
+    private static Paint paint(android.content.res.Resources r, Typeface face, float sp) {
         Paint paint = new Paint();
         paint.setTypeface(face);
-        paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics()));
+        paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, r.getDisplayMetrics()));
         return paint;
     }
 
@@ -252,14 +266,15 @@ final class MagnetFrame extends FrameLayout {
         if (!p.getBoolean(PLACED, false)) {
             Magnets.Start s = start(a, false);
             placed = s.boxes();
-            if (Magnets.keepsStart(a, lettersRead || !on("alpha"), p instanceof HeldPrefs h && h.holds())) {
-                SharedPreferences.Editor save = p.edit().putBoolean(PLACED, true);
+            if (Magnets.keepsStart(a, lettersRead || !on("alpha"), held())) {
+                SharedPreferences.Editor save = p.edit().putBoolean(PLACED, true).putBoolean(MEDIA_CENTRED, true);
                 for (int i = 0; i < specs.length; i++) save.putInt(specs[i].ksize(), s.sizes()[i]);
                 for (Magnets.Box b : placed) save.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
                 starting = true;
                 try { save.apply(); } finally { starting = false; }
             }
         } else {
+            centreMedia(a);
             List<Magnets.Box> kept = new ArrayList<>(), fresh = new ArrayList<>();
             Magnets.Start start = null;
             for (Bricks.Spec s : specs) {
@@ -277,6 +292,29 @@ final class MagnetFrame extends FrameLayout {
         placeButton(widthPx, heightPx);
     }
 
+    /** Whether a finger holds a pulled size in Customize: the layout only draws (issue 062). */
+    private boolean held() {
+        return p instanceof HeldPrefs h && h.holds();
+    }
+
+    /**
+     * Issue 250, once after the update, at a portrait layout (the Home's or the preview's: they read the same settings, so
+     * they agree): a player at the old start or at the edge comes back centred; an x chosen by hand stays; the taller
+     * player keeps its bottom (252 D3). Not an undo step.
+     */
+    private void centreMedia(Magnets.Area a) {
+        if (p.getBoolean(MEDIA_CENTRED, false) || !Magnets.keepsStart(a, true, held())) return;
+        SharedPreferences.Editor e = p.edit().putBoolean(MEDIA_CENTRED, true);
+        String kx = MediaRow.SPEC.kx(), ky = MediaRow.SPEC.ky();
+        int size = size(MediaRow.SPEC);
+        int[] f = foot("media", size);
+        if (p.contains(kx)) e.putInt(kx, Magnets.upgradeMediaX(p.getInt(kx, 0), a, size));
+        if (p.contains(ky) && f != null)
+            e.putInt(ky, Magnets.upgradeMediaY(p.getInt(ky, 0), size, p.getBoolean("music_on_headset", true), f[1]));
+        starting = true;
+        try { e.apply(); } finally { starting = false; }
+    }
+
     /**
      * An editor for Customize's changes: while the start was never saved (Settings opened first in a landscape area),
      * the places drawn now are saved with it, so the change is not lost to a start arrangement later.
@@ -284,7 +322,7 @@ final class MagnetFrame extends FrameLayout {
     SharedPreferences.Editor keep() {
         SharedPreferences.Editor e = p.edit();
         if (p.getBoolean(PLACED, false)) return e;
-        e.putBoolean(PLACED, true);
+        e.putBoolean(PLACED, true).putBoolean(MEDIA_CENTRED, true);
         for (Bricks.Spec s : Bricks.of()) e.putInt(s.ksize(), size(s));
         for (Magnets.Box b : boxes) e.putInt(Bricks.find(b.id()).kx(), b.x()).putInt(Bricks.find(b.id()).ky(), b.y());
         return e;
@@ -362,6 +400,8 @@ final class MagnetFrame extends FrameLayout {
 
     /** Set once the parts have places: until then (a new install, an update, an old backup) they take the start arrangement. */
     static final String PLACED = "m_placed";
+    /** Set once the player's saved x is of the centred player (issue 250): the start saved since, or the update's one move done. */
+    static final String MEDIA_CENTRED = "m_media_centred";
 
     /**
      * Each view on its box, by its left margin: a start margin changed after the first layout would not be resolved again
@@ -382,6 +422,7 @@ final class MagnetFrame extends FrameLayout {
     private boolean put(View v, Magnets.Box b, int widthPx) {
         LayoutParams lp = (LayoutParams) v.getLayoutParams();
         Rect r = b == null ? new Rect() : px(b, widthPx);
+        if (b != null && b.id().equals("media")) r.inset(-v.getPaddingLeft(), -v.getPaddingTop()); // its glow's room (part)
         if (lp.width == r.width() && lp.height == r.height() && lp.leftMargin == r.left && lp.topMargin == r.top) return false;
         lp.width = r.width();
         lp.height = r.height();

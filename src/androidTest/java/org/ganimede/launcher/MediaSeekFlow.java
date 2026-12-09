@@ -6,13 +6,17 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.graphics.drawable.Drawable;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.ViewAssertion;
@@ -49,7 +53,7 @@ public final class MediaSeekFlow {
 
     /** Rule 25: the user's Home of issue 223, the player at 12 sp, a session that can seek. */
     @Test public void userAt12SpShowsTenSecondKeys() throws Exception {
-        MediaGeometryFlow.usersHome(ganimede, 12, 48).commit();
+        MediaGeometryFlow.usersHome(ganimede, 12).commit();
         homeWith(SEEK, 30_000, 100_000);
         MediaGeometryFlow.screenshot("player-seek-12sp-home.png"); // before and after, for the user (rule 26)
         onView(withId(R.id.media_seek_back)).check(matches(isDisplayed()));
@@ -89,8 +93,8 @@ public final class MediaSeekFlow {
     }
 
     /**
-     * Spec 3: no way to jump (no ACTION_REWIND / ACTION_FAST_FORWARD nor ACTION_SEEK_TO), no seek keys, the title takes their
-     * room; the app declaring ACTION_SEEK_TO later brings them back.
+     * Spec 3: no way to jump (no ACTION_REWIND / ACTION_FAST_FORWARD nor ACTION_SEEK_TO), no seek keys: ⏮ and ⏭ side by side
+     * (issue 252 point 6); the app declaring ACTION_SEEK_TO later brings the two back between them.
      */
     @Test public void sessionWithoutSeekTo() {
         ganimede.seed().commit();
@@ -99,9 +103,8 @@ public final class MediaSeekFlow {
         onView(withId(R.id.media_seek_forward)).check(hidden("+10 s with play/pause only (no rewind, fast forward nor seek)"));
         onView(withId(R.id.home_media_row)).check((r, missing) -> {
             if (missing != null) throw missing;
-            View words = (View) r.findViewById(R.id.media_title).getParent(), previous = r.findViewById(R.id.media_previous);
-            assertEquals("the title reaches previous", words.getRight(), previous.getLeft());
-            assertEquals("previous touches play/pause", previous.getRight(), r.findViewById(R.id.media_play_pause).getLeft());
+            View previous = r.findViewById(R.id.media_previous), next = r.findViewById(R.id.media_next);
+            assertEquals("previous touches next", MediaKit.left(previous, r) + previous.getWidth(), MediaKit.left(next, r));
         });
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> session.setPlaybackState(paused(SEEK, 30_000)));
         ViewConditionIdlingResource.await("the row rebuilt with the seek keys", row, v -> {
@@ -112,11 +115,11 @@ public final class MediaSeekFlow {
         onView(withId(R.id.media_seek_forward)).check(matches(isDisplayed()));
         onView(withId(R.id.home_media_row)).check((r, missing) -> {
             if (missing != null) throw missing;
-            View words = (View) r.findViewById(R.id.media_title).getParent();
-            assertEquals("the title ends where previous begins", words.getRight(), r.findViewById(R.id.media_previous).getLeft());
-            for (int i = 0; i + 1 < MediaKit.CONTROLS.length; i++)
+            for (int i = 0; i + 1 < MediaKit.CONTROLS.length; i++) {
+                View k = r.findViewById(MediaKit.CONTROLS[i]);
                 assertEquals(MediaKit.CONTROL_NAMES[i] + " touches " + MediaKit.CONTROL_NAMES[i + 1],
-                        r.findViewById(MediaKit.CONTROLS[i]).getRight(), r.findViewById(MediaKit.CONTROLS[i + 1]).getLeft());
+                        MediaKit.left(k, r) + k.getWidth(), MediaKit.left(r.findViewById(MediaKit.CONTROLS[i + 1]), r));
+            }
         });
     }
 
@@ -149,50 +152,76 @@ public final class MediaSeekFlow {
     }
 
     /**
-     * Point 5 of the review, spec 1 (RTL mirrors the row): from right to left previous, −10 s, play/pause, +10 s, next,
-     * touching, the last on the piece's margin; −10 s stays on previous's side. RTL forced as BadgeClippingFlow does.
+     * Issue 255 (in place of 252 point 9's "RTL mirrored"): playback keys never mirror (Material, Bidirectionality). The Home
+     * forced right to left as BadgeClippingFlow does, then a new track, so the row is built again in that direction: from the
+     * left still the cover, ⏮ ↺ ↻ ⏭, touching, the title above ⏮.
      */
-    @Test public void rtlMirrorsTheFiveControls() {
+    @Test public void rtlKeepsTheKeysLeftToRight() {
         ganimede.seed().commit();
         View row = homeWith(SEEK, 30_000, 100_000);
         home.onActivity(a -> a.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL));
-        ViewConditionIdlingResource.await("the player laid out right to left", row,
-                v -> v.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL && !v.getRootView().isLayoutRequested());
+        String next = "Brano e2e due";
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> session.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, next).putLong(MediaMetadata.METADATA_KEY_DURATION, 100_000).build()));
+        ViewConditionIdlingResource.await("the player built again right to left", row, v -> {
+            TextView title = v.findViewById(R.id.media_title);
+            return v.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL && title != null && next.contentEquals(title.getText())
+                    && !v.getRootView().isLayoutRequested();
+        });
         onView(withId(R.id.home_media_row)).check((r, missing) -> {
             if (missing != null) throw missing;
-            int margin = Math.round(4 * r.getResources().getDisplayMetrics().density);
-            View[] controls = new View[MediaKit.CONTROLS.length];
-            for (int i = 0; i < controls.length; i++) {
-                controls[i] = r.findViewById(MediaKit.CONTROLS[i]);
-                assertTrue(MediaKit.CONTROL_NAMES[i] + " is shown in RTL", controls[i] != null && controls[i].isShown());
-            }
-            for (int i = 0; i + 1 < controls.length; i++)
-                assertEquals("RTL: " + MediaKit.CONTROL_NAMES[i + 1] + " touches " + MediaKit.CONTROL_NAMES[i] + " on its left",
-                        controls[i].getLeft(), controls[i + 1].getRight());
-            assertEquals("RTL: next sits on the piece's left margin", margin, controls[controls.length - 1].getLeft());
-            View artwork = r.findViewById(R.id.media_artwork), words = (View) r.findViewById(R.id.media_title).getParent();
-            assertEquals("RTL: the artwork sits on the piece's right margin", r.getWidth() - margin, artwork.getRight());
-            if (words.getWidth() > 0) assertEquals("RTL: the title ends where previous begins", controls[0].getRight(), words.getLeft());
+            MediaKit.assertLeftToRight(r, MediaKit.CONTROLS);
+        });
+    }
+
+    /** Issue 255 with the left hand (the Home laid out right to left) and no ±10 s keys: ⏮ still left of ⏭, touching, after the cover. */
+    @Test public void withoutSeekTheLeftHandKeepsPreviousLeftOfNext() {
+        ganimede.seed().putBoolean("left_handed", true).commit();
+        homeWith(PLAY_PAUSE, 30_000, 100_000);
+        onView(withId(R.id.home_media_row)).check((r, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("fixture: the left hand lays the Home out right to left", View.LAYOUT_DIRECTION_RTL, r.getLayoutDirection());
+            MediaKit.assertLeftToRight(r, R.id.media_previous, R.id.media_next);
         });
     }
 
     /**
-     * Point 1 of the review, user's «Limita la dimensione»: on a 360 dp Home (a 294 dp piece) a player saved at 24 sp, say
-     * from a wider phone's backup, draws at 18 sp, the largest whose artwork and five controls fit side by side.
+     * Issue 255 point 3: ↺ always points left and ↻ right, the right hand's drawing: with the left hand (right to left) the
+     * keys' drawables are Glyphs that a change of direction never redraws (Drawable.onLayoutDirectionChanged: false).
      */
-    @Test public void narrowHomeDrawsASavedLargerSizeAtItsMax() {
+    @Test public void seekArrowsIgnoreTheDirection() {
+        ganimede.seed().putBoolean("left_handed", true).commit();
+        homeWith(SEEK, 30_000, 100_000);
+        for (int id : new int[]{R.id.media_seek_back, R.id.media_seek_forward})
+            onView(withId(id)).check((v, missing) -> {
+                if (missing != null) throw missing;
+                String key = id == R.id.media_seek_back ? "↺ −10 s" : "↻ +10 s";
+                Drawable glyph = ((ImageView) v).getDrawable();
+                assertTrue(key + ": a Glyph, " + glyph, glyph instanceof Glyph);
+                assertEquals(key + ": fixture, drawn right to left", View.LAYOUT_DIRECTION_RTL, glyph.getLayoutDirection());
+                for (int direction : new int[]{View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL})
+                    assertFalse(key + ": the direction " + (direction == View.LAYOUT_DIRECTION_RTL ? "RTL" : "LTR") + " changes nothing in its drawing",
+                            glyph.onLayoutDirectionChanged(direction));
+            });
+    }
+
+    /**
+     * Issue 252 point 10 on a 360 dp Home: the room between the alphabet's bands is 360 − 2 × 62 = 236 dp; a player saved at
+     * 24 sp (say from a wider phone's backup) loses its gap, keeps its four 48 dp keys and its ring takes the rest, 44 dp.
+     */
+    @Test public void narrowHomeFitsTheGroupInItsRoom() {
         narrowHome();
         ganimede.seed().putInt("media_size", 24).commit();
         homeWith(SEEK, 30_000, 100_000);
-        assertDrawnAt18Sp();
+        assertNarrowGroup(true);
     }
 
-    /** The limit holds even when the session cannot seek (three controls). */
-    @Test public void narrowHomeLimitHoldsWithoutSeek() {
+    /** The same group without the ±10 s keys: ⏮ and ⏭ right after the ring, the group as wide. */
+    @Test public void narrowHomeFitsTheGroupWithoutSeek() {
         narrowHome();
         ganimede.seed().putInt("media_size", 24).commit();
         homeWith(PLAY_PAUSE, 30_000, 100_000);
-        assertDrawnAt18Sp();
+        assertNarrowGroup(false);
     }
 
     /** A 360 dp wide screen (Display size), as FolderCustomizeFaderFlow sets it. */
@@ -201,17 +230,24 @@ public final class MediaSeekFlow {
         ganimede.density(Math.round(Math.min(screen.widthPixels, screen.heightPixels) * 160f / 360));
     }
 
-    private static void assertDrawnAt18Sp() {
+    private static void assertNarrowGroup(boolean seek) {
         onView(withId(R.id.home_media_row)).check((r, missing) -> {
             if (missing != null) throw missing;
             float dp = r.getResources().getDisplayMetrics().density;
-            assertEquals("fixture: the piece is 360 − 58 − 2 × 4 = 294 dp", 294 * dp, r.getWidth(), dp);
-            View artwork = r.findViewById(R.id.media_artwork);
-            assertEquals("the artwork is drawn at 18 sp: 48 × 18 / 15 = 57.6 dp", 57.6f * dp, artwork.getWidth(), 1);
-            View previous = r.findViewById(R.id.media_previous);
-            assertTrue("previous starts after the artwork: " + previous.getLeft() + " < " + artwork.getRight(),
-                    previous.getLeft() >= artwork.getRight());
-            assertEquals("next ends at the piece's margin", r.getWidth() - Math.round(4 * dp), r.findViewById(R.id.media_next).getRight());
+            assertEquals("the group fills the room, 236 dp (px)", 236 * dp, r.getWidth(), dp);
+            View ring = r.findViewById(R.id.media_artwork), previous = r.findViewById(R.id.media_previous), next = r.findViewById(R.id.media_next);
+            assertEquals("the ring takes 236 − 4 × 48 = 44 dp (px)", 44 * dp, ring.getWidth(), dp);
+            assertEquals("previous right after the ring: no gap (px)", MediaKit.left(ring, r) + ring.getWidth(), MediaKit.left(previous, r), dp);
+            assertEquals("previous 48 dp (px)", 48 * dp, previous.getWidth(), dp);
+            assertEquals("next 48 dp (px)", 48 * dp, next.getWidth(), dp);
+            assertEquals("next " + (seek ? "ends the group" : "right after previous") + " (px)",
+                    seek ? 236 * dp : MediaKit.left(previous, r) + previous.getWidth(), seek ? MediaKit.left(next, r) + next.getWidth() : MediaKit.left(next, r), dp);
+            // D10: only the ring and the cover give way; the text and the glyphs keep their size's, min(24 / 15, 1) of the mock
+            TextView title = r.findViewById(R.id.media_title);
+            assertEquals("the title at 15 sp, not shrunk with the ring to 15 × 44 / 60 (px)",
+                    15 * r.getResources().getDisplayMetrics().scaledDensity, title.getTextSize(), .5f);
+            assertEquals("⏮'s glyph at the mock's 22 dp, not shrunk with the ring (px)", 22 * dp,
+                    previous.getWidth() - previous.getPaddingLeft() - previous.getPaddingRight(), dp);
         });
     }
 

@@ -37,8 +37,60 @@ public final class Magnets {
         public Box sized(int nw, int nh) { return new Box(id, x, y, nw, nh); }
     }
 
-    /** The Home area, w by h dp. */
-    public record Area(int w, int h) {}
+    /** The Home area, w by h dp; band: the alphabet shows on it; mirrored: left-hand use, x counted from the right edge. */
+    public record Area(int w, int h, boolean band, boolean mirrored) {
+        public Area(int w, int h, boolean band) { this(w, h, band, false); }
+        public Area(int w, int h) { this(w, h, true); }
+    }
+
+    /** The player's width before issue 252, where today's start put it: what the update finds saved. */
+    private static final int OLD_MEDIA_W = 336;
+
+    /** Issue 252 point 10: the room the alphabet leaves the player, its band and edge on both sides whether it shows or not. */
+    public static int mediaRoom(Area a) {
+        return a.w() - 2 * (BAND + EDGE);
+    }
+
+    /** The player's box: its group at {@code size} in its room ({@link MediaLayout#group}), up to the whole dp. */
+    public static int mediaWidth(Area a, int size) {
+        return whole(MediaLayout.group(size, mediaRoom(a)).width());
+    }
+
+    /** The same box's height, the music apps' row apart: the title's {@code line} (dp, from its font: D4) over the keys. */
+    public static int mediaHeight(Area a, int size, float line) {
+        return whole(MediaLayout.group(size, mediaRoom(a)).height(line));
+    }
+
+    private static int whole(float dp) {
+        return (int) Math.ceil(dp - .01f); // 287 / 264 × 264 is 287.00002
+    }
+
+    /** Issue 252 point 8: the player's start, centred whatever the alphabet and the hand (the odd dp to the start side). */
+    public static int mediaX(Area a, int size) {
+        return centred(a, mediaWidth(a, size));
+    }
+
+    private static int centred(Area a, int w) {
+        return clamp((a.w() - w + 1) / 2, begin("media", a), end("media", a) - w);
+    }
+
+    /** Issue 250, once after the update: a player left at the old start (its column's, the alphabet on) or at the edge comes back centred; an x chosen by hand stays. */
+    public static int upgradeMediaX(int x, Area a, int size) {
+        return x == EDGE || x == columnX("media", Math.min(OLD_MEDIA_W, a.w() - BAND - 2 * EDGE), new Area(a.w(), a.h())) ? mediaX(a, size) : x;
+    }
+
+    /**
+     * 252 D3, in the same update: the player saved before 252 was one row (two with the music apps) of
+     * {@link MediaLayout.Geometry#row}; now {@code height} dp, it keeps its bottom, so the parts saved under it stay clear.
+     */
+    public static int upgradeMediaY(int y, int size, boolean music, int height) {
+        return y + (music ? 2 : 1) * MediaLayout.at(size).row() - height;
+    }
+
+    /** The x that centres a part (the drag's centre guide, Align › Centre): the player's centred start, else the middle on the grid. */
+    public static int centre(Box b, Area a, int size) {
+        return b.id().equals("media") ? mediaX(a, size) : round((a.w() - b.w()) / 2);
+    }
 
     public static int up(int v) { return Math.floorDiv(v + GRID - 1, GRID) * GRID; }
     public static int down(int v) { return Math.floorDiv(v, GRID) * GRID; }
@@ -47,11 +99,6 @@ public final class Magnets {
     /** The alphabet may lie under the clock, the date and weather line and the events (a tap goes to them, a swipe to it), never under the button. */
     public static boolean solid(String a, String b) {
         return !a.equals(b) && (!a.equals("alpha") && !b.equals("alpha") || a.equals(BUTTON) || b.equals(BUTTON));
-    }
-
-    /** The parts that keep out of the alphabet's band. */
-    public static boolean keepsOut(String id) {
-        return id.equals("apps") || id.equals("media");
     }
 
     /**
@@ -64,7 +111,8 @@ public final class Magnets {
 
     /** The furthest the end of this part may reach. */
     public static int end(String id, Area a) {
-        return id.equals("alpha") ? a.w() : a.w() - (keepsOut(id) ? BAND : EDGE);
+        // the favourites keep out of the alphabet's band always, the player while the band shows
+        return id.equals("alpha") ? a.w() : a.w() - (id.equals("apps") || id.equals("media") && a.band() ? BAND : EDGE);
     }
 
     /** Where a part starts in the start column: {@link #START_X} dp in, or less where it would pass its end limit, never before its start limit. */
@@ -115,12 +163,17 @@ public final class Magnets {
 
     public static final int NONE = Integer.MIN_VALUE;
 
-    /** The part {@code from} (its box when the drag began) dragged by dx, dy among the others. */
+    /** The part {@code from} (its box when the drag began) dragged by dx, dy among the others; a player at its start size. */
     public static Drag drag(List<Box> parts, Box from, int dx, int dy, Area a) {
+        return drag(parts, from, dx, dy, a, Bricks.find("media").sdef());
+    }
+
+    /** The same, the player drawn at {@code size}: its centre guide is its centred x ({@link #centre}). */
+    public static Drag drag(List<Box> parts, Box from, int dx, int dy, Area a, int size) {
         int hi = down(end(from.id(), a) - from.w()), lo = a.h() - EDGE - from.h();
         int x = clamp(round(from.x() + dx), begin(from.id(), a), hi), y = clamp(round(from.y() + dy), EDGE, down(lo));
         Pull px = new Pull(x), py = new Pull(y);
-        px.offer(round((a.w() - from.w()) / 2), a.w() / 2, CENTRE);
+        px.offer(centre(from, a, size), a.w() / 2, CENTRE);
         py.offer(round((a.h() - from.h()) / 2), a.h() / 2, CENTRE);
         for (Box o : parts) {
             if (o.id().equals(from.id()) || !solid(o.id(), from.id())) continue;
@@ -200,8 +253,8 @@ public final class Magnets {
 
     /**
      * Sizes part {@code was} (now at {@code size}) toward {@code want} in {@code step}s inside [min, max]; foot gives the
-     * box's {w, h} at a size. The box keeps its top start corner. The player reflows lower pieces; other parts must
-     * pass {@link #refuses} at each step.
+     * box's {w, h} at a size. The box keeps its top start corner, a centred player its centre (252 D1). The player
+     * reflows lower pieces; other parts must pass {@link #refuses} at each step.
      */
     public static Sized size(List<Box> parts, Box was, int size, int want, int min, int max, int step,
                              IntFunction<int[]> foot, Area a) {
@@ -210,10 +263,11 @@ public final class Magnets {
         while (size != want) {
             int next = clamp(size + Integer.signum(want - size) * step, min, max);
             int[] f = foot.apply(next);
-            Box b = box.sized(f[0], f[1]);
             boolean media = was.id().equals("media");
+            Box b = box.sized(f[0], f[1]);
+            if (media && box.x() == centred(a, box.w())) b = b.at(centred(a, f[0]), b.y());
             List<Box> neighbours = media ? reflow(parts, "media", b.h(), a) : parts;
-            Area limits = media ? new Area(a.w(), Math.max(a.h(), b.bottom() + EDGE)) : a;
+            Area limits = media ? new Area(a.w(), Math.max(a.h(), b.bottom() + EDGE), a.band(), a.mirrored()) : a;
             String stop = refuses(neighbours, box, b, limits);
             if (stop == null && media && pushesOntoButton(parts, neighbours)) stop = BUTTON;
             if (stop != null) return new Sized(size, box, stop);
@@ -266,6 +320,7 @@ public final class Magnets {
      * middle of its band. Absent parts take no room (null footprint). While the line does not fit beside the clock, the
      * clock goes one step smaller, back to its size with the line under it when not even the smallest leaves room; while
      * the top and the bottom meet, the tallest part but the favourites and the alphabet does. Returns the boxes and the sizes.
+     * The player is centred instead (issue 252).
      *
      * @param sizes current size of each part of {@link #IDS} (same order); mins and steps its limits
      * @param foot  footprint {w, h} of a part at a size, or null when the part is off
@@ -327,7 +382,7 @@ public final class Magnets {
         int bottom = a.h() - FREE_BELOW;
         int[] apps = f[4] == null ? null : new int[]{f[4][0], f[4][1] - cut}, media = f[3], line = f[1], event = f[2], clock = f[0];
         if (apps != null) { out.add(new Box("apps", columnX("apps", apps[0], a), down(bottom - apps[1]), apps[0], apps[1])); bottom = down(bottom - apps[1]) - BESIDE; }
-        if (media != null) out.add(new Box("media", columnX("media", media[0], a), down(bottom - media[1]), media[0], media[1]));
+        if (media != null) out.add(new Box("media", centred(a, media[0]), down(bottom - media[1]), media[0], media[1]));
         int under = START_X; // the top of the next row of the top group
         Box c = null;
         if (clock != null) { out.add(c = new Box("clock", columnX("clock", clock[0], a), START_X, clock[0], clock[1])); under = up(c.bottom() + BESIDE); }

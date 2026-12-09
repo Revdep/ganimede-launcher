@@ -83,6 +83,11 @@ final class FolderControls {
         return strip;
     }
 
+    /** Every tile of a strip under one id, its colour in its tag (the badge's colour rows, the player's: tests find them so). */
+    static void ids(LinearLayout strip, int id) {
+        for (int i = 0; i < strip.getChildCount(); i++) strip.getChildAt(i).setId(id);
+    }
+
     /** The panel gear and Settings share the same background and opacity controls. */
     static void panel(SettingsKit kit, LinearLayout card, Runnable changed) {
         keyed(kit, card, WidgetPages.BACKGROUND_KEY, WidgetPages.ALPHA_KEY, FolderLook.defaultAlpha(kit.ui.light()), changed);

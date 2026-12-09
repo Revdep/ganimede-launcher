@@ -5,6 +5,7 @@ import static org.ganimede.launcher.Expect.near;
 import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
+import java.util.function.IntFunction;
 
 /** Issue 184: the prototype's rules (design/anteprima-magneti.html), worked out by hand. */
 public class MagnetsTest {
@@ -99,14 +100,15 @@ public class MagnetsTest {
                     case "clock" -> new int[]{179, 72};
                     case "line" -> new int[]{110, 22};
                     case "event" -> new int[]{189, 67};
-                    case "media" -> new int[]{297, 48};
+                    case "media" -> new int[]{264, 66}; // issue 252: the compact player at 15 sp
                     case "apps" -> new int[]{44, 324};
                     default -> new int[]{58, 330};
                 });
-        eq(List.of(box("apps", 60, 452, 44, 324), box("media", 16, 396, 297, 48), box("clock", 16, 16, 179, 72),
+        eq(List.of(box("apps", 60, 452, 44, 324), box("media", 74, 376, 264, 66), box("clock", 16, 16, 179, 72),
                 box("line", 204, 16, 110, 22), box("event", 16, 96, 189, 67), box("alpha", 353, 388, 58, 330)), s.boxes(),
-                "favourites end 90 dp above the bottom (779 on the grid), the player 8 dp above them; the clock at 16, 16, the line"
-                        + " 8 dp after it (195 + 8 on the grid), the events 8 dp under the clock; the letters at Wave's place, 0.64 of the height");
+                "favourites end 90 dp above the bottom (779 on the grid), the player 8 dp above them, centred ((411 − 264 + 1) / 2 = 74,"
+                        + " issue 252); the clock at 16, 16, the line 8 dp after it (195 + 8 on the grid), the events 8 dp under the clock;"
+                        + " the letters at Wave's place, 0.64 of the height");
     }
 
     public static void testTheTallestPartButTheFavouritesShrinksUntilAllFit() {
@@ -176,21 +178,25 @@ public class MagnetsTest {
         eq(true, s.boxes().stream().allMatch(b -> b.y() >= Magnets.EDGE), "every part starts inside the top limit");
     }
 
-    /** Review 184 D5: on a 360 dp phone the 297 dp player starts where it fits, on the grid. */
+    /**
+     * Review 184 D5: on a 360 dp phone every part starts inside its limits, on the grid; issue 252: the player (236 dp there)
+     * centred between the alphabet's bands, off the grid.
+     */
     public static void testTheStartFitsANarrowPhone() {
         Magnets.Start s = Magnets.start(new Magnets.Area(360, 866), new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
             case "clock" -> new int[]{179, 72};
             case "line" -> new int[]{110, 22};
             case "event" -> new int[]{189, 67};
-            case "media" -> new int[]{297, 48};
+            case "media" -> new int[]{236, 66};
             case "apps" -> new int[]{44, 324};
             default -> new int[]{58, 330};
         });
         for (Magnets.Box b : s.boxes()) {
             eq(0, Magnets.outside(b, new Magnets.Area(360, 866)), b.id() + " inside its limits");
-            if (!b.id().equals("alpha")) eq(0, b.x() % 4, b.id() + " on the grid");
+            if (!b.id().equals("alpha") && !b.id().equals("media")) eq(0, b.x() % 4, b.id() + " on the grid");
         }
-        eq(4, s.boxes().stream().filter(b -> b.id().equals("media")).findFirst().get().x(), "302 - 297 = 5: the player at 4");
+        eq(62, s.boxes().stream().filter(b -> b.id().equals("media")).findFirst().get().x(),
+                "(360 − 236 + 1) / 2 = 62: the player centred, 62 dp from each edge");
     }
 
     /** Review 184 D8: when even the smallest sizes do not fit, the favourites' box takes the room left (its rows scroll). */
@@ -318,7 +324,7 @@ public class MagnetsTest {
      * 2.625: 411 dp wide, about 860 dp of Home area inside the bars. Default font, size 72: the Overlap clock is 104 x 72 / 70
      * = 107 dp tall and about 152 wide (01:38 draws 129 dp in 187-2, the widest minute of the week a little more); Day of
      * week is 140 x 72 / 70 = 144 tall and about 240 wide (FRI draws 199 dp in 187-1). The line at 16 sp is 110 x 28, the
-     * events 189 x 82 (three rows), the empty player 297 x 46, five favourites with names 291 x 315 (rows of 63 dp).
+     * events 189 x 82 (three rows), the player 264 x 66 (issue 252), five favourites with names 291 x 315 (rows of 63 dp).
      * Spec 187: the clock and the line side by side at the top, 16 dp from the edges, 8 dp apart; the events under the pair;
      * the player and the favourites as before, 87 dp free under them. Choosing Day of week, the clock keeps its place at the
      * largest size whose box touches nothing: its end must stay 8 dp short of the line at 176, so 240 x s / 72 <= 152, s =
@@ -333,14 +339,15 @@ public class MagnetsTest {
             case "clock" -> overlap.apply(size);
             case "line" -> new int[]{110, 28};
             case "event" -> new int[]{189, 82};
-            case "media" -> new int[]{297, 46};
+            case "media" -> new int[]{264, 66}; // issue 252: the compact player at 15 sp
             case "apps" -> new int[]{291, 315};
             default -> new int[]{58, 342};
         });
         List<Magnets.Box> start = s.boxes().stream().filter(b -> !b.id().equals("alpha")).toList();
-        eq(List.of(box("apps", 60, 456, 291, 315), box("media", 16, 400, 297, 46), box("clock", 16, 16, 152, 107),
+        eq(List.of(box("apps", 60, 456, 291, 315), box("media", 74, 380, 264, 66), box("clock", 16, 16, 152, 107),
                 box("line", 176, 16, 110, 28), box("event", 16, 132, 189, 82)), start,
-                "the clock at 16, 16; the line 8 dp after it (168 + 8); the events 8 dp under the clock (123 + 8 on the grid); the player and the favourites at the bottom, 89 dp free");
+                "the clock at 16, 16; the line 8 dp after it (168 + 8); the events 8 dp under the clock (123 + 8 on the grid); the player"
+                        + " (centred, issue 252: 74) and the favourites at the bottom, 89 dp free");
 
         Magnets.Box clock = start.get(2);
         List<Magnets.Box> others = start.stream().filter(b -> !b.id().equals("clock")).toList();
@@ -401,7 +408,7 @@ public class MagnetsTest {
         Magnets.Area phone = new Magnets.Area(411, 860);
         java.util.function.IntFunction<int[]> overlap = s -> new int[]{Math.round(152 * s / 72f), (int) Math.ceil(104 * s / 70f)},
                 dayOfWeek = s -> new int[]{Math.round(240 * s / 72f), (int) Math.ceil(140 * s / 70f)};
-        List<Magnets.Box> others = List.of(box("apps", 60, 456, 291, 315), box("media", 16, 400, 297, 46),
+        List<Magnets.Box> others = List.of(box("apps", 60, 456, 291, 315), box("media", 74, 380, 264, 66),
                 box("line", 176, 16, 110, 28), box("event", 16, 132, 189, 82)); // the user's start (test above)
         Magnets.Box clock = box("clock", 16, 16, 0, 0);
         Magnets.Restyled day = Magnets.restyle(others, clock, 72, 0, 40, 4, dayOfWeek, phone);
@@ -460,28 +467,32 @@ public class MagnetsTest {
         eq(Magnets.BORDER, Magnets.refuses(parts, at, at.at(at.x(), 0), a), "past the 4 dp edge: refused");
         eq(null, Magnets.refuses(parts, clock, clock.at(16, 20), a), "down from the start: free");
     }
-    /** Issue 223: the user's x4/y192 player resizes through both editor controls. */
+    /**
+     * Issue 223: the user's x4/y192 player resizes through both editor controls. 252 D2, the compact player's box on 411 dp:
+     * at 12 sp the group 250 × 63 (14.4 + 48 = 62.4), at 24 sp the room's 287 × 72 (71.75); the music apps' row 48 at 12 sp
+     * (44.8, never under 48) and 90 at 24 sp (89.6).
+     */
     public static void testPlayerSizePushesAndPullsOnlyThePiecesBelow() {
         Bricks.Spec s = Bricks.find("media");
         Magnets.Area phone = new Magnets.Area(411, 1000);
         for (boolean music : new boolean[]{false, true}) {
-            int minHeight = music ? 96 : 48, maxHeight = music ? 180 : 90;
-            Magnets.Box player = box("media", 4, 192, 336, minHeight);
+            int minHeight = music ? 63 + 48 : 63, maxHeight = music ? 72 + 90 : 72;
+            Magnets.Box player = box("media", 4, 192, 250, minHeight);
             List<Magnets.Box> before = List.of(box("clock", 16, 16, 152, 100), player,
                     box("apps", 60, player.bottom() + 8, 284, 256),
                     box("event", 16, 700, 189, 81), box("alpha", 353, 388, 58, 330));
             Magnets.Sized grown = Magnets.size(before, player, s.smin(), s.smax(), s.smin(), s.smax(), s.sstep(),
-                    size -> new int[]{336, MediaLayout.at(size).height(music)}, phone);
+                    size -> playerFoot(phone, size, music), phone);
             eq(s.smax(), grown.size(), "both green handle and +/- can grow past favourites below");
             eq(null, grown.stop(), "lower pieces are moved rather than blocking player growth");
-            eq(player.sized(336, maxHeight), grown.box(), "scaled measured height, x4 y192 stays anchored");
+            eq(player.sized(287, maxHeight), grown.box(), "scaled measured height, x4 y192 stays anchored");
             List<Magnets.Box> after = Magnets.reflow(before, "media", grown.box().h(), phone);
             eq(before.get(0), after.get(0), "clock above stays fixed");
             eq(before.get(2).at(60, before.get(2).y() + maxHeight - minHeight), after.get(2), "favourites pushed by exact height delta");
             eq(before.get(3).at(16, 700 + maxHeight - minHeight), after.get(3), "all lower solid pieces move");
             eq(before.get(4), after.get(4), "alphabet stays independent");
             Magnets.Sized shrunk = Magnets.size(after, grown.box(), s.smax(), s.smin(), s.smin(), s.smax(), s.sstep(),
-                    size -> new int[]{336, MediaLayout.at(size).height(music)}, phone);
+                    size -> playerFoot(phone, size, music), phone);
             eq(s.smin(), shrunk.size(), "shrinking reaches minimum");
             eq(before, Magnets.reflow(after, "media", shrunk.box().h(), phone), "shrinking pulls every lower piece back");
         }
@@ -489,12 +500,11 @@ public class MagnetsTest {
 
     public static void testPlayerResizesAtTheScreenBottomWithoutLosingItsAnchor() {
         Magnets.Area phone = new Magnets.Area(411, 860);
-        Magnets.Box player = box("media", 4, 800, 336, 48);
+        Magnets.Box player = box("media", 4, 800, 250, 63); // 12 sp, no music apps' row
         List<Magnets.Box> before = List.of(box("clock", 16, 700, 152, 52), player);
-        Magnets.Sized grown = Magnets.size(before, player, 12, 24, 12, 24, 1,
-                size -> new int[]{336, MediaLayout.at(size).height(false)}, phone);
+        Magnets.Sized grown = Magnets.size(before, player, 12, 24, 12, 24, 1, size -> playerFoot(phone, size, false), phone);
         eq(24, grown.size(), "player may grow past the bottom, as when the music row is enabled");
-        eq(player.sized(336, 90), grown.box(), "top and left stay anchored");
+        eq(player.sized(287, 72), grown.box(), "top and left stay anchored: the room's 287 × 72");
         List<Magnets.Box> after = Magnets.reflow(before, "media", grown.box().h(), phone);
         eq(before.get(0), after.get(0), "clock above never moves");
         eq(after, Magnets.settle(after, phone), "next layout preserves the anchor");
@@ -503,15 +513,15 @@ public class MagnetsTest {
     public static void testMusicSwitchPushesAndPullsOnlyThePartsBelow() {
         Magnets.Area phone = new Magnets.Area(411, 860);
         List<Magnets.Box> off = List.of(box("clock", 32, 180, 152, 107), box("line", 32, 312, 110, 28),
-                box("media", 8, 352, 312, MediaLayout.at(15).height(false)), box("apps", 60, 420, 284, 256), box("alpha", 353, 388, 58, 330));
-        List<Magnets.Box> on = Magnets.reflow(off, "media", MediaLayout.at(15).height(true), phone);
+                box("media", 8, 352, 264, playerFoot(phone, 15, false)[1]), box("apps", 60, 430, 284, 256), box("alpha", 353, 388, 58, 330));
+        List<Magnets.Box> on = Magnets.reflow(off, "media", playerFoot(phone, 15, true)[1], phone);
         eq(off.get(0), on.get(0), "clock above stays put");
         eq(off.get(1), on.get(1), "date/weather above stays put");
-        eq(box("media", 8, 352, 312, 112), on.get(2), "player keeps its top");
-        eq(off.get(3).at(60, 476), on.get(3), "favourites pushed down by one row");
+        eq(box("media", 8, 352, 264, 122), on.get(2), "player keeps its top: its group 66 and the music apps' row 56");
+        eq(off.get(3).at(60, 486), on.get(3), "favourites pushed down by one row");
         eq(off.get(4), on.get(4), "alphabet is independent");
-        eq(off, Magnets.reflow(on, "media", 56, phone), "off pulls the favourites back by exactly one row");
-        eq(off, Magnets.reflow(off, "media", 56, phone), "an unchanged height does nothing");
+        eq(off, Magnets.reflow(on, "media", 66, phone), "off pulls the favourites back by exactly one row");
+        eq(off, Magnets.reflow(off, "media", 66, phone), "an unchanged height does nothing");
     }
 
     public static void testMusicReflowSettlesTheShiftedPartsInsideTheScreen() {
@@ -630,24 +640,25 @@ public class MagnetsTest {
      * player placed at 8, 40 (15 sp: two 56 dp rows), the favourites at their start, 87 dp free under them.
      */
     private static final Magnets.Area CI = new Magnets.Area(411, 851);
-    private static final Magnets.Box CI_PLAYER = box("media", 8, 40, 336, 112), CI_FAVOURITES = box("apps", 60, 464, 282, 300);
+    private static final Magnets.Box CI_PLAYER = box("media", 8, 40, 264, 122), CI_FAVOURITES = box("apps", 60, 464, 282, 300);
 
     private static Magnets.Sized onePlus(List<Magnets.Box> parts) {
         Bricks.Spec s = Bricks.find("media");
         return Magnets.size(parts, CI_PLAYER, s.sdef(), s.sdef() + s.sstep(), s.smin(), s.smax(), s.sstep(),
-                v -> new int[]{336, MediaLayout.at(v).height(true)}, CI);
+                v -> playerFoot(CI, v, true), CI);
     }
 
     /** The sheet's + on the player: one sp from the 15 sp start, the favourites far under it moved along (8 dp). */
     public static void testOnePlusGrowsThePlayerOneSpFromItsStart() {
         Magnets.Sized grown = onePlus(List.of(CI_PLAYER, CI_FAVOURITES));
-        eq(new Magnets.Sized(16, CI_PLAYER.sized(336, 120), null), grown, "16 sp: two 60 dp rows, nothing in the way");
+        eq(new Magnets.Sized(16, CI_PLAYER.sized(282, 131), null), grown,
+                "16 sp: the group 282 × 71 (19.2 + 51.2 = 70.4) and the music apps' row 60, nothing in the way");
         eq("16 sp", grown.size() + Bricks.find("media").unit(), "what the sheet shows");
     }
 
     /**
      * The same + with the button on at its start, as GanimedeRule.seed() has it: the start (324, 756) lies on the favourites,
-     * so the button goes 8 dp under them, and the 8 dp the favourites move would put them on its margin: spec point 3 (D5).
+     * so the button goes 8 dp under them, and the 9 dp the favourites move would put them on its margin: spec point 3 (D5).
      */
     public static void testWithTheButtonAtItsStartOnePlusIsStoppedByTheButton() {
         Magnets.Box button = ButtonPlace.place(java.util.Map.of(), List.of(CI_PLAYER, CI_FAVOURITES), CI, new ButtonPlace.Window(0, 851, false));
@@ -656,40 +667,271 @@ public class MagnetsTest {
                 "the favourites 8 dp down would end on the button's margin: 15 sp kept and the button named");
     }
 
-    /**
-     * Issue 234, CI 47726513306 (MediaSeekFlow.narrowPlusStopsAtTheLargestSizeThatFits, moved here by rule 27): the CI's
-     * 360 dp Home (1080 px at 480 dpi, 2424 − 156 − 72 px under the bars = 732 dp), whose player piece is 360 − 58 − 2 × 4
-     * = 294 dp and draws at most 18 sp (MediaLayout.maxSize). The start: the player at 17 sp (two 63 dp rows) ending 10 dp
-     * over the favourites, 87 dp free under them.
+    /*
+     * Issues 250 and 252 (one lot): the player is the compact group (MediaLayout.group: 264 × 66 dp at 15 sp), always centred
+     * in the room the alphabet leaves on both sides, the Home less 2 × (58 + 4) dp, whether the alphabet shows and for either
+     * hand (252 points 8, 10, 11; in place of 250's "centred only with the alphabet off" and of its measure on the ⏭'s ink).
+     * Centred: x = (area − width + 1) / 2, the odd dp to the start side. 250 stays for the arrows, the drag, Reset and the
+     * update once of a saved x (the m_media_centred mark). Phones of 411 dp (the user's and the CI's Pixel 9) and 360 dp.
      */
-    private static final Magnets.Area NARROW = new Magnets.Area(360, 732);
-    private static final Magnets.Box NARROW_PLAYER = box("media", 8, 328, 294, 126), NARROW_FAVOURITES = box("apps", 60, 464, 240, 180);
+    private static final Magnets.Area P411 = new Magnets.Area(411, 860), P411_OFF = new Magnets.Area(411, 860, false),
+            P411_LEFT = new Magnets.Area(411, 860, false, true), P411_ON_LEFT = new Magnets.Area(411, 860, true, true),
+            P360 = new Magnets.Area(360, 732), P360_OFF = new Magnets.Area(360, 732, false),
+            P360_LEFT = new Magnets.Area(360, 732, false, true);
 
-    private static Magnets.Sized narrowPlus(List<Magnets.Box> parts, Magnets.Box player, int size, int want) {
-        Bricks.Spec s = Bricks.find("media");
-        return Magnets.size(parts, player, size, want, s.smin(), MediaLayout.maxSize(294), s.sstep(),
-                v -> new int[]{294, MediaLayout.at(v, 294).height(true)}, NARROW);
+    /** The start's player alone at its start size (15 sp: Reset's too), as wide as {@code w}, the letters' column beside it while {@code letters}. */
+    private static Magnets.Box startPlayer(Magnets.Area a, int w, boolean letters) {
+        Magnets.Start s = Magnets.start(a, new int[]{72, 16, 16, 15, 44, 12}, MINS, STEPS, (id, size) -> switch (id) {
+            case "media" -> new int[]{w, 66};
+            case "alpha" -> letters ? new int[]{Magnets.BAND, 157} : null;
+            default -> null;
+        });
+        return Magnets.find(s.boxes(), "media").orElseThrow();
     }
 
-    /** The sheet's + from 17 sp: 18 sp, then no further, the largest size whose artwork and five controls fit 294 dp. */
-    public static void testOnANarrowHomeThePlusStopsAtTheLargestSizeThatFits() {
-        List<Magnets.Box> parts = List.of(NARROW_PLAYER, NARROW_FAVOURITES);
-        Magnets.Sized one = narrowPlus(parts, NARROW_PLAYER, 17, 18);
-        eq(new Magnets.Sized(18, NARROW_PLAYER.sized(294, 134), null), one, "one step from 17 sp: 18 sp, two 67 dp rows");
-        eq(new Magnets.Sized(18, one.box(), null), narrowPlus(parts, one.box(), 18, 21), "three more: still 18 sp, nobody named");
+    /** 252 point 8: the player's box is the group, 264 dp at 15 sp, with the alphabet on or off and for either hand. */
+    public static void testThePlayersBoxIsTheGroupWhateverTheLettersAndTheHand() {
+        for (Magnets.Area a : new Magnets.Area[]{P411, P411_OFF, P411_LEFT, P411_ON_LEFT})
+            eq(264, Magnets.mediaWidth(a, 15), "411 dp, letters " + (a.band() ? "on" : "off") + (a.mirrored() ? ", left hand" : "") + ": 264");
+        for (Magnets.Area a : new Magnets.Area[]{P360, P360_OFF, P360_LEFT})
+            eq(236, Magnets.mediaWidth(a, 15), "360 dp, letters " + (a.band() ? "on" : "off") + (a.mirrored() ? ", left hand" : "") + ": the room, 236");
+    }
+
+    /** 252 points 9-11: the box follows the size the group is drawn at, whole dp, never wider than the room. */
+    public static void testThePlayersBoxFollowsItsSize() {
+        eq(250, Magnets.mediaWidth(P411, 12), "411 dp at 12 sp: 249.6, up to the whole dp");
+        eq(287, Magnets.mediaWidth(P411, 24), "411 dp at 24 sp: the room, 287");
+        eq(236, Magnets.mediaWidth(P360, 12), "360 dp at 12 sp: the room, 236");
+        eq(236, Magnets.mediaWidth(P360_OFF, 24), "360 dp at 24 sp: the room, 236");
     }
 
     /**
-     * Why the CI's + stayed at 17 sp: GanimedeRule.seed() turns the button on, its start (272, 636) lies on the favourites
-     * (ending at 644), so it goes 8 dp under them, and the 8 dp the favourites move would put them on its margin (spec 229
-     * point 3, as in the test above). The button stopped it, not the size limit.
+     * 250 point 4 and 252 point 8: the start and Reset put the player centred, the same x with the alphabet on or off and for
+     * either hand, so switching them leaves a player at its start where it is.
      */
-    public static void testOnTheCisNarrowHomeTheButtonAtItsStartStopsThePlusAt17() {
-        List<Magnets.Box> parts = List.of(NARROW_PLAYER, NARROW_FAVOURITES);
-        Magnets.Box button = ButtonPlace.place(java.util.Map.of(), parts, NARROW, new ButtonPlace.Window(0, 732, false));
-        eq(box(Magnets.BUTTON, 272, 652, 60, 60), button, "8 dp under the favourites (644)");
-        eq(new Magnets.Sized(17, NARROW_PLAYER, Magnets.BUTTON), narrowPlus(List.of(NARROW_PLAYER, NARROW_FAVOURITES, button), NARROW_PLAYER, 17, 18),
-                "17 sp kept and the button named");
+    public static void testThePlayerStartsAndResetsCentredWhateverTheLettersAndTheHand() {
+        for (Magnets.Area a : new Magnets.Area[]{P411, P411_OFF, P411_LEFT, P411_ON_LEFT})
+            eq(74, Magnets.mediaX(a, 15), "411 dp, letters " + (a.band() ? "on" : "off") + (a.mirrored() ? ", left hand" : "") + ": (411 − 264 + 1) / 2");
+        for (Magnets.Area a : new Magnets.Area[]{P360, P360_OFF, P360_LEFT})
+            eq(62, Magnets.mediaX(a, 15), "360 dp, letters " + (a.band() ? "on" : "off") + (a.mirrored() ? ", left hand" : "") + ": (360 − 236 + 1) / 2");
+        eq(box("media", 74, 704, 264, 66), startPlayer(P411, 264, true), "411 dp: at 74, its top 8 dp above the 87 dp kept free (773 − 66 = 707, 704 on the grid)");
+        eq(box("media", 74, 704, 264, 66), startPlayer(P411_OFF, 264, false), "411 dp, letters off: the same");
+        eq(box("media", 62, 576, 236, 66), startPlayer(P360, 236, true), "360 dp: at 62 (645 − 66 = 579, 576 on the grid)");
     }
 
+    /** 252 points 9-11: the centred x follows the size the player is drawn at. */
+    public static void testTheStartCentresThePlayerAtItsSize() {
+        eq(81, Magnets.mediaX(P411, 12), "411 dp at 12 sp: (411 − 250 + 1) / 2");
+        eq(62, Magnets.mediaX(P411, 24), "411 dp at 24 sp: (411 − 287 + 1) / 2, the room's edge");
+        eq(62, Magnets.mediaX(P360_LEFT, 12), "360 dp at 12 sp, left hand: (360 − 236 + 1) / 2");
+    }
+
+    /**
+     * 250 point 4, the update once: a player saved by today's Ganimede at its start (16 dp in on 411, 8 on 360: 302 − 294)
+     * comes back centred, the alphabet on or off, either hand.
+     */
+    public static void testAnUpdateCentresThePlayerAtTheOldStart() {
+        eq(74, Magnets.upgradeMediaX(16, P411, 15), "411 dp, letters on: from 16 to 74");
+        eq(74, Magnets.upgradeMediaX(16, P411_OFF, 15), "411 dp, letters off: from 16 to 74");
+        eq(74, Magnets.upgradeMediaX(16, P411_LEFT, 15), "411 dp, left hand: from 16 to 74");
+        eq(62, Magnets.upgradeMediaX(8, P360, 15), "360 dp: from 8 to 62");
+        eq(62, Magnets.upgradeMediaX(8, P360_OFF, 12), "360 dp at 12 sp: from 8 to 62");
+    }
+
+    /** 250 point 4: a player at the 4 dp edge (the user's own of issue 223) comes back centred too. */
+    public static void testAnUpdateCentresThePlayerAtTheEdge() {
+        eq(74, Magnets.upgradeMediaX(Magnets.EDGE, P411, 15), "411 dp: from 4 to 74");
+        eq(81, Magnets.upgradeMediaX(Magnets.EDGE, P411, 12), "411 dp at the user's 12 sp: from 4 to 81");
+        eq(62, Magnets.upgradeMediaX(Magnets.EDGE, P360_OFF, 15), "360 dp, letters off: from 4 to 62");
+        eq(74, Magnets.upgradeMediaX(Magnets.EDGE, P411_ON_LEFT, 15), "411 dp, left hand: from 4 to 74");
+    }
+
+    /** 250 point 4: an x chosen by hand stays; drawn inside the limits (settle), never over the letters' band. */
+    public static void testAnUpdateLeavesAnXChosenByHand() {
+        eq(40, Magnets.upgradeMediaX(40, P411, 15), "40 is no start: kept");
+        eq(8, Magnets.upgradeMediaX(8, P411, 15), "8 is the old start on 360 dp only: on 411 it was chosen, kept");
+        eq(12, Magnets.upgradeMediaX(12, P360, 15), "12 on 360 dp: chosen, kept");
+        eq(100, Magnets.upgradeMediaX(100, P411_OFF, 15), "100: kept");
+        eq(box("media", 89, 400, 264, 66), Magnets.settle(List.of(box("alpha", 353, 388, 58, 157), box("media", 100, 400, 264, 66)), P411).get(1),
+                "100 + 264 passes the band at 353: drawn at 353 − 264 = 89");
+        eq(box("media", 100, 400, 264, 66), Magnets.settle(List.of(box("media", 100, 400, 264, 66)), P411_OFF).get(0),
+                "letters off: 100 + 264 = 364, inside 411 − 4: drawn where saved");
+    }
+
+    /** The centre a part is aligned to (the drag's centre guide, Allinea › Centro): for the player its centred x; for the others the middle on the grid. */
+    public static void testTheCentreOfThePlayerIsItsCentredX() {
+        eq(74, Magnets.centre(box("media", 4, 400, 264, 66), P411, 15), "411 dp, letters on: 74, not 72 on the grid");
+        eq(74, Magnets.centre(box("media", 4, 400, 264, 66), P411_OFF, 15), "411 dp, letters off: 74");
+        eq(74, Magnets.centre(box("media", 4, 400, 264, 66), P411_LEFT, 15), "411 dp, left hand: 74");
+        eq(62, Magnets.centre(box("media", 4, 400, 236, 66), P360, 12), "360 dp at 12 sp: 62");
+        eq(128, Magnets.centre(box("clock", 16, 16, 152, 107), P411, 15), "the clock: (411 − 152) / 2 = 129, 128 on the grid, as before");
+    }
+
+    /** Dragged near the middle, the player clings to its centred x, the guide at the screen's middle; the alphabet on, as on the user's phone. */
+    public static void testTheCentreGuideTakesThePlayerToTheCentredX() {
+        Magnets.Box player = box("media", 66, 100, 264, 66);
+        Magnets.Drag d = Magnets.drag(List.of(player), player, 4, 0, P411, 15);
+        eq(74, d.at().x(), "from 70 (72 on the grid), 2 dp from 74: pulled to it");
+        eq(411 / 2, d.guideX(), "the centre guide drawn at the middle of the screen");
+    }
+
+    /** With the letters off, the arrows take the player up to the 4 dp edge. */
+    public static void testWithTheLettersOffAnArrowTakesThePlayerUpToTheEdge() {
+        Magnets.Box player = box("media", 139, 400, 264, 66);
+        eq(null, Magnets.refuses(List.of(player), player, player.at(143, 400), P411_OFF), "143 + 264 = 407 = 411 − 4: taken");
+        eq(Magnets.BORDER, Magnets.refuses(List.of(player), player.at(143, 400), player.at(147, 400), P411_OFF),
+                "147 + 264 passes the edge: refused");
+        eq(box("media", 143, 400, 264, 66), Magnets.settle(List.of(box("media", 200, 400, 264, 66)), P411_OFF).get(0),
+                "a saved 200 is drawn at 411 − 4 − 264 = 143, the edge");
+    }
+
+    /** With the letters on, a drag or an arrow never takes the player over their band (252 point 8: never over the alphabet). */
+    public static void testWithTheLettersOnThePlayerNeverGoesOverTheirBand() {
+        Magnets.Box letters = box("alpha", 353, 388, 58, 157), player = box("media", 74, 400, 264, 66);
+        Magnets.Drag d = Magnets.drag(List.of(letters, player), player, 200, 0, P411, 15);
+        eq(88, d.at().x(), "dragged 200 dp right it stops at 88, the last 4 dp step whose end (352) is before the band at 353");
+        yes(d.land().right() <= 411 - Magnets.BAND, "where it lands ends before the band: " + d.land());
+        eq(Magnets.BORDER, Magnets.refuses(List.of(letters), player.at(88, 400), player.at(92, 400), P411),
+                "one arrow to the right, 92 + 264 = 356, passes the band: refused by the edge");
+    }
+
+    /**
+     * The player's box {w, h} at a size, as MagnetFrame.foot gives it (252 D2, D4): its group's width and height, the title's
+     * line at 15 sp × the group's text scale in the default font (18 dp at 15 sp), and the music apps' row under it while on.
+     */
+    private static int[] playerFoot(Magnets.Area a, int size, boolean music) {
+        float line = 18 * MediaLayout.group(size, Magnets.mediaRoom(a)).text();
+        return new int[]{Magnets.mediaWidth(a, size), Magnets.mediaHeight(a, size, line) + (music ? MediaLayout.at(size).row() : 0)};
+    }
+
+    /**
+     * 252 D2: the player's box at 15 sp on 411 dp is its group, an 18 dp title line over the 48 dp keys, 66 dp; 17 sp fills
+     * the room, 19.57 + 52.18 = 71.75, 72 whole; 12 sp 14.4 + 48 = 62.4, 63 whole. The music apps' row adds 56, 63 and 48.
+     */
+    public static void testThePlayersBoxIsItsGroupAndTheMusicAppsRow() {
+        eq(66, Magnets.mediaHeight(P411, 15, 18), "15 sp: 18 + 48");
+        eq(72, Magnets.mediaHeight(P411, 17, 18 * 287 / 264f), "17 sp: the room's group, 71.75 up to the whole dp");
+        eq(63, Magnets.mediaHeight(P411, 12, 14.4f), "12 sp: 62.4 up to the whole dp");
+        eq(122, playerFoot(P411, 15, true)[1], "15 sp with the music apps' row: 66 + 56");
+        eq(135, playerFoot(P411, 17, true)[1], "17 sp: 72 + 63");
+        eq(111, playerFoot(P411, 12, true)[1], "12 sp: 63 + 48 (44.8, never under 48)");
+    }
+
+    /**
+     * 252 D4: the title's line is the shell's measure of its font (as MagnetFrame.linePx), not a fixed 18 dp: at the largest
+     * font, 200 %, a 15 sp title is a 36 dp line, and the box holds it whole over the 48 dp keys; the keys never shrink.
+     */
+    public static void testAtTheLargestFontTheBoxHoldsTheTitlesWholeLine() {
+        eq(84, Magnets.mediaHeight(P411, 15, 36), "411 dp: 36 + 48");
+        eq(84, Magnets.mediaHeight(P360, 15, 36), "360 dp: the ring gives way, the line and the 48 dp keys do not");
+        eq(69, Magnets.mediaHeight(P411, 15, 20.7f), "115 %: 18 × 1.15 = 20.7, + 48 = 68.7, up to the whole dp");
+    }
+
+    /**
+     * CI 48371486000, MagnetPreviewFlow.aPullOfThePlayersHandleBiggerPushesThePartBelowDownByAsMuch (moved here by rule 27, D2:
+     * NoSuchMethodError on the old Geometry.height(boolean)). The CI's 411 dp Home, the player by hand at 8, 300 with the music
+     * apps' row (122 dp at 15 sp), the favourites under it at 460. Pulled three sizes bigger it stops at 17 sp, the first that
+     * fills the room (D5): 287 × 135 (72 + 63), 13 dp taller; the favourites go down by as much.
+     */
+    public static void testAPullOfThePlayersHandleBiggerPushesThePartBelowDownByAsMuch() {
+        Magnets.Box player = box("media", 8, 300, 264, 122), favourites = box("apps", 60, 460, 291, 300);
+        List<Magnets.Box> parts = List.of(player, favourites);
+        Magnets.Sized grown = Magnets.size(parts, player, 15, 18, 12, MediaLayout.maxSize(Magnets.mediaRoom(CI)), 1, v -> playerFoot(CI, v, true), CI);
+        eq(new Magnets.Sized(17, box("media", 8, 300, 287, 135), null), grown, "17 sp, its top start corner kept");
+        eq(favourites.at(60, 473), Magnets.reflow(parts, "media", grown.box().h(), CI).get(1), "the favourites 13 dp lower: 460 + 135 − 122");
+    }
+
+    /** The same pulled three sizes smaller (MagnetPreviewFlow.aPullOfThePlayersHandleSmaller…, rule 27): 12 sp, 250 × 111 (63 + 48), 11 dp shorter. */
+    public static void testAPullOfThePlayersHandleSmallerPullsThePartBelowUpByAsMuch() {
+        Magnets.Box player = box("media", 8, 300, 264, 122), favourites = box("apps", 60, 460, 291, 300);
+        List<Magnets.Box> parts = List.of(player, favourites);
+        Magnets.Sized shrunk = Magnets.size(parts, player, 15, 12, 12, MediaLayout.maxSize(Magnets.mediaRoom(CI)), 1, v -> playerFoot(CI, v, true), CI);
+        eq(new Magnets.Sized(12, box("media", 8, 300, 250, 111), null), shrunk, "12 sp, its top start corner kept");
+        eq(favourites.at(60, 449), Magnets.reflow(parts, "media", shrunk.box().h(), CI).get(1), "the favourites 11 dp higher: 460 + 111 − 122");
+    }
+
+    /**
+     * CI-like emulator run of the green (MediaGeometryFlow.sizeButtonsResizeTheViewsAndReflowFavourites, «expected:<9> but
+     * was:<8>», its exact growth moved here by rule 27): the user's Home of issue 223 on the 411 dp Pixel 9 (2.625 px a dp),
+     * the player by hand at 4, 192 with the music apps' row, the favourites under it at 400; one + from 15 sp. The title's
+     * line is its font's (D4, MagnetFrame.linePx), not the mock's 18 dp × the scale: 49 px at 16 sp, 18.67 dp, over the
+     * 51.2 dp keys: 69.87, 70 whole (the mock's 19.2 would give 71); at 15 sp any line from 45 to 47 px (17.1 to 17.9 dp)
+     * gives 66, as the mock's 18. The music apps' row goes from 56 to 60: the box from 122 to 130, 8 dp, and the favourites
+     * go down by as much.
+     */
+    public static void testOnePlusOnTheCisHomeGrowsTheBoxByTheTitlesFontLine() {
+        float px = 2.625f, line15 = 46 / px, line16 = 49 / px;
+        IntFunction<int[]> foot = v -> new int[]{Magnets.mediaWidth(CI, v),
+                Magnets.mediaHeight(CI, v, v == 15 ? line15 : line16) + MediaLayout.at(v).row()};
+        Magnets.Box player = box("media", 4, 192, 264, 122), favourites = box("apps", 60, 400, 291, 300);
+        List<Magnets.Box> parts = List.of(player, favourites);
+        Magnets.Sized one = Magnets.size(parts, player, 15, 16, 12, 17, 1, foot, CI);
+        eq(new Magnets.Sized(16, box("media", 4, 192, 282, 130), null), one, "16 sp: 282 × (70 + 60), its top start corner kept");
+        eq(favourites.at(60, 408), Magnets.reflow(parts, "media", one.box().h(), CI).get(1), "the favourites 8 dp lower: 400 + 130 − 122");
+    }
+
+    /**
+     * 252 D1 (points 10-11): Personalizza's + and − keep a centred player centred, at the centred x of each width: on 411 dp
+     * from 74 (264 dp) to 65 (282 at 16 sp) and 62 (287 at 17 sp, the room's); down to 81 (250 at 12 sp). Today the box keeps
+     * its x: at 16 sp 74 + 282 = 356 passes the alphabet's band at 353 and the + stops at the edge.
+     */
+    public static void testThePlusAndTheMinusKeepACentredPlayerCentred() {
+        Magnets.Box player = box("media", 74, 400, 264, 66);
+        eq(new Magnets.Sized(16, box("media", 65, 400, 282, 71), null),
+                Magnets.size(List.of(player), player, 15, 16, 12, 17, 1, v -> playerFoot(P411, v, false), P411), "one +: (411 − 282 + 1) / 2 = 65");
+        eq(new Magnets.Sized(17, box("media", 62, 400, 287, 72), null),
+                Magnets.size(List.of(player), player, 15, 17, 12, 17, 1, v -> playerFoot(P411, v, false), P411), "two +: the room, at 62");
+        eq(new Magnets.Sized(12, box("media", 81, 400, 250, 63), null),
+                Magnets.size(List.of(player), player, 15, 12, 12, 17, 1, v -> playerFoot(P411, v, false), P411), "three −: (411 − 250 + 1) / 2 = 81");
+    }
+
+    /**
+     * The user, 9/12: the + always reaches the start size, 15 sp, so a − from the start can be undone. On a 360 dp Home with
+     * the alphabet on every size draws the same group (236 dp, the ring 44) and the limit of D5 alone would be 12; from 14 sp
+     * one + is 15: the box as wide, its title's line 18 dp instead of 16.8 (D10), 66 dp instead of 65, still centred at 62.
+     */
+    public static void testOnA360DpHomeThePlusReachesTheStartSize() {
+        Magnets.Box player = box("media", 62, 400, 236, 65);
+        eq(new Magnets.Sized(15, box("media", 62, 400, 236, 66), null),
+                Magnets.size(List.of(player), player, 14, 15, 12, MediaLayout.maxSize(Magnets.mediaRoom(P360)), 1, v -> playerFoot(P360, v, false), P360),
+                "14 → 15 sp");
+    }
+
+    /** D1's other side: a player placed by hand (x 40) keeps its top start corner through + and −, as every part. */
+    public static void testThePlusKeepsAPlayerPlacedByHandWhereItIs() {
+        Magnets.Box player = box("media", 40, 400, 264, 66);
+        eq(new Magnets.Sized(16, box("media", 40, 400, 282, 71), null),
+                Magnets.size(List.of(player), player, 15, 16, 12, 17, 1, v -> playerFoot(P411, v, false), P411), "x 40 kept");
+    }
+
+    /**
+     * 252 D3: the update from main's places on the CI's 411 × 851 Home. Main's start put the player (336 wide, two 56 dp rows:
+     * the player's and the music apps') at 16, 448, the favourites 8 dp under it at 568, the button 8 dp under them at 772.
+     * The lot's player is 264 × 122 (66 + 56): centred at 74 and keeping its bottom, 560, its top goes 10 dp up, to 438;
+     * nothing touches and nothing moves. Today its top stays at 448: its bottom, 570, reaches the favourites, which jump
+     * to the nearest free place, above it.
+     */
+    public static void testAnUpdateKeepsThePlayersBottomOverTheFavouritesMainSaved() {
+        int x = Magnets.upgradeMediaX(16, CI, 15), y = Magnets.upgradeMediaY(448, 15, true, 122);
+        eq(74, x, "main's start, 16, to the centre");
+        eq(438, y, "448 + 112 − 122: the player keeps its bottom at 560");
+        eq(438, Magnets.upgradeMediaY(448, 15, false, 66), "without the music apps' row: 448 + 56 − 66, the same 10 dp");
+        eq(433, Magnets.upgradeMediaY(448, 12, true, 111), "12 sp: main's two 48 dp rows (44.8, never under 48) against 63 + 48");
+        Magnets.Box player = box("media", x, y, 264, 122), favourites = box("apps", 60, 568, 291, 196), button = box(Magnets.BUTTON, 324, 772, 60, 60);
+        eq(List.of(player, favourites, button), Magnets.settle(List.of(player, favourites, button), CI),
+                "the favourites 8 dp under the player's bottom as before, the button where it was");
+    }
+
+    /**
+     * CI 48371486000, MagnetPreviewFlow.aDragMovesThePartOnTheGridAndNothingElse (moved here by rule 27, D13: «x on the 4 dp
+     * grid: 74»): the CI's start, the player centred at 74, off the 4 dp grid by 250 point F, dragged 40 dp straight up. The
+     * finger's x on the grid is 76, 2 dp from the centre guide: the player lands back on its centred x, its y on the grid.
+     * The drag kept the grid; the UI test asked for the grid where spec F asks for the centre.
+     */
+    public static void testAPlayerDraggedStraightUpStaysOnItsCentredX() {
+        Magnets.Box player = box("media", 74, 436, 264, 122), favourites = box("apps", 60, 568, 291, 196);
+        Magnets.Drag d = Magnets.drag(List.of(player, favourites), player, 0, -40, CI, 15);
+        eq(box("media", 74, 396, 264, 122), d.land(), "x 74, its centred x; y 436 − 40 = 396, on the grid");
+        eq(411 / 2, d.guideX(), "the centre guide drawn at the middle of the screen");
+    }
 }

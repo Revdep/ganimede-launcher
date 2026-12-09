@@ -115,6 +115,26 @@ public class ButtonPlaceTest {
     }
 
     /**
+     * CI 48371486000, PreviewParityFlow.buttonWhereTheHomeHasIt (moved here by rule 27, issue 252 D15: timed out waiting for
+     * the Home's button 16 dp from the left). The CI's Pixel 9: a 411 × 851 dp Home under a 54 dp status bar (142 px at
+     * 2.625) in a 923 dp window; the button from before 229 on the left, halfway: .5 × (923 − 60) = 431.5 → 432, − 54 = 378,
+     * on the grid 380, so 380 to 440. Main's start put the player's piece (two 56 dp rows) at 448, clear of it; the lot's
+     * piece is 66 + 56 = 122 dp, 8 dp over the favourites at 568, so at 436: the 4 dp margins touch and the button goes to
+     * the nearest free place, 8 dp before the centred player (74 − 8 − 60 = 6, on the grid 4). The app is right (229: a
+     * wall touches no part); the test's place was no longer free.
+     */
+    public static void testOnTheCisHomeTheTallerPlayerSendsTheOldLeftButtonBesideIt() {
+        Magnets.Area ci = new Magnets.Area(411, 851);
+        ButtonPlace.Window window = new ButtonPlace.Window(54, 923, false);
+        Map<String, Object> old = Map.of("fab_left", true, "fab_y", .5f);
+        Magnets.Box favourites = box("apps", 60, 568, 291, 196);
+        eq(fab(16, 380, 60), ButtonPlace.place(old, List.of(box("media", 16, 448, 336, 112), favourites), ci, window),
+                "main's player at 448: the old place is free, 16 dp from the left");
+        eq(fab(4, 380, 60), ButtonPlace.place(old, List.of(box("media", 74, 436, 264, 122), favourites), ci, window),
+                "the lot's player at 436 touches it: 8 dp before the player, 12 dp away (over it, 368, is as far: the first found stays)");
+    }
+
+    /**
      * Round 2 (D3): the old side was the screen's (the button was not mirrored); x now counts from the start edge, which in
      * left-hand use (and right-to-left languages) is the right one. A saved side stays the side it is seen on.
      */

@@ -458,6 +458,7 @@ final class Pt {
         pt("iOS 6", "iOS 6");
         pt("Colours", "Cores");
         pt("Text colour", "Cor do texto");
+        pt("Outline colour", "Cor do contorno");
         pt("Light (dark wallpapers)", "Claro (planos de fundo escuros)");
         pt("Dark (light wallpapers)", "Escuro (planos de fundo claros)");
         pt("Theme colour", "Cor do tema");

@@ -2,28 +2,43 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.EventList;
+import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.MediaPages;
 import org.ganimede.launcher.core.MediaSeek;
 import org.ganimede.launcher.core.MediaSignature;
+import org.ganimede.launcher.core.Memo;
 
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -31,16 +46,26 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.BiFunction;
 
-/** The same 56 dp player on Home and its preview: shaped cover, two labels and three stroke controls, five when the session can seek. */
-final class MediaRow extends LinearLayout {
+/**
+ * The same compact player on Home and its preview (issue 252): the round cover in its progress ring plays and pauses, a
+ * long press opens the app; beside it the title's line over ⏮ ↺ ↻ ⏭ (the ±10 s keys while the session can jump),
+ * touching. No margin; a plate only when one is chosen (D16). Nothing inside is mirrored, by either hand (issue 255).
+ */
+final class MediaRow extends FrameLayout {
     static final Bricks.Spec SPEC = Bricks.find("media");
+    /** The keys' glyphs in their 48 dp targets at the start size, from the mock: ⏮ ⏭, and ↺ ↻ with «10» inside. */
+    private static final float STEP_GLYPH = 22, SEEK_GLYPH = 26;
     private final float dp = getResources().getDisplayMetrics().density;
     private MediaController controller;
-    private ImageView transport;
-    private Glyph play;
-    private int foreground, accent;
-    private MediaLayout.Geometry geometry = MediaLayout.at(SPEC.sdef());
-    private boolean wasPlaying, seek;
+    /** The cover's square (media_artwork), which plays and pauses, and its ring. */
+    private View artwork;
+    private Ring ring;
+    private MediaLayout.Group group = MediaLayout.group(SPEC.sdef(), 0);
+    /** The Home's face: the title's line (D4) is measured in it. */
+    private Typeface face = Typeface.DEFAULT;
+    /** The ring's colour and the veil, read from the cover once per cover (D8). */
+    private final Memo.Last<Cover, int[]> tints = new Memo.Last<>();
+    private boolean seek;
     private Runnable rebuild;
     /** TalkBack's actions on the nodes it focuses, the title and the cover (issue 240); null: none. */
     private View.AccessibilityDelegate actions;
@@ -65,22 +90,27 @@ final class MediaRow extends LinearLayout {
     MediaRow(Context c, int id) {
         super(c);
         setId(id);
-        setGravity(Gravity.CENTER_VERTICAL);
+        setClipChildren(false); // the ring's glow spreads past its square
         setVisibility(INVISIBLE); // the player slot stays above the music-apps row even when idle
     }
 
     private int px(float v) { return Math.round(v * dp); }
 
-    /** At the saved size, no larger than a piece {@code width} dp wide fits (issue 234). */
-    static MediaLayout.Geometry geometry(SharedPreferences p, int width) {
-        return MediaLayout.at(p.getInt(SPEC.ksize(), SPEC.sdef()), width);
+    /** The saved size: what the Home draws in its room; the + stops where a larger one draws no more (252 D5, D10). */
+    private static int size(SharedPreferences p) {
+        return Bricks.clampSize(SPEC, p.getInt(SPEC.ksize(), SPEC.sdef()));
+    }
+
+    /** The music apps' row under the player. */
+    static MediaLayout.Geometry geometry(SharedPreferences p) {
+        return MediaLayout.at(size(p));
     }
 
     /** Also size the reserved player slot when no session is available. */
-    void look(SharedPreferences p) {
+    void look(SharedPreferences p, Typeface face) {
         prefs = p;
-        geometry = geometry(p, width);
-        setPaddingRelative(px(geometry.margin()), 0, px(geometry.margin()), 0);
+        this.face = face;
+        group = MediaLayout.group(size(p), width);
         requestLayout();
     }
 
@@ -141,18 +171,23 @@ final class MediaRow extends LinearLayout {
     }
 
     /** Null open: the preview draws the real session, without taking touches from its editor. */
+    @android.annotation.SuppressLint("RtlHardcoded") // issue 255: left to right for either hand and language, as Material's playback keys
     void show(MediaController m, SharedPreferences p, int fg, Typeface face, boolean light,
               BiFunction<String, Integer, ImageView> appIcon, Consumer<Intent> open) {
-        look(p);
-        MediaLayout.Geometry g = geometry;
-        int icon = px(g.scaled(MediaLayout.ICON));
+        look(p, face);
+        MediaLayout.Group g = group;
+        int side = px(g.ring()), icon = px(g.cover());
         removeCallbacks(tick);
         removeAllViews();
         if (controller != null) controller.unregisterCallback(watch);
         controller = m;
         rebuild = () -> show(m, p, fg, face, light, appIcon, open);
-        foreground = fg;
-        accent = light ? Colors.onDark(Ui.accent(p)) : Colors.onLight(Ui.accent(p));
+        // D16, as the Agenda (EventSection.look): the plate, the text on it and the Home's shadow over the wallpaper only
+        int alpha = p.getInt(MediaLayout.ALPHA_KEY, MediaLayout.DEFAULT_ALPHA);
+        FolderLook back = EventSection.back(p, MediaLayout.BACKGROUND_KEY, alpha, Ui.night(getContext()));
+        int ink = MediaLayout.textColor(p.getInt(MediaLayout.TEXT_KEY, 0), alpha, fg, back.text());
+        boolean halo = EventList.shadowed(alpha, light);
+        setBackground(EventSection.plate(this, back.color(), p.getInt(MediaLayout.OUTLINE_KEY, MediaLayout.NO_OUTLINE)));
         MediaMetadata md = m.getMetadata();
         Bitmap art = md == null ? null : md.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (art == null && md != null) art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
@@ -176,69 +211,69 @@ final class MediaRow extends LinearLayout {
                 }
             }
         }
-        FrameLayout artwork = new FrameLayout(getContext()) {
-            @Override protected void dispatchDraw(Canvas c) {
-                int save = c.save();
-                c.clipPath(Icons.shapePath("squircle", getWidth()));
-                super.dispatchDraw(c);
-                c.restoreToCount(save);
-            }
-        };
-        artwork.setId(R.id.media_artwork);
-        artwork.setContentDescription(md != null && md.getText(MediaMetadata.METADATA_KEY_TITLE) != null
-                ? md.getText(MediaMetadata.METADATA_KEY_TITLE) : m.getPackageName());
+        cover.setOutlineProvider(Ui.OVAL);
+        cover.setClipToOutline(true);
         cover.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        artwork.addView(cover, new FrameLayout.LayoutParams(-1, -1));
-        addView(artwork, new LayoutParams(icon, icon));
-        FrameLayout words = new FrameLayout(getContext()) {
-            @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-                super.onLayout(changed, l, t, r, b);
-                TextView title = (TextView) getChildAt(0), artist = (TextView) getChildAt(1);
-                int gap = px(g.scaled(2));
-                artist.setVisibility(MediaLayout.artistFits(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), gap)
-                        ? VISIBLE : INVISIBLE);
-                int[] tops = MediaLayout.textTops(getHeight(), title.getMeasuredHeight(), artist.getMeasuredHeight(), gap);
-                title.offsetTopAndBottom(tops[0] - title.getTop());
-                artist.offsetTopAndBottom(tops[1] - artist.getTop());
-            }
-        };
-        words.addView(label(md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE),
-                R.id.media_title, g.scaled(16), true, fg, face, light), new FrameLayout.LayoutParams(-1, -2));
-        words.addView(label(md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST),
-                R.id.media_artist, g.scaled(13), false, Colors.alpha(fg, 0xCC), face, light), new FrameLayout.LayoutParams(-1, -2));
-        CharSequence by = ((TextView) words.getChildAt(1)).getText(); // read even when the artist is hidden for lack of height
-        words.setContentDescription(TextUtils.isEmpty(by) ? ((TextView) words.getChildAt(0)).getText()
-                : ((TextView) words.getChildAt(0)).getText() + ", " + by);
+        FrameLayout square = new FrameLayout(getContext());
+        square.setId(R.id.media_artwork);
+        square.addView(cover, new LayoutParams(icon, icon, Gravity.CENTER));
+        int[] tint = tints.get(new Cover(art), c -> {
+            int[] px = pixels(c.art());
+            return new int[]{Colors.arc(px), Colors.coverVeil(px)};
+        });
+        boolean lightInk = Colors.luminance(ink) > .5f; // the arc readable on what the text is readable on
+        square.setForeground(ring = new Ring(ink, lightInk ? Colors.onDark(tint[0]) : Colors.onLight(tint[0]), tint[1], g.scale() * dp));
         if (open != null) {
-            android.view.View.OnClickListener launch = v -> {
+            square.setOnClickListener(v -> {
+                if (controller == null) return;
+                if (playing()) controller.getTransportControls().pause();
+                else controller.getTransportControls().play();
+            });
+            square.setOnLongClickListener(v -> { // D9: the app that plays, from its cover
                 Intent i = getContext().getPackageManager().getLaunchIntentForPackage(m.getPackageName());
                 if (i != null) open.accept(i);
-            };
-            words.setOnClickListener(launch);
-            artwork.setOnClickListener(launch);
+                return i != null;
+            });
         }
-        words.setAccessibilityDelegate(actions);
-        artwork.setAccessibilityDelegate(actions);
-        LayoutParams names = new LayoutParams(0, px(g.row()));
-        names.setMarginStart(px(g.artworkGap()));
-        addView(words, names);
+        square.setAccessibilityDelegate(open == null ? actions : opening(T.f(getContext(), "Open %s", Apps.appName(getContext(), m.getPackageName()))));
+        addView(artwork = square, new LayoutParams(side, side, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        CharSequence name = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE),
+                by = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
+        TextView title = Ui.label(getContext(), 15 * g.text(), false, ink, face, halo);
+        title.setId(R.id.media_title);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setGravity(Gravity.LEFT);
+        CharSequence text = line(name, by, ink);
+        title.setText(text);
+        title.setContentDescription(TextUtils.isEmpty(name) || TextUtils.isEmpty(by) ? text.toString() : name + ", " + by);
+        title.setAccessibilityDelegate(actions);
+        // D9: no tap any more, yet TalkBack still stops on it, where the actions of issue 240 are
+        if (android.os.Build.VERSION.SDK_INT >= 28) title.setScreenReaderFocusable(true);
+        LayoutParams above = new LayoutParams(-1, -2, Gravity.LEFT | Gravity.BOTTOM);
+        above.leftMargin = px(g.keyStart(0));
+        above.bottomMargin = px(g.key());
+        addView(title, above);
         seek = seeks(m);
-        String[] keys = seek ? new String[]{"previous", "seekBack", "play", "seekForward", "next"} : new String[]{"previous", "play", "next"};
-        for (String name : keys) {
-            boolean isPlay = name.equals("play");
+        List<String> names = MediaLayout.keys(seek);
+        for (int k = 0; k < names.size(); k++) {
+            String kind = names.get(k);
             ImageView b = new ImageView(getContext());
-            b.setId(switch (name) {
+            b.setId(switch (kind) {
                 case "previous" -> R.id.media_previous;
                 case "seekBack" -> R.id.media_seek_back;
                 case "seekForward" -> R.id.media_seek_forward;
-                case "next" -> R.id.media_next;
-                default -> R.id.media_play_pause;
+                default -> R.id.media_next;
             });
-            int inset = px(g.controlInset(isPlay));
+            // each target from its own rounded start, so they touch whatever the density
+            int from = px(g.keyStart(k)), size = px(g.keyStart(k + 1)) - from;
+            int inset = (size - px((kind.startsWith("seek") ? SEEK_GLYPH : STEP_GLYPH) * g.text())) / 2;
             b.setPadding(inset, inset, inset, inset);
-            b.setImageDrawable(new Glyph(name, fg));
-            if (isPlay) transport = b;
-            else b.setContentDescription(T.t(getContext(), switch (name) {
+            Glyph glyph = new Glyph(kind, ink);
+            glyph.setHalo(halo); // the Home's shadow on the glyphs, as on their text
+            if (halo) b.setLayerType(LAYER_TYPE_SOFTWARE, null); // Paint shadows on paths need software rendering
+            b.setImageDrawable(glyph);
+            b.setContentDescription(T.t(getContext(), switch (kind) {
                 case "previous" -> "Previous";
                 case "seekBack" -> "Back 10 seconds";
                 case "seekForward" -> "Forward 10 seconds";
@@ -247,12 +282,11 @@ final class MediaRow extends LinearLayout {
             if (open != null) b.setOnClickListener(v -> {
                 if (controller == null) return;
                 MediaController.TransportControls controls = controller.getTransportControls();
-                switch (name) {
+                switch (kind) {
                     case "previous" -> controls.skipToPrevious();
                     case "next" -> controls.skipToNext();
-                    case "play" -> { if (playing()) controls.pause(); else controls.play(); }
-                    case "seekBack", "seekForward" -> {
-                        boolean forward = name.equals("seekForward");
+                    default -> {
+                        boolean forward = kind.equals("seekForward");
                         PlaybackState s = controller.getPlaybackState();
                         switch (MediaSeek.jump(s == null ? 0 : s.getActions(), forward)) {
                             case APP -> { if (forward) controls.fastForward(); else controls.rewind(); }
@@ -264,11 +298,33 @@ final class MediaRow extends LinearLayout {
                     }
                 }
             });
-            addView(b, new LayoutParams(px(g.control(isPlay)), px(g.control(isPlay))));
+            LayoutParams at = new LayoutParams(size, size, Gravity.LEFT | Gravity.BOTTOM);
+            at.leftMargin = from;
+            addView(b, at);
         }
-        play = null;
         if (isAttachedToWindow()) controller.registerCallback(watch);
         progress();
+    }
+
+    /** Point 5: the title in bold and «· artist» fainter and smaller, one line. */
+    private static CharSequence line(CharSequence title, CharSequence artist, int fg) {
+        SpannableStringBuilder s = new SpannableStringBuilder(title == null ? "" : title);
+        s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (TextUtils.isEmpty(artist)) return s;
+        int from = s.length();
+        s.append(from > 0 ? " · " : "").append(artist);
+        s.setSpan(new ForegroundColorSpan(Colors.alpha(fg, 0xB3)), from, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new RelativeSizeSpan(13 / 15f), from, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    /** The cover's pixels, small, for the ring's colour and the veil; null: no cover. */
+    private static int[] pixels(Bitmap art) {
+        Bitmap soft = art == null || art.getConfig() != Bitmap.Config.HARDWARE ? art : art.copy(Bitmap.Config.ARGB_8888, false);
+        if (soft == null) return null;
+        int[] px = new int[24 * 24];
+        Bitmap.createScaledBitmap(soft, 24, 24, true).getPixels(px, 0, 24, 0, 0, 24, 24);
+        return px;
     }
 
     /** The −10 s / +10 s keys show only while each has a way: the app's rewind / fast forward or ACTION_SEEK_TO. */
@@ -282,32 +338,17 @@ final class MediaRow extends LinearLayout {
         return s == null ? PlaybackState.STATE_NONE : s.getState();
     }
 
-    private TextView label(CharSequence text, int id, float sp, boolean bold, int fg, Typeface face, boolean light) {
-        TextView t = Ui.label(getContext(), sp, bold, fg, face, light);
-        t.setId(id);
-        t.setIncludeFontPadding(false);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setText(text == null ? "" : text);
-        return t;
-    }
-
     private boolean playing() {
         return state(controller) == PlaybackState.STATE_PLAYING;
     }
 
     private void progress() {
         removeCallbacks(tick);
-        if (controller == null || transport == null) return;
+        if (controller == null || ring == null) return;
         PlaybackState s = controller.getPlaybackState();
         boolean playing = s != null && s.getState() == PlaybackState.STATE_PLAYING;
-        if (play == null || wasPlaying != playing) {
-            play = new Glyph(playing ? "pause" : "play", foreground);
-            transport.setImageDrawable(play);
-            transport.setContentDescription(T.t(getContext(), playing ? "Pause" : "Play"));
-            wasPlaying = playing;
-        }
-        play.setProgress(MediaLayout.progress(position(s), duration()), accent);
+        artwork.setContentDescription(T.t(getContext(), playing ? "Pause" : "Play")); // the same text again changes nothing
+        ring.show(playing, MediaLayout.progress(position(s), duration()));
         if (playing && isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE) postDelayed(tick, 1000);
     }
 
@@ -346,24 +387,105 @@ final class MediaRow extends LinearLayout {
 
     @Override protected void onMeasure(int w, int h) {
         width = Math.round(MeasureSpec.getSize(w) / dp);
-        // A piece too narrow for the saved size (issue 234): built again at once, so no frame shows the larger one.
-        if (prefs != null && !geometry(prefs, width).equals(geometry)) {
+        // A box too narrow for the saved size's group (issues 234, 252): built again at once, so no frame shows the larger one.
+        MediaLayout.Group fits = prefs == null ? group : MediaLayout.group(size(prefs), width);
+        if (!fits.equals(group) || fits.text() != group.text()) {
             if (controller != null) rebuild.run();
-            else look(prefs);
+            else look(prefs, face);
         }
-        if (getChildCount() > 1) // artwork, words, then the controls; none before the first show
-            getChildAt(1).getLayoutParams().width = geometry.textWidth(MeasureSpec.getSize(w), dp, seek);
-        super.onMeasure(w, MeasureSpec.makeMeasureSpec(px(geometry.row()), MeasureSpec.EXACTLY));
+        // D4: the title's line from its font, as MagnetFrame measures the box, over the keys
+        int line = MagnetFrame.linePx(getResources(), Typeface.create(face, Typeface.NORMAL), 15 * group.text());
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(line + px(group.key()), MeasureSpec.EXACTLY));
     }
 
-    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        super.onLayout(changed, l, t, r, b);
-        // Keep the controls at the end even when scaled artwork and targets exhaust the text space.
-        for (int i = 2; i < getChildCount(); i++) {
-            android.view.View control = getChildAt(i);
-            int start = geometry.controlStart(getWidth(), dp, i - 2, seek);
-            int left = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - start - control.getMeasuredWidth() : start;
-            control.layout(left, control.getTop(), left + control.getMeasuredWidth(), control.getBottom());
+    /** D9: TalkBack's «Open …» on the cover, its long press, beside the actions of issue 240. */
+    private View.AccessibilityDelegate opening(String label) {
+        return new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                if (actions != null) actions.onInitializeAccessibilityNodeInfo(host, info);
+                else super.onInitializeAccessibilityNodeInfo(host, info);
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, label));
+            }
+
+            @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                return actions != null ? actions.performAccessibilityAction(host, action, args) : super.performAccessibilityAction(host, action, args);
+            }
+        };
+    }
+
+    /** A cover, sent again as a new Bitmap at each read of the session (binder): the same cover is the same pixels (D8). */
+    private record Cover(Bitmap art) {
+        @Override public boolean equals(Object o) {
+            return o instanceof Cover c && (art == null ? c.art == null : c.art != null && art.sameAs(c.art));
         }
+
+        @Override public int hashCode() { return art == null ? 0 : 31 * art.getWidth() + art.getHeight(); }
+    }
+
+    /**
+     * The cover's ring (points 2-4): over the cover a veil ({@link Colors#coverVeil}) and ⏸ or ▶; round it a faint track
+     * and the progress arc in the cover's colour with a light glow, still while paused. {@code unit}: px of one of the
+     * mock's dp at this size.
+     */
+    private static final class Ring extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path p = new Path(); // ⏸ or ▶, drawn again at each tick: not allocated per frame
+        private final int track, arc, veil;
+        private final float unit;
+        private boolean playing;
+        private float done;
+
+        Ring(int fg, int arc, int veil, float unit) {
+            track = Colors.alpha(fg, 0x38);
+            this.arc = arc;
+            this.veil = veil;
+            this.unit = unit;
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        void show(boolean playing, float done) {
+            if (playing == this.playing && done == this.done) return;
+            this.playing = playing;
+            this.done = done;
+            invalidateSelf();
+        }
+
+        @Override public void draw(Canvas c) {
+            Rect b = getBounds();
+            float x = b.exactCenterX(), y = b.exactCenterY(), r = b.width() / 2f - 1.3f * unit, h = 16 * unit;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(veil);
+            c.drawCircle(x, y, 26 * unit, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(Colors.WHITE); // on the veiled cover, whatever the Home's text colour
+            paint.setStrokeWidth(2.8f * unit);
+            p.rewind();
+            if (playing) { // ⏸
+                p.moveTo(x - .3f * h, y - h / 2);
+                p.rLineTo(0, h);
+                p.moveTo(x + .3f * h, y - h / 2);
+                p.rLineTo(0, h);
+            } else { // ▶
+                p.moveTo(x - .32f * h, y - h / 2);
+                p.lineTo(x + .5f * h, y);
+                p.lineTo(x - .32f * h, y + h / 2);
+                p.close();
+            }
+            c.drawPath(p, paint);
+            paint.setStrokeWidth(1.82f * unit);
+            paint.setColor(track);
+            c.drawCircle(x, y, r, paint);
+            if (done <= 0) return;
+            paint.setStrokeWidth(2.6f * unit);
+            paint.setColor(arc);
+            paint.setShadowLayer(3 * unit, 0, 0, Colors.alpha(arc, 0x99));
+            c.drawArc(x - r, y - r, x + r, y + r, -90, 360 * done, false, paint);
+            paint.clearShadowLayer();
+        }
+
+        @Override public void setAlpha(int a) { paint.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 }

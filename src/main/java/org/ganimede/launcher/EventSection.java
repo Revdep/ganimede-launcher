@@ -72,18 +72,30 @@ final class EventSection extends LinearLayout {
      */
     void look(SharedPreferences p, int homeText, Typeface face, boolean homeShadow, boolean systemDark) {
         int alpha = p.getInt(EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA);
-        FolderLook back = FolderLook.resolve(p.getInt(EventList.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND), alpha, null,
-                FolderLook.DEFAULT_BACKGROUND, EventList.DEFAULT_ALPHA, FolderLook.DEFAULT_COLUMNS, systemDark);
+        FolderLook back = back(p, EventList.BACKGROUND_KEY, alpha, systemDark);
         textColor = EventList.textColor(alpha, homeText, back.text());
         shadow = EventList.shadowed(alpha, homeShadow) ? dp(5) : 0;
         this.face = face;
         sizeSp = p.getInt("event_size", Bricks.find("event").sdef());
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(back.color());
-        bg.setCornerRadius(dp(12));
-        setBackground(bg);
+        setBackground(plate(this, back.color(), 0));
         for (int i = 0; i < getChildCount(); i++) style((TextView) getChildAt(i));
         requestLayout();
+    }
+
+    /** The background of a part under its own colour setting and {@code alpha} (this section's, the player's: issue 252 D16). */
+    static FolderLook back(SharedPreferences p, String backgroundKey, int alpha, boolean systemDark) {
+        return FolderLook.resolve(p.getInt(backgroundKey, FolderLook.DEFAULT_BACKGROUND), alpha, null,
+                FolderLook.DEFAULT_BACKGROUND, EventList.DEFAULT_ALPHA, FolderLook.DEFAULT_COLUMNS, systemDark);
+    }
+
+    /** Its plate behind {@code v}: 12 dp corners, as the widgets on the Home (WidgetColumn); a 1 dp outline unless 0, as the app's frames. */
+    static GradientDrawable plate(View v, int color, int outline) {
+        float dp = v.getResources().getDisplayMetrics().density;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(Math.round(12 * dp));
+        if (outline != 0) bg.setStroke(Math.max(1, Math.round(dp)), outline);
+        return bg;
     }
 
     /**

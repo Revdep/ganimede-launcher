@@ -123,7 +123,7 @@ final class HomeScreen {
         mediaBox.setId(R.id.home_media);
         mediaBox.setOrientation(LinearLayout.VERTICAL);
         mediaBox.addView(media.player, new LinearLayout.LayoutParams(-1, -2));
-        mediaBox.addView(media.music, new LinearLayout.LayoutParams(-2, -2));
+        mediaBox.addView(MediaRows.scrolling(media.music), new LinearLayout.LayoutParams(-1, -2));
         home.part("media", mediaBox);
         outlook = new Outlook(ui, handler, events);
         clock.setClockTapListener(ui, outlook);

@@ -32,4 +32,20 @@ public final class Memo<K, V> {
         values.clear();
         texts.clear();
     }
+
+    /** One value, worked out again only for another key (issue 252 D8: the player's cover read once per cover); the one before is not kept. */
+    public static final class Last<K, V> {
+        private boolean held;
+        private K key;
+        private V value;
+
+        public synchronized V get(K k, Function<? super K, ? extends V> compute) {
+            if (!held || !java.util.Objects.equals(k, key)) {
+                value = compute.apply(k);
+                key = k;
+                held = true;
+            }
+            return value;
+        }
+    }
 }

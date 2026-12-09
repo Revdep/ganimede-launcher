@@ -8,7 +8,6 @@ import org.ganimede.launcher.core.Magnets;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.os.Build;
@@ -17,7 +16,6 @@ import android.view.MotionEvent;
 import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.ViewOutlineProvider;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -44,9 +42,7 @@ final class QuickButton {
         view = new View(ui.a);
         view.setId(R.id.ganimede_button);
         view.setClipToOutline(true);
-        view.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline outline) { outline.setOval(0, 0, v.getWidth(), v.getHeight()); }
-        });
+        view.setOutlineProvider(Ui.OVAL);
         view.setOnClickListener(v -> {
             taps++;
             handler.removeCallbacks(fire);

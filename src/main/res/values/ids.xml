@@ -14,6 +14,9 @@
     <item type="id" name="settings_position_left" />
     <item type="id" name="settings_position_right" />
     <item type="id" name="settings_event_alpha" />
+    <item type="id" name="settings_media_alpha" />
+    <item type="id" name="settings_media_text" />
+    <item type="id" name="settings_media_outline" />
     <item type="id" name="preview_event" />
     <item type="id" name="preview_event_mark" />
     <item type="id" name="settings_event_enabled" />
@@ -250,7 +253,6 @@
     <item type="id" name="wizard_fav_search" /> <!-- issue 188: the favourites step search, and its list -->
     <item type="id" name="wizard_fav_list" />
     <item type="id" name="media_previous" />
-    <item type="id" name="media_play_pause" />
     <item type="id" name="media_next" />
     <item type="id" name="media_seek_back" />
     <item type="id" name="media_seek_forward" />
@@ -295,7 +297,6 @@
     <item name="settings_music_apps_enabled" type="id" />
     <item name="media_artwork" type="id" />
     <item name="media_title" type="id" />
-    <item name="media_artist" type="id" />
     <item type="id" name="popup_dim" />
     <item type="id" name="settings_notifications" />
     <item type="id" name="settings_badge_look" />

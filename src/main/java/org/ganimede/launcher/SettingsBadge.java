@@ -102,10 +102,10 @@ final class SettingsBadge {
 
         int[] colors = FolderControls.colours();
         String[] names = FolderControls.colourNames(kit);
-        ids(FolderControls.swatches(kit, c, kit.ui.tr("Dot colour"), colors, names, FolderControls.picked(colors, look.bubble()),
+        FolderControls.ids(FolderControls.swatches(kit, c, kit.ui.tr("Dot colour"), colors, names, FolderControls.picked(colors, look.bubble()),
                 v -> FolderLook.automatic(v) ? BadgeBands.RED : v, v -> kit.redraw(BadgeLook.BUBBLE_KEY, v)), R.id.badge_bubble);
         int automaticText = new BadgeLook(look.shape(), look.bubble(), 0, look.byCount(), look.bands()).textOn(look.fill(COUNTS[1]));
-        ids(FolderControls.swatches(kit, c, kit.ui.tr("Text colour"), colors, names, FolderControls.picked(colors, look.text()),
+        FolderControls.ids(FolderControls.swatches(kit, c, kit.ui.tr("Text colour"), colors, names, FolderControls.picked(colors, look.text()),
                 v -> FolderLook.automatic(v) ? automaticText : v, v -> kit.redraw(BadgeLook.TEXT_KEY, v)), R.id.badge_text);
 
         c = kit.card();
@@ -216,7 +216,7 @@ final class SettingsBadge {
         scroll.addView(strip);
         kit.card("All bands").addView(scroll);
 
-        ids(FolderControls.swatches(kit, kit.card(), kit.ui.tr("Band colour"), BAND_COLOURS, bandNames(), Choices.index(BAND_COLOURS, b.color()),
+        FolderControls.ids(FolderControls.swatches(kit, kit.card(), kit.ui.tr("Band colour"), BAND_COLOURS, bandNames(), Choices.index(BAND_COLOURS, b.color()),
                 v -> v, v -> saveBands(bands[0].setColor(band, v))), R.id.badge_band_color);
 
         remove.setId(R.id.badge_band_remove);
@@ -247,10 +247,6 @@ final class SettingsBadge {
     /** "1–3", the last "13+". */
     private static String range(BadgeBands.Band b) {
         return b.to() == BadgeBands.OPEN ? b.from() + "+" : b.from() + "–" + b.to();
-    }
-
-    private static void ids(LinearLayout strip, int id) {
-        for (int i = 0; i < strip.getChildCount(); i++) strip.getChildAt(i).setId(id);
     }
 
     /** A shape tile's picture: a 24 dp bubble with those corners. */

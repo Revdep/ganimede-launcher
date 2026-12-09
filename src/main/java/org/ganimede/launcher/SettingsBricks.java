@@ -6,8 +6,10 @@ import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.EventList;
+import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.History;
 import org.ganimede.launcher.core.Magnets;
+import org.ganimede.launcher.core.MediaLayout;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -334,7 +336,7 @@ final class SettingsBricks {
                 kit.toggle(c, kit.ui.tr("Show weather"), null, "show_weather", true, kit::render);
                 kit.toggle(c, kit.ui.tr("Show battery percentage"), null, "show_battery", false, kit::render);
                 break;
-            case "media": pages.music(c, () -> { preview.home.keepMediaPlace(); kit.refresh(); }); break;
+            case "media": media(c); break;
             case "event": event(c); break;
             case "apps": apps(c); break;
             default: alphabet(c);
@@ -360,6 +362,26 @@ final class SettingsBricks {
         kit.sub(c, kit.ui.tr("Background"));
         FolderControls.keyed(kit, c, EventList.BACKGROUND_KEY, EventList.ALPHA_KEY, EventList.DEFAULT_ALPHA, kit::refresh);
         c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_event_alpha); // the opacity row, last as no columns follow
+    }
+
+    /** The player and the music apps, then the player's look on the Agenda's and the badge's controls (252 D16). */
+    private void media(LinearLayout c) {
+        pages.music(c, () -> { preview.home.keepMediaPlace(); kit.refresh(); });
+        kit.sub(c, kit.ui.tr("Background"));
+        FolderControls.keyed(kit, c, MediaLayout.BACKGROUND_KEY, MediaLayout.ALPHA_KEY, MediaLayout.DEFAULT_ALPHA, kit::refresh);
+        c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_media_alpha); // the opacity row, last as no columns follow
+        SharedPreferences p = kit.prefs();
+        int alpha = p.getInt(MediaLayout.ALPHA_KEY, MediaLayout.DEFAULT_ALPHA), automatic = MediaLayout.textColor(0, alpha,
+                Ui.darkText(p) ? Colors.INK : Colors.WHITE, EventSection.back(p, MediaLayout.BACKGROUND_KEY, alpha, kit.ui.systemDark()).text());
+        int[] colors = FolderControls.colours();
+        String[] names = FolderControls.colourNames(kit);
+        FolderControls.ids(FolderControls.swatches(kit, c, kit.ui.tr("Text colour"), colors, names,
+                FolderControls.picked(colors, p.getInt(MediaLayout.TEXT_KEY, 0)), v -> FolderLook.automatic(v) ? automatic : v,
+                v -> { kit.save(MediaLayout.TEXT_KEY, v); kit.refresh(); }), R.id.settings_media_text);
+        names[0] = kit.ui.tr("None"); // the outline's first tile, its default
+        FolderControls.ids(FolderControls.swatches(kit, c, kit.ui.tr("Outline colour"), colors, names,
+                FolderControls.picked(colors, p.getInt(MediaLayout.OUTLINE_KEY, MediaLayout.NO_OUTLINE)), v -> v,
+                v -> { kit.save(MediaLayout.OUTLINE_KEY, v); kit.refresh(); }), R.id.settings_media_outline);
     }
 
     private void apps(LinearLayout c) {

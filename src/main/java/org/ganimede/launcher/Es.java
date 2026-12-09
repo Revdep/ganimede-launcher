@@ -460,6 +460,7 @@ final class Es {
         es("iOS 6", "iOS 6");
         es("Colours", "Colores");
         es("Text colour", "Color del texto");
+        es("Outline colour", "Color del contorno");
         es("Light (dark wallpapers)", "Claro (fondos oscuros)");
         es("Dark (light wallpapers)", "Oscuro (fondos claros)");
         es("Theme colour", "Color del tema");

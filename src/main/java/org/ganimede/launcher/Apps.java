@@ -413,6 +413,16 @@ final class Apps {
         return label(prefs, it);
     }
 
+    /** An installed package's own name (a system notification's app, the player's: issue 252 D9); not installed: the package. */
+    static String appName(Context c, String pkg) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
     /** The label of the app a "package/class#user" key names; null when it is no longer installed. */
     static String labelOf(Context c, String key) {
         try {

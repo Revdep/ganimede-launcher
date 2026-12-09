@@ -112,6 +112,7 @@ final class ItSettings {
         it("iOS 6", "iOS 6");
         it("Colours", "Colori");
         it("Text colour", "Colore del testo");
+        it("Outline colour", "Colore del contorno");
         it("Light (dark wallpapers)", "Chiaro (sfondi scuri)");
         it("Dark (light wallpapers)", "Scuro (sfondi chiari)");
         it("Theme colour", "Colore del tema");

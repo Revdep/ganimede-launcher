@@ -70,7 +70,7 @@ public final class MediaPagesFlow {
 
     /** Rule 25: the user's Home of issue 223 (player at 12 sp, at x 4 dp); spec 1 and 10: the swipe never opens the widget panel. */
     @Test public void leftSwipeOnThePlayerShowsTheOtherApp() throws Exception {
-        MediaGeometryFlow.usersHome(ganimede, 12, 48).putBoolean("media_player", true).commit();
+        MediaGeometryFlow.usersHome(ganimede, 12).putBoolean("media_player", true).commit();
         View row = homeWithTwoApps();
         MediaGeometryFlow.screenshot("player-pages-before.png"); // before and after, for the user (rule 26)
         onView(withId(R.id.home_media_row)).perform(LEFT);
@@ -81,7 +81,7 @@ public final class MediaPagesFlow {
 
     /** Spec 17: on the user's Home the cover lies in the strip opposite the alphabet; a sideways swipe from it turns the page. */
     @Test public void swipeFromTheCoverInTheOppositeStripShowsTheOtherApp() {
-        MediaGeometryFlow.usersHome(ganimede, 12, 48).putBoolean("media_player", true).commit();
+        MediaGeometryFlow.usersHome(ganimede, 12).putBoolean("media_player", true).commit();
         View row = homeWithTwoApps();
         onView(allOf(withId(R.id.media_artwork), isDisplayed())).check((cover, missing) -> {
             if (missing != null) throw missing;
@@ -107,13 +107,13 @@ public final class MediaPagesFlow {
         awaitShown(row, SECOND);
     }
 
-    /** Spec 1: the keys command the app shown; the second app, paused, hears play. */
+    /** Spec 1: the keys command the app shown; the second app, paused, hears play from its cover (issue 252). */
     @Test public void playPauseCommandsTheAppShown() {
         ganimede.seed().commit();
         View row = homeWithTwoApps();
         onView(withId(R.id.home_media_row)).perform(LEFT);
         awaitShown(row, SECOND);
-        onView(allOf(withId(R.id.media_play_pause), isDisplayed())).perform(click());
+        onView(allOf(withId(R.id.media_artwork), isDisplayed())).perform(click()); // issue 252: the cover plays and pauses
         assertEquals("play/pause on the second app's page reaches the second app", "play", second.awaitCommand());
     }
 
