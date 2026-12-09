@@ -238,6 +238,8 @@ final class ItSettings {
         it("Non-urgent notifications arrive together, about every 6 hours", "Le notifiche non urgenti arrivano insieme, ogni 6 ore circa");
         it("Notification preview under favourites", "Anteprima delle notifiche sotto i preferiti");
         it("Or swipe right on an icon to see the app's notifications", "Oppure fai swipe a destra su un'icona per vedere le notifiche dell'app");
+        it("Swipe down on the right for quick settings", "Scorri giù a destra per le impostazioni rapide");
+        it("For phones with a split shade", "Per i telefoni con tendina divisa");
         it("Calls, alarms and reminders always arrive immediately. %d notifications grouped so far.",
                 "Chiamate, sveglie e promemoria arrivano sempre subito. %d notifiche raggruppate finora.");
         it("Next summary around %s.", "Prossimo riepilogo verso le %s.");

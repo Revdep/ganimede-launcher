@@ -44,6 +44,23 @@ public final class Gestures {
         return lifted && Math.hypot(dx, dy) < slop;
     }
 
+    /** The status bar panel a swipe down on Home pulls, with the StatusBarManager method that pulls it. */
+    public enum Shade {
+        NOTIFICATIONS("expandNotificationsPanel"), QUICK_SETTINGS("expandSettingsPanel");
+
+        public final String panel;
+
+        Shade(String panel) { this.panel = panel; }
+    }
+
+    /**
+     * With the split shade option on, a swipe down begun in the right half (startX >= width / 2, physical, so the same in
+     * RTL) pulls quick settings, as on OEM launchers with a split shade; otherwise notifications (issue 249).
+     */
+    public static Shade shadeTarget(float startX, float width, boolean option) {
+        return option && startX >= width / 2f ? Shade.QUICK_SETTINGS : Shade.NOTIFICATIONS;
+    }
+
     /** A tap answers at once unless a double or triple tap is set and fewer than three taps came. */
     public static boolean firesNow(int taps, boolean multi) {
         return !multi || taps >= 3;

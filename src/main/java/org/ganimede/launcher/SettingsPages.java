@@ -472,6 +472,7 @@ final class SettingsPages {
         apps(c, "bell", kit.ui.tr("Apps in the summary"), "summary_apps", true).setId(R.id.settings_summary_apps);
 
         kit.toggle(kit.card(), kit.ui.tr("Notification preview under favourites"), kit.ui.tr("Or swipe right on an icon to see the app's notifications"), "notif_preview", false, perms.needNotif("notif_preview", null));
+        kit.toggle(kit.card(), kit.ui.tr("Swipe down on the right for quick settings"), kit.ui.tr("For phones with a split shade"), "swipe_quick_settings", false, null);
         postNotifications(kit::card);
         c = kit.card();
         c.setId(R.id.settings_voice_notes);

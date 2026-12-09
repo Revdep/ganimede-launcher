@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Entry;
+import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Torch;
 import org.ganimede.launcher.core.Target;
 
@@ -102,7 +103,7 @@ final class Actions {
                 case "ganimede_notifs": home.showNotifications(); return;
                 case "agenda": home.showAgenda(); return;
                 case "forecast": home.showForecast(); return;
-                case "shade": if (!LockService.global(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)) openNotificationShade(c); return;
+                case "shade": if (!LockService.global(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)) expandStatusBar(c, Gestures.Shade.NOTIFICATIONS.panel); return;
                 case "quick_settings": if (!LockService.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) needsService(c); return;
                 case "screenshot":
                     if (Build.VERSION.SDK_INT < 28 || !LockService.global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)) needsService(c);
@@ -208,10 +209,10 @@ final class Actions {
     }
 
     @SuppressWarnings({"JavaReflectionMemberAccess", "WrongConstant"})
-    static void openNotificationShade(Context c) {
+    static void expandStatusBar(Context c, String panel) {
         try {
             Object sb = c.getSystemService("statusbar");
-            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb);
+            Class.forName("android.app.StatusBarManager").getMethod(panel).invoke(sb);
         } catch (Exception ignored) {
             // Blocked on some phones.
         }

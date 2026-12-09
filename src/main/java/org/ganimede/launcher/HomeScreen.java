@@ -216,11 +216,13 @@ final class HomeScreen {
                             && !(list.searching && activity.inOppositeAlphabetEdgeGap(a.getRawX()))) activity.showHome();
                     return false;
                 }
-                // A fling that scrolls the favourites is not a "swipe up for search / down for notifications".
+                // A fling that scrolls the favourites is not a "swipe up for search / down for the shade".
                 Rect r = new Rect();
                 favScroll.getGlobalVisibleRect(r);
                 if (r.contains((int) a.getRawX(), (int) a.getRawY()) && favScroll.canScrollVertically(vy > 0 ? -1 : 1)) return false;
-                if (vy > 0) activity.expandNotifications();
+                // The activity hands its window's touches here: X and width both in the edge-to-edge window, the whole screen.
+                if (vy > 0) activity.expandShade(Gestures.shadeTarget(a.getX(),
+                        activity.getWindow().getDecorView().getWidth(), prefs.getBoolean("swipe_quick_settings", false)));
                 else if (prefs.getBoolean("swipe_search", true)) activity.showList(true);
                 return true;
             }

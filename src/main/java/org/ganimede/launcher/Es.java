@@ -590,6 +590,8 @@ final class Es {
         es("Notification preview under favourites", "Vista previa de notificaciones bajo los favoritos");
         es("Or swipe right on an icon to see the app's notifications",
                 "O desliza hacia la derecha sobre un icono para ver las notificaciones de la aplicación");
+        es("Swipe down on the right for quick settings", "Desliza hacia abajo a la derecha para los ajustes rápidos");
+        es("For phones with a split shade", "Para teléfonos con el panel dividido");
         es("Calls, alarms and reminders always arrive immediately. %d notifications grouped so far.",
                 "Las llamadas, alarmas y recordatorios llegan siempre al momento. %d notificaciones agrupadas hasta ahora.");
         es("Next summary around %s.", "Próximo resumen hacia las %s.");

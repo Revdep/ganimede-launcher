@@ -163,4 +163,32 @@ public class GesturesTest {
         eq(true, Gestures.doubleTapped(true, 3, 4, 16), "lifted 5 px from where it went down");
         eq(false, Gestures.doubleTapped(true, 0, 40, 16), "a tap then a quick swipe never locks");
     }
+
+    // Issue 249: shadeTarget(startX, width, option), the swipe down on Home on a phone with a split shade. x is physical
+    // (MotionEvent's), so the halves are the same in RTL; the exact middle counts as the right half, as on OEM launchers.
+
+    public static void testWithTheOptionOnASwipeDownBegunOnTheRightOpensQuickSettings() {
+        eq(Gestures.Shade.QUICK_SETTINGS, Gestures.shadeTarget(800, 1080, true), "begun at x 800 of 1080, option on");
+    }
+
+    public static void testWithTheOptionOnASwipeDownBegunOnTheLeftStillOpensNotifications() {
+        eq(Gestures.Shade.NOTIFICATIONS, Gestures.shadeTarget(200, 1080, true), "begun at x 200 of 1080, option on");
+    }
+
+    public static void testTheExactMiddleOfTheScreenIsTheRightHalf() {
+        eq(Gestures.Shade.QUICK_SETTINGS, Gestures.shadeTarget(540, 1080, true), "x 540 of 1080 is width/2: the right half");
+        eq(Gestures.Shade.NOTIFICATIONS, Gestures.shadeTarget(539, 1080, true), "one pixel short of the middle: the left half");
+    }
+
+    public static void testWithTheOptionOffEverySwipeDownOpensNotifications() {
+        eq(Gestures.Shade.NOTIFICATIONS, Gestures.shadeTarget(800, 1080, false), "option off: the right half too opens notifications");
+        eq(Gestures.Shade.NOTIFICATIONS, Gestures.shadeTarget(540, 1080, false), "option off: the middle opens notifications");
+    }
+
+    // Review of issue 249: the panel each target pulls is part of the rule, so swapping the method names at the call site
+    // (StatusBarManager's hidden methods, called by name) is caught here and not only on a phone with a split shade.
+    public static void testEachShadeNamesTheStatusBarManagerMethodThatPullsIt() {
+        eq("expandNotificationsPanel", Gestures.Shade.NOTIFICATIONS.panel, "notifications: StatusBarManager.expandNotificationsPanel");
+        eq("expandSettingsPanel", Gestures.Shade.QUICK_SETTINGS.panel, "quick settings: StatusBarManager.expandSettingsPanel");
+    }
 }

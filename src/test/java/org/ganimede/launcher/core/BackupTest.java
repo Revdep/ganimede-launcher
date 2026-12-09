@@ -266,6 +266,20 @@ public class BackupTest {
         yes(Preferences.UNDO_KEYS.contains("icon_category"), "Customize's Undo takes it back like icon_pack");
     }
 
+    /** Issue 249 spec 7: "Swipe down on the right for quick settings" is a switch that travels with the backup, off or on. */
+    public static void testQuickSettingsSwipeSwitchTravelsAsABoolean() {
+        String key = "swipe_quick_settings";
+        eq("b", Backup.typeOf(key), "the quick settings swipe is a known boolean preference");
+        yes(Backup.travels(key) && Backup.restorable(key), "it is written to a backup and comes back from one");
+        for (boolean on : new boolean[]{false, true}) {
+            yes(Backup.fits(key, on), on + " is accepted");
+            Object restored = Backup.untag(Backup.tag(on), on);
+            yes(Backup.fits(key, restored), on + " read back from the file is still a switch");
+            eq(on, restored, on + " comes back as the same boolean");
+        }
+        yes(!Backup.fits(key, "true") && !Backup.fits(key, 1), "text and numbers are not a switch");
+    }
+
     /** T3: the trust boundary of a backup file, decided in core. */
     public static void testOnlyOurFileOfVersionOneOrOlderIsAccepted() {
         yes(Backup.accepts("ganimede-launcher", 1) && Backup.accepts("ganimede-launcher", 0), "ours");

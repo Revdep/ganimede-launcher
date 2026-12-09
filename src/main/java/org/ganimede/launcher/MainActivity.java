@@ -12,6 +12,7 @@ import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
 import org.ganimede.launcher.core.Wave;
 
+import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -649,8 +650,10 @@ public class MainActivity extends Activity implements Actions.Home {
         if (!LockService.lock()) Ui.explainLock(this, null);
     }
 
-    void expandNotifications() {
-        Actions.openNotificationShade(this);
+    void expandShade(Gestures.Shade shade) {
+        // Quick settings as the "quick_settings" action, through the accessibility service first; notifications as today.
+        if (shade != Gestures.Shade.QUICK_SETTINGS || !LockService.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS))
+            Actions.expandStatusBar(this, shade.panel);
     }
 
     @Override

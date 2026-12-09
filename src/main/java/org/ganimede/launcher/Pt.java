@@ -588,6 +588,8 @@ final class Pt {
         pt("Notification preview under favourites", "Prévia das notificações abaixo dos favoritos");
         pt("Or swipe right on an icon to see the app's notifications",
                 "Ou deslize para a direita em um ícone para ver as notificações do app");
+        pt("Swipe down on the right for quick settings", "Deslize para baixo à direita para as configurações rápidas");
+        pt("For phones with a split shade", "Para celulares com o painel dividido");
         pt("Calls, alarms and reminders always arrive immediately. %d notifications grouped so far.",
                 "Chamadas, alarmes e lembretes chegam sempre na hora. %d notificações agrupadas até agora.");
         pt("Next summary around %s.", "Próximo resumo por volta das %s.");

@@ -11,6 +11,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isNotChecked;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
@@ -315,6 +316,20 @@ public final class SettingsPagesFlow {
         });
         ganimede.changes("summary", true, () -> tap(SettingsPress.toggle("summary")));
         ganimede.changes("notif_preview", true, () -> tap(SettingsPress.toggle("notif_preview")));
+        back();
+    }
+
+    /**
+     * Issue 249, spec 1-2: on Notifiche, "Scorri giù a destra per le impostazioni rapide" (swipe_quick_settings) is a switch
+     * of its own, off on a clean install; a tap stores it on. The shade it opens is not checked here: an emulator has one shade.
+     */
+    @Test
+    public void notificationsQuickSettingsSwipeSwitch() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_notifications), withId(R.id.settings_badge_look));
+        Matcher<View> row = SettingsPress.toggle("swipe_quick_settings");
+        onView(allOf(withId(R.id.settings_toggle_switch), isDescendantOfA(row))).check(matches(isNotChecked()));
+        ganimede.changes("swipe_quick_settings", true, () -> tap(row));
         back();
     }
 

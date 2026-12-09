@@ -591,6 +591,8 @@ final class Fr {
         fr("Notification preview under favourites", "Aperçu des notifications sous les favoris");
         fr("Or swipe right on an icon to see the app's notifications",
                 "Ou balayez vers la droite sur une icône pour voir les notifications de l'appli");
+        fr("Swipe down on the right for quick settings", "Balayez vers le bas à droite pour les réglages rapides");
+        fr("For phones with a split shade", "Pour les téléphones à volet divisé");
         fr("Calls, alarms and reminders always arrive immediately. %d notifications grouped so far.",
                 "Les appels, alarmes et rappels arrivent toujours immédiatement. %d notifications regroupées jusqu'ici.");
         fr("Next summary around %s.", "Prochain résumé vers %s.");
