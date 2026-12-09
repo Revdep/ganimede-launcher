@@ -23,10 +23,15 @@ public class WxTest {
         eq("è l'", Words.italian(1, 0)[0], "Italian one o'clock");
     }
 
-    /** Issue 244: "Get Breezy Weather" opens the installed store on Breezy's page, else IzzyOnDroid's page in the browser; never GitHub. */
-    public static void testBreezyStoreLinks() {
-        eq("market://details?id=org.breezyweather", Wx.BREEZY_STORE, "the store page, any installed store");
-        eq("https://apt.izzysoft.de/fdroid/index/apk/org.breezyweather", Wx.BREEZY_WEB, "the page when no store answers");
+    /**
+     * Issue 251, spec 2: "Get Breezy Weather" offers the two builds, each on Breezy's page in the repository that has it: the
+     * standard one (the build Breezy's developers recommend, more weather sources) on IzzyOnDroid, the FOSS one (free sources
+     * only) on F-Droid. It replaces issue 244's single link (market://, IzzyOnDroid when no store answered): a store link
+     * cannot choose the repository.
+     */
+    public static void testGetBreezyOffersTheStandardBuildOnIzzyOnDroidAndTheFossBuildOnFDroid() {
+        eq("https://apt.izzysoft.de/fdroid/index/apk/org.breezyweather", Wx.BREEZY_STANDARD, "the standard build: Breezy's page on IzzyOnDroid");
+        eq("https://f-droid.org/packages/org.breezyweather/", Wx.BREEZY_FOSS, "the FOSS build: Breezy's page on F-Droid");
     }
 
     public static void testOwmCodesMapToTheirKind() {

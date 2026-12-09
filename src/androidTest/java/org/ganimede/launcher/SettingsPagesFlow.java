@@ -19,12 +19,15 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.os.Build;
+import android.text.Layout;
 import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
@@ -254,9 +257,9 @@ public final class SettingsPagesFlow {
         back();
     }
 
-    /** Issue 244: without Breezy Weather, one row "Scarica Breezy Weather" and no line under it (it opens a store, not the browser). */
+    /** Issue 244: without Breezy Weather, one row "Scarica Breezy Weather" and no line under it (issue 251: it opens the choice of the build). */
     @Test
-    public void weatherWithoutBreezyOffersOneStoreRow() throws Exception {
+    public void weatherWithoutBreezyOffersOneGetRow() throws Exception {
         settings(ganimede.seed());
         open(withId(R.id.settings_weather), withId(R.id.settings_get_breezy));
         onView(withId(R.id.settings_get_breezy)).check((row, missing) -> {
@@ -264,6 +267,181 @@ public final class SettingsPagesFlow {
             assertEquals("its title alone, nothing said under it", "Scarica Breezy Weather", String.valueOf(row.getContentDescription()));
             assertTrue("no line under it", row.findViewById(R.id.settings_summary) == null);
         });
+    }
+
+    /**
+     * Issue 251, spec 1: the tiles of "Toccando il meteo si apre" (their strip: settings_wx_tap) say what they open, «Pop-up
+     * Ganimede» (was «Previsioni») and «Apri Breezy Weather» (was «Breezy Weather»), in this order.
+     */
+    @Test
+    public void weatherTapTilesSayWhatTheyOpen() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_weather), withId(R.id.settings_wx_tap));
+        onView(withId(R.id.settings_wx_tap)).check((strip, missing) -> {
+            if (missing != null) throw missing;
+            List<String> shown = new ArrayList<>();
+            for (View tile : tiles(strip)) shown.add(name(tile).getText().toString().replaceFirst("^✓ ", ""));
+            assertEquals("the tiles' names, in order (the chosen one's ✓ aside)", List.of("Pop-up Ganimede", "Apri Breezy Weather"), shown);
+        });
+    }
+
+    /** Issue 251, spec 1: the renamed tiles store wx_tap as before, "breezy" and "forecast": no migration. */
+    @Test
+    public void weatherTapTilesStoreWxTapAsBefore() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_weather), withId(R.id.settings_wx_tap));
+        ganimede.changes("wx_tap", "breezy", () -> tap(IconsCardFlow.tileAt(R.id.settings_wx_tap, 1)));
+        ganimede.changes("wx_tap", "forecast", () -> tap(IconsCardFlow.tileAt(R.id.settings_wx_tap, 0)));
+        back();
+    }
+
+    /** Issue 251, D2/D3: the tap tiles' names are whole, in Italian at the default font size (see tapTilesWhole). */
+    @Test
+    public void weatherTapTilesNamesAreWholeInItalian() throws Exception {
+        tapTilesWhole("it", 1f, "Pop-up Ganimede", "Apri Breezy Weather");
+    }
+
+    /** D3: at Android's 200 % font «Apri Breezy Weather» was cut to «Apri Breezy…». */
+    @Test
+    public void weatherTapTilesNamesAreWholeInItalianAtTheLargestFont() throws Exception {
+        tapTilesWhole("it", 2f, "Pop-up Ganimede", "Apri Breezy Weather");
+    }
+
+    /** D2: «✓ Ventana emergente de Ganimede», the chosen tile, was cut (two lines and an ellipsis in a 120 dp tile). */
+    @Test
+    public void weatherTapTilesNamesAreWholeInSpanish() throws Exception {
+        tapTilesWhole("es", 1f, "Ventana emergente de Ganimede", "Abrir Breezy Weather");
+    }
+
+    @Test
+    public void weatherTapTilesNamesAreWholeInSpanishAtTheLargestFont() throws Exception {
+        tapTilesWhole("es", 2f, "Ventana emergente de Ganimede", "Abrir Breezy Weather");
+    }
+
+    /**
+     * Issue 251, D2/D3: in that app language and at that Android font size, the names of the two tiles of "Toccando il meteo
+     * si apre" are whole inside their tiles, with the pop-up chosen (the default: «✓ » before it) and then with the other
+     * tile chosen («✓ » before Breezy's).
+     */
+    private void tapTilesWhole(String lang, float scale, String popup, String breezy) throws Exception {
+        ganimede.fontScale(scale);
+        settings(ganimede.seed().putString("lang", lang));
+        open(withId(R.id.settings_weather), withId(R.id.settings_wx_tap));
+        tilesWhole(List.of("✓ " + popup, breezy), 0, scale);
+        ganimede.changes("wx_tap", "breezy", () -> tap(IconsCardFlow.tileAt(R.id.settings_wx_tap, 1)));
+        tilesWhole(List.of(popup, "✓ " + breezy), 1, scale);
+    }
+
+    /**
+     * The strip's tiles, once the chosen one is marked and laid out, say these names, each whole: no line ellipsized, every
+     * character laid out, its lines within the label's width and height, the label within its tile. Read from the views.
+     */
+    private static void tilesWhole(List<String> names, int chosen, float scale) {
+        ViewConditionIdlingResource.await("tile " + chosen + " marked chosen and laid out", WidgetPanelKit.capture(R.id.settings_wx_tap),
+                strip -> !strip.isLayoutRequested() && name(tiles(strip).get(chosen)).getText().toString().startsWith("✓ "));
+        onView(withId(R.id.settings_wx_tap)).check((strip, missing) -> {
+            if (missing != null) throw missing;
+            List<View> tiles = tiles(strip);
+            assertEquals("two tiles", names.size(), tiles.size());
+            for (int i = 0; i < tiles.size(); i++) {
+                TextView name = name(tiles.get(i));
+                String shown = "tile " + i + " «" + name.getText() + "»";
+                assertEquals("tile " + i + "'s name, in the app's language", names.get(i), name.getText().toString());
+                assertEquals("the font size reached the tile", scale, name.getResources().getConfiguration().fontScale, 0.001f);
+                Layout l = name.getLayout();
+                assertNotNull(shown + " is laid out", l);
+                for (int line = 0; line < l.getLineCount(); line++) {
+                    assertEquals(shown + " is ellipsized on line " + line, 0, l.getEllipsisCount(line));
+                    assertTrue(shown + ": line " + line + " is wider than the label", l.getLineWidth(line)
+                            <= name.getWidth() - name.getTotalPaddingLeft() - name.getTotalPaddingRight() + 1);
+                }
+                assertEquals(shown + ": every character laid out", name.length(), l.getLineEnd(l.getLineCount() - 1));
+                assertTrue(shown + ": its lines are taller than the label", l.getHeight()
+                        <= name.getHeight() - name.getTotalPaddingTop() - name.getTotalPaddingBottom());
+                Rect tile = WidgetPanelKit.bounds(tiles.get(i)), label = WidgetPanelKit.bounds(name);
+                assertTrue(shown + " is inside its tile: " + label + " in " + tile, tile.contains(label));
+            }
+        });
+    }
+
+    private static List<View> tiles(View strip) {
+        return WidgetPanelKit.descendantsWithId(strip, R.id.settings_tile);
+    }
+
+    /** A tile's name: its last text. */
+    private static TextView name(View tile) {
+        List<TextView> texts = WidgetPanelKit.descendants(tile, TextView.class);
+        return texts.get(texts.size() - 1);
+    }
+
+    /**
+     * Issue 251, spec 2: without Breezy Weather, "Scarica Breezy Weather" opens a choice of two rows, «Versione standard»
+     * (settings_breezy_standard) above «Versione FOSS» (settings_breezy_foss). D1: under each name its line, «Consigliata da
+     * Breezy · IzzyOnDroid» and «Solo fonti libere · F-Droid» (the coordinator's answer to the spec's open point).
+     */
+    @Test
+    public void weatherGetBreezyOffersTheStandardAndTheFossVersion() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_weather), withId(R.id.settings_get_breezy));
+        tap(withId(R.id.settings_get_breezy));
+        int standard = rowSays(R.id.settings_breezy_standard, "Versione standard", "Consigliata da Breezy · IzzyOnDroid"),
+                foss = rowSays(R.id.settings_breezy_foss, "Versione FOSS", "Solo fonti libere · F-Droid");
+        assertTrue("the standard version first, above the FOSS one (" + standard + " < " + foss + ")", standard < foss);
+    }
+
+    /** Issue 251, spec 2: «Versione standard» opens Breezy's page on IzzyOnDroid (written here by hand, as the spec says it). */
+    @Test
+    public void weatherGetBreezysStandardVersionOpensItsIzzyOnDroidPage() throws Exception {
+        getBreezyOpens(R.id.settings_breezy_standard, "https://apt.izzysoft.de/fdroid/index/apk/org.breezyweather", "the standard version");
+    }
+
+    /** Issue 251, spec 2: «Versione FOSS» opens Breezy's page on F-Droid. */
+    @Test
+    public void weatherGetBreezysFossVersionOpensItsFDroidPage() throws Exception {
+        getBreezyOpens(R.id.settings_breezy_foss, "https://f-droid.org/packages/org.breezyweather/", "the FOSS version");
+    }
+
+    /**
+     * "Scarica Breezy Weather", then that build's row: the page it views, caught before it starts (CalendarHomeFlow.Opened:
+     * no browser or store opens, nothing outside the app to read).
+     */
+    private void getBreezyOpens(int build, String page, String what) throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_weather), withId(R.id.settings_get_breezy));
+        View settingsPage = WidgetPanelKit.capture(R.id.settings_get_breezy).getRootView();
+        CalendarHomeFlow.Opened opened = new CalendarHomeFlow.Opened();
+        android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.addMonitor(opened);
+        try {
+            tap(withId(R.id.settings_get_breezy));
+            assertTrue("Scarica Breezy Weather opened a page at once, no choice: " + opened.intent, opened.intent == null);
+            WidgetPanelKit.tapInSheet(build);
+            ViewConditionIdlingResource.await(what + ": its row opened nothing", settingsPage, v -> opened.intent != null);
+        } finally {
+            instrumentation.removeMonitor(opened);
+        }
+        assertEquals(what + ": a page to view", android.content.Intent.ACTION_VIEW, opened.intent.getAction());
+        assertEquals(what + ": Breezy's page in its repository", android.net.Uri.parse(page), opened.intent.getData());
+    }
+
+    /**
+     * The row of the choice just opened says exactly its name and the line under it, the line below the name (its glyph is
+     * drawn, not written: the texts saying something are these two); the row's top on the screen.
+     */
+    private static int rowSays(int row, String label, String under) {
+        int[] xy = new int[2];
+        WidgetPanelKit.inFocusedDialog(row).check((view, missing) -> {
+            if (missing != null) throw missing;
+            List<TextView> words = new ArrayList<>();
+            List<String> texts = new ArrayList<>();
+            for (TextView t : WidgetPanelKit.descendants(view, TextView.class))
+                if (t.length() > 0) { words.add(t); texts.add(t.getText().toString()); }
+            assertEquals("the row says its name, then the line under it", List.of(label, under), texts);
+            Rect name = WidgetPanelKit.bounds(words.get(0)), line = WidgetPanelKit.bounds(words.get(1));
+            assertTrue("«" + under + "» is below «" + label + "» (" + line.top + " >= " + name.bottom + ")", line.top >= name.bottom);
+            view.getLocationOnScreen(xy);
+        });
+        return xy[1];
     }
 
     @Test
@@ -726,7 +904,7 @@ public final class SettingsPagesFlow {
     private void settings(android.content.SharedPreferences.Editor prefs) throws InterruptedException {
         assertTrue(prefs.commit());
         ganimede.openSettings();
-        onView(withId(R.id.settings_customize)).check(matches(isDisplayed()));
+        onHome();
     }
 
     private static void tap(Matcher<View> view) {
@@ -759,6 +937,11 @@ public final class SettingsPagesFlow {
     /** Back, one level up: the settings home, at the scroll it was left at, its Customize row scrolled to. */
     private static void back() {
         pressBack();
+        onHome();
+    }
+
+    /** The settings home is showing: its Customize row, scrolled to (at Android's 200 % font it starts below the screen), displayed. */
+    private static void onHome() {
         onView(withId(R.id.settings_customize)).perform(Pictures.centred()).check(matches(isDisplayed()));
     }
 

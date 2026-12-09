@@ -254,15 +254,6 @@ final class Ui {
         }
     }
 
-    /** Starts the first screen, or the second when no app takes the first. */
-    static void start(Context c, Intent i, Intent orElse) {
-        try {
-            c.startActivity(i);
-        } catch (RuntimeException e) { // none takes it, or the one that does refuses (e.g. a work-profile policy)
-            start(c, orElse);
-        }
-    }
-
     static void cantOpen(Context c) {
         toast(c, T.t(c, "No app can open this"), Toast.LENGTH_SHORT);
     }

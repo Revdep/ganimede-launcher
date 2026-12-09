@@ -6,9 +6,9 @@ public final class Wx {
     public static final String[] TXT = {"Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Snow", "Thunderstorm"};
     /** Breezy Weather's two builds, the only apps whose weather is taken. */
     public static final java.util.List<String> BREEZY_PACKAGES = java.util.List.of("org.breezyweather", "org.breezyweather.fdroid");
-    /** Breezy's page in whichever store is installed (Play and the F-Droid clients all take market://); IzzyOnDroid's web page (the build Breezy recommends) when none is. */
-    public static final String BREEZY_STORE = "market://details?id=org.breezyweather";
-    public static final String BREEZY_WEB = "https://apt.izzysoft.de/fdroid/index/apk/org.breezyweather";
+    /** Breezy's page for each build: the standard one (Breezy recommends it, more weather sources) on IzzyOnDroid, the FOSS one (free sources only) on F-Droid. */
+    public static final String BREEZY_STANDARD = "https://apt.izzysoft.de/fdroid/index/apk/org.breezyweather";
+    public static final String BREEZY_FOSS = "https://f-droid.org/packages/org.breezyweather/";
     private static final long HOUR = 3_600_000L;
     /** The rain chance (%) from which an hour is "rain at …" in the forecast (issue 202, decision a). */
     private static final int RAIN_PCT = 50;

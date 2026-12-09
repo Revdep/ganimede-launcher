@@ -519,11 +519,15 @@ final class Pt {
                 "Para ativar, abra no Breezy Weather:\n1. Configurações\n2. Widgets e notificações (ou “Compartilhamento de dados”)\n3. “Enviar dados do Gadgetbridge”\n4. Escolha Ganimede\nOs nomes podem ser um pouco diferentes na sua versão do Breezy.");
         pt("Open Breezy Weather", "Abrir o Breezy Weather");
         pt("Get Breezy Weather", "Baixar o Breezy Weather");
+        pt("Standard version", "Versão padrão");
+        pt("Recommended by Breezy · IzzyOnDroid", "Recomendada pelo Breezy · IzzyOnDroid");
+        pt("FOSS version", "Versão FOSS");
+        pt("Free sources only · F-Droid", "Apenas fontes livres · F-Droid");
         pt("Options", "Opções");
         pt("Show weather on the home screen", "Mostrar o clima na tela inicial");
         pt("Show °F instead of °C", "Mostrar °F em vez de °C");
         pt("Tapping the weather opens", "Ao tocar no clima, abrir");
-        pt("Forecast", "Previsão");
+        pt("Ganimede pop-up", "Pop-up do Ganimede");
 
         // Calendar & productivity
         pt("Calendar access", "Acesso à agenda");

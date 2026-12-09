@@ -219,6 +219,9 @@
     <item type="id" name="settings_preset" />
     <item type="id" name="settings_weather" />
     <item type="id" name="settings_get_breezy" />
+    <item type="id" name="settings_breezy_standard" />
+    <item type="id" name="settings_breezy_foss" />
+    <item type="id" name="settings_wx_tap" />
     <item type="id" name="settings_gestures" />
     <item type="id" name="settings_wellbeing" />
     <item type="id" name="settings_privacy" />

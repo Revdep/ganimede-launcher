@@ -270,6 +270,44 @@ public class TranslationsTest {
         }
     }
 
+    /**
+     * Issue 251, spec 1 (user, 9/12: «Forecast diventa "Popup ganimede" "Apri Breezy Weather"»): the weather tap's tiles say
+     * what they open, «Pop-up Ganimede» and «Apri Breezy Weather». French, Spanish and Portuguese name the pop-up with the
+     * word of their other pop-ups (the last word of their "✎ Edit pop-up") and open Breezy Weather with the verb of their
+     * "Open the button's pop-up".
+     */
+    public static void testTheWeatherTapTilesNameWhatTheyOpenInEveryLanguage() throws IOException {
+        eq("Pop-up Ganimede", table("it").get("Ganimede pop-up"), "it: \"Ganimede pop-up\"");
+        eq("Apri Breezy Weather", table("it").get("Open Breezy Weather"), "it: \"Open Breezy Weather\"");
+        for (String lang : new String[]{"fr", "es", "pt"}) {
+            java.util.Map<String, String> t = table(lang);
+            String[] edit = t.get("✎ Edit pop-up").split(" ");
+            String popup = t.get("Ganimede pop-up"), word = edit[edit.length - 1];
+            yes(popup != null && popup.contains("Ganimede") && popup.toLowerCase(java.util.Locale.ROOT).contains(word.toLowerCase(java.util.Locale.ROOT)),
+                    lang + ": \"Ganimede pop-up\" is \"" + popup + "\": it names Ganimede and the pop-up as \"" + word + "\", as its other pop-ups");
+            String breezy = t.get("Open Breezy Weather"), open = t.get("Open the button's pop-up").split(" ")[0];
+            yes(breezy != null && breezy.startsWith(open + " ") && breezy.contains(t.get("Breezy Weather")),
+                    lang + ": \"Open Breezy Weather\" is \"" + breezy + "\": it starts with \"" + open + "\" and names Breezy Weather");
+        }
+    }
+
+    /**
+     * Issue 251, spec 2: "Get Breezy Weather"'s choice names its two builds «Versione standard» and «Versione FOSS»; French,
+     * Spanish and Portuguese start both with the word of their "Version %s", the FOSS one keeps "FOSS", and the two differ.
+     */
+    public static void testGetBreezysChoiceNamesTheStandardAndTheFossVersionInEveryLanguage() throws IOException {
+        eq("Versione standard", table("it").get("Standard version"), "it: \"Standard version\"");
+        eq("Versione FOSS", table("it").get("FOSS version"), "it: \"FOSS version\"");
+        for (String lang : new String[]{"fr", "es", "pt"}) {
+            java.util.Map<String, String> t = table(lang);
+            String standard = t.get("Standard version"), foss = t.get("FOSS version"), version = t.get("Version %s").split(" ")[0];
+            yes(standard != null && standard.startsWith(version + " ") && !standard.equals(foss),
+                    lang + ": \"Standard version\" is \"" + standard + "\": it starts with \"" + version + "\" and is not the FOSS one");
+            yes(foss != null && foss.startsWith(version + " ") && foss.contains("FOSS"),
+                    lang + ": \"FOSS version\" is \"" + foss + "\": it starts with \"" + version + "\" and says FOSS");
+        }
+    }
+
     /** Rule 27: the short tabs and full sheet titles retain the approved Italian names. */
     public static void testCustomizeShortTabsAndFullTitlesInItalian() throws IOException {
         String translations = read(MAIN.resolve("T.java")) + read(MAIN.resolve("ItSettings.java"));

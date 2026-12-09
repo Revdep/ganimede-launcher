@@ -149,8 +149,11 @@ public final class CalendarHomeFlow {
                 opened.intent.getData());
     }
 
-    /** Catches the calendar app's ACTION_VIEW before it starts (the start is answered here), lets every other start through. */
-    private static final class Opened extends Instrumentation.ActivityMonitor {
+    /**
+     * Catches an ACTION_VIEW before it starts (the start is answered here, nothing opens), lets every other start through:
+     * the calendar app's event here, Breezy Weather's page in SettingsPagesFlow.
+     */
+    static final class Opened extends Instrumentation.ActivityMonitor {
         volatile Intent intent;
 
         @Override public Instrumentation.ActivityResult onStartActivity(Intent started) {

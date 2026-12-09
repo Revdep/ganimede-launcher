@@ -383,16 +383,27 @@ final class SettingsPages {
         kit.para(c, kit.ui.tr("To turn it on, in Breezy Weather open:\n1. Settings\n2. Widgets & notifications (or “Data sharing”)\n3. “Send Gadgetbridge data”\n4. Choose Ganimede\nNames may differ slightly in your version of Breezy."), 15, kit.ui.pal().text);
         Intent breezy = WeatherStore.breezy(kit.activity());
         if (breezy != null) kit.row(c, "cloud", kit.ui.tr("Open Breezy Weather"), null, () -> Ui.start(kit.activity(), breezy));
-        else kit.row(c, "backup", kit.ui.tr("Get Breezy Weather"), null, () -> Ui.start(kit.activity(),
-                new Intent(Intent.ACTION_VIEW, Uri.parse(Wx.BREEZY_STORE)), new Intent(Intent.ACTION_VIEW, Uri.parse(Wx.BREEZY_WEB))))
-                .setId(R.id.settings_get_breezy);
+        else kit.row(c, "backup", kit.ui.tr("Get Breezy Weather"), null, this::getBreezy).setId(R.id.settings_get_breezy);
 
         c = kit.card("Options");
         kit.toggle(c, kit.ui.tr("Show weather on the home screen"), null, "show_weather", true, null);
         kit.toggle(c, kit.ui.tr("Show °F instead of °C"), null, "fahrenheit", false, kit::render);
         kit.sub(c, kit.ui.tr("Tapping the weather opens"));
-        kit.tiles(c, 2, "breezy".equals(kit.prefs().getString("wx_tap", "forecast")) ? 1 : 0, new String[]{kit.ui.tr("Forecast"), kit.ui.tr("Breezy Weather")},
-                null, i -> kit.put("wx_tap", i == 0 ? "forecast" : "breezy"));
+        String[] opens = {kit.ui.tr("Ganimede pop-up"), kit.ui.tr("Open Breezy Weather")};
+        // fitted: half the width each and the name wraps uncapped, so no language or font size cuts it
+        kit.tiles(c, 2, "breezy".equals(kit.prefs().getString("wx_tap", "forecast")) ? 1 : 0, opens, opens,
+                null, i -> kit.put("wx_tap", i == 0 ? "forecast" : "breezy"), true).setId(R.id.settings_wx_tap);
+    }
+
+    /** The choice of Breezy's build, each row viewing its page in its repository (the F-Droid client takes it if the phone hands it over). */
+    private void getBreezy() {
+        new Sheets(kit.ui).show(kit.ui.tr("Get Breezy Weather"), List.of(
+                Sheets.item(R.id.settings_breezy_standard, "backup", kit.ui.tr("Standard version"), kit.ui.tr("Recommended by Breezy · IzzyOnDroid"), () -> view(Wx.BREEZY_STANDARD)),
+                Sheets.item(R.id.settings_breezy_foss, "backup", kit.ui.tr("FOSS version"), kit.ui.tr("Free sources only · F-Droid"), () -> view(Wx.BREEZY_FOSS))));
+    }
+
+    private void view(String page) {
+        Ui.start(kit.activity(), new Intent(Intent.ACTION_VIEW, Uri.parse(page)));
     }
 
     void calendar() {

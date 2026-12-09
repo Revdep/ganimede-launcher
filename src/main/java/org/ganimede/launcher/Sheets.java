@@ -32,10 +32,10 @@ import java.util.Map;
 final class Sheets {
     static final class Row {
         final int id;
-        final String glyph, label;
+        final String glyph, label, sub;
         final Runnable action;
-        Row(int id, String glyph, String label, Runnable action) {
-            this.id = id; this.glyph = glyph; this.label = label; this.action = action;
+        Row(int id, String glyph, String label, String sub, Runnable action) {
+            this.id = id; this.glyph = glyph; this.label = label; this.sub = sub; this.action = action;
         }
     }
 
@@ -44,7 +44,12 @@ final class Sheets {
     }
 
     static Row item(int id, String glyph, String label, Runnable action) {
-        return new Row(id, glyph, label, action);
+        return item(id, glyph, label, null, action);
+    }
+
+    /** A row with a line under its label ({@code sub}, null: none). */
+    static Row item(int id, String glyph, String label, String sub, Runnable action) {
+        return new Row(id, glyph, label, sub, action);
     }
 
     private final Ui ui;
@@ -265,8 +270,18 @@ final class Sheets {
             line.addView(glyph, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
             TextView l = ui.plain(16, false, ui.pal().text);
             l.setText(row.label);
-            l.setPaddingRelative(ui.dp(16), 0, 0, 0);
-            line.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+            View words = l;
+            if (row.sub != null) { // the label with its line under it
+                LinearLayout col = new LinearLayout(ui.a);
+                col.setOrientation(LinearLayout.VERTICAL);
+                col.addView(l);
+                TextView s = ui.plain(14, false, ui.pal().subText);
+                s.setText(row.sub);
+                col.addView(s);
+                words = col;
+            }
+            words.setPaddingRelative(ui.dp(16), 0, 0, 0);
+            line.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
             line.setOnClickListener(v -> { dlg[0].dismiss(); row.action.run(); });
             box.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
