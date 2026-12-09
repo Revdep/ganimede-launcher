@@ -8,7 +8,7 @@ import java.util.Map;
 public class ButtonSizeBackupTest {
     public static void testSizeRoundTripWithTheUsersButtonSettings() {
         Map<String, Object> p = Map.of("fab", true, "fab_left", false, "fab_y", .9f,
-                "fab_tap", "popup", "fab_icon", "colour", "fab_size", 76);
+                "fab_tap", "popup", "fab_icon", "default", "fab_size", 76);
         for (var entry : p.entrySet()) {
             String key = entry.getKey();
             yes(Backup.travels(key) && Backup.restorable(key), key + " is backed up and restored");

@@ -206,7 +206,9 @@ final class Es {
         es("Button icon", "Icono del botón");
         es("Default icon", "Por defecto");
         es("Grey", "Gris");
-        es("Choose an image…", "Elegir una imagen…");
+        es("Grey on black", "Gris en negro");
+        es("Colours on black", "Colores en negro");
+        es("Choose image", "Elegir imagen");
         es("That image could not be used", "No se pudo usar esa imagen");
         es("Tap", "Toque");
         es("Double tap", "Doble toque");

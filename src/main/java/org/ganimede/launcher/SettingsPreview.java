@@ -56,7 +56,7 @@ final class SettingsPreview extends FrameLayout {
     private final int screenW, screenH;
     private final ClockView clock;
     private final TextView status;
-    final TextView fab;
+    final View fab;
     private final DateWeatherLine line;
     /** Real media content participates in the same layout as on the Home; empty parts have overlay labels. */
     private final MediaRow mediaRow;
@@ -156,11 +156,8 @@ final class SettingsPreview extends FrameLayout {
         marks.get(mediaRow).setId(R.id.preview_media_mark);
         marks.put(musicRow, new View(c));
         marks.get(musicRow).setId(R.id.preview_music_mark);
-        fab = new TextView(c);
+        fab = new View(c);
         fab.setId(R.id.settings_preview_button);
-        fab.setText("✳");
-        fab.setTextSize(24);
-        fab.setGravity(Gravity.CENTER);
         home.button(fab); // in the parts' area, as on the Home
         fabMark = new View(c);
         fabMark.setId(R.id.preview_button_mark);
@@ -367,7 +364,7 @@ final class SettingsPreview extends FrameLayout {
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
         WindowBlur.behind(((Activity) c).getWindow(), Blur.home(Build.VERSION.SDK_INT, p.getInt("blur_home", 0))); // and blurred
         Motion.refreshAll(); // the open "More for" sheet previews the pop-ups' blur
-        QuickButton.paint(fab, p, accent);
+        QuickButton.paint(fab, p);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);
         setContentDescription(T.t(c, "Home screen preview"));
         home.requestLayout();

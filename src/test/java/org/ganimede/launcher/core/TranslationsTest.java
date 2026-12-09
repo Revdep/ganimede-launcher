@@ -243,6 +243,17 @@ public class TranslationsTest {
         yes(scan(USED).size() > 200, "the literal scan found the texts used by the screens");
     }
 
+    /**
+     * Issue 245, first round's defect 1 (user, 9/12): the own image's tile, the last of the button's icons, is "Choose image",
+     * «Scegli immagine», not «Immagine personale…», which took three lines in the row of five tiles.
+     */
+    public static void testTheButtonsOwnImageTileIsChooseImage() throws IOException {
+        String names = read(MAIN.resolve("ButtonIcon.java")).lines().filter(l -> l.contains(" NAMES = {")).findFirst().orElse("").trim();
+        yes(names.endsWith(", \"Choose image\"};"), "ButtonIcon.NAMES ends with the own image's \"Choose image\": " + names);
+        yes((read(MAIN.resolve("T.java")) + read(MAIN.resolve("ItSettings.java"))).contains("it(\"Choose image\", \"Scegli immagine\")"),
+                "\"Choose image\" translates as «Scegli immagine»");
+    }
+
     /** Rule 27: the short tabs and full sheet titles retain the approved Italian names. */
     public static void testCustomizeShortTabsAndFullTitlesInItalian() throws IOException {
         String translations = read(MAIN.resolve("T.java")) + read(MAIN.resolve("ItSettings.java"));

@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.ImageLimits;
 import org.ganimede.launcher.core.LimitedInputStream;
+import org.ganimede.launcher.core.Preferences;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -20,10 +21,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** The quick button's included images and its safely sized private custom image. */
+/** The quick button's drawn choices and its safely sized private custom image. */
 final class ButtonIcon {
-    static final String[] VALUES = {"default", "gray", "colour", "custom"};
-    static final String[] NAMES = {"Default icon", "Grey", "Colours", "Choose an image…"};
+    static final String[] VALUES = Preferences.BUTTON_ICONS;
+    static final String[] NAMES = {"Default icon", "Grey", "Grey on black", "Colours on black", "Choose image"};
     static final String CUSTOM_FILE = "fab-icon.png";
     private static final int DECODE_SIZE = 384, SAVED_SIZE = 192;
     private static final long MAX_SOURCE_BYTES = 64L * 1024 * 1024;
@@ -50,6 +51,16 @@ final class ButtonIcon {
     static boolean loaded() { return loaded; }
 
     static Bitmap cached() { return custom; }
+
+    /** The vector a choice draws (issue 245): its own, else Predefinita's, the logo, which also stands for the own image. */
+    static int picture(String value) {
+        return switch (value) {
+            case "gray" -> R.drawable.ganimede_gray;
+            case "gray_black" -> R.drawable.ganimede_gray_black;
+            case "colour_black" -> R.drawable.ganimede_colour_black;
+            default -> R.drawable.ganimede_default;
+        };
+    }
 
     /** Downsamples, centre-crops, rounds and atomically saves an image chosen through the document picker. */
     static void save(Context context, Uri uri) throws IOException {

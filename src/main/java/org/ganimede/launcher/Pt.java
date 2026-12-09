@@ -205,7 +205,9 @@ final class Pt {
         pt("Button icon", "Ícone do botão");
         pt("Default icon", "Ícone padrão");
         pt("Grey", "Cinza");
-        pt("Choose an image…", "Escolher uma imagem…");
+        pt("Grey on black", "Cinza em preto");
+        pt("Colours on black", "Cores em preto");
+        pt("Choose image", "Escolher imagem");
         pt("That image could not be used", "Não foi possível usar essa imagem");
         pt("Tap", "Toque");
         pt("Double tap", "Toque duplo");

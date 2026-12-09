@@ -7,7 +7,7 @@ import java.util.Map;
 public class ButtonSizeTest {
     public static void testStartsAtSixtyAndKeepsExistingInstalls() {
         eq(60, ButtonSize.read(Map.of()), "without fab_size an existing install keeps its 60 dp button");
-        eq(60, ButtonSize.read(Map.of("fab", true, "fab_icon", "colour")), "other button keys do not change the default");
+        eq(60, ButtonSize.read(Map.of("fab", true, "fab_icon", "default")), "other button keys do not change the default");
         eq(76, ButtonSize.read(Map.of("fab_size", 76)), "saved size is read");
     }
 

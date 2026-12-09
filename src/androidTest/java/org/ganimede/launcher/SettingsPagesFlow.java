@@ -554,6 +554,31 @@ public final class SettingsPagesFlow {
         assertTrue("a broken file does not mark the wizard done", !ganimede.prefs().contains("onboarded"));
     }
 
+    /**
+     * Issue 245, point b: a backup of an older version with the removed Colori button (only today's keys besides it, so nothing
+     * else asks for an upgrade), restored through the system's picker and the confirmation, brings Predefinita back; the rest of
+     * the file comes back as it was.
+     */
+    @Test
+    public void aBackupWithTheColoursButtonRestoresTheDefault() throws Exception {
+        String file = "{\"app\":\"ganimede-launcher\",\"version\":1,\"values\":{\"lang\":{\"t\":\"s\",\"v\":\"it\"},"
+                + "\"fab\":{\"t\":\"b\",\"v\":true},\"fab_tap\":{\"t\":\"s\",\"v\":\"popup\"},\"fab_icon\":{\"t\":\"s\",\"v\":\"colour\"}}}";
+        ganimede.download("ganimede-colour.json", "application/json", out -> out.write(file.getBytes(StandardCharsets.UTF_8)));
+        settings(ganimede.seed().putString("fab_icon", "gray"));
+        open(withId(R.id.settings_backup), withId(R.id.settings_backup_create));
+        ganimede.awaitResumed(ganimede.settingsClass(), () -> {
+            tap(withId(R.id.settings_backup_restore));
+            Picker.pick("ganimede-colour.json");
+        });
+        restoreAsked();
+        View question = WidgetPanelKit.captureInDialog(android.R.id.message);
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // starts the restore on its own thread
+        awaitFileJobEnded();
+        ViewConditionIdlingResource.await("the restore confirmation closed", question, v -> !v.isAttachedToWindow());
+        assertEquals("the file's tap action came back", "popup", ganimede.prefs().getString("fab_tap", null));
+        assertEquals("the file's Colori button came back as Predefinita", "default", ganimede.prefs().getString("fab_icon", null));
+    }
+
     @Test
     public void aboutRedoesTheGuidedSetup() throws Exception {
         settings(ganimede.seed());

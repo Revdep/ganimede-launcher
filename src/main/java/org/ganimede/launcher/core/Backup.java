@@ -103,7 +103,7 @@ public final class Backup {
         if (v instanceof String && ((String) v).length() > 64 * 1024) return false; // a real setting is far smaller
         if (v instanceof String && !IconLook.allows(k, (String) v)) return false; // e.g. the removed "cutout"
         if (v instanceof String && !BadgeLook.allows(k, (String) v)) return false; // a shape or bands the badge can't draw
-        return !k.equals("fab_icon") || v.equals("default") || v.equals("gray") || v.equals("colour") || v.equals("custom");
+        return !k.equals("fab_icon") || List.of(Preferences.BUTTON_ICONS).contains(v) || Preferences.removedButtonIcon(v); // an old file's Colori reaches the upgrade
     }
 
     /**

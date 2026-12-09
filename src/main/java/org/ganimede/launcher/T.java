@@ -268,7 +268,9 @@ final class T {
         it("Button icon", "Icona del pulsante");
         it("Default icon", "Predefinita");
         it("Grey", "Grigia");
-        it("Choose an image…", "Scegli un'immagine…");
+        it("Grey on black", "Grigia su nero");
+        it("Colours on black", "Colori su nero");
+        it("Choose image", "Scegli immagine");
         it("That image could not be used", "Non è stato possibile usare quell'immagine");
         it("Tap", "Tocco");
         it("Double tap", "Doppio tocco");

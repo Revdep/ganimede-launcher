@@ -261,7 +261,7 @@ final class FolderSheet {
         for (Knob k : all) names[k.ordinal()] = kit.ui.tr(k.title);
         Paint small = kit.text("", VALUE_MIN, 0).getPaint(); // the names as SettingsKit.tile draws them fitted, the values at their smallest
         String[] widest = {"100", kit.ui.tr("Auto"), kit.ui.tr("None")}; // of each tile's values
-        int need = FolderLook.tileNeed(names, widest, small::measureText, small::measureText, kit.ui.dp(8));
+        int need = FolderLook.tileNeed(names, widest, small::measureText, small::measureText, 2 * kit.ui.dp(SettingsKit.FITTED_SIDE));
         int gap = kit.ui.dp(6), at = 0;
         for (int n : FolderLook.tileRows(all.length, width, need, gap)) {
             LinearLayout row = new LinearLayout(kit.activity());

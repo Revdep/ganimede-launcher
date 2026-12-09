@@ -153,6 +153,17 @@ public class PreferencesTest {
                 "a 0.0.15 file is left as it is");
     }
 
+    /**
+     * Issue 245, point b: the Colori tile is gone, its logo in colour is now Predefinita. A phone whose only old setting is
+     * that choice gets exactly that edit; each choice of today is left as it is.
+     */
+    public static void testTheColoursButtonBecomesTheDefault() {
+        eq(Map.of("fab_icon", "default"), Preferences.upgrade(Map.of("fab_icon", "colour")),
+                "the edits of a phone whose only old setting is the Colori button");
+        for (String today : new String[]{"default", "gray", "gray_black", "colour_black", "custom"})
+            eq(Map.of(), Preferences.upgrade(Map.of("fab_icon", today)), today + " is a choice of today: no edit");
+    }
+
     // ---- issue 237: "Move to..." the panel while it is off: "Yes" opens Settings and leaves a waiting move, done once on
     // the Home's return. Preferences.WaitingMove(folder, widget) stored under PENDING_MOVE_KEY; due(stored, panelOn,
     // widgetsOf) is the move to make now, or null; either way the caller then removes the key.

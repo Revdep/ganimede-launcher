@@ -38,7 +38,6 @@ import java.util.Map;
 final class SettingsLook {
     private static final int[] ACCENTS = Colors.accents();
     private static final String[] ACCENT_NAMES = {"Lavender", "Sky", "Mint", "Leaf", "Amber", "Coral", "Red", "White"};
-    private static final int[] BUTTON_ICONS = {0, R.drawable.ganimede_gray, R.drawable.ganimede_colour, 0}; // 0: star, own image
 
     private final SettingsKit kit;
     private final SettingsPerms perms;
@@ -240,8 +239,8 @@ final class SettingsLook {
     }
 
     private View buttonThumbnail(int index) {
-        if (index == 0) return samples.swatch(kit.ui.accent);
-        if (BUTTON_ICONS[index] != 0) return samples.picture(kit.activity().getDrawable(BUTTON_ICONS[index]));
+        String value = ButtonIcon.VALUES[index];
+        if (!value.equals("custom")) return samples.picture(kit.activity().getDrawable(ButtonIcon.picture(value)));
         Bitmap own = ButtonIcon.cached(); // only once the home screen or an import has loaded it
         return samples.picture(own == null ? new Glyph("image", kit.ui.pal().subText)
                 : new BitmapDrawable(kit.activity().getResources(), own));

@@ -205,7 +205,9 @@ final class Fr {
         fr("Button icon", "Icône du bouton");
         fr("Default icon", "Par défaut");
         fr("Grey", "Grise");
-        fr("Choose an image…", "Choisir une image…");
+        fr("Grey on black", "Grise sur noir");
+        fr("Colours on black", "Couleurs sur noir");
+        fr("Choose image", "Choisir une image");
         fr("That image could not be used", "Cette image n'a pas pu être utilisée");
         fr("Tap", "Appui");
         fr("Double tap", "Double appui");

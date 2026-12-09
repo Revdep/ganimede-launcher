@@ -67,13 +67,14 @@ final class Prefs {
         return new java.text.SimpleDateFormat(pattern, l).format(new java.util.Date(ms));
     }
 
-    /** Applies missing preference additions (the old icon shapes as the icon model, the removed Classic home's and the column Home's layout settings dropped) before either activity reads the layout. */
+    /** Applies missing preference additions (the old icon shapes as the icon model, the removed Classic home's and the column Home's layout settings dropped, the removed Colori button made Predefinita) before either activity reads the layout. */
     static void prepare(SharedPreferences p) {
         boolean stale = false;
         for (String k : IconLook.LEGACY) stale |= p.contains(k);
         for (String k : Preferences.CLASSIC_KEYS) stale |= p.contains(k);
         stale |= Preferences.pendingForClassic(p.getString("pending_widget_for", null));
         for (String k : Preferences.OLD_LAYOUT_KEYS) stale |= p.contains(k);
+        stale |= Preferences.removedButtonIcon(p.getString("fab_icon", null));
         if (!stale) return; // the common case: no full copy of the settings
         apply(p, Preferences.upgrade(p.getAll()));
     }

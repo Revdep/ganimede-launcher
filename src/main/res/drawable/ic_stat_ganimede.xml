@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <!-- Issue 245, point a: one ink at full alpha, Jupiter's disc with its two light bands empty; no clipping. -->
+    <path
+        android:pathData="M12,5.62 A6.38,6.38 0 0,1 16.827,7.828 L7.173,7.828 A6.38,6.38 0 0,1 12,5.62 Z M6.219,9.301 L17.781,9.301 A6.38,6.38 0 0,1 17.837,14.577 L6.163,14.577 A6.38,6.38 0 0,1 6.219,9.301 Z M6.624,15.435 L17.376,15.435 A6.38,6.38 0 0,1 12,18.38 A6.38,6.38 0 0,1 6.624,15.435 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M15.758,3.559 A9.24,9.24 0 1,0 21.126,13.445"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.76"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M19.415,3.248 A2.53,2.53 0 0,1 21.945,5.778 A2.53,2.53 0 0,1 19.415,8.308 A2.53,2.53 0 0,1 16.885,5.778 A2.53,2.53 0 0,1 19.415,3.248 Z"
+        android:fillColor="#FFFFFF" />
+</vector>

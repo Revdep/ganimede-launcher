@@ -44,6 +44,8 @@ import java.util.function.IntUnaryOperator;
 /** The widgets every settings page is built from, added to the page being built; the look comes from ui, read per page. */
 final class SettingsKit {
     static final int GOOD = 0xFF9FD3C7, BAD = 0xFFF28B82;
+    /** A fitted tile's side padding, dp (issue 245: two lines hold five names at 360 dp); FolderSheet measures its tiles with it. */
+    static final int FITTED_SIDE = 2;
 
     private final Activity a;
     private final SharedPreferences p;
@@ -565,7 +567,7 @@ final class SettingsKit {
             // a fitted row's names take two lines each, so its tiles line up whichever name wraps
             if (fitted) ((TextView) tile.getChildAt(tile.getChildCount() - 1)).setMinLines(2);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(fitted ? 0 : -2, fitted ? -1 : -2, fitted ? 1 : 0);
-            lp.setMargins(ui.dp(4), 0, ui.dp(4), 0);
+            lp.setMargins(ui.dp(fitted ? 1 : 4), 0, ui.dp(fitted ? 1 : 4), 0);
             strip.addView(tile, lp);
             if (i == sel) chosen = tile;
         }
@@ -583,7 +585,7 @@ final class SettingsKit {
         LinearLayout tile = new LinearLayout(a);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setPadding(ui.dp(fitted ? 4 : 10), ui.dp(10), ui.dp(fitted ? 4 : 10), ui.dp(8));
+        tile.setPadding(ui.dp(fitted ? FITTED_SIDE : 10), ui.dp(10), ui.dp(fitted ? FITTED_SIDE : 10), ui.dp(8));
         if (!fitted) tile.setMinimumWidth(ui.dp(84));
         tile.setMinimumHeight(ui.dp(48));
         tile.setId(R.id.settings_tile);

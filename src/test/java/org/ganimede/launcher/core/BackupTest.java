@@ -177,13 +177,16 @@ public class BackupTest {
         yes(Backup.restorable("rotate"), "the settings beside it still travel");
     }
 
-    public static void testFabIconIsOneOfTheFourSupportedValues() {
-        yes(Backup.fits("fab_icon", "default") && Backup.fits("fab_icon", "gray")
-                && Backup.fits("fab_icon", "colour") && Backup.fits("fab_icon", "custom"),
-                "all four button icons can be restored");
-        yes(!Backup.fits("fab_icon", "") && !Backup.fits("fab_icon", "grey")
-                && !Backup.fits("fab_icon", "something-new"),
-                "unsupported button icons are rejected");
+    /**
+     * Issue 245, points b and h: a file may hold the two new choices on black; an old file's Colori is still read, so that it
+     * reaches the upgrade that makes it Predefinita; a value no version wrote is refused.
+     */
+    public static void testButtonIconTakesTheIdentityChoices() {
+        for (String today : new String[]{"default", "gray", "gray_black", "colour_black", "custom"})
+            yes(Backup.fits("fab_icon", today), today + ": a choice of today comes back from a file");
+        yes(Backup.fits("fab_icon", "colour"), "an old file's Colori is read, for the upgrade to make it Predefinita");
+        for (String never : new String[]{"", "grey", "gray-black", "something-new"})
+            yes(!Backup.fits("fab_icon", never), "“" + never + "” was written by no version: refused");
     }
 
     public static void testThisPhonesOwnStateSurvivesARestore() {

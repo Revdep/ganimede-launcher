@@ -35,7 +35,7 @@ public class BreakReceiver extends BroadcastReceiver {
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, T.t(c, "Break reminders"), NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent home = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setSmallIcon(R.drawable.ic_stat_ganimede)
                 .setContentTitle(T.t(c, "Time for a break?"))
                 .setContentText(T.f(c, "You've been on %s for %d minutes.", i.getStringExtra("label"), i.getIntExtra("min", 15)))
                 .setContentIntent(home)

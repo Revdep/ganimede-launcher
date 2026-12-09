@@ -1,6 +1,5 @@
 package org.ganimede.launcher;
 
-import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.ButtonPlace;
 import org.ganimede.launcher.core.ButtonSize;
 import org.ganimede.launcher.core.Gestures;
@@ -12,16 +11,13 @@ import android.graphics.Bitmap;
 import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
-import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
-import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -33,7 +29,7 @@ import java.util.List;
  */
 final class QuickButton {
     private final Ui ui;
-    final TextView view;
+    final View view;
     private int taps;
     private boolean homeShown, covered;
     private final Runnable fire;
@@ -45,12 +41,8 @@ final class QuickButton {
             taps = 0;
             Actions.run(ui.a, home, ui.prefs.getString(Actions.GESTURES[n], Actions.DEFAULTS[n]));
         };
-        view = new TextView(ui.a);
+        view = new View(ui.a);
         view.setId(R.id.ganimede_button);
-        view.setText("✳");
-        view.setTypeface(ui.face);
-        view.setTextSize(24);
-        view.setGravity(Gravity.CENTER);
         view.setClipToOutline(true);
         view.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline outline) { outline.setOval(0, 0, v.getWidth(), v.getHeight()); }
@@ -122,9 +114,9 @@ final class QuickButton {
         show(homeShown);
     }
 
-    /** The accent's colour, the saved size and place. */
+    /** The chosen icon, the saved size and place. */
     void style(boolean homeShown) {
-        paint(view, ui.prefs, ui.accent);
+        paint(view, ui.prefs);
         view.setElevation(ui.dp(6));
         show(homeShown);
         if (view.getParent() instanceof MagnetFrame home) home.moveButton(); // a setting written before the Home is built
@@ -181,38 +173,25 @@ final class QuickButton {
         return target.contains(Math.round(rawX) - at[0], Math.round(rawY) - at[1]);
     }
 
-    /** The one rule for the button's icon (star, gray, colours or the custom image), shared by the home and the preview. */
-    static void paint(TextView button, SharedPreferences prefs, int accent) {
-        GradientDrawable dot = new GradientDrawable();
-        dot.setShape(GradientDrawable.OVAL);
-        dot.setColor(accent);
-        button.setBackground(dot);
-        button.setText("✳");
-        button.setTextColor(Colors.on(accent));
+    /** The one rule for the button's icon (a drawn choice or the custom image), shared by the home and the preview. */
+    static void paint(View button, SharedPreferences prefs) {
+        String chosen = prefs.getString("fab_icon", "default");
+        button.setBackground(button.getContext().getDrawable(ButtonIcon.picture(chosen)));
         button.setContentDescription(T.t(button.getContext(), "Ganimede button"));
-        switch (prefs.getString("fab_icon", "default")) {
-            case "gray" -> image(button, button.getContext().getDrawable(R.drawable.ganimede_gray));
-            case "colour" -> image(button, button.getContext().getDrawable(R.drawable.ganimede_colour));
-            case "custom" -> customImage(button, prefs);
-        }
+        if (chosen.equals("custom")) customImage(button, prefs);
     }
 
-    private static void image(TextView button, android.graphics.drawable.Drawable icon) {
-        button.setText("");
-        button.setBackground(icon);
-    }
-
-    /** The private image is decoded once off the main thread; until then (or if missing) the star stays visible. */
-    private static void customImage(TextView button, SharedPreferences prefs) {
+    /** The private image is decoded once off the main thread; until then (or if missing) the logo stays visible. */
+    private static void customImage(View button, SharedPreferences prefs) {
         if (ButtonIcon.loaded()) {
             useCustom(button, prefs, ButtonIcon.cached());
             return;
         }
         Context app = button.getContext().getApplicationContext();
-        WeakReference<TextView> target = new WeakReference<>(button);
+        WeakReference<View> target = new WeakReference<>(button);
         new Thread(() -> {
             Bitmap bitmap = ButtonIcon.custom(app);
-            TextView b = target.get();
+            View b = target.get();
             if (b == null) return;
             b.post(() -> {
                 if (b.isAttachedToWindow() && "custom".equals(prefs.getString("fab_icon", "default"))) useCustom(b, prefs, bitmap);
@@ -221,8 +200,8 @@ final class QuickButton {
     }
 
     /** A missing or undecodable image (a restore onto another phone) falls back to the default, in the preference too. */
-    private static void useCustom(TextView button, SharedPreferences prefs, Bitmap bitmap) {
-        if (bitmap != null) image(button, new BitmapDrawable(button.getResources(), bitmap));
+    private static void useCustom(View button, SharedPreferences prefs, Bitmap bitmap) {
+        if (bitmap != null) button.setBackground(new BitmapDrawable(button.getResources(), bitmap));
         else prefs.edit().putString("fab_icon", "default").apply(); // the pref listener restyles the button
     }
 }

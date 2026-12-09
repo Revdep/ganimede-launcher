@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Issue 196, approved spec 1-10; issue 229 (moves anywhere in 4 dp steps, saved as m_fab_x / m_fab_y in dp, no edge snap).
  * Orchestrator + GanimedeRule give each test clean data.
- * First reproduction: SEED194 + fab=true, right at .9, popup, colour (no private image).
+ * First reproduction: SEED194 + fab=true, right at .9, popup, the user's own image (a test picture: issue 245).
  * All targets are real view ids; gestures are Espresso actions and waits use the existing event-driven IdlingResource.
  */
 @RunWith(AndroidJUnit4.class)
@@ -67,7 +67,7 @@ public final class ButtonFaderLayoutFlow {
         assertFalse("user's right edge", ganimede.prefs().getBoolean("fab_left", true));
         assertEquals(.9f, ganimede.prefs().getFloat("fab_y", -1), .00001f);
         assertEquals("popup", ganimede.prefs().getString("fab_tap", null));
-        assertEquals("colour", ganimede.prefs().getString("fab_icon", null));
+        assertEquals("custom", ganimede.prefs().getString("fab_icon", null));
         assertAtTheUsersOldPlace();
         Rect outline = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.magnet_outline));
         Rect handle = PreviewFrame.bounds(WidgetPanelKit.capture(R.id.magnet_handle));
@@ -182,18 +182,19 @@ public final class ButtonFaderLayoutFlow {
         // Existing first placement: right margin 28 dp, bottom margin 36 dp; no part is there in the user's Home.
         assertEquals("initial right margin", room.getWidth() - b.getWidth() - 28 * density(b), b.getX(), grid);
         assertEquals("initial bottom margin", room.getHeight() - b.getHeight() - 36 * density(b), b.getY(), grid);
-        assertEquals("reset does not change the icon", "colour", ganimede.prefs().getString("fab_icon", null));
+        assertEquals("reset does not change the icon", "custom", ganimede.prefs().getString("fab_icon", null));
     }
 
-    @Test public void moreSheetHasFourEqualTilesInOneRowAndFourGestures() throws Exception {
+    /** Issue 245, point g: the identity's five tiles still share one row, equal, their 12 sp names on two lines at most, never cut. */
+    @Test public void moreSheetHasFiveEqualTilesInOneRowAndFourGestures() throws Exception {
         open();
         ButtonEditorKit.more();
         assertEquals("sheet title uses the button's name", "Pulsante Ganimede", ((TextView) WidgetPanelKit.capture(R.id.menu_sheet_title)).getText().toString());
         onView(withId(R.id.settings_button_icon_title)).check(matches(isDisplayed()));
         View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
         List<View> tiles = WidgetPanelKit.descendantsWithId(sheet, R.id.settings_tile);
-        assertEquals("exactly the existing four icon choices", 4, tiles.size());
-        String[] names = {"Predefinita", "Grigia", "Colori", "Scegli un'immagine…"};
+        String[] names = FabIconFlow.NAMES;
+        assertEquals("exactly the identity's five icon choices", names.length, tiles.size());
         Rect first = WidgetPanelKit.bounds(tiles.get(0)), sheetBounds = WidgetPanelKit.bounds(sheet);
         View row = WidgetPanelKit.capture(R.id.settings_button_icons_1);
         for (int i = 0; i < tiles.size(); i++) {
@@ -201,18 +202,18 @@ public final class ButtonFaderLayoutFlow {
             assertEquals("every icon belongs to the single real row", row, tile.getParent());
             onView(IconsCardFlow.tileAt(R.id.settings_button_icons_1, i)).check(matches(isDisplayed()));
             Rect b = WidgetPanelKit.bounds(tile);
-            assertTrue("all four tiles fit without horizontal scrolling", b.left >= sheetBounds.left && b.right <= sheetBounds.right);
-            assertEquals("all four tiles in one row", first.top, b.top, 1);
-            assertEquals("all four tiles have equal width", first.width(), b.width(), 1);
+            assertTrue("all five tiles fit without horizontal scrolling", b.left >= sheetBounds.left && b.right <= sheetBounds.right);
+            assertEquals("all five tiles in one row", first.top, b.top, 1);
+            assertEquals("all five tiles have equal width", first.width(), b.width(), 1);
             if (i > 0) assertTrue("tiles do not overlap", WidgetPanelKit.bounds(tiles.get(i - 1)).right <= b.left);
-            assertEquals("existing accessible icon name", "Icona del pulsante: " + names[i], String.valueOf(tile.getContentDescription()));
+            assertEquals("accessible icon name", "Icona del pulsante: " + names[i], String.valueOf(tile.getContentDescription()));
             List<TextView> labels = WidgetPanelKit.descendants(tile, TextView.class);
             TextView label = labels.get(labels.size() - 1);
             assertEquals("labels are 12 sp", 12, label.getTextSize() / label.getResources().getDisplayMetrics().scaledDensity, .1f);
             assertTrue("full label retained", label.getText().toString().contains(names[i]));
             assertTrue("no clipped label", label.getLayout() != null && label.getLayout().getHeight() <= label.getHeight() - label.getCompoundPaddingTop() - label.getCompoundPaddingBottom());
             for (int line = 0; line < label.getLineCount(); line++) assertEquals("no truncated text", 0, label.getLayout().getEllipsisCount(line));
-            if (i == 3) assertEquals("personal image label takes two lines", 2, label.getLineCount());
+            assertTrue(names[i] + ": two lines at most", label.getLineCount() <= 2);
         }
         int previous = first.bottom;
         View tapRow = WidgetPanelKit.capture(R.id.settings_button_tap);

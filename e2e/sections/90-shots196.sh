@@ -1,4 +1,5 @@
-# Issue 196, rule 26: photos only, with SEED194 and the user's button (colour instead of the private image).
+# Issue 196, rule 26: photos only, with SEED194 and the user's button (Predefinita instead of the private image: Colori is
+# gone since issue 245).
 # ONLY=shots196; before = local main da9ba9ea, not GitHub's last release:
 # gh workflow run e2e.yml --ref <branch> --field only=shots196 --field legacy=da9ba9ea
 # The old page has its options inline, no More sheet: its second photo opens the existing tap-action sheet.
@@ -6,7 +7,7 @@
 SEED196=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font sans-serif-condensed string clock_style dayofweek int alpha_size 12
   boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64
-  boolean line_positions_migrated true boolean fab true boolean fab_left false float fab_y 0.9 string fab_tap popup string fab_icon colour)
+  boolean line_positions_migrated true boolean fab true boolean fab_left false float fab_y 0.9 string fab_tap popup string fab_icon default)
 page196() {
   seed "${SEED196[@]}"; wait_until 10 settled
   pg_settings; stap "Pulsante Ganimede"; wait_until 10 settled

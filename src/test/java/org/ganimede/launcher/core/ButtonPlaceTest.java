@@ -20,7 +20,7 @@ public class ButtonPlaceTest {
     private static final List<Magnets.Box> NONE = List.of();
 
     public static void test00TheUsersConfigurationWithoutPersonalData() {
-        // SEED194, verbatim, with the user's button (right, .9, 60 dp); the private image is replaced with the colour icon.
+        // SEED194, verbatim, with the user's button (right, .9, 60 dp); the private image is replaced with Predefinita.
         Map<String, Object> prefs = new HashMap<>(Map.of(
                 "icon_size", 32, "fav_gap", 0, "hide_labels", true, "font", "sans-serif-condensed",
                 "clock_style", "dayofweek", "alpha_size", 12, "event_preview", true,
@@ -28,7 +28,7 @@ public class ButtonPlaceTest {
         prefs.putAll(Map.of("clock_offset", 200, "list_clock_y", -40, "line_offset", 240,
                 "list_line_y", -300, "last_moved", "list_line_y", "home_bottom", 64,
                 "line_positions_migrated", true, "fab", true, "fab_left", false, "fab_y", .9f));
-        prefs.putAll(Map.of("fab_tap", "popup", "fab_icon", "colour"));
+        prefs.putAll(Map.of("fab_tap", "popup", "fab_icon", "default"));
         // SEED194 has no m_ places, so its parts take the start (spec 187) on 400 x 800, by hand with MagnetsTest's
         // footprints: clock and line side by side at 16, events 8 dp under the clock, favourites ending 87 dp above the
         // bottom (713 - 324 = 389, 388 on the grid) at 60 (out of the 58 dp gesture zone), the player 8 dp above them,
@@ -164,7 +164,7 @@ public class ButtonPlaceTest {
         for (String k : new String[]{"m_fab_x", "m_fab_y", "fab_left", "fab_y"}) none.put(k, null);
         eq(none, reset, "reset removes the place in dp and the old side and fraction, nothing else");
         Map<String, Object> p = new HashMap<>(Map.of("m_fab_x", 100, "m_fab_y", 100, "fab_left", true, "fab_y", .2f,
-                ButtonSize.KEY, 76, "fab_icon", "colour", "fab_tap", "popup"));
+                ButtonSize.KEY, 76, "fab_icon", "default", "fab_tap", "popup"));
         eq(fab(296, 688, 76), after(p, reset, NONE), "the start for 76 dp: 400 - 76 - 28 = 296, 800 - 76 - 36 = 688");
     }
 

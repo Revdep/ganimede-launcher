@@ -156,9 +156,18 @@ public final class Preferences {
         return old && !keys.contains(IconLook.SIZE_KEY) ? Map.of(IconLook.SIZE_KEY, OLD_ICON_SIZE) : Map.of();
     }
 
+    /** The Ganimede button's icon choices (fab_icon), in the order of More's tiles: issue 245. */
+    public static final String[] BUTTON_ICONS = {"default", "gray", "gray_black", "colour_black", "custom"};
+
+    /** Issue 245, point b: the removed Colori; its logo in colour is Predefinita now, so the upgrade makes it that. */
+    public static boolean removedButtonIcon(Object fabIcon) {
+        return "colour".equals(fabIcon);
+    }
+
     /** The edits an old install or an old file needs before it is read (null removes): issue 233. */
     public static Map<String, Object> upgrade(Map<String, ?> all) {
         Map<String, Object> edits = new HashMap<>(IconLook.migrate(all));
+        if (removedButtonIcon(all.get("fab_icon"))) edits.put("fab_icon", "default");
         edits.putAll(oldDefaults(all.keySet())); // an old install keeps the icons it had
         edits.putAll(layoutDiscard(all)); // issue 184: the column's layout is dropped, the parts start again
         edits.putAll(classicDiscard(all)); // last: the removed Classic keys go whatever the icon migration added
