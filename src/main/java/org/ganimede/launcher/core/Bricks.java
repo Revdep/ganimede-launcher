@@ -40,6 +40,13 @@ public final class Bricks {
     }
 
     /**
+     * {@link #previewHeight}'s free (px): what the part that scrolls under the pinned controls {@code has} less what its
+     * {@code rows} {@code needs} with its padding, negative when they lack room (issue 248: the button page's switch stays
+     * whole without a scroll); all it has when it has no rows (Customize).
+     */
+    public static int scrollFree(int has, int needs, int rows) { return rows == 0 ? has : has - needs; }
+
+    /**
      * Customize's preview height (px): a miniature in the {@code screenW} by {@code screenH} phone's shape, 268 dp wide, less
      * where the 96 dp column and the 16 dp margins (144 dp) need the {@code window}'s width (the screen's while it is 0).
      */

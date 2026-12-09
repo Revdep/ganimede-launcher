@@ -366,7 +366,6 @@ final class ItSettings {
         it("Restore position", "Ripristina posizione");
         it("or pull the dot",
                 "oppure tira il pallino");
-        it("More options: %s", "Altre opzioni: %s");
         it("Icon · Gestures", "Icona · Gesti");
         it("Drag the button or use the arrows.", "Trascina il pulsante o usa le frecce.");
         it("Height of the column (%)", "Altezza della colonna (%)");
@@ -388,6 +387,7 @@ final class ItSettings {
         it("Alphabet options", "Opzioni dell'alfabeto");
         it("Folder options", "Opzioni delle cartelle");
         it("Theme options", "Opzioni dei temi");
+        it("Ganimede button options", "Opzioni del pulsante Ganimede");
         it("Size",
                 "Dimensione");
         it("Smaller",

@@ -717,7 +717,6 @@ final class Fr {
                 "Faites glisser un élément : il s'aimante aux autres. Appuyez sur l'horloge et tirez la pastille verte pour la redimensionner.");
         fr("Restore position", "Rétablir la position");
         fr("or pull the dot", "ou tirez la pastille");
-        fr("More options: %s", "Plus d'options : %s");
         fr("Icon · Gestures", "Icône · Gestes");
         fr("Drag the button or use the arrows.", "Faites glisser le bouton ou utilisez les flèches.");
         fr("Height of the column (%)", "Hauteur de la colonne (%)");
@@ -739,6 +738,7 @@ final class Fr {
         fr("Alphabet options", "Options de l'alphabet");
         fr("Folder options", "Options des dossiers");
         fr("Theme options", "Options des thèmes");
+        fr("Ganimede button options", "Options du bouton Ganimede");
         fr("Back 10 seconds", "Reculer de 10 secondes");
         fr("Forward 10 seconds", "Avancer de 10 secondes");
         fr("No more room here, use another folder", "Plus de place ici, utilisez un autre dossier");

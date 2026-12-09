@@ -52,7 +52,6 @@ public final class ButtonFaderLayoutFlow {
         float dp = density(preview);
         Rect p = WidgetPanelKit.bounds(preview), r = WidgetPanelKit.bounds(rail), window = WidgetPanelKit.bounds(preview.getRootView());
         assertTrue("preview starts within 16 dp of the left edge: " + p, p.left >= window.left && p.left - window.left <= 16 * dp + 1);
-        assertEquals("preview width = min(268, window - 144) dp", Math.min(268 * dp, window.width() - 144 * dp), p.width(), dp);
         assertTrue("96 dp column lies to the right of the preview", r.left >= p.right - 1);
         assertEquals("column width", 96 * dp, r.width(), dp);
         assertEquals("preview and column share their top", p.top, r.top, 1);

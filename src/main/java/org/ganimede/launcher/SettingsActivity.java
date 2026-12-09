@@ -84,11 +84,13 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             protected void onMeasure(int w, int h) {
                 super.onMeasure(w, h);
                 if (slot.findViewById(R.id.settings_preview) == null || kit.pinned.getVisibility() == GONE) return;
-                // The controls pinned under the preview stay whole (spec 184, a 360 dp phone at the largest font): the
-                // preview gives them what they lack, measured at their full height, and takes back what the page leaves.
+                // The controls pinned under the preview stay whole (spec 184, a 360 dp phone at the largest font), and so
+                // do the rows under them (spec 248: the button page's switch): the preview gives them what they lack,
+                // measured at their full height (the scroll view measures its box unbounded), and takes back what the page leaves.
                 int got = kit.pinned.getMeasuredHeight();
                 kit.pinned.measure(MeasureSpec.makeMeasureSpec(kit.pinned.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED);
-                if (preview.makeRoom(sv.getMeasuredHeight(), kit.pinned.getMeasuredHeight() - got)) super.onMeasure(w, h);
+                int free = Bricks.scrollFree(sv.getMeasuredHeight(), kit.box.getMeasuredHeight(), kit.box.getChildCount());
+                if (preview.makeRoom(free, kit.pinned.getMeasuredHeight() - got)) super.onMeasure(w, h);
             }
         };
         root.setOrientation(LinearLayout.VERTICAL);

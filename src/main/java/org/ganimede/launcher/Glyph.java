@@ -112,13 +112,13 @@ final class Glyph extends Drawable {
                 p.lineTo(14, 20);
                 c.drawPath(p, paint);
                 break;
-            case "button":
-                c.drawCircle(12, 12, 9, paint);
-                for (int i = 0; i < 4; i++) {
-                    double a = Math.PI * i / 4;
-                    c.drawLine(12 - 4 * (float) Math.cos(a), 12 - 4 * (float) Math.sin(a), 12 + 4 * (float) Math.cos(a), 12 + 4 * (float) Math.sin(a), paint);
-                }
+            case "button": { // the identity's open orbit (design/identita.md): its gap top right, Jupiter in the middle, Ganymede in the gap
+                c.drawArc(new RectF(3, 3, 21, 21), 9, 285, false, paint);
+                dot(c, 12, 12, 3.2f);
+                double g = Math.toRadians(-40);
+                dot(c, 12 + 9.4f * (float) Math.cos(g), 12 + 9.4f * (float) Math.sin(g), 2.1f);
                 break;
+            }
             case "cloud": {
                 Path a = new Path();
                 a.addCircle(9, 13, 4.5f, Path.Direction.CW);
@@ -494,10 +494,12 @@ final class Glyph extends Drawable {
     /** The seek keys' arrow shrinks and rises to leave "10s" room under it: arrow 2.3–15.3, text 17.8–22.8 of 24. */
     private static final float SEEK_ARROW = .8f;
 
-    private void dot(Canvas c, float x, float y) {
+    private void dot(Canvas c, float x, float y) { dot(c, x, y, 1.3f); }
+
+    private void dot(Canvas c, float x, float y, float r) {
         Paint f = new Paint(paint);
         f.setStyle(Paint.Style.FILL);
-        c.drawCircle(x, y, 1.3f, f);
+        c.drawCircle(x, y, r, f);
     }
 
     @Override public boolean onLayoutDirectionChanged(int layoutDirection) { return name.startsWith("seek"); }

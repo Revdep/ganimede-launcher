@@ -715,7 +715,6 @@ final class Es {
                 "Arrastra un elemento: se ajusta a los demás. Toca el reloj y tira del punto verde para cambiar su tamaño.");
         es("Restore position", "Restablecer posición");
         es("or pull the dot", "o tira del punto");
-        es("More options: %s", "Más opciones: %s");
         es("Icon · Gestures", "Icono · Gestos");
         es("Drag the button or use the arrows.", "Arrastra el botón o usa las flechas.");
         es("Height of the column (%)", "Altura de la columna (%)");
@@ -737,6 +736,7 @@ final class Es {
         es("Alphabet options", "Opciones del alfabeto");
         es("Folder options", "Opciones de carpetas");
         es("Theme options", "Opciones de temas");
+        es("Ganimede button options", "Opciones del botón Ganimede");
         es("Back 10 seconds", "Retroceder 10 segundos");
         es("Forward 10 seconds", "Avanzar 10 segundos");
         es("No more room here, use another folder", "No queda espacio aquí, usa otra carpeta");

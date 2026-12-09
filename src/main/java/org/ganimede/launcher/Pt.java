@@ -713,7 +713,6 @@ final class Pt {
                 "Arraste um item: ele se encaixa nos outros. Toque no relógio e puxe o ponto verde para redimensioná-lo.");
         pt("Restore position", "Restaurar posição");
         pt("or pull the dot", "ou puxe o ponto");
-        pt("More options: %s", "Mais opções: %s");
         pt("Icon · Gestures", "Ícone · Gestos");
         pt("Drag the button or use the arrows.", "Arraste o botão ou use as setas.");
         pt("Height of the column (%)", "Altura da coluna (%)");
@@ -735,6 +734,7 @@ final class Pt {
         pt("Alphabet options", "Opções do alfabeto");
         pt("Folder options", "Opções das pastas");
         pt("Theme options", "Opções dos temas");
+        pt("Ganimede button options", "Opções do botão Ganimede");
         pt("Back 10 seconds", "Voltar 10 segundos");
         pt("Forward 10 seconds", "Avançar 10 segundos");
         pt("No more room here, use another folder", "Não há mais espaço aqui, use outra pasta");

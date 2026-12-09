@@ -254,6 +254,22 @@ public class TranslationsTest {
                 "\"Choose image\" translates as «Scegli immagine»");
     }
 
+    /**
+     * Issue 248, spec 2: the button page's options button is "Ganimede button options", «Opzioni del pulsante Ganimede»; in
+     * French, Spanish and Portuguese as the other options titles: the language's "Options" (the first word of its "Clock
+     * options") and its name of the button.
+     */
+    public static void testTheButtonPagesOptionsTitleInEveryLanguage() throws IOException {
+        eq("Opzioni del pulsante Ganimede", table("it").get("Ganimede button options"), "it: \"Ganimede button options\"");
+        for (String lang : new String[]{"fr", "es", "pt"}) {
+            java.util.Map<String, String> t = table(lang);
+            String title = t.get("Ganimede button options"), options = t.get("Clock options").split(" ")[0], button = t.get("Ganimede button");
+            yes(title != null, lang + ": \"Ganimede button options\" has an entry");
+            yes(title.startsWith(options + " ") && title.toLowerCase(java.util.Locale.ROOT).contains(button.toLowerCase(java.util.Locale.ROOT)),
+                    lang + ": \"" + title + "\" starts with \"" + options + "\" as the other options titles and names the button \"" + button + "\"");
+        }
+    }
+
     /** Rule 27: the short tabs and full sheet titles retain the approved Italian names. */
     public static void testCustomizeShortTabsAndFullTitlesInItalian() throws IOException {
         String translations = read(MAIN.resolve("T.java")) + read(MAIN.resolve("ItSettings.java"));

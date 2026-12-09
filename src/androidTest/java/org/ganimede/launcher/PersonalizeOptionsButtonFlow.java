@@ -7,6 +7,11 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.ganimede.launcher.OptionsButtonKit.AMBER;
+import static org.ganimede.launcher.OptionsButtonKit.BLUE;
+import static org.ganimede.launcher.OptionsButtonKit.fillOf;
+import static org.ganimede.launcher.OptionsButtonKit.hex;
+import static org.ganimede.launcher.OptionsButtonKit.nearer;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
@@ -18,8 +23,6 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -48,8 +51,6 @@ import java.util.List;
  */
 @RunWith(AndroidJUnit4.class)
 public final class PersonalizeOptionsButtonFlow {
-    /** Two accents of the palette the user picks from (SettingsLook.accents), far apart in hue: amber ~36°, blue ~217°. */
-    private static final int AMBER = 0xFFF6C177, BLUE = 0xFF8AB4F8;
     /** The palette's White accent (SettingsLook "White", Colors.accents' last): on the day theme's light page. */
     private static final int WHITE = 0xFFF0F0F0;
     /** Every tab of the user's configuration, in the strip's order (SettingsPagesFlow.customizePillsAreAlphabetical). */
@@ -70,10 +71,9 @@ public final class PersonalizeOptionsButtonFlow {
         SettingsPress.pickTab(R.id.settings_brick_clock);
         View button = WidgetPanelKit.capture(R.id.personalize_more);
         float dp = button.getResources().getDisplayMetrics().density;
-        Rect b = WidgetPanelKit.bounds(button), page = WidgetPanelKit.bounds(button.getRootView().findViewById(android.R.id.content));
+        Rect b = WidgetPanelKit.bounds(button);
         assertEquals("the options button is 80 dp tall: " + b, 80 * dp, b.height(), 1);
-        assertEquals("it starts 16 dp in from the page's start " + page + ": " + b, page.left + 16 * dp, b.left, 1);
-        assertEquals("it ends 16 dp in from the page's end " + page + ": " + b, page.right - 16 * dp, b.right, 1);
+        OptionsButtonKit.pageWideLess16dpEachSide(button);
     }
 
     /**
@@ -226,8 +226,7 @@ public final class PersonalizeOptionsButtonFlow {
     /** The user's configuration (SEED194 and the button, ButtonEditorKit) with {@code accent}, then Customize at rest. */
     private void open(int accent) {
         if (settings != null) settings.close();
-        ButtonEditorKit.seed(ganimede);
-        assertTrue(ganimede.prefs().edit().putInt("accent", accent).commit());
+        OptionsButtonKit.seed(ganimede, accent);
         settings = SettingsPress.openCustomize();
         SettingsPress.awaitReady(withId(R.id.personalize_more));
     }
@@ -236,46 +235,8 @@ public final class PersonalizeOptionsButtonFlow {
     private int fill(int accent) {
         open(accent);
         SettingsPress.pickTab(R.id.settings_brick_clock);
-        View button = WidgetPanelKit.capture(R.id.personalize_more);
-        Integer fill = fillOf(button.getBackground(), button.getDrawableState());
-        assertNotNull("the options button has a filled ground (a shape or colour under its ripple): " + button.getBackground(), fill);
-        assertTrue("its fill is seen, not transparent: " + hex(fill), Color.alpha(fill) > 0);
-        return fill;
+        return OptionsButtonKit.fill(WidgetPanelKit.capture(R.id.personalize_more));
     }
-
-    /** The first fill under a ripple or layers (the ripple's mask is not drawn), or null: no fill. */
-    private static Integer fillOf(Drawable d, int[] state) {
-        if (d instanceof GradientDrawable g) return g.getColor() == null ? null : g.getColor().getColorForState(state, g.getColor().getDefaultColor());
-        if (d instanceof ColorDrawable c) return c.getColor();
-        if (d instanceof LayerDrawable l)
-            for (int i = 0; i < l.getNumberOfLayers(); i++) {
-                if (l.getId(i) == android.R.id.mask) continue;
-                Integer c = fillOf(l.getDrawable(i), state);
-                if (c != null) return c;
-            }
-        return null;
-    }
-
-    /** The fill's hue is the chosen accent's, nearer to it than to the other one (a soft accent keeps its hue). */
-    private static void nearer(String what, int fill, int chosen, int other) {
-        float[] f = hsv(fill);
-        assertTrue(what + ": the fill " + hex(fill) + " has a colour, not a grey", f[1] > 0.05f);
-        assertTrue(what + ": the fill " + hex(fill) + " is in the hue of " + hex(chosen) + ", not of " + hex(other),
-                hueGap(f[0], hsv(chosen)[0]) < hueGap(f[0], hsv(other)[0]));
-    }
-
-    private static float[] hsv(int c) {
-        float[] hsv = new float[3];
-        Color.colorToHSV(c, hsv);
-        return hsv;
-    }
-
-    private static float hueGap(float a, float b) {
-        float d = Math.abs(a - b) % 360;
-        return Math.min(d, 360 - d);
-    }
-
-    private static String hex(int c) { return String.format("#%08X", c); }
 
     /** The tab picked, then its button read: its title line and what TalkBack says (title. summary). */
     private static void title(int tab, String title, String summary) {
@@ -286,14 +247,7 @@ public final class PersonalizeOptionsButtonFlow {
     }
 
     /** The button shows {@code title} as a line of its own and TalkBack starts with it. */
-    private static void named(String title) {
-        View button = WidgetPanelKit.capture(R.id.personalize_more);
-        boolean shown = false;
-        for (TextView t : WidgetPanelKit.descendants(button, TextView.class)) shown |= title.contentEquals(t.getText());
-        assertTrue("the button's title line reads “" + title + "”", shown);
-        assertTrue("TalkBack starts with “" + title + "”: " + button.getContentDescription(),
-                String.valueOf(button.getContentDescription()).startsWith(title + ". "));
-    }
+    private static void named(String title) { OptionsButtonKit.named(WidgetPanelKit.capture(R.id.personalize_more), title); }
 
     /** A row of the sheet's body as a word: a switch by its key, a heading by its text, a tile row, else its id or class. */
     private static String row(View v) {

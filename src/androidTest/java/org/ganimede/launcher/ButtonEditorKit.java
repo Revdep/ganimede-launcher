@@ -51,8 +51,9 @@ final class ButtonEditorKit {
         SettingsPress.awaitReady(withId(R.id.settings_button_toggle));
     }
 
+    /** Issue 248: the options button is pinned under the hint, in view without a scroll (scrollTo is for a ScrollView's rows). */
     static void more() {
-        onView(withId(R.id.button_more)).perform(scrollTo(), click());
+        onView(withId(R.id.button_more)).perform(click());
         SettingsPress.awaitReady(withId(R.id.menu_sheet));
     }
 

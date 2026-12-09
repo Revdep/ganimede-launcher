@@ -168,6 +168,53 @@ public class BricksTest {
         eq(0, Bricks.previewWidth(0, 1080, 2424), "no height left: no width");
     }
 
+    /*
+     * Issue 248, defect D1 (CI 48307409413: ButtonFaderLayoutFlow.switchedOffTheColumnIsOffAndTheButtonHidden and
+     * SettingsPagesFlow.buttonPageFromSettings, "settings_button_toggle" not displayed). Spec 3: on the button page the
+     * preview gives up the height the part that scrolls under the pinned controls needs for its rows, so the switch row
+     * "Mostra il pulsante Ganimede" is whole without a scroll; Customize's part that scrolls has no rows and asks nothing.
+     * Bricks.scrollFree(has, needs, rows) is what that part leaves the preview, Bricks.previewHeight's free: what it has
+     * less what its rows need with the box's padding (negative: what they lack), all it has when it has no rows.
+     * The CI phone, 1080 x 2424 px at 2.625 (Ui.dp rounds): the switch row is 56 dp = 147 px (the title, 17 sp on one line,
+     * is 52 px + 2 x 12 dp padding = 116 px, under the row's least), the box's padding 12 + 24 dp = 32 + 63 = 95 px: 242 px.
+     */
+
+    /**
+     * The CI phone leaves the part that scrolls 8 dp = 21 px (the preview at its 1576 px); the platform's cases leave it
+     * nothing: landscape 800 x 360 dp (2100 x 945 px, a preview of 704 x 945 / 2100 = 316.8 px), a 360 x 640 dp phone
+     * (945 x 1680 px, 567 x 1680 / 945 = 1008 px) and the CI phone at Android's 200 % font, where the title, 17 sp = 29 dp
+     * on the non-linear scale (76.125 px), is 970 px of Roboto in less than 869 px (1080 less the box's 2 x 42, the row's
+     * 53 + 42 and the switch's 32 px margin): two lines of 71 + 19 = 90 px, a row of 2 x 90 + 64 = 244 px, 339 px with
+     * the padding.
+     */
+    public static void testThePreviewGivesTheButtonPagesSwitchRowWhatItLacks() {
+        eq(-221, Bricks.scrollFree(21, 242, 1), "the CI phone: the switch row and the padding need 242 px, the part that scrolls has 21: it lacks 221");
+        eq(1355, Bricks.previewHeight(1576, 1576, Bricks.scrollFree(21, 242, 1), 0), "the CI phone: the preview gives those 221 px, 1576 − 221");
+        eq(-242, Bricks.scrollFree(0, 242, 1), "landscape and the 360 x 640 dp phone: nothing left, the row and the padding lack all their 242 px");
+        eq(75, Bricks.previewHeight(317, 317, Bricks.scrollFree(0, 242, 1), 0), "landscape 800 x 360 dp: 317 − 242");
+        eq(766, Bricks.previewHeight(1008, 1008, Bricks.scrollFree(0, 242, 1), 0), "a 360 x 640 dp phone: 1008 − 242");
+        eq(-339, Bricks.scrollFree(0, 339, 1), "the 200 % font: the two-line row and the padding lack 339 px");
+        eq(1237, Bricks.previewHeight(1576, 1576, Bricks.scrollFree(0, 339, 1), 0), "the 200 % font on the CI phone: 1576 − 339");
+    }
+
+    /** Once the switch row is whole the preview stays; more room (a taller window) goes back to it past the row's need only. */
+    public static void testOnceTheSwitchRowIsWholeThePreviewTakesBackOnlyWhatTheRowLeaves() {
+        eq(0, Bricks.scrollFree(242, 242, 1), "the part that scrolls has the row's 242 px: nothing to give, nothing to take");
+        eq(1355, Bricks.previewHeight(1576, 1355, Bricks.scrollFree(242, 242, 1), 0), "so the shortened preview keeps its 1355 px");
+        eq(58, Bricks.scrollFree(300, 242, 1), "300 px for a 242 px need: 58 px spare");
+        eq(1413, Bricks.previewHeight(1576, 1355, Bricks.scrollFree(300, 242, 1), 0), "the preview takes back those 58 px, not the row's");
+    }
+
+    /**
+     * Customize's part that scrolls is its box with no rows, 12 + 24 dp of padding (95 px): it asks nothing, the preview
+     * takes all it has as before (issue 238: on the CI phone the pinned controls lack 84 px, the preview is 1492 px).
+     */
+    public static void testCustomizesPartThatScrollsHasNoRowsAndAsksNothing() {
+        eq(0, Bricks.scrollFree(0, 95, 0), "nothing left and no rows: its padding is no need, nothing lacks");
+        eq(1492, Bricks.previewHeight(1576, 1576, Bricks.scrollFree(0, 95, 0), 84), "Customize's preview stays 1576 − 84, as in issue 238");
+        eq(21, Bricks.scrollFree(21, 95, 0), "21 px and no rows: all 21 are the preview's to take back");
+    }
+
     /** Rule 27: SettingsPagesFlow.previewButtonCannotLeaveTheWizard, without a tap on the small preview. */
     public static void testPreviewButtonCannotLeaveTheWizard() {
         eq(false, Bricks.openButtonFromPreview(3, false), "W_FAVS keeps the wizard");

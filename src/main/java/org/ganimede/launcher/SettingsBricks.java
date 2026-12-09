@@ -8,7 +8,6 @@ import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.History;
 import org.ganimede.launcher.core.Magnets;
-import org.ganimede.launcher.core.MoreRow;
 import org.ganimede.launcher.core.Preferences;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -239,28 +238,35 @@ final class SettingsBricks {
     // ---- one brick each: the options of the picked tab's sheet
 
     /**
-     * The button under the tabs (issue 238, mock A1): a soft fill in the accent, the "tune" icon in its circle, "Options" for
-     * the picked tab over what it holds, and ›. It opens the part's options in a sheet from the bottom; for the folders their
-     * sheet over Customize (Back returns to it, issue 201), for the themes the Themes page (Back returns to Customize).
+     * The button under the tabs: "Options" for the picked tab over what it holds. It opens the part's options in a sheet from
+     * the bottom; for the folders their sheet over Customize (Back returns to it, issue 201), for the themes the Themes page
+     * (Back returns to Customize).
      */
     private void moreRow(Brick b) {
         Options o = OPTIONS.get(picked);
-        String title = kit.ui.tr(o.title()), summary = kit.ui.tr(o.summary());
-        int accent = kit.ui.accentText(); // the accent as read on the page, so even the White accent's fill stands out by day
-        LinearLayout button = new LinearLayout(kit.activity());
-        button.setId(R.id.personalize_more);
-        button.setGravity(Gravity.CENTER_VERTICAL);
-        button.setMinimumHeight(kit.ui.dp(80)); // the mock's 80 dp, taller only when its words need it (the largest font)
-        button.setPadding(kit.ui.dp(16), kit.ui.dp(12), kit.ui.dp(16), kit.ui.dp(12));
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(accent, 0x44)), kit.ui.round(Ui.soft(accent), 24), null));
-        button.setContentDescription(title + ". " + summary);
-        button.setOnClickListener(v -> {
+        optionsButton(R.id.personalize_more, kit.ui.tr(o.title()), kit.ui.tr(o.summary()), v -> {
             switch (picked) {
                 case "folders" -> FolderSheet.global(kit);
                 case "look" -> kit.open(Page.THEMES);
                 default -> more(kit.ui.tr(b == null ? "Whole screen" : b.title), c -> brickOptions(b, c));
             }
         });
+    }
+
+    /**
+     * The options button pinned under the preview's controls, Customize's and the button page's (issues 238, 248, mock A1): a
+     * soft fill in the accent, the "tune" icon in its circle, the title over the summary, and ›.
+     */
+    private void optionsButton(int id, String title, String summary, View.OnClickListener open) {
+        int accent = kit.ui.accentText(); // the accent as read on the page, so even the White accent's fill stands out by day
+        LinearLayout button = new LinearLayout(kit.activity());
+        button.setId(id);
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setMinimumHeight(kit.ui.dp(80)); // the mock's 80 dp, taller only when its words need it (the largest font)
+        button.setPadding(kit.ui.dp(16), kit.ui.dp(12), kit.ui.dp(16), kit.ui.dp(12));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(Colors.alpha(accent, 0x44)), kit.ui.round(Ui.soft(accent), 24), null));
+        button.setContentDescription(title + ". " + summary);
+        button.setOnClickListener(open);
         View icon = new View(kit.activity());
         icon.setBackground(new LayerDrawable(new Drawable[]{SettingsKit.oval(Ui.soft(accent)),
                 new InsetDrawable(new Glyph("tune", accent), kit.ui.dp(10))}));
@@ -524,39 +530,9 @@ final class SettingsBricks {
         hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         hintView = hint;
         kit.pinned.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+        String name = kit.ui.tr("Ganimede button");
+        optionsButton(R.id.button_more, kit.ui.tr("Ganimede button options"), kit.ui.tr("Icon · Gestures"), v -> more(name, look::button));
         kit.toggle(kit.box, kit.ui.tr("Show the Ganimede button"), null, "fab", false, kit::render).setId(R.id.settings_button_toggle);
-        // the button page's row: "More for" it and, at its end, what it holds; it opens the button's options in a sheet from the bottom
-        String name = kit.ui.tr("Ganimede button"), title = kit.ui.f("More options: %s", name), summary = kit.ui.tr("Icon · Gestures");
-        LinearLayout row = new LinearLayout(kit.activity());
-        row.setId(R.id.button_more);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(kit.ui.dp(48));
-        row.setBackground(new RippleDrawable(ColorStateList.valueOf(kit.ui.pal().ripple), null, new ColorDrawable(Colors.WHITE)));
-        row.setContentDescription(title + ". " + summary);
-        row.setOnClickListener(v -> more(name, look::button));
-        TextView heading = kit.text(title, 16, kit.ui.pal().text);
-        TextView what = kit.text(summary, 13, kit.ui.pal().veilText);
-        LinearLayout words = new LinearLayout(kit.activity()) {
-            @Override protected void onMeasure(int w, int h) {
-                boolean stacked = MoreRow.stacked(heading.getPaint().measureText(title), what.getPaint().measureText(summary),
-                        kit.ui.dp(12), MeasureSpec.getSize(w));
-                int orientation = stacked ? VERTICAL : HORIZONTAL;
-                if (getOrientation() != orientation) {
-                    setOrientation(orientation);
-                    heading.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : -2, -2));
-                    what.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : 0, -2, stacked ? 0 : 1));
-                    what.setPaddingRelative(stacked ? 0 : kit.ui.dp(8), 0, kit.ui.dp(4), 0);
-                    what.setGravity(stacked ? Gravity.START : Gravity.END);
-                }
-                super.onMeasure(w, h);
-            }
-        };
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(heading, new LinearLayout.LayoutParams(-1, -2));
-        words.addView(what, new LinearLayout.LayoutParams(-1, -2));
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(kit.text("›", 16, kit.ui.pal().veilText));
-        kit.box.addView(row, new LinearLayout.LayoutParams(-1, -2));
         rail(R.id.button_rail, name + ": ", kit.prefs().getBoolean("left_handed", false),
                 () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), 1)),
                 () -> preview.buttonSize(ButtonSize.step(preview.buttonSizeDp(), -1)),
