@@ -23,6 +23,12 @@ public class WxTest {
         eq("è l'", Words.italian(1, 0)[0], "Italian one o'clock");
     }
 
+    /** Issue 244: "Get Breezy Weather" opens the installed store on Breezy's page, else IzzyOnDroid's page in the browser; never GitHub. */
+    public static void testBreezyStoreLinks() {
+        eq("market://details?id=org.breezyweather", Wx.BREEZY_STORE, "the store page, any installed store");
+        eq("https://apt.izzysoft.de/fdroid/index/apk/org.breezyweather", Wx.BREEZY_WEB, "the page when no store answers");
+    }
+
     public static void testOwmCodesMapToTheirKind() {
         int[][] cases = {{199, 3}, {200, 8}, {299, 8}, {300, 5}, {399, 5}, {400, 3}, {500, 6}, {501, 6}, {510, 6}, {511, 7}, {512, 6},
                 {599, 6}, {600, 7}, {699, 7}, {700, 4}, {799, 4}, {800, 0}, {801, 1}, {802, 2}, {803, 3}, {804, 3}};

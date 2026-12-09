@@ -172,7 +172,6 @@ final class ItSettings {
                 "Per attivarlo, in Breezy Weather apri:\n1. Impostazioni\n2. Widget e notifiche (o “Condivisione dati”)\n3. “Invia dati a Gadgetbridge”\n4. Scegli Ganimede\nI nomi possono essere un po' diversi nella tua versione di Breezy.");
         it("Open Breezy Weather", "Apri Breezy Weather");
         it("Get Breezy Weather", "Scarica Breezy Weather");
-        it("Opens the download page in your browser.", "Apre la pagina di download nel browser.");
         it("Options", "Opzioni");
         it("Show weather on the home screen", "Mostra il meteo nella schermata Home");
         it("Show °F instead of °C", "Mostra °F invece di °C");

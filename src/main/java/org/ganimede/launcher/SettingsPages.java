@@ -383,8 +383,9 @@ final class SettingsPages {
         kit.para(c, kit.ui.tr("To turn it on, in Breezy Weather open:\n1. Settings\n2. Widgets & notifications (or “Data sharing”)\n3. “Send Gadgetbridge data”\n4. Choose Ganimede\nNames may differ slightly in your version of Breezy."), 15, kit.ui.pal().text);
         Intent breezy = WeatherStore.breezy(kit.activity());
         if (breezy != null) kit.row(c, "cloud", kit.ui.tr("Open Breezy Weather"), null, () -> Ui.start(kit.activity(), breezy));
-        else kit.row(c, "backup", kit.ui.tr("Get Breezy Weather"), kit.ui.tr("Opens the download page in your browser."),
-                () -> Ui.start(kit.activity(), new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/breezy-weather/breezy-weather/releases"))));
+        else kit.row(c, "backup", kit.ui.tr("Get Breezy Weather"), null, () -> Ui.start(kit.activity(),
+                new Intent(Intent.ACTION_VIEW, Uri.parse(Wx.BREEZY_STORE)), new Intent(Intent.ACTION_VIEW, Uri.parse(Wx.BREEZY_WEB))))
+                .setId(R.id.settings_get_breezy);
 
         c = kit.card("Options");
         kit.toggle(c, kit.ui.tr("Show weather on the home screen"), null, "show_weather", true, null);

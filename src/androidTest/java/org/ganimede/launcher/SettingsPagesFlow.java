@@ -253,6 +253,18 @@ public final class SettingsPagesFlow {
         back();
     }
 
+    /** Issue 244: without Breezy Weather, one row "Scarica Breezy Weather" and no line under it (it opens a store, not the browser). */
+    @Test
+    public void weatherWithoutBreezyOffersOneStoreRow() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_weather), withId(R.id.settings_get_breezy));
+        onView(withId(R.id.settings_get_breezy)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("its title alone, nothing said under it", "Scarica Breezy Weather", String.valueOf(row.getContentDescription()));
+            assertTrue("no line under it", row.findViewById(R.id.settings_summary) == null);
+        });
+    }
+
     @Test
     public void calendar() throws Exception {
         settings(ganimede.seed());

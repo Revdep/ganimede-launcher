@@ -517,7 +517,6 @@ final class Pt {
                 "Para ativar, abra no Breezy Weather:\n1. Configurações\n2. Widgets e notificações (ou “Compartilhamento de dados”)\n3. “Enviar dados do Gadgetbridge”\n4. Escolha Ganimede\nOs nomes podem ser um pouco diferentes na sua versão do Breezy.");
         pt("Open Breezy Weather", "Abrir o Breezy Weather");
         pt("Get Breezy Weather", "Baixar o Breezy Weather");
-        pt("Opens the download page in your browser.", "Abre a página de download no navegador.");
         pt("Options", "Opções");
         pt("Show weather on the home screen", "Mostrar o clima na tela inicial");
         pt("Show °F instead of °C", "Mostrar °F em vez de °C");
