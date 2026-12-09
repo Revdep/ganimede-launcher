@@ -201,7 +201,7 @@ public class NotifService extends NotificationListenerService {
         }, 250)) updatePending = false;
     }
 
-    /** What the home was last told about (keys and texts); only the worker thread touches it. */
+    /** What the home was last told about (keys, texts and voice notes); only the worker thread touches it. */
     private String lastSeen = "";
     /** The signature (Voice.signature) the voice notes were last swept against (worker only), and a removal that asks for another sweep. */
     private String sweptKeys = "";
@@ -235,18 +235,15 @@ public class NotifService extends NotificationListenerService {
             if (sweepVoice(all, snapshot)) sweptKeys = signature;
         }
         Map<String, List<StatusBarNotification>> m = new HashMap<>();
-        for (StatusBarNotification s : all) {
+        // A download's progress re-posts the same notification many times: the home only hears when what it shows changes.
+        StringBuilder sig = new StringBuilder();
+        for (int i = 0; i < all.length; i++) {
+            StatusBarNotification s = all[i];
             Notification n = s.getNotification();
             if (!Inbox.shown(s.isClearable(), (n.flags & Notification.FLAG_ONGOING_EVENT) != 0,
                     (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0)) continue;
             m.computeIfAbsent(group(s.getPackageName(), s.getUser()), k -> new ArrayList<>()).add(s);
-        }
-        // A download's progress re-posts the same notification many times: the home only hears when what it shows changes.
-        StringBuilder sig = new StringBuilder();
-        for (List<StatusBarNotification> l : m.values()) for (StatusBarNotification s : l) {
-            Bundle ex = s.getNotification().extras;
-            sig.append(s.getKey()).append('|').append(safeText(ex, "android.title")).append('|')
-                    .append(safeText(ex, "android.text")).append('\n');
+            sig.append(Inbox.seen(keys[i], safeText(n.extras, "android.title"), safeText(n.extras, "android.text"), uris[i]));
         }
         String now = sig.toString();
         if (now.equals(lastSeen)) return;

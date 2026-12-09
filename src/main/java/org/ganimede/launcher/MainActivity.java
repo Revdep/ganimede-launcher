@@ -479,7 +479,9 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void refreshNotifications() {
-        if (!isDestroyed()) entries.refreshNotifications();
+        if (isDestroyed()) return;
+        entries.refreshNotifications();
+        notices.renew();
     }
 
     private void updateClock() {

@@ -85,6 +85,7 @@ final class VoicePlayer {
     private final AudioFocusRequest focus;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Row> rows = new ArrayList<>(); // the rows on screen now
+    private final List<Players> boxes = new ArrayList<>(); // their boxes on screen, one per notification view, rows or not
     private final Runnable tick = this::tick;
     private Uri current; // the note's URI in its notification, being copied or loaded: what identifies a row
     private MediaPlayer player;
@@ -100,12 +101,23 @@ final class VoicePlayer {
                 .setWillPauseWhenDucked(true).setOnAudioFocusChangeListener(c -> { if (c < 0) stop("focus lost " + c); }, main).build();
     }
 
-    /** A player row for each voice note of the notification this app may read (kept, or shared now), in the chat's order; none if it is secret. */
+    /**
+     * A player row for each voice note of the notification this app may read (kept, or shared now), in the chat's order;
+     * none if it is secret. They sit in a box of their own, which renew() refills when the notification is re-posted.
+     */
     void addRows(StatusBarNotification s, ViewGroup into) {
-        for (Uri uri : notes(s)) {
-            File kept = kept(ui.a, s, uri);
-            if (kept.isFile() || granted(ui.a, uri)) into.addView(new Row(uri, kept));
-        }
+        Players box = new Players(s.getKey());
+        box.fill(s);
+        into.addView(box, new ViewGroup.LayoutParams(-1, -2));
+    }
+
+    /**
+     * The open views follow a notification re-posted with other notes, as a chat whose note's audio arrives after the note
+     * (issue 083). A note playing keeps playing: its new row shows it, rows are told apart by their note.
+     */
+    void renew(List<StatusBarNotification> all) {
+        for (Players box : boxes) for (StatusBarNotification s : all)
+            if (s.getKey().equals(box.key) && !notes(s).equals(box.uris)) box.fill(s);
     }
 
     /**
@@ -394,6 +406,37 @@ final class VoicePlayer {
 
     private void refresh() {
         for (Row r : rows) r.show();
+    }
+
+    /** One notification's player rows, in a view of it. */
+    private final class Players extends LinearLayout {
+        final String key;
+        List<Uri> uris;
+
+        Players(String key) {
+            super(ui.a);
+            this.key = key;
+            setOrientation(VERTICAL);
+        }
+
+        void fill(StatusBarNotification s) {
+            removeAllViews();
+            uris = notes(s);
+            for (Uri uri : uris) {
+                File kept = kept(ui.a, s, uri);
+                if (kept.isFile() || granted(ui.a, uri)) addView(new Row(uri, kept));
+            }
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            boxes.add(this);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            boxes.remove(this);
+            super.onDetachedFromWindow();
+        }
     }
 
     /** Play or pause, a thin bar to drag through the note, and the time: the app's accent, its line icons. */

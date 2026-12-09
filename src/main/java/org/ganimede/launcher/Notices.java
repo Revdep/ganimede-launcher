@@ -60,6 +60,11 @@ final class Notices {
         voice = new VoicePlayer(ui);
     }
 
+    /** A notification was re-posted: the open pop-up, message and bubbles show its voice notes as they are now. */
+    void renew() {
+        voice.renew(NotifService.all());
+    }
+
     /** The home is leaving the screen: a voice note stops and its copy is deleted. */
     void pause() {
         voice.stop();

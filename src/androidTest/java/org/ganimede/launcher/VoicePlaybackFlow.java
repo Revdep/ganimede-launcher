@@ -4,14 +4,18 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.ganimede.launcher.NotificationKit.awaitCopies;
 import static org.ganimede.launcher.NotificationKit.awaitKept;
 import static org.ganimede.launcher.NotificationKit.awaitPlayers;
 import static org.ganimede.launcher.NotificationKit.awaitPlaying;
 import static org.ganimede.launcher.NotificationKit.clickPlayer;
 import static org.ganimede.launcher.NotificationKit.close;
+import static org.ganimede.launcher.NotificationKit.kept;
 import static org.ganimede.launcher.NotificationKit.openExpected;
 import static org.ganimede.launcher.NotificationKit.playAndPause;
 import static org.ganimede.launcher.NotificationKit.wipe;
@@ -105,6 +109,50 @@ public final class VoicePlaybackFlow {
         awaitPlayers(panel, 1);
         playAndPause("race, pop-up", panel, 0, "0:30");
         close(panel);
+    }
+
+    // Issue 083, Telegram open on another chat (NotificationsController): the chat comes on its low-importance "in app"
+    // channel, the note first without its audio (not downloaded yet); when the download ends Telegram re-posts the same
+    // notification (same id, so same key) with the note's audio/ogg uri.
+    private static final String IN_APP = "--es shape b --ei upto 2 --ez inapp true --es mime audio/ogg";
+
+    @Test
+    public void lowImportanceNoteRePostedWithItsAudioGetsItsPlayer() {
+        close(inAppNoteWithoutAudio());
+        Notifications.voice(IN_APP);
+        awaitKept("the note re-posted with its audio, pop-up closed", 1);
+        View panel = openExpected(homeView, "FIXTURE");
+        awaitPlayers(panel, 1);
+        playAndPause("in app, pop-up", panel, 0, "0:30");
+        View detail = openDetail(panel);
+        awaitPlayers(detail, 1);
+        playAndPause("in app, long-press", detail, 0, "0:30");
+        closeBoth(detail, panel);
+    }
+
+    @Test
+    public void rePostWithAudioWhileThePopUpIsOpenShowsThePlayer() {
+        View panel = inAppNoteWithoutAudio();
+        Notifications.voice(IN_APP);
+        awaitKept("the note re-posted with its audio, pop-up open", 1);
+        awaitPlayers(panel, 1);
+        assertTrue("the pop-up closed at the re-post", panel.isAttachedToWindow());
+        onView(withId(R.id.notification_panel)).check(matches(isDisplayed()));
+        assertEquals("the re-post is the same notification: one card", 1,
+                WidgetPanelKit.descendantsWithId(panel, R.id.notification_card).size());
+        playAndPause("in app, open pop-up", panel, 0, "0:30");
+        close(panel);
+    }
+
+    /** "Ciao" and a note without its audio on the "in app" channel, the pop-up open on it: no player, no copy. */
+    private View inAppNoteWithoutAudio() {
+        start(ganimede.seed());
+        Notifications.voice(IN_APP + " --ez nouri true");
+        View panel = openExpected(homeView, "FIXTURE");
+        awaitPlayers(panel, 0);
+        awaitCopies();
+        assertEquals("a note without its audio was kept", 0, kept());
+        return panel;
     }
 
     private void group(String shape, String extras) {

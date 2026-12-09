@@ -39,8 +39,13 @@ public final class Voice {
      */
     public static String signature(String[] keys, String[][] uris) {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < keys.length; i++) b.append(keys[i]).append('|').append(String.join(",", uris[i])).append('\n');
+        for (int i = 0; i < keys.length; i++) b.append(line(keys[i], uris[i]));
         return b.toString();
+    }
+
+    /** One notification in a signature: what identifies it (its key, and for Inbox.seen its texts) and its notes' addresses. */
+    public static String line(String head, String[] uris) {
+        return head + '|' + String.join(",", uris) + '\n';
     }
 
     /** The largest note copied, all kept notes together, and the longest a copy may take before it is cut off. */

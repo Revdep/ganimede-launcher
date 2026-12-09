@@ -19,6 +19,16 @@ public class InboxTest {
         eq(false, Inbox.shown(true, false, true), "group summary");
     }
 
+    public static void testTheHomeHearsOfANoteItsFileArrivedFor() {
+        String waiting = Inbox.seen("k", "Chat", "Voice message", new String[0]);
+        eq(waiting, Inbox.seen("k", "Chat", "Voice message", new String[0]), "a download's progress re-post: nothing to tell");
+        eq(false, waiting.equals(Inbox.seen("k", "Chat", "Voice message", new String[]{"content://t/1"})),
+                "the same texts re-posted with the note's audio: the home hears it");
+        eq(false, Inbox.seen("k", "Chat", "Voice message", new String[]{"content://t/1"})
+                .equals(Inbox.seen("k", "Chat", "Voice message", new String[]{"content://t/2"})), "another note: the home hears it");
+        eq(false, waiting.equals(Inbox.seen("k", "Chat", "Hi", new String[0])), "a new text: the home hears it");
+    }
+
     public static void testInterleavedAppsKeepOneRunPerApp() {
         List<N> in = List.of(new N("a1", "A", 1), new N("b1", "B", 2), new N("a2", "A", 3));
         eq(List.of("a2", "a1", "b1"), ids(Inbox.order(in, N::group, N::time)), "A, B, A -> A, A, B");

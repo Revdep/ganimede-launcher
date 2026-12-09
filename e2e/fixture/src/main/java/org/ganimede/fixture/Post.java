@@ -33,6 +33,8 @@ import java.io.IOException;
  * --ei from k omits the first k messages, as a chat discarding older messages does.
  * `--ei id n` posts under another id (default 1); `--ez cancel true` cancels that id instead of posting.
  * `--ez duck true` only takes audio focus (GAIN_TRANSIENT_MAY_DUCK) and releases it at once, as a notification sound does.
+ * `--ez inapp true` posts on a low-importance channel, as Telegram does while it is open on another chat; `--ez nouri true`
+ * posts the notes without their audio, as Telegram does before the file is downloaded (issue 083).
  * `--ez quiet true` updates a shown notification without sounding again (setOnlyAlertOnce), as a chat app does.
  * The notes are silent WAVs of 30 and 40 s: their sizes tell which one plays, and they last long enough to be checked
  * while playing.
@@ -56,6 +58,8 @@ public final class Post extends BroadcastReceiver {
             return;
         }
         nm.createNotificationChannel(new NotificationChannel("chat", "Chat", NotificationManager.IMPORTANCE_DEFAULT));
+        boolean inapp = i.getBooleanExtra("inapp", false), nouri = i.getBooleanExtra("nouri", false);
+        if (inapp) nm.createNotificationChannel(new NotificationChannel("inapp", "In app", NotificationManager.IMPORTANCE_LOW));
         Person anna = new Person.Builder().setName("Anna").build();
         Notification.MessagingStyle style = new Notification.MessagingStyle(new Person.Builder().setName("Me").build());
         long now = System.currentTimeMillis();
@@ -83,7 +87,7 @@ public final class Post extends BroadcastReceiver {
             Notification.MessagingStyle.Message m = new Notification.MessagingStyle.Message(
                     note ? "Nota " + chat[k] : chat[k], now + k,
                     group ? new Person.Builder().setName(senders[k % senders.length]).build() : anna);
-            if (note) {
+            if (note && !nouri) {
                 Uri uri = Uri.parse("content://org.ganimede.fixture.notes/"
                         + (chat[k].matches("\\d+") ? wav(c, Integer.parseInt(chat[k])).getName() : chat[k] + ".wav"));
                 if (chat[k].equals("typed") || "p".equals(shape)) wav(c, 30);
@@ -95,7 +99,7 @@ public final class Post extends BroadcastReceiver {
             }
             style.addMessage(m);
         }
-        nm.notify(id, new Notification.Builder(c, "chat").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        nm.notify(id, new Notification.Builder(c, inapp ? "inapp" : "chat").setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setStyle(style).setOnlyAlertOnce(i.getBooleanExtra("quiet", false)).setCategory(Notification.CATEGORY_MESSAGE)
                 .setVisibility(i.getBooleanExtra("secret", false) ? Notification.VISIBILITY_SECRET : Notification.VISIBILITY_PRIVATE)
                 .build());

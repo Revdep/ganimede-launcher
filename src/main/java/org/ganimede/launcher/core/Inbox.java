@@ -15,6 +15,14 @@ public final class Inbox {
         return clearable && !ongoing && !groupSummary;
     }
 
+    /**
+     * What the home is told about one shown notification: a download's progress re-posts it with the same texts and is
+     * not worth telling, but a voice note whose file arrived re-posts the same texts with the note's address (issue 083).
+     */
+    public static String seen(String key, CharSequence title, CharSequence text, String[] notes) {
+        return Voice.line(key + '|' + title + '|' + text, notes);
+    }
+
     /** One run per group (app, or app + work profile): newest first inside it, groups by their newest. */
     public static <T> List<T> order(List<T> items, Function<T, String> group, ToLongFunction<T> time) {
         Comparator<T> newest = Comparator.comparingLong(time).reversed();
