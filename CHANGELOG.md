@@ -5,6 +5,18 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.18] - 2026-12-09
+
+### Added
+- Music player: background colour, opacity, text colour and outline colour in Customize → Music player.
+- Folder notifications: slide a favourite folder for a pop-up of its apps' notifications, grouped by app.
+- Home: swipe down on the right half opens quick settings, for phones with a split shade (Customize → Notifications).
+
+### Changed
+- Music player: compact and centred. The round cover plays and pauses inside its progress ring, the title sits over four keys, and nothing is mirrored with the left hand. A long press on the cover opens the playing app.
+- Weather: the tap tiles say what they open; "Get Breezy Weather" offers the standard build (IzzyOnDroid) or the FOSS build (F-Droid).
+- Ganimede button page: the same options button as Customize, and a new menu icon.
+
 ## [0.0.17] - 2026-12-09
 
 ### Added
