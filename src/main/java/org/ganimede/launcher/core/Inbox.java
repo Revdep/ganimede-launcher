@@ -1,10 +1,13 @@
 package org.ganimede.launcher.core;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToLongFunction;
 
@@ -33,6 +36,34 @@ public final class Inbox {
         apps.sort((a, b) -> newest.compare(a.get(0), b.get(0)));
         List<T> out = new ArrayList<>();
         apps.forEach(out::addAll);
+        return out;
+    }
+
+    /** Only the items of the given groups (an app's, a folder's apps'); null groups = every item (the panel of all). */
+    public static <T> List<T> within(List<T> items, Function<T, String> group, Collection<String> groups) {
+        if (groups == null) return items;
+        List<T> out = new ArrayList<>();
+        for (T t : items) if (groups.contains(group.apply(t))) out.add(t);
+        return out;
+    }
+
+    /** An active notification as the listener sees it; app = app, or app + work profile. */
+    public record Active(String key, String app, String groupKey, boolean summary, boolean clearable) {}
+
+    /**
+     * What a panel's Clear all cancels: the shown keys, plus the clearable summary of each group they touched when none of
+     * its messages is left (alone it stays in the shade as an empty notification). The system cancels a summary's children
+     * with it, so a group with a message not shown keeps its summary.
+     */
+    public static List<String> toClear(List<Active> active, Collection<String> shown) {
+        Set<List<String>> touched = new HashSet<>(), kept = new HashSet<>();
+        for (Active a : active)
+            if (!a.summary()) (shown.contains(a.key()) ? touched : kept).add(List.of(a.app(), a.groupKey()));
+        List<String> out = new ArrayList<>(shown);
+        for (Active a : active) {
+            List<String> g = List.of(a.app(), a.groupKey());
+            if (a.summary() && a.clearable() && touched.contains(g) && !kept.contains(g)) out.add(a.key());
+        }
         return out;
     }
 

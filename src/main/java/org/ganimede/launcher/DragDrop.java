@@ -149,10 +149,12 @@ final class DragDrop {
         String where = "fav:" + index;
         row.setTag(where);
         boolean[] armed = arm(row, () -> favouriteMenu.accept(entry));
-        // Slide a favourite sideways for its notifications (folders and shortcuts have none).
+        // Slide a favourite sideways for its notifications: an app's, a folder's apps' (254); a shortcut has none.
         Item app = entry.startsWith("f:") || entry.startsWith("s:") ? null : apps.find(entry);
-        View.OnTouchListener swipe = app == null ? null : notices.swipeOpens(app.notifGroup);
-        if (app != null) notices.accessibleOpens(row, app.notifGroup);
+        List<String> groups = app != null ? List.of(app.notifGroup)
+                : entry.startsWith("f:") ? Entries.folderGroups(entry, layout, apps::find) : null;
+        View.OnTouchListener swipe = groups == null ? null : notices.swipeOpens(groups);
+        if (groups != null) notices.accessibleOpens(row, groups);
         float[] down = new float[2];
         //noinspection ClickableViewAccessibility: drag and swipe only (the swipe is also an accessibility action); taps reach the click listener
         row.setOnTouchListener((v, e) -> {

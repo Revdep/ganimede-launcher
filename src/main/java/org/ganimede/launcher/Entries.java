@@ -314,12 +314,17 @@ final class Entries {
     static int count(String entry, Item app, Layout layout, Function<String, Item> find) {
         if (app != null) return NotifService.count(app.notifGroup);
         if (!entry.startsWith("f:")) return 0;
+        return Badge.sum(folderGroups(entry, layout, find), NotifService::count);
+    }
+
+    /** A folder's notification groups, one per entry in it (null: a shortcut, no app): its badge and its panel (issue 254). */
+    static List<String> folderGroups(String folder, Layout layout, Function<String, Item> find) {
         List<String> groups = new ArrayList<>();
-        for (String k : layout.folderApps(entry.substring(2))) {
+        for (String k : layout.folderApps(folder.substring(2))) {
             Item in = find.apply(k);
             groups.add(in == null ? null : in.notifGroup);
         }
-        return Badge.sum(groups, NotifService::count);
+        return groups;
     }
 
     /** What TalkBack reads for an entry: its name, then the unread count the badge shows. */

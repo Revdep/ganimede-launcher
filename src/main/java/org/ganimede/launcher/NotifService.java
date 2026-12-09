@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Notification access: unread notifications next to apps, the media player, and the notification summary
@@ -314,12 +315,33 @@ public class NotifService extends NotificationListenerService {
         }
     }
 
-    /** Dismisses one notification (key) or, with null, every clearable one. */
+    /** Dismisses one notification. */
     static void dismiss(String key) {
+        cancel(s -> s.cancelNotification(key));
+    }
+
+    /**
+     * A panel's Clear all, in one call: every clearable notification (shown null, the panel of all), else the shown ones and
+     * the summaries they leave without messages (an app's or a folder's panel, issue 254).
+     */
+    static void clear(List<StatusBarNotification> shown) {
+        cancel(s -> {
+            if (shown == null) { s.cancelAllNotifications(); return; }
+            List<String> keys = new ArrayList<>();
+            for (StatusBarNotification n : shown) keys.add(n.getKey());
+            List<Inbox.Active> on = new ArrayList<>();
+            for (StatusBarNotification n : s.getActiveNotifications())
+                on.add(new Inbox.Active(n.getKey(), group(n.getPackageName(), n.getUser()), n.getGroupKey(),
+                        (n.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) != 0, n.isClearable()));
+            s.cancelNotifications(Inbox.toClear(on, keys).toArray(new String[0]));
+        });
+    }
+
+    private static void cancel(Consumer<NotifService> call) {
         NotifService s = self;
         if (s == null) return;
         try {
-            if (key == null) s.cancelAllNotifications(); else s.cancelNotification(key);
+            call.accept(s);
         } catch (Exception ignored) {
             // Listener just disconnected.
         }

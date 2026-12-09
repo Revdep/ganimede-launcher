@@ -2,7 +2,9 @@ package org.ganimede.launcher.core;
 
 import static org.ganimede.launcher.Expect.eq;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 public class InboxTest {
     /** A notification: group (app, or app + work profile), post time. */
@@ -46,6 +48,68 @@ public class InboxTest {
 
     public static void testEmpty() {
         eq(List.of(), Inbox.order(List.<N>of(), N::group, N::time), "nothing");
+    }
+
+    /** Issue 254: a folder's notifications A@10, C@30, B@20, A@40; its groups A, B, a shortcut (no app: null), A again. */
+    private static final List<N> FOLDER_IN = List.of(new N("a10", "A", 10), new N("c30", "C", 30), new N("b20", "B", 20), new N("a40", "A", 40));
+    private static final List<String> FOLDER = Arrays.asList("A", "B", null, "A");
+
+    public static void testFolderPanelKeepsOnlyItsAppsNewestFirst() {
+        eq(List.of("a40", "a10", "b20"), ids(Inbox.within(Inbox.order(FOLDER_IN, N::group, N::time), N::group, FOLDER)),
+                "only the folder's apps, each once, newest first: A(40, 10), then B(20); C is not in the folder");
+    }
+
+    public static void testFolderPanelCountMatchesBadgeSum() {
+        eq(3, Inbox.within(FOLDER_IN, N::group, FOLDER).size(), "the panel's number: A's two and B's one");
+        eq(3, Badge.sum(FOLDER, g -> (int) FOLDER_IN.stream().filter(n -> n.group().equals(g)).count()),
+                "the folder's badge on the same groups says the same");
+    }
+
+    public static void testClearAllInAnAppPanelTakesOnlyThatApp() {
+        eq(List.of("a10", "a40"), ids(Inbox.within(FOLDER_IN, N::group, List.of("A"))),
+                "an app's panel lists, so Clear all dismisses, only A's; B and C stay");
+    }
+
+    public static void testThePanelOfAllKeepsEveryApp() {
+        eq(List.of("a10", "c30", "b20", "a40"), ids(Inbox.within(FOLDER_IN, N::group, null)),
+                "no groups given (the Home menu's panel): every notification");
+    }
+
+    /** An active notification as Android lists it: key, app group (app, or app + work profile), group key, summary, clearable. */
+    private static Inbox.Active n(String key, String app, String groupKey, boolean summary, boolean clearable) {
+        return new Inbox.Active(key, app, groupKey, summary, clearable);
+    }
+
+    private static Set<String> cleared(List<Inbox.Active> active, String... shown) {
+        return Set.copyOf(Inbox.toClear(active, List.of(shown)));
+    }
+
+    public static void testClearingEveryChildOfAGroupTakesItsSummary() {
+        List<Inbox.Active> active = List.of(n("s", "A", "g", true, true), n("c1", "A", "g", false, true), n("c2", "A", "g", false, true));
+        eq(Set.of("c1", "c2", "s"), cleared(active, "c1", "c2"),
+                "Clear all in A's panel takes both messages and the summary the app posted for them (WhatsApp, Gmail)");
+    }
+
+    public static void testASummaryStaysWhileAChildIsNotShown() {
+        List<Inbox.Active> active = List.of(n("s", "A", "g", true, true), n("c1", "A", "g", false, true), n("late", "A", "g", false, true));
+        eq(Set.of("c1"), cleared(active, "c1"), "a message the panel did not show (arrived after it opened) keeps its summary");
+    }
+
+    public static void testANonClearableSummaryIsNeverCancelled() {
+        List<Inbox.Active> active = List.of(n("s", "A", "g", true, false), n("c1", "A", "g", false, true));
+        eq(Set.of("c1"), cleared(active, "c1"), "a summary the app made not clearable stays, even with no message left");
+    }
+
+    public static void testOtherAppsAndTheWorkProfileKeepTheirSummaries() {
+        List<Inbox.Active> active = List.of(n("sA", "A", "g", true, true), n("cA", "A", "g", false, true),
+                n("sWork", "A@work", "g", true, true), n("sB", "B", "g", true, true));
+        eq(Set.of("cA", "sA"), cleared(active, "cA"),
+                "only A's summary goes: the same group name in A's work profile or in app B is another group");
+    }
+
+    public static void testASummaryOfAGroupThePanelDidNotTouchStays() {
+        List<Inbox.Active> active = List.of(n("sG", "A", "g", true, true), n("cG", "A", "g", false, true), n("sH", "A", "h", true, true));
+        eq(Set.of("cG", "sG"), cleared(active, "cG"), "A's other group h had nothing shown: its summary is not this Clear all's");
     }
 
     private static List<CharSequence[]> msgs(CharSequence[]... m) {

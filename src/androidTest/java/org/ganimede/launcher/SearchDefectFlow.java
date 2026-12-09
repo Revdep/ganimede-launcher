@@ -169,6 +169,7 @@ public final class SearchDefectFlow {
             awaitPref("use:" + CONTACTS, "exactly one Contacts launch counted", value -> Integer.valueOf(1).equals(value));
             assertFalse("the launch count is in the small file only (issue 222)", ganimede.prefs().contains("use:" + CONTACTS));
             assertEquals("Calendar not launched", 0, ganimede.live().getInt("use:" + CALENDAR, 0));
+            ganimede.pressHome(); // Contacts may hold its permission dialog: close() would wait 45 s for the stopped home
         }
     }
 

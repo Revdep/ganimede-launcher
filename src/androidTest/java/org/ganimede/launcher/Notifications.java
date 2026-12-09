@@ -14,7 +14,7 @@ import java.util.function.Supplier;
  * com.android.shell, label "Shell"), the Clock app's timer and the fixture app (e2e/fixture, installed by tools/instrument.sh).
  */
 final class Notifications {
-    static final String FIXTURE = "org.ganimede.fixture";
+    static final String FIXTURE = "org.ganimede.fixture", CLOCK = "com.google.android.deskclock";
     static final String LISTENER = GanimedeRule.PKG + "/" + GanimedeRule.PKG + ".NotifService";
 
     private Notifications() {}
@@ -73,7 +73,7 @@ final class Notifications {
 
     static boolean timerUp() {
         for (String line : Shell.run("dumpsys notification").split("\n"))
-            if (line.matches(".*pkg=com\\.google\\.android\\.deskclock.*Timers.*")) return true;
+            if (line.matches(".*pkg=" + CLOCK.replace(".", "\\.") + ".*Timers.*")) return true;
         return false;
     }
 
@@ -82,7 +82,7 @@ final class Notifications {
      * it re-arms the timers it saved, so an earlier test's timer rings mid-test (e2e/lib.sh noclock).
      */
     static void noClock() {
-        Shell.run("pm clear com.google.android.deskclock");
+        Shell.run("pm clear " + CLOCK);
     }
 
     /** The fixture's Post receiver (one chat notification), with its extras: "--ei id 1", "--es shape s", "--ez cancel true". */

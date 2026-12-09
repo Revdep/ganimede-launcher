@@ -1,6 +1,7 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.Apps.Item;
+import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Inbox;
@@ -37,6 +38,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -111,9 +113,10 @@ final class Notices {
         }
         voice.addRows(sbn, bubble);
         // Tap or swipe: a scrollable preview of this app's messages; tapping one there opens it.
-        bubble.setOnClickListener(v -> show(it.notifGroup));
+        List<String> own = List.of(it.notifGroup);
+        bubble.setOnClickListener(v -> show(own));
         //noinspection ClickableViewAccessibility: the swipe opens what the click opens
-        bubble.setOnTouchListener(swipeOpens(it.notifGroup));
+        bubble.setOnTouchListener(swipeOpens(own));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = ui.dp(5);
         bubble.setLayoutParams(lp);
@@ -125,7 +128,7 @@ final class Notices {
      * the view follows the finger a little and springs back. A touch listener runs before the view's own click
      * handling, so a clickable view keeps its tap.
      */
-    View.OnTouchListener swipeOpens(String pkg) {
+    View.OnTouchListener swipeOpens(Collection<String> groups) {
         float slop = ui.slop();
         float[] down = new float[2];
         boolean[] fired = new boolean[1];
@@ -156,7 +159,7 @@ final class Notices {
                     if (dx > ui.dp(56)) {
                         fired[0] = true;
                         Anim.to(v, Morph.SNAP_MS).translationX(0).start();
-                        show(pkg);
+                        show(groups);
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -168,20 +171,20 @@ final class Notices {
         };
     }
 
-    /** TalkBack moves the focus with a swipe: the pop-up is also an action of the row while the app has notifications. */
-    void accessibleOpens(View row, String pkg) {
+    /** TalkBack moves the focus with a swipe: the pop-up is also an action of the row while it has notifications (its badge's count). */
+    void accessibleOpens(View row, Collection<String> groups) {
         row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override
             public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
-                if (NotifService.count(pkg) > 0)
+                if (Badge.sum(groups, NotifService::count) > 0)
                     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.action_notifications, ui.tr("Notifications")));
             }
 
             @Override
             public boolean performAccessibilityAction(View host, int action, Bundle args) {
                 if (action != R.id.action_notifications) return super.performAccessibilityAction(host, action, args);
-                show(pkg);
+                show(groups);
                 return true;
             }
         });
@@ -192,12 +195,12 @@ final class Notices {
      * blocking) and open the pop-up then; only if it never comes, say how to bind it again. pause() cancels the wait, so a tick
      * runs only while the home is resumed (hasWindowFocus is false just after a sheet closes, which dropped a pop-up before: 091).
      */
-    private void awaitBind(String onlyPkg, int leftMs) {
+    private void awaitBind(Collection<String> groups, int leftMs) {
         binding = () -> {
             binding = null;
             if (ui.a.isDestroyed()) return;
-            if (NotifService.link.connected()) show(onlyPkg);
-            else if (leftMs > 0) awaitBind(onlyPkg, leftMs - BIND_STEP_MS);
+            if (NotifService.link.connected()) show(groups);
+            else if (leftMs > 0) awaitBind(groups, leftMs - BIND_STEP_MS);
             else {
                 // Access on but never bound: only switching it off and on binds it again (requestRebind cannot)
                 ui.toast(ui.tr("Notifications disconnected: turn notification access off and on again for Ganimede"));
@@ -208,21 +211,21 @@ final class Notices {
     }
 
     /**
-     * All notifications (or one app's), grouped by app: a header with the app's icon and name, then one card per
-     * message (title, text, how long ago) with its own dismiss button, so each message clearly starts and ends.
+     * All notifications (groups null) or those of the given groups (an app's, a folder's apps'), grouped by app: a header with
+     * the app's icon and name, then one card per message (title, text, how long ago) with its own dismiss button, so each
+     * message clearly starts and ends.
      */
-    void show(String onlyPkg) {
+    void show(Collection<String> groups) {
         if (!NotifService.link.connected()) {
             if (binding != null) return; // already waiting for this tap's bind
-            if (Ui.notifAllowed(ui.a)) awaitBind(onlyPkg, BIND_WAIT_MS);
+            if (Ui.notifAllowed(ui.a)) awaitBind(groups, BIND_WAIT_MS);
             else {
                 ui.toast(ui.tr("Allow notification access in settings first"));
                 ui.settings();
             }
             return;
         }
-        List<StatusBarNotification> all = NotifService.all();
-        if (onlyPkg != null) all.removeIf(s -> !NotifService.group(s.getPackageName(), s.getUser()).equals(onlyPkg));
+        List<StatusBarNotification> all = Inbox.within(NotifService.all(), s -> NotifService.group(s.getPackageName(), s.getUser()), groups);
         LinearLayout box = new LinearLayout(ui.a);
         box.setId(R.id.notification_panel);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -244,7 +247,10 @@ final class Notices {
         if (!all.isEmpty()) {
             clear.setText(ui.tr("Clear all"));
             clear.setPaddingRelative(ui.dp(12), ui.dp(12), ui.dp(4), ui.dp(12));
-            clear.setOnClickListener(v -> { NotifService.dismiss(null); dlg[0].dismiss(); });
+            clear.setOnClickListener(v -> { // only what the panel shows: an app's or a folder's panel leaves the others (254)
+                NotifService.clear(groups == null ? null : all);
+                dlg[0].dismiss();
+            });
             head.addView(clear);
         }
         box.addView(head);

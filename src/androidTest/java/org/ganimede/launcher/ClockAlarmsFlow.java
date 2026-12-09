@@ -35,19 +35,19 @@ import java.util.Arrays;
  */
 @RunWith(AndroidJUnit4.class)
 public final class ClockAlarmsFlow {
-    private static final String CLOCK_APP = "com.google.android.deskclock", ALARMS = Notifications.FIXTURE + "/.Alarms";
+    private static final String ALARMS = Notifications.FIXTURE + "/.Alarms";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
     @After public void putBack() {
-        Shell.run("pm enable --user 0 " + CLOCK_APP);
+        Shell.run("pm enable --user 0 " + Notifications.CLOCK);
     }
 
     @Test
     public void aTapOnTheClockOpensTheProtectedAlarms() throws InterruptedException {
         assertEquals("Ganimede does not hold SET_ALARM", PackageManager.PERMISSION_GRANTED, InstrumentationRegistry.getInstrumentation()
                 .getTargetContext().checkSelfPermission("com.android.alarm.permission.SET_ALARM"));
-        String disabled = Shell.run("pm disable-user --user 0 " + CLOCK_APP);
+        String disabled = Shell.run("pm disable-user --user 0 " + Notifications.CLOCK);
         assertTrue("Google Clock not disabled: " + disabled, disabled.contains("disabled-user"));
         assertTrue(ganimede.seed().commit());
         ganimede.launchHome();
