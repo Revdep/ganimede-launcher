@@ -10,6 +10,13 @@ public final class Morph {
     public static final long OPEN_MS = 250, CLOSE_MS = 200, SNAP_MS = 160;
     /** A sheet shrinking to a held slider, and back, with the veil under it. */
     public static final long FADE_MS = 150;
+    /**
+     * The Home coming back from Settings fades in as long as Android's crossfade under it (issue 256): Back runs
+     * wallpaper_intra_close_enter, the Home key and gesture wallpaper_intra_open_enter, both 280 ms.
+     */
+    public static final long SETTINGS_RETURN_MS = 280;
+    /** The latest the Home's content waits, invisible, for its window to be on screen (issue 256). */
+    public static final long REVEAL_LATEST_MS = 500;
     /** Never a dot (it would be gone before it is seen), never so big that the growth goes unnoticed. */
     public static final float MIN_SCALE = 0.1f, MAX_SCALE = 0.85f;
     /** A bottom sheet rises this much narrower, leaning towards what opened it. */
@@ -113,6 +120,15 @@ public final class Morph {
     public enum ReturnSource { HOME_IN_HOME, LIST_TO_HOME, COLD_START, APP_FROM_GANIMEDE, HOME_KEY_FROM_APP }
 
     /**
+     * Whether the Home's content starts invisible as it shows (issue 256): only back from Ganimede's Settings, which close
+     * see-through over the wallpaper while Android can show the Home's window whole under them before its crossfade, and
+     * only with that crossfade to wait for (animations on). From any other app it is drawn whole at once, as before.
+     */
+    public static boolean homeStartsHidden(boolean settingsOnScreen, boolean animationsOn) {
+        return settingsOnScreen && animationsOn;
+    }
+
+    /**
      * The source a new MainActivity starts with: a cold start only while the app list is not read (a new process); with it
      * ready the activity was only recreated (language, font or display size, "Don't keep activities") and the source is
      * told at onResume, as for any return (null).
@@ -121,9 +137,29 @@ public final class Morph {
         return appsReady ? null : ReturnSource.COLD_START;
     }
 
-    /** Whether the favourites' rows rise into place: only on the Home itself and at a cold start; back from any app they are already there. */
+    /**
+     * Whether the favourites' rows rise into place: only on the Home itself. Back from any app they are already there, and at a
+     * cold start Android's snapshot already shows them (issue 265): a rise would make them vanish and come back.
+     */
     public static boolean rowsEnter(ReturnSource from) {
-        return from == ReturnSource.HOME_IN_HOME || from == ReturnSource.LIST_TO_HOME || from == ReturnSource.COLD_START;
+        return from == ReturnSource.HOME_IN_HOME || from == ReturnSource.LIST_TO_HOME;
+    }
+
+    /**
+     * Whether a pop-up open when Home is pressed closes with its animation (issue 257). The Home's own: only on the Home itself;
+     * left open behind an app they go at once, before the Home shows (Launcher3's closeOpenViews(isStarted())), as at screen-off
+     * (null). Another screen's (Settings' sheets): animated, as that screen goes.
+     */
+    public static boolean popupsCloseAnimated(ReturnSource from, boolean ofTheHome) {
+        return from == ReturnSource.HOME_IN_HOME || !ofTheHome;
+    }
+
+    /** The most a new process's first frame waits for the Home's reads (issue 265): Android's snapshot shows meanwhile, and takes no touch. */
+    public static final long READ_HOLD_MS = 1000;
+
+    /** Whether a new process's Home draws its first frame now: once its reads are in, or READ_HOLD_MS after it was made. */
+    public static boolean firstFrame(boolean read, long heldMs) {
+        return read || heldMs >= READ_HOLD_MS;
     }
 
     /** How long icon i waits to come in: one after the other, the later ones together. */

@@ -286,9 +286,7 @@ final class Apps {
                     if (mine != loads) return; // a newer load is on its way
                     index(early); // only find() knows them: the list, letters and suggestions wait for the whole read
                     firstRead = true;
-                    drawn.run();
-                    // what the person waits for from the tap that started the process; the time is the phone's to measure
-                    Log.i("Ganimede", "favourites drawn in " + (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) + " ms (" + early.size() + " apps)");
+                    drawn.run(); // the frame itself may still be held for the rest (MainActivity.holdFirstFrame logs when it is drawn)
                 });
             }
             List<Item> out = new ArrayList<>();
@@ -304,6 +302,11 @@ final class Apps {
             try { Sunflower.reindex(c); } catch (RuntimeException e) { /* fewer results */ }
             Log.i("Ganimede", "shortcuts indexed in " + (SystemClock.elapsedRealtime() - t2) + " ms");
         }).start();
+    }
+
+    /** The whole list was read: the letters, suggestions and hint are drawn from it. */
+    boolean listed() {
+        return rows != null;
     }
 
     /** Something to draw the column from: the first read (the favourites' apps) or the whole list. */

@@ -28,6 +28,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- Two launcher entries for ListLaunchFlow only (issue 261), enabled by it while it runs (.Entries): an app slow to show
+             its first frame, and a small window over the screen it opened from. -->
+        <!-- Each in a task of its own: Back on a launcher entry only moves its task back (Android 12+), and a Small opened later
+             in that same task would land over a Slow still there. -->
+        <activity android:name=".Slow" android:exported="true" android:enabled="false" android:label="Fixture lenta"
+            android:taskAffinity="org.ganimede.fixture.slow" android:theme="@style/Slow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".Small" android:exported="true" android:enabled="false" android:label="Fixture piccola"
+            android:taskAffinity="org.ganimede.fixture.small" android:theme="@android:style/Theme.Material.Light.Dialog">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- A browser page asking to be pinned on the home screen (issue 235); started by PinShortcutFlow. -->
         <activity android:name=".PinPage" android:exported="true" android:label="Pagina fixture" />
         <!-- Behaves like phone Clock apps that accept SHOW_ALARMS only from callers holding SET_ALARM. -->
@@ -52,6 +70,7 @@
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
         <receiver android:name=".Media" android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name=".Entries" android:exported="true" android:permission="android.permission.DUMP" />
         <!-- A real wide RemoteViews widget for #154/#157 host bounds and provider-size checks. -->
         <receiver android:name=".WideWidget" android:exported="true" android:label="@string/wide_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

@@ -13,7 +13,6 @@ import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
 import android.os.Process;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,8 +26,6 @@ final class Launcher {
     private final Ui ui;
     private final Apps apps;
     private final LauncherApps launcherApps;
-    private final Handler handler;
-    private final Runnable showHome;
     private final Landing landing;
     private static final String CONTROL_REMOTE = "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS",
             START_TASKS = "android.permission.START_TASKS_FROM_RECENTS";
@@ -37,12 +34,10 @@ final class Launcher {
     /** Set when Android refused Ganimede's own opening once (issue 207): the cause holds for the whole process. */
     private boolean remoteRefused;
 
-    Launcher(Ui ui, Apps apps, LauncherApps launcherApps, Handler handler, Runnable showHome, Landing landing) {
+    Launcher(Ui ui, Apps apps, LauncherApps launcherApps, Landing landing) {
         this.ui = ui;
         this.apps = apps;
         this.launcherApps = launcherApps;
-        this.handler = handler;
-        this.showHome = showHome;
         this.landing = landing;
     }
 
@@ -70,6 +65,11 @@ final class Launcher {
             if (found instanceof ImageView) return found;
         }
         return v;
+    }
+
+    /** Whether an app was opened since takeLaunched was last called, left as it is. */
+    boolean launched() {
+        return launched;
     }
 
     /** Whether an app was opened since the last call. */
@@ -104,7 +104,6 @@ final class Launcher {
             Prefs.live(ui.a).edit().putInt("use:" + it.key, apps.uses(it) + 1).apply();
             if (ui.prefs.getStringSet("breaker_apps", Set.of()).contains(it.key))
                 BreakReceiver.schedule(ui.a, apps.label(it), ui.prefs.getInt("breaker_min", 15));
-            handler.postDelayed(showHome, 400);
         } catch (Exception e) {
             ui.toast(ui.f("Could not open %s", apps.label(it)));
         }

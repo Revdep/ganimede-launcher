@@ -301,6 +301,11 @@ public final class GanimedeRule extends ExternalResource {
         return startAndAwait(homeIntent());
     }
 
+    /** The same; atResume sees the Home as resumed, before anything posted in the meantime has run (main thread). */
+    Activity pressHome(Consumer<Activity> atResume) throws InterruptedException {
+        return awaitResumed(MAIN, () -> app.startActivity(homeIntent()), atResume);
+    }
+
     private Intent homeIntent() {
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(PKG, MAIN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -318,20 +323,25 @@ public final class GanimedeRule extends ExternalResource {
 
     /** The same; atResume runs in the resume itself, on the main thread. */
     Activity awaitResumed(String className, Runnable action, Consumer<Activity> atResume) throws InterruptedException {
+        return awaitStage(className, Stage.RESUMED, action, atResume);
+    }
+
+    /** Runs the action, then waits for an activity of that class to reach the stage after it; at runs in that very lifecycle call, on the main thread. */
+    Activity awaitStage(String className, Stage want, Runnable action, Consumer<Activity> at) throws InterruptedException {
         ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
-        CountDownLatch resumed = new CountDownLatch(1);
+        CountDownLatch reached = new CountDownLatch(1);
         Activity[] hit = new Activity[1];
         ActivityLifecycleCallback callback = (a, stage) -> {
-            if (stage == Stage.RESUMED && a.getComponentName().getClassName().equals(className)) {
+            if (stage == want && reached.getCount() > 0 && a.getComponentName().getClassName().equals(className)) {
                 hit[0] = a;
-                atResume.accept(a);
-                resumed.countDown();
+                at.accept(a);
+                reached.countDown();
             }
         };
         instrumentation.runOnMainSync(() -> monitor.addLifecycleCallback(callback));
         try {
             action.run();
-            assertTrue(className + " was not resumed", resumed.await(15, TimeUnit.SECONDS));
+            assertTrue(className + " was not " + want.name().toLowerCase(Locale.ROOT), reached.await(15, TimeUnit.SECONDS));
         } finally {
             instrumentation.runOnMainSync(() -> monitor.removeLifecycleCallback(callback));
         }
@@ -339,6 +349,8 @@ public final class GanimedeRule extends ExternalResource {
     }
 
     String settingsClass() { return SETTINGS; }
+
+    String mainClass() { return MAIN; }
 
     /** The action stores want under key, which did not hold it before (a read that beat the write would pass on the old value). */
     void changes(String key, Object want, Runnable action) throws InterruptedException {

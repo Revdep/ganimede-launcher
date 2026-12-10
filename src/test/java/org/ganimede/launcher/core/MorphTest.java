@@ -256,7 +256,7 @@ public class MorphTest {
      * size changed in Settings, "Don't keep activities"): the source is told at onResume, as for any return (null).
      */
     public static void testColdStartOnlyWhenTheAppListIsNotReady() {
-        eq(Morph.ReturnSource.COLD_START, Morph.atCreate(false), "a new process, nothing read: the rows rise once drawn (spec 8)");
+        eq(Morph.ReturnSource.COLD_START, Morph.atCreate(false), "a new process, nothing read: a cold start (its rows stay still, issue 265)");
         eq(null, Morph.atCreate(true), "recreated with the process's list ready: no rise, told at onResume (spec 1 and 9)");
     }
 
@@ -275,7 +275,79 @@ public class MorphTest {
         eq(true, Morph.rowsEnter(Morph.ReturnSource.LIST_TO_HOME), "spec 1: closing the A-Z list back to the Home, the rise stays");
     }
 
-    public static void testRowsEnterAtColdStart() {
-        eq(true, Morph.rowsEnter(Morph.ReturnSource.COLD_START), "spec 8: a new process rises all its rows, as Home pressed in Home");
+    /**
+     * Issue 257 (API asked of the dev: Morph.popupsCloseAnimated(Morph.ReturnSource, boolean ofTheHome), Motion.dismissAll's
+     * choice between Motion.dismiss and dismissNow for each open pop-up; here the Home's own). A pop-up left open behind an app (the agenda after a tap on an event, the widget panel, a
+     * folder's widget) is a window of the Home: animated, it is still there when the Home comes back and Android's return shows
+     * it for 4-7 frames. It closes at once unless the Home key is pressed on the Home itself, as Launcher3's
+     * closeOpenViews(isStarted()).
+     */
+    public static void testPopupsLeftBehindAnAppCloseAtOnce() {
+        eq(true, Morph.popupsCloseAnimated(Morph.ReturnSource.HOME_IN_HOME, true), "Home pressed on the Home: the open pop-ups close animated, as today");
+        eq(false, Morph.popupsCloseAnimated(Morph.ReturnSource.HOME_KEY_FROM_APP, true), "back on the Home from an app: gone before the Home shows, no close animation");
+        eq(false, Morph.popupsCloseAnimated(null, true), "the screen going off (no source): gone at once, as today");
+    }
+
+    /**
+     * Issue 257, correction round (platform P2, reviewer MINOR): Home pressed while Ganimede's Settings are in front with a sheet
+     * or pop-up open. That pop-up is Settings' own, not one of the Home's left behind an app: it closes with its animation as
+     * before 257, while Settings go; at once it would vanish in one frame under the departing screen.
+     */
+    public static void testASettingsPopUpStillClosesAnimatedOnTheHomeKey() {
+        eq(true, Morph.popupsCloseAnimated(Morph.ReturnSource.HOME_KEY_FROM_APP, false),
+                "Home pressed over Settings with a sheet open: Settings' sheet closes animated, as before 257");
+        eq(true, Morph.popupsCloseAnimated(Morph.ReturnSource.HOME_IN_HOME, false),
+                "Home pressed on the Home with a Settings pop-up still open behind it: animated, as before 257");
+    }
+
+    /**
+     * Issue 256, approved spec (revised 2026-12-10) 2-3. API asked of the dev: Morph.homeStartsHidden(settingsOnScreen,
+     * animationsOn). Ganimede's Settings close in their own task, see-through over the wallpaper, and Android can show the Home's
+     * window whole under them before its crossfade starts: back from them the Home's content starts invisible and fades in
+     * with that crossfade. From any other app, or with the animations off (no crossfade to wait for), it is drawn whole at once.
+     */
+    public static void testTheHomeStartsHiddenOnlyBackFromSettingsWithAnimationsOn() {
+        eq(true, Morph.homeStartsHidden(true, true), "back from Ganimede's Settings, animations on: the content starts invisible");
+        eq(false, Morph.homeStartsHidden(false, true), "back from any other app: drawn whole from its first frame, as today (spec 3)");
+        eq(false, Morph.homeStartsHidden(true, false), "back from Settings with the animations off: nothing to wait for, nothing hidden");
+        eq(false, Morph.homeStartsHidden(false, false), "another app, animations off: as today");
+    }
+
+    /**
+     * Issue 256, spec 2 and the dev's measures on API 36 (Log, variant C2): the content fades in as long as Android's crossfade
+     * under it (wallpaper_intra_close_enter, 280 ms); waiting for its window to be on screen, it is never left hidden. Under load
+     * Android showed the Home's window up to ~180 ms after its first frame and the on-screen signal came up to 63 ms after that:
+     * the latest wait lets both pass, and still ends within half a second.
+     */
+    public static void testTheHomeFadesInWithAndroidsCrossfadeAndIsNeverLeftHidden() {
+        eq(280L, Morph.SETTINGS_RETURN_MS, "the content's fade-in: as long as wallpaper_intra_close_enter (280 ms)");
+        yes(Morph.REVEAL_LATEST_MS > 180 + 63, "the latest wait outlasts the window shown ~180 ms late plus the signal 63 ms after it");
+        yes(Morph.REVEAL_LATEST_MS <= 500, "the content is never left hidden more than half a second");
+    }
+
+    /**
+     * Issue 265, approved spec 1-3 (2026-12-10, reverses 219 spec 8): at a cold start Android shows the old Home's snapshot,
+     * favourites included, and fades it into the new window; a rise starts the rows transparent (Anim.enter), so they would
+     * vanish after the snapshot and come back. They stay still from the first frame; the rise is only for Home in Home.
+     */
+    public static void testRowsStayStillAtColdStart() {
+        eq(false, Morph.rowsEnter(Morph.ReturnSource.COLD_START), "265 spec 1: a new process draws its rows in place from the first frame, no rise");
+    }
+
+    /**
+     * Issue 265, correction round (both reviews: Morph.firstFrame had no test): a new process's Home holds its first frame
+     * (Android's snapshot shows meanwhile) until its reads are in, and no longer than READ_HOLD_MS should they never come.
+     */
+    public static void testAColdStartHoldsItsFirstFrameUntilTheReadsOrTheCap() {
+        eq(true, Morph.firstFrame(true, 0), "the reads in at once: the first frame is drawn now, nothing held");
+        eq(false, Morph.firstFrame(false, 0), "nothing read yet: the first frame is held, the snapshot stays");
+        eq(false, Morph.firstFrame(false, Morph.READ_HOLD_MS - 1), "reads still out 1 ms short of the cap: still held");
+        eq(true, Morph.firstFrame(false, Morph.READ_HOLD_MS), "reads still out at the cap: drawn anyway, never held for good");
+    }
+
+    /** Issue 265: the snapshot shown while the first frame is held takes no touch, so the hold is at most the spec's second. */
+    public static void testTheFirstFrameIsNeverHeldMoreThanASecond() {
+        yes(Morph.READ_HOLD_MS > 0 && Morph.READ_HOLD_MS <= 1000,
+                "the first frame waits for the reads (more than 0 ms) and never more than 1000 ms, got " + Morph.READ_HOLD_MS);
     }
 }

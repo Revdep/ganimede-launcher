@@ -125,8 +125,10 @@ final class Motion extends Dialog {
         w.setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        // Its screen's bar icons (dark on Settings' day page): it holds the focus from before it shows to its close's end (issue 262)
+        int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (ui.a.getWindow().getDecorView().getSystemUiVisibility() & lightBars));
     }
 
     @Override
@@ -341,11 +343,11 @@ final class Motion extends Dialog {
         refreshAll();
     }
 
-    /** HOME closes every pop-up; screen-off closes only the receiving Activity's windows, immediately. */
-    static void dismissAll(boolean animate, Activity owner) {
+    /** HOME closes every pop-up, screen-off only those of {@code only} (null: every screen's); each animated or at once (Morph.popupsCloseAnimated). */
+    static void dismissAll(Morph.ReturnSource from, Activity only) {
         for (Motion m : new ArrayList<>(OPEN)) {
-            if (!animate && m.ui.a != owner) continue;
-            if (animate) m.dismiss();
+            if (only != null && m.ui.a != only) continue;
+            if (Morph.popupsCloseAnimated(from, m.ui.a instanceof MainActivity)) m.dismiss();
             else m.dismissNow();
         }
     }

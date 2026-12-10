@@ -19,6 +19,9 @@ import java.util.function.IntSupplier;
 
 /** The animators running in a test (instrumentation turns them off), and what a view shows on each frame meanwhile. */
 final class AnimatorKit {
+    /** The system's three animation scales, as Settings › Developer options name them. */
+    private static final String[] SCALES = {"window_animation_scale", "transition_animation_scale", "animator_duration_scale"};
+
     /**
      * Runs {@code check} with the animators ten times slower, then puts animator_duration_scale back.
      * The process reads the scale once, when it first reaches the window manager; later changes reach it only through
@@ -27,8 +30,39 @@ final class AnimatorKit {
      * ValueAnimator's own event.
      */
     static void slow(Runnable check) {
-        assumeTrue("waiting for the animator scale needs ValueAnimator's listener, Android 13 (API 33)", Build.VERSION.SDK_INT >= 33);
+        assumeAnimatorEvents();
         String scale = Shell.putSetting("global", "animator_duration_scale", "10");
+        try {
+            awaitAnimators();
+            check.run();
+        } finally {
+            Shell.restoreSetting("global", "animator_duration_scale", scale);
+        }
+    }
+
+    /**
+     * The animations on as a person has them (the three scales at 1, Android's own transitions included), once the process's
+     * animators run (a window of the app open first, as for slow); returns the scales before, for restore.
+     */
+    static String[] on() {
+        assumeAnimatorEvents();
+        String[] before = new String[SCALES.length];
+        for (int i = 0; i < SCALES.length; i++) before[i] = Shell.putSetting("global", SCALES[i], "1");
+        awaitAnimators();
+        return before;
+    }
+
+    /** Puts back the scales on() found. */
+    static void restore(String[] before) {
+        for (int i = 0; i < SCALES.length; i++) Shell.restoreSetting("global", SCALES[i], before[i]);
+    }
+
+    private static void assumeAnimatorEvents() {
+        assumeTrue("waiting for the animator scale needs ValueAnimator's listener, Android 13 (API 33)", Build.VERSION.SDK_INT >= 33);
+    }
+
+    /** Returns once the process's animators run, heard from ValueAnimator's own event. */
+    private static void awaitAnimators() {
         AnimatorsOn running = new AnimatorsOn();
         try {
             ValueAnimator.registerDurationScaleChangeListener(running);
@@ -37,11 +71,9 @@ final class AnimatorKit {
             boolean[] on = new boolean[1];
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> on[0] = ValueAnimator.areAnimatorsEnabled());
             assertTrue("this check needs the animators running", on[0]);
-            check.run();
         } finally {
             IdlingRegistry.getInstance().unregister(running);
             ValueAnimator.unregisterDurationScaleChangeListener(running);
-            Shell.restoreSetting("global", "animator_duration_scale", scale);
         }
     }
 
