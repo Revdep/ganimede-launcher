@@ -3,17 +3,21 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Inbox;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.Safe;
+import org.ganimede.launcher.core.UiPalette;
 
 import android.app.ActivityOptions;
 import android.app.Dialog;
 import android.app.Notification;
 import android.app.PendingIntent;
+import android.app.Person;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -21,9 +25,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.service.notification.StatusBarNotification;
+import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.text.style.TypefaceSpan;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -41,6 +50,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.IntConsumer;
 
 /** Notifications on the home screen: the bubble under an app's name, the pop-up of all of them, one opened whole. */
 final class Notices {
@@ -78,7 +88,7 @@ final class Notices {
      * a second line, so it reads as one clear message instead of a run-on line. Tapping it opens the message.
      */
     View bubble(StatusBarNotification sbn, Item it, int count, int accent) {
-        Safe.Shown shown = text(sbn, apps.label(it), false, null);
+        Safe.Shown shown = text(sbn, apps.label(it), NotifService.safeText(sbn.getNotification().extras, "android.text"), null);
         CharSequence title = shown.title(), body = shown.body();
         LinearLayout bubble = new LinearLayout(ui.a);
         bubble.setId(R.id.home_notice_row);
@@ -110,7 +120,7 @@ final class Notices {
             msg.setPaddingRelative(0, ui.dp(2), 0, 0);
             bubble.addView(msg);
         }
-        voice.addRows(sbn, bubble);
+        voice.addRows(sbn, bubble, ui.pal());
         // Tap or swipe: a scrollable preview of this app's messages; tapping one there opens it.
         List<String> own = List.of(it.notifGroup);
         bubble.setOnClickListener(v -> show(own));
@@ -211,8 +221,8 @@ final class Notices {
 
     /**
      * All notifications (groups null) or those of the given groups (an app's, a folder's apps'), grouped by app: a header with
-     * the app's icon and name, then one card per message (title, text, how long ago) with its own dismiss button, so each
-     * message clearly starts and ends.
+     * the app's own icon and name, then its messages as joined tiles (2F, issue 268), each with its title, text, how long ago and
+     * its own dismiss button. Its ground, opacity and text size are Settings › Notifiche's.
      */
     void show(Collection<String> groups) {
         if (!NotifService.link.connected()) {
@@ -225,34 +235,41 @@ final class Notices {
             return;
         }
         List<StatusBarNotification> all = Inbox.within(NotifService.all(), s -> NotifService.group(s.getPackageName(), s.getUser()), groups);
-        LinearLayout box = new LinearLayout(ui.a);
+        int ground = ground(false);
+        UiPalette p = Inbox.palette(ground);
+        LinearLayout box = Sheets.box(ui, null); // rounded on top, with the grip, as every menu from the bottom
         box.setId(R.id.notification_panel);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPaddingRelative(ui.dp(16), ui.dp(20), ui.dp(16), ui.dp(12));
-        GradientDrawable sheet = new GradientDrawable();
-        sheet.setColor(ui.pal().sheet);
-        sheet.setCornerRadius(ui.dp(28));
-        box.setBackground(sheet);
+        ((GradientDrawable) box.getBackground()).setColor(ground);
+        ((GradientDrawable) box.findViewById(R.id.menu_sheet_grip).getBackground()).setColor(p.handle);
         Dialog[] dlg = new Dialog[1];
 
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = ui.plain(22, true, ui.pal().text);
+        TextView title = label(20, 600, p.text);
         title.setId(R.id.notification_title);
-        title.setText(all.isEmpty() ? ui.tr("No notifications") : ui.tr("Notifications") + "  ·  " + all.size());
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView clear = ui.plain(15, true, ui.accentText());
+        title.setPaddingRelative(ui.dp(4), 0, ui.dp(8), 0);
+        head.addView(title);
+        TextView count = label(15, 500, p.subText);
+        count.setId(R.id.notification_count);
+        head.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView clear = label(14, 500, p.subText);
         clear.setId(R.id.notification_clear_all);
-        if (!all.isEmpty()) {
-            clear.setText(ui.tr("Clear all"));
-            clear.setPaddingRelative(ui.dp(12), ui.dp(12), ui.dp(4), ui.dp(12));
-            clear.setOnClickListener(v -> { // only what the panel shows: an app's or a folder's panel leaves the others (254)
-                NotifService.clear(groups == null ? null : all);
-                dlg[0].dismiss();
-            });
-            head.addView(clear);
-        }
+        clear.setText(ui.tr("Clear all"));
+        clear.setGravity(Gravity.CENTER);
+        clear.setMinHeight(ui.dp(48));
+        clear.setPaddingRelative(ui.dp(14), 0, ui.dp(4), 0);
+        clear.setOnClickListener(v -> { // only what the panel shows: an app's or a folder's panel leaves the others (254)
+            NotifService.clear(groups == null ? null : all);
+            dlg[0].dismiss();
+        });
+        head.addView(clear);
         box.addView(head);
+        IntConsumer counted = n -> {
+            title.setText(ui.tr(n == 0 ? "No notifications" : "Notifications"));
+            count.setText(n == 0 ? "" : String.valueOf(n));
+            clear.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        };
+        counted.accept(all.size());
 
         int[] remaining = {all.size()};
         String lastPkg = null, lastName = null;
@@ -261,78 +278,72 @@ final class Notices {
             String grp = NotifService.group(s.getPackageName(), s.getUser());
             Item it = apps.byGroup(grp);
             if (!grp.equals(lastPkg)) {
+                if (group != null) tiles(group, p);
                 lastPkg = grp;
                 lastName = it == null ? Apps.appName(ui.a, s.getPackageName()) : apps.label(it); // once per group, not per message
-                String appName = lastName;
                 group = new LinearLayout(ui.a);
                 group.setOrientation(LinearLayout.VERTICAL);
                 box.addView(group);
                 LinearLayout app = new LinearLayout(ui.a);
                 app.setGravity(Gravity.CENTER_VERTICAL);
-                app.setPaddingRelative(ui.dp(4), ui.dp(18), 0, ui.dp(8));
-                if (it != null) {
-                    ImageView ic = new ImageView(ui.a);
-                    ic.setImageDrawable(Icons.badged(ui.a, Icons.plain(it.icon, ui.accentText()), it.info.getUser()));
-                    app.addView(ic, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
-                }
-                TextView name = ui.plain(14, true, ui.accentText());
+                app.setPaddingRelative(ui.dp(4), ui.dp(14), 0, ui.dp(8));
+                if (it != null) app.addView(icon(it, ui.dp(24), p), new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
+                TextView name = label(13, 500, Colors.alpha(p.text, 0xCC));
                 name.setId(R.id.notification_app_name);
-                name.setText(appName.toUpperCase(T.locale(ui.a)));
-                name.setLetterSpacing(0.08f);
+                name.setText(lastName);
                 name.setPaddingRelative(ui.dp(10), 0, 0, 0);
                 app.addView(name);
                 group.addView(app);
             }
             String appName = lastName;
             // Notifications drawn by the app itself (timers, players) carry no text: say what a tap does.
-            Safe.Shown shown = text(s, appName, true, ui.tr("Tap to open"));
+            Safe.Shown shown = text(s, appName, fullText(s, talk(s), Colors.alpha(p.text, 0xE6)), ui.tr("Tap to open"));
             CharSequence t = shown.title(), body = shown.body();
             SwipeCard card = new SwipeCard();
             card.setId(R.id.notification_card);
             card.setTag(R.id.entry_key, s.getKey());
             card.setOrientation(LinearLayout.HORIZONTAL);
-            card.setPaddingRelative(ui.dp(16), ui.dp(12), ui.dp(6), ui.dp(12));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(ui.pal().faint);
-            bg.setCornerRadius(ui.dp(18));
-            card.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), bg, null));
+            card.setPaddingRelative(ui.dp(14), ui.dp(10), 0, ui.dp(12));
             LinearLayout text = new LinearLayout(ui.a);
             text.setOrientation(LinearLayout.VERTICAL);
             LinearLayout top = new LinearLayout(ui.a);
-            TextView tt = ui.plain(16, true, ui.pal().text);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            TextView tt = label(15, 600, p.text);
             tt.setId(R.id.notification_card_title);
             tt.setSingleLine(true);
             tt.setEllipsize(TextUtils.TruncateAt.END);
             tt.setText(t == null ? "" : t);
             top.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView when = ui.plain(12, false, ui.pal().subText);
+            TextView when = label(12, 400, p.subText);
             when.setText(ago(s.getPostTime()));
-            when.setPaddingRelative(ui.dp(8), ui.dp(2), 0, 0);
+            when.setPaddingRelative(ui.dp(8), 0, 0, 0);
             top.addView(when);
             text.addView(top);
             if (body != null && body.length() > 0) {
-                TextView b = ui.plain(14, false, ui.pal().subText);
+                TextView b = label(14, 400, p.subText);
                 b.setId(R.id.notification_card_body);
                 b.setText(body);
-                b.setPaddingRelative(0, ui.dp(4), 0, 0);
+                b.setLineSpacing(ui.dp(3), 1);
+                b.setPaddingRelative(0, ui.dp(3), 0, 0);
                 // The whole message, scrolling inside its own card when it's long (up to about eight lines tall).
                 text.addView(capped(b, ui.dp(160)));
-                addLinkButtons(text, body);
+                addLinkButtons(text, body, p);
             }
             card.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
-            CharSequence fullTitle = t, fullBody = body;
-            card.setOnLongClickListener(v -> { showOne(s, it, appName, fullTitle, fullBody, dlg[0], card); return true; });
+            card.setOnLongClickListener(v -> { showOne(s, it, appName, t, dlg[0], card); return true; });
             // The text and its scroll box take touches too: a tap or a long-press anywhere on the card does the same.
             passTouches(text, card);
-            voice.addRows(s, text); // after passTouches: the players keep their own touches
+            voice.addRows(s, text, p); // after passTouches: the players keep their own touches
             if (s.isClearable()) {
-                TextView x = ui.plain(18, false, ui.pal().subText);
+                ImageView x = new ImageView(ui.a);
                 x.setId(R.id.notification_dismiss);
-                x.setText("✕");
-                x.setGravity(Gravity.CENTER);
+                x.setImageDrawable(new Glyph("close", p.subText)); // two thin strokes in a 48 dp target
+                x.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
                 x.setContentDescription(ui.tr("Dismiss"));
                 x.setOnClickListener(v -> card.throwAway());
-                card.addView(x, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+                LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48));
+                xl.topMargin = -ui.dp(4); // level with the title, not pushing the card taller
+                card.addView(x, xl);
             }
             card.setOnClickListener(v -> { dlg[0].dismiss(); open(s, it); });
             LinearLayout cardGroup = group;
@@ -340,60 +351,145 @@ final class Notices {
                 NotifService.dismiss(s.getKey());
                 cardGroup.removeView(card);
                 if (cardGroup.getChildCount() == 1) box.removeView(cardGroup);
-                if (--remaining[0] == 0) {
-                    title.setText(ui.tr("No notifications"));
-                    clear.setVisibility(View.GONE);
-                } else title.setText(ui.tr("Notifications") + "  ·  " + remaining[0]);
+                else tiles(cardGroup, p);
+                counted.accept(--remaining[0]);
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.bottomMargin = ui.dp(8);
+            lp.bottomMargin = ui.dp(3);
             group.addView(card, lp);
         }
+        if (group != null) tiles(group, p);
         dlg[0] = Motion.sheet(ui, box).themed(); // a full-width sheet from the bottom, like the other menus
         dlg[0].setOnDismissListener(x -> voice.stop());
         dlg[0].show();
     }
 
+    /** The panel's ground (opaque for the opened message): Settings › Notifiche's colour and opacity, by default Automatic at the widget panel's opacity. */
+    private int ground(boolean popup) {
+        return Inbox.ground(ui.prefs.getInt(Inbox.BACKGROUND_KEY, FolderLook.DEFAULT_BACKGROUND),
+                ui.prefs.getInt(Inbox.ALPHA_KEY, FolderLook.defaultAlpha(ui.light())), popup, ui.systemDark());
+    }
+
+    /** A label of the panel and the opened message in the home's font, at Settings › Notifiche's text size. */
+    private TextView label(float sp, int weight, int color) {
+        return ui.plain(Inbox.textSp(sp, ui.prefs.getInt(Inbox.TEXT_KEY, FolderLook.DEFAULT_LABEL)), weight, color);
+    }
+
+    /** An app's icon as on the Home, its line icon (if the look has one) in the colours of the ground it lies on. */
+    private ImageView icon(Item it, int size, UiPalette p) {
+        ImageView icon = new ImageView(ui.a);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Icons.apply(icon, it.icon, it.fromPack, it, ui.look, p.text, ui.accent, size);
+        return icon;
+    }
+
+    /** An app's cards as joined tiles: 20 dp corners atop the first and under the last, 6 dp where two meet (child 0 is the header). */
+    private void tiles(LinearLayout group, UiPalette p) {
+        int last = group.getChildCount() - 1;
+        for (int i = 1; i <= last; i++) {
+            float top = ui.dp(i == 1 ? 20 : 6), bottom = ui.dp(i == last ? 20 : 6);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(p.faint);
+            bg.setCornerRadii(new float[]{top, top, top, top, bottom, bottom, bottom, bottom});
+            group.getChildAt(i).setBackground(new RippleDrawable(ColorStateList.valueOf(p.ripple), bg, null));
+        }
+    }
+
     /**
-     * Long-press on a notification: it opens on its own, whole. Long texts scroll inside the pop-up, which never grows
-     * past 70% of the screen; its links open from here, and "Open" goes to the app's own screen for it.
+     * Long-press on a notification: it opens on its own, whole (3C, issue 268). A chat's messages are bubbles, the user's on
+     * the right; the whole pop-up never grows past 70% of the screen, the messages scrolling inside it and opening on the
+     * last ones. Its links open from here, and "Open in <app>" goes to the app's own screen for it.
      */
-    private void showOne(StatusBarNotification s, Item it, String appName, CharSequence title, CharSequence body, Dialog list, View from) {
-        SwipeCard box = new SwipeCard();
+    private void showOne(StatusBarNotification s, Item it, String appName, CharSequence title, Dialog list, View from) {
+        int ground = ground(true);
+        UiPalette p = Inbox.palette(ground);
+        LinearLayout content = new LinearLayout(ui.a);
+        content.setOrientation(LinearLayout.VERTICAL);
+        ScrollView messages = new ScrollView(ui.a);
+        messages.setId(R.id.notification_messages);
+        scrolls(messages, content);
+        SwipeCard box = new SwipeCard() {
+            @Override
+            protected void onMeasure(int w, int h) { // everything at its size, then only the messages give way (Inbox.popupList)
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int all = getMeasuredHeight(), natural = messages.getMeasuredHeight(),
+                        fit = Inbox.popupList(all, natural, getResources().getDisplayMetrics().heightPixels);
+                messages.measure(MeasureSpec.makeMeasureSpec(messages.getMeasuredWidth(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(fit, MeasureSpec.EXACTLY));
+                setMeasuredDimension(getMeasuredWidth(), resolveSize(all - natural + fit, h));
+            }
+        };
         box.setId(R.id.notification_detail);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPaddingRelative(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16));
+        box.setPaddingRelative(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(10));
         GradientDrawable sheet = new GradientDrawable();
-        sheet.setColor(ui.pal().sheet);
+        sheet.setColor(ground);
         sheet.setCornerRadius(ui.dp(28));
         box.setBackground(sheet);
-        TextView app = ui.plain(13, true, ui.accentText());
-        app.setText(appName.toUpperCase(T.locale(ui.a)) + "  ·  " + ago(s.getPostTime()));
-        app.setLetterSpacing(0.08f);
-        box.addView(app);
-        TextView t = ui.plain(19, true, ui.pal().text);
+
+        LinearLayout head = new LinearLayout(ui.a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPaddingRelative(0, 0, 0, ui.dp(12));
+        if (it != null) head.addView(icon(it, ui.dp(40), p), new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+        LinearLayout names = new LinearLayout(ui.a);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.setPaddingRelative(it == null ? 0 : ui.dp(12), 0, 0, 0);
+        TextView t = label(18, 600, p.text);
         t.setText(title == null ? "" : title);
-        t.setPaddingRelative(0, ui.dp(8), 0, ui.dp(8));
-        box.addView(t);
-        TextView b = ui.plain(15, false, ui.pal().text);
-        b.setText(body == null ? "" : body);
-        b.setTextIsSelectable(true);
-        b.setLineSpacing(0, 1.2f);
-        box.addView(capped(b, ui.a.getResources().getDisplayMetrics().heightPixels * 55 / 100));
-        if (body != null) addLinkButtons(box, body);
-        voice.addRows(s, box);
+        names.addView(t);
+        TextView app = label(12, 400, p.subText);
+        app.setText(appName + "  ·  " + ago(s.getPostTime()));
+        names.addView(app);
+        head.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+        box.addView(head);
+
+        Talk talk = talk(s);
+        CharSequence words = text(s, appName, fullText(s, talk, Colors.alpha(p.text, 0xE6)), ui.tr("Tap to open")).body();
+        boolean chat = words != null && talk != null && Inbox.bubbles(talk.messages()); // a secret one shows no words, so no bubbles either
+        Inbox.Letter letter = words == null || chat ? null : letter(s);
+        if (chat) {
+            List<Inbox.Line> lines = Inbox.chat(talk.messages(), talk.me(), talk.group(), ui.tr("You"));
+            for (int i = 0; i < lines.size(); i++) bubble(content, lines.get(i), i + 1 == lines.size() || lines.get(i + 1).first(), p);
+        } else if (letter != null) { // one bubble, the subject semibold in the same text so it all stays selectable
+            List<CharSequence> parts = new ArrayList<>();
+            if (letter.subject() != null) { parts.add(strong(letter.subject(), p.text)); parts.add("\n"); }
+            parts.addAll(letter.rest());
+            words = TextUtils.concat(parts.toArray(new CharSequence[0])); // keeps each piece's spans
+            bubble(content, new Inbox.Line(null, words, false, true), true, p);
+        } else { // no words: «Tap to open», or nothing for a secret one
+            TextView b = label(15, 400, p.text);
+            b.setText(words == null ? "" : words);
+            b.setTextIsSelectable(true);
+            b.setLineSpacing(0, 1.2f);
+            content.addView(b);
+        }
+        box.addView(messages);
+        // A chat opens on its last messages, the earlier ones scrolling down into view; the rest at the top
+        messages.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int tp, int r, int b, int ol, int ot, int or, int ob) {
+                v.removeOnLayoutChangeListener(this);
+                messages.scrollTo(0, Inbox.openedAt(chat, content.getHeight(), messages.getHeight()));
+            }
+        });
+        if (words != null) addLinkButtons(content, words, p);
+        voice.addRows(s, content, p);
         Dialog[] d = new Dialog[1];
-        TextView open = ui.plain(15, true, Colors.on(ui.accent));
-        open.setText(ui.tr("Open"));
+        TextView open = label(15, 600, p.text);
+        open.setText(ui.f("Open in %s", appName));
         open.setGravity(Gravity.CENTER);
-        open.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+        open.setSingleLine(true);
+        open.setEllipsize(TextUtils.TruncateAt.END);
+        open.setMinHeight(ui.dp(48));
+        open.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
         GradientDrawable pill = new GradientDrawable();
         pill.setCornerRadius(ui.dp(24));
-        pill.setColor(ui.accent);
-        open.setBackground(pill);
+        pill.setColor(Colors.alpha(p.text, 0x1F));
+        open.setBackground(new RippleDrawable(ColorStateList.valueOf(p.ripple), pill, null));
         open.setOnClickListener(v -> { d[0].dismiss(); if (list != null) list.dismiss(); open(s, it); });
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2);
-        ol.topMargin = ui.dp(16);
+        ol.topMargin = ui.dp(14);
+        ol.bottomMargin = ui.dp(8);
         box.addView(open, ol);
         if (s.isClearable()) box.setDismiss(() -> {
             NotifService.dismiss(s.getKey());
@@ -406,6 +502,39 @@ final class Notices {
         d[0] = Motion.pop(ui, box, from).themed(); // grows out of the card, shrinks back into it
         d[0].setOnDismissListener(x -> voice.stop());
         d[0].show();
+    }
+
+    /**
+     * One message as a chat bubble: the user's on the right, the others' on the left; a run of one sender's messages joined
+     * on its side (6 dp corners where two meet, 18 elsewhere), a group's sender named over the first of its run.
+     */
+    private void bubble(LinearLayout into, Inbox.Line l, boolean last, UiPalette p) {
+        int gravity = l.own() ? Gravity.END : Gravity.START;
+        if (l.label() != null) {
+            TextView who = label(12, 600, p.subText);
+            who.setText(l.label());
+            who.setPaddingRelative(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(2));
+            into.addView(who);
+        }
+        TextView b = label(15, 400, p.text);
+        b.setId(R.id.notification_bubble);
+        b.setText(l.text());
+        if (l.own()) b.setContentDescription(ui.tr("You") + " " + l.text()); // the right side says it only to the eye
+        b.setTextIsSelectable(true);
+        b.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        float big = ui.dp(18), top = ui.dp(l.first() ? 18 : 6), bottom = ui.dp(last ? 18 : 6);
+        boolean senderLeft = l.own() == (ui.a.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Colors.alpha(p.text, 0x1F));
+        bg.setCornerRadii(senderLeft ? new float[]{top, top, big, big, big, big, bottom, bottom} // top-left, top-right, bottom-right, bottom-left
+                : new float[]{big, big, top, top, bottom, bottom, big, big});
+        b.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.gravity = gravity;
+        lp.topMargin = ui.dp(l.first() && l.label() == null ? 6 : 2);
+        if (l.own()) lp.setMarginStart(ui.dp(48));
+        else lp.setMarginEnd(ui.dp(48));
+        into.addView(b, lp);
     }
 
     /** Opens what the notification points at, or else its app. */
@@ -426,31 +555,75 @@ final class Notices {
         }
     }
 
-    /** All of a notification's words, read from its extras; core chooses and orders the pieces, spans stay on them. */
-    private static CharSequence fullText(StatusBarNotification s) {
+    /**
+     * A notification's chat: its messages {sender, text, sender's Person key}, the user in it (android.messagingUser) and
+     * whether the app calls it a group.
+     */
+    private record Talk(List<CharSequence[]> messages, Inbox.User me, boolean group) {}
+
+    private static Talk talk(StatusBarNotification s) {
         try {
             Bundle ex = s.getNotification().extras;
             List<CharSequence[]> msgs = new ArrayList<>();
             Parcelable[] raw = ex.getParcelableArray("android.messages");
             if (raw != null) for (Parcelable m : raw) {
-                if (m instanceof Bundle) msgs.add(new CharSequence[] {((Bundle) m).getCharSequence("sender"), ((Bundle) m).getCharSequence("text")});
+                if (m instanceof Bundle b) msgs.add(new CharSequence[] {b.getCharSequence("sender"), b.getCharSequence("text"),
+                        Build.VERSION.SDK_INT >= 28 && b.getParcelable("sender_person") instanceof Person p ? p.getKey() : null});
             }
-            List<CharSequence> parts = Inbox.fullText(msgs, ex.getCharSequenceArray("android.textLines"), ex.getCharSequence("android.bigText"),
+            Inbox.User me = new Inbox.User(ex.getCharSequence("android.selfDisplayName"), null);
+            if (Build.VERSION.SDK_INT >= 28 && ex.getParcelable("android.messagingUser") instanceof Person user)
+                me = new Inbox.User(user.getName(), user.getKey());
+            return new Talk(msgs, me, ex.getBoolean("android.isGroupConversation"));
+        } catch (RuntimeException unreadable) { // an app's own classes inside: Android can't unpack them here
+            return null;
+        }
+    }
+
+    /**
+     * All of a notification's words, from its extras and its {@code talk} (null: none); core chooses and orders the pieces,
+     * spans stay on them. Who wrote a line, when it says, is semibold in {@code who}.
+     */
+    private CharSequence fullText(StatusBarNotification s, Talk talk, int who) {
+        try {
+            Bundle ex = s.getNotification().extras;
+            List<CharSequence[]> msgs = new ArrayList<>();
+            if (talk != null) for (CharSequence[] m : talk.messages()) msgs.add(new CharSequence[] {strong(m[0], who), m[1], m[2]});
+            List<CharSequence> parts = Inbox.fullText(msgs, talk == null ? null : talk.me(), talk != null && talk.group(),
+                    strong(ui.tr("You"), who), ex.getCharSequenceArray("android.textLines"), ex.getCharSequence("android.bigText"),
                     ex.getCharSequence("android.text"), ex.getCharSequence("android.subText"));
             if (parts.isEmpty()) return null;
             if (parts.size() == 1) return parts.get(0);
             SpannableStringBuilder out = new SpannableStringBuilder(); // append(CharSequence) keeps each piece's spans
             for (CharSequence p : parts) out.append(p);
             return out;
-        } catch (RuntimeException unreadable) { // an app's own classes inside: Android can't unpack them here
+        } catch (RuntimeException unreadable) {
             return null;
         }
     }
 
-    private static Safe.Shown text(StatusBarNotification s, String appName, boolean expanded, CharSequence hint) {
+    /** A notification that is no chat as one bubble's subject and rest (core decides); null: no words, or unreadable. */
+    private static Inbox.Letter letter(StatusBarNotification s) {
+        try {
+            Bundle ex = s.getNotification().extras;
+            return Inbox.letter(ex.getCharSequenceArray("android.textLines"), ex.getCharSequence("android.bigText"),
+                    ex.getCharSequence("android.text"), ex.getCharSequence("android.subText"));
+        } catch (RuntimeException unreadable) {
+            return null;
+        }
+    }
+
+    /** A sender's name semibold in {@code color}; null stays null. */
+    private CharSequence strong(CharSequence name, int color) {
+        if (name == null) return null;
+        SpannableString out = new SpannableString(name);
+        out.setSpan(Build.VERSION.SDK_INT >= 28 ? new TypefaceSpan(ui.face(600)) : new StyleSpan(Typeface.BOLD), 0, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.setSpan(new ForegroundColorSpan(color), 0, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return out;
+    }
+
+    private static Safe.Shown text(StatusBarNotification s, String appName, CharSequence body, CharSequence hint) {
         Notification n = s.getNotification();
-        return Safe.notice(Safe.secret(n.visibility), NotifService.safeText(n.extras, "android.title"),
-                expanded ? fullText(s) : NotifService.safeText(n.extras, "android.text"), appName, hint);
+        return Safe.notice(Safe.secret(n.visibility), NotifService.safeText(n.extras, "android.title"), body, appName, hint);
     }
 
     /** Taps and long-presses on the pieces of a card (but not its own buttons) act as on the card itself. */
@@ -469,22 +642,27 @@ final class Notices {
                 super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST));
             }
         };
+        scrolls(s, v);
+        return s;
+    }
+
+    /** {@code v} in the scroll box, its scroll bar showing while it moves and its edges fading where more words are. */
+    private void scrolls(ScrollView s, View v) {
         s.setNestedScrollingEnabled(true);
         s.setVerticalScrollBarEnabled(true);
         s.setFadingEdgeLength(ui.dp(16));
         s.setVerticalFadingEdgeEnabled(true);
         s.addView(v);
-        return s;
     }
 
     /** "Open link" buttons for the web addresses in a message, so a link can be seen without opening the app. */
-    private void addLinkButtons(LinearLayout into, CharSequence text) {
+    private void addLinkButtons(LinearLayout into, CharSequence text, UiPalette p) {
         java.util.regex.Matcher m = android.util.Patterns.WEB_URL.matcher(text);
         List<String> found = new ArrayList<>();
         while (m.find()) found.add(m.group());
         List<String> seen = Safe.webLinks(found);
         for (String url : seen) {
-            int fg = ui.accentText();
+            int fg = ui.accentText(p);
             TextView b = ui.plain(14, true, fg);
             b.setId(R.id.notification_open_link);
             Glyph g = new Glyph("link", fg);
@@ -506,7 +684,7 @@ final class Notices {
     }
 
     /** A card claims a horizontal drag before its clickable children or either surrounding scroll gesture can. */
-    private final class SwipeCard extends LinearLayout {
+    private class SwipeCard extends LinearLayout {
         private final float slop = ui.slop();
         private float startX, startY;
         private boolean dragging;
@@ -586,9 +764,8 @@ final class Notices {
         Inbox.Ago a = Inbox.ago((System.currentTimeMillis() - when) / 60_000);
         switch (a.unit()) {
             case NOW: return ui.tr("now");
-            case MIN: return ui.f("%d min ago", a.n());
-            case HOUR: return ui.f("%d h ago", a.n());
-            default: return DateFormat.getDateFormat(ui.a).format(new Date(when));
+            case DATE: return DateFormat.getDateFormat(ui.a).format(new Date(when));
+            default: return ui.f(a.format(), a.n());
         }
     }
 }

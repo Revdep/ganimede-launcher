@@ -1,7 +1,9 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.swipeRight;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -19,6 +21,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.service.notification.StatusBarNotification;
 import android.view.View;
 import android.widget.TextView;
@@ -93,8 +96,8 @@ public final class NotificationPopupFlow {
             assertTrue("TitoloUno missing", titles.stream().anyMatch(v -> "TitoloUno".contentEquals(v.getText())));
             assertTrue("TitoloDue missing", titles.stream().anyMatch(v -> "TitoloDue".contentEquals(v.getText())));
             List<TextView> apps = WidgetPanelKit.<TextView>descendantsWithId(panel, R.id.notification_app_name);
-            assertEquals("SHELL headers for two posts", 1, apps.size());
-            assertEquals("SHELL", apps.get(0).getText().toString());
+            assertEquals("Shell headers for two posts", 1, apps.size());
+            assertEquals("issue 268: the app's name as written, not in capitals", "Shell", apps.get(0).getText().toString());
         });
         close(popup);
     }
@@ -174,8 +177,9 @@ public final class NotificationPopupFlow {
                     WidgetPanelKit.descendantsWithId(panel, R.id.notification_card).size());
             assertEquals("one header per app of the folder: the fixture and Clock", 2,
                     WidgetPanelKit.descendantsWithId(panel, R.id.notification_app_name).size());
-            assertEquals("the title as in an app's pop-up, with the folder's count", "Notifiche  ·  " + count,
-                    ((TextView) panel.findViewById(R.id.notification_title)).getText().toString());
+            assertEquals("the title as in an app's pop-up", "Notifiche", ((TextView) panel.findViewById(R.id.notification_title)).getText().toString());
+            assertEquals("the folder's count beside it, on its own (issue 268)", count,
+                    ((TextView) panel.findViewById(R.id.notification_count)).getText().toString());
         });
         close(popup);
     }
@@ -267,6 +271,104 @@ public final class NotificationPopupFlow {
             assertEquals("the fixture's notification only, none of the shell's", fixture, WidgetPanelKit.<View>descendantsWithId(panel,
                     R.id.notification_card).stream().map(card -> (String) card.getTag(R.id.entry_key)).collect(Collectors.toSet()));
         });
+        close(popup);
+    }
+
+    /** Issue 268 point 1: the panel is a sheet from the bottom as the other menus, with the grip and rounded on top only. */
+    @Test
+    public void thePanelHasTheGripAndRoundedTopCornersOnly() {
+        start(ganimede.seed());
+        Notifications.post("TitoloForma", "shape1", "uno");
+        awaitSnapshot(homeView, "the shell's post reached the app", all -> hasTag(all, "shape1"));
+
+        View popup = open();
+        onView(withId(R.id.menu_sheet_grip)).check(matches(isDisplayed()));
+        onView(withId(R.id.notification_panel)).check((panel, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("the grip is the panel's own", panel.findViewById(R.id.menu_sheet_grip) != null);
+            float[] r = ((GradientDrawable) panel.getBackground()).getCornerRadii();
+            assertTrue("corners: top rounded, bottom square " + java.util.Arrays.toString(r), r != null && r[0] > 0 && r[2] > 0 && r[4] == 0 && r[6] == 0);
+        });
+        close(popup);
+    }
+
+    /**
+     * Issue 268 point 6: in a chat of two (the fixture's, Anna's) the card's title names the sender and its lines never
+     * do again.
+     */
+    @Test
+    public void aChatOfTwoNamesItsSenderOnlyInTheTitle() {
+        start(ganimede.seed());
+        Notifications.fixture("--ei id 1");
+        awaitSnapshot(homeView, "the fixture's chat reached the app",
+                all -> all.stream().anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+
+        View popup = open();
+        onView(withId(R.id.notification_card_body)).check(matches(isDisplayed())).check((body, missing) -> {
+            if (missing != null) throw missing;
+            View card = (View) body.getParent();
+            while (card.getId() != R.id.notification_card) card = (View) card.getParent();
+            String title = ((TextView) card.findViewById(R.id.notification_card_title)).getText().toString();
+            assertFalse("the card has its sender as title", title.isEmpty());
+            assertFalse("the lines repeat the title «" + title + "»: " + ((TextView) body).getText(),
+                    ((TextView) body).getText().toString().contains(title));
+        });
+        close(popup);
+    }
+
+    /**
+     * Issue 268 point 11: a long group chat (40 messages) opened on its own stays within 70 % of the screen (bounds read from
+     * the view) and opens on its last messages: its list can scroll back, not further down.
+     */
+    @Test
+    public void aLongChatOpensOnItsLastMessagesWithinSeventyPercent() {
+        start(ganimede.seed());
+        Notifications.fixture("--ei id 1 --es shape l");
+        awaitSnapshot(homeView, "the fixture's long chat reached the app",
+                all -> all.stream().anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+
+        View popup = open();
+        onView(withId(R.id.notification_card)).perform(longClick());
+        View detail = WidgetPanelKit.captureInDialog(R.id.notification_detail);
+        ViewConditionIdlingResource.await("the message opened on its own", detail, view -> view.hasWindowFocus() && view.isShown());
+        onView(withId(R.id.notification_detail)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            int screen = view.getResources().getDisplayMetrics().heightPixels;
+            assertTrue("the pop-up is " + view.getHeight() + " px of " + screen, view.getHeight() <= screen * 70 / 100);
+            View messages = view.findViewById(R.id.notification_messages);
+            assertTrue("the earlier messages are above, to scroll back to", messages.canScrollVertically(-1));
+            assertFalse("it opens on the last messages", messages.canScrollVertically(1));
+        });
+        pressBack();
+        ViewConditionIdlingResource.await("the message closed", detail, view -> !view.isAttachedToWindow());
+        ViewConditionIdlingResource.await("the panel has the focus again", popup, View::hasWindowFocus);
+        close(popup);
+    }
+
+    /** Issue 271: a mail (no chat) opens as one bubble (by its id) within 70% of the screen, at its top, the rest of it scrolling up. */
+    @Test
+    public void aMailOpensAsOneBubbleAtTheTop() {
+        start(ganimede.seed());
+        Notifications.fixture("--ei id 1 --es shape mail");
+        awaitSnapshot(homeView, "the fixture's mail reached the app",
+                all -> all.stream().anyMatch(note -> note.getPackageName().equals(Notifications.FIXTURE)));
+
+        View popup = open();
+        onView(withId(R.id.notification_card)).perform(longClick());
+        View detail = WidgetPanelKit.captureInDialog(R.id.notification_detail);
+        ViewConditionIdlingResource.await("the mail opened on its own", detail, view -> view.hasWindowFocus() && view.isShown());
+        onView(withId(R.id.notification_detail)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            int screen = view.getResources().getDisplayMetrics().heightPixels;
+            assertTrue("the pop-up is " + view.getHeight() + " px of " + screen, view.getHeight() <= screen * 70 / 100);
+            View messages = view.findViewById(R.id.notification_messages);
+            assertEquals("the mail is one bubble", 1, WidgetPanelKit.descendantsWithId(messages, R.id.notification_bubble).size());
+            assertFalse("it opens at the top, the subject in view", messages.canScrollVertically(-1));
+            assertTrue("the rest of the mail is below, to scroll to", messages.canScrollVertically(1));
+        });
+        pressBack();
+        ViewConditionIdlingResource.await("the mail closed", detail, view -> !view.isAttachedToWindow());
+        ViewConditionIdlingResource.await("the panel has the focus again", popup, View::hasWindowFocus);
         close(popup);
     }
 

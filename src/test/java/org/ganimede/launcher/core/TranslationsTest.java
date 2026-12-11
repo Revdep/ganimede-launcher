@@ -210,6 +210,21 @@ public class TranslationsTest {
         }
     }
 
+    /**
+     * Issue 268 point 5 (user, 11/12: «Sì, ovunque»): how long ago a notification came reads «12 min», «3 h» in every
+     * language, as in English: no «fa», «il y a», «hace», «há».
+     */
+    public static void testTheTimeSinceANotificationIsTheBareAmountInEveryLanguage() throws IOException {
+        for (String lang : LANGUAGES) {
+            java.util.Map<String, String> table = table(lang);
+            for (long[] minutesAndShown : new long[][]{{12, 12}, {3 * 60 + 20, 3}}) {
+                Inbox.Ago a = Inbox.ago(minutesAndShown[0]);
+                String shown = String.format(java.util.Locale.ROOT, table.getOrDefault(a.format(), "(no entry for " + a.format() + ")"), a.n());
+                eq(minutesAndShown[1] + (a.unit() == Inbox.Unit.MIN ? " min" : " h"), shown, lang + ": " + minutesAndShown[0] + " minutes ago");
+            }
+        }
+    }
+
     /** The language's table as English text to its text. */
     private static java.util.Map<String, String> table(String lang) throws IOException {
         java.util.Map<String, String> out = new java.util.HashMap<>();

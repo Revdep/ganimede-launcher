@@ -105,7 +105,12 @@ final class Ui {
 
     /** The accent as text on the interface's ground. */
     int accentText() {
-        return systemDark() ? Colors.onDark(accent) : Colors.onLight(accent);
+        return accentText(pal());
+    }
+
+    /** The accent as text on a ground whose colours are {@code p}. */
+    int accentText(UiPalette p) {
+        return p.text == Colors.WHITE ? Colors.onDark(accent) : Colors.onLight(accent);
     }
 
     /** The soft fill of {@code accent}: the ground of the tonal buttons, the chosen tiles and Customize's options button. */
@@ -193,6 +198,18 @@ final class Ui {
         t.setTextColor(color);
         t.setTypeface(Typeface.create(face, bold ? Typeface.BOLD : Typeface.NORMAL));
         return t;
+    }
+
+    /** The same at a font weight (500 medium, 600 semibold): the face's own from Android 9, before it bold from 600 on. */
+    TextView plain(float sp, int weight, int color) {
+        TextView t = plain(sp, false, color);
+        t.setTypeface(face(weight));
+        return t;
+    }
+
+    /** The home's font at a weight, as plain(sp, weight, color) draws it. */
+    Typeface face(int weight) {
+        return Build.VERSION.SDK_INT >= 28 ? Typeface.create(face, weight, false) : Typeface.create(face, weight >= 600 ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     /** An app's icon (another profile's keeps its badge). */

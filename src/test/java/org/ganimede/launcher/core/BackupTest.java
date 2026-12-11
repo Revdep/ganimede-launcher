@@ -42,6 +42,24 @@ public class BackupTest {
         yes(!Backup.fits(MediaLayout.ALPHA_KEY, "50"), "opacity as text is refused");
     }
 
+    /**
+     * Issue 268 point 13: the notification panel's look (Settings › Notifiche) travels as the Agenda's: background colour and
+     * opacity 0-100, plus its text size 60-150 % as the app names'. Settings, not Customize: Customize's Undo leaves them alone.
+     */
+    public static void testTheNotificationPanelsLookTravelsInItsRanges() {
+        for (String k : new String[]{"notif_bg", "notif_alpha", "notif_text"}) {
+            eq("i", Backup.typeOf(k), k + " is a number");
+            yes(Backup.restorable(k) && Backup.travels(k), k + " is written to a backup and comes back from it");
+            yes(!Preferences.UNDO_KEYS.contains(k), k + " is a setting of Settings, not of Customize's Undo");
+        }
+        yes(Backup.fits("notif_bg", 0) && Backup.fits("notif_bg", 0xFFE01010), "Automatico (0) and a chosen colour come back");
+        yes(Backup.fits("notif_alpha", 0) && Backup.fits("notif_alpha", 100), "opacity 0 and 100 are accepted");
+        yes(!Backup.fits("notif_alpha", 101) && !Backup.fits("notif_alpha", -1), "opacity 101 and -1 are refused");
+        yes(Backup.fits("notif_text", 60) && Backup.fits("notif_text", 150), "text size 60 % and 150 % are accepted");
+        yes(!Backup.fits("notif_text", 55) && !Backup.fits("notif_text", 155), "text size 55 % and 155 % are refused");
+        yes(!Backup.fits("notif_alpha", "50"), "opacity as text is refused");
+    }
+
     public static void testTypesByKeyAndPrefix() {
         eq("set", Backup.typeOf("hidden"), "a set");
         eq("set", Backup.typeOf("unsuggested"), "apps explicitly removed from favourites travel as a set");

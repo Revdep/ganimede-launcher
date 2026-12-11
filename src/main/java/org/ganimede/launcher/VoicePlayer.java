@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Latest;
 import org.ganimede.launcher.core.Safe;
+import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.Voice;
 
 import android.content.ContentResolver;
@@ -103,10 +104,11 @@ final class VoicePlayer {
 
     /**
      * A player row for each voice note of the notification this app may read (kept, or shared now), in the chat's order;
-     * none if it is secret. They sit in a box of their own, which renew() refills when the notification is re-posted.
+     * none if it is secret. They sit in a box of their own, which renew() refills when the notification is re-posted; their
+     * colours are {@code p}, those of the ground they lie on.
      */
-    void addRows(StatusBarNotification s, ViewGroup into) {
-        Players box = new Players(s.getKey());
+    void addRows(StatusBarNotification s, ViewGroup into, UiPalette p) {
+        Players box = new Players(s.getKey(), p);
         box.fill(s);
         into.addView(box, new ViewGroup.LayoutParams(-1, -2));
     }
@@ -411,11 +413,13 @@ final class VoicePlayer {
     /** One notification's player rows, in a view of it. */
     private final class Players extends LinearLayout {
         final String key;
+        final UiPalette p;
         List<Uri> uris;
 
-        Players(String key) {
+        Players(String key, UiPalette p) {
             super(ui.a);
             this.key = key;
+            this.p = p;
             setOrientation(VERTICAL);
         }
 
@@ -424,7 +428,7 @@ final class VoicePlayer {
             uris = notes(s);
             for (Uri uri : uris) {
                 File kept = kept(ui.a, s, uri);
-                if (kept.isFile() || granted(ui.a, uri)) addView(new Row(uri, kept));
+                if (kept.isFile() || granted(ui.a, uri)) addView(new Row(uri, kept, p));
             }
         }
 
@@ -444,12 +448,15 @@ final class VoicePlayer {
         final Uri uri; // the notification's: the same whether the note is played from its kept copy or the chat app
         final ImageView button = new ImageView(ui.a);
         final SeekBar bar = new SeekBar(ui.a);
-        final TextView time = ui.plain(12, false, ui.pal().subText);
-        final Glyph play = new Glyph("play", ui.accentText()), pause = new Glyph("pause", ui.accentText());
+        final TextView time;
+        final Glyph play, pause;
 
-        Row(Uri uri, File kept) {
+        Row(Uri uri, File kept, UiPalette p) {
             super(ui.a);
             this.uri = uri;
+            time = ui.plain(12, false, p.subText);
+            play = new Glyph("play", ui.accentText(p));
+            pause = new Glyph("pause", ui.accentText(p));
             setId(R.id.voice_player);
             button.setId(R.id.voice_player_button);
             bar.setId(R.id.voice_player_seek);
@@ -466,7 +473,7 @@ final class VoicePlayer {
             ColorStateList accent = ColorStateList.valueOf(ui.accent);
             bar.setProgressTintList(accent);
             bar.setThumbTintList(accent);
-            bar.setProgressBackgroundTintList(ColorStateList.valueOf(ui.pal().line));
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(p.line));
             bar.setPaddingRelative(ui.dp(8), 0, ui.dp(8), 0);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar b, int ms, boolean byUser) {

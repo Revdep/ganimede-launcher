@@ -146,6 +146,11 @@
     <item type="id" name="notification_clear_all" />
     <item type="id" name="notification_app_name" />
     <item type="id" name="notification_title" />
+    <item type="id" name="notification_count" />
+    <item type="id" name="notification_messages" />
+    <item type="id" name="notification_bubble" />
+    <item type="id" name="settings_notification_panel" />
+    <item type="id" name="settings_notification_text" />
     <item type="id" name="notification_card" />
     <item type="id" name="notification_card_title" />
     <item type="id" name="home_favourites" />

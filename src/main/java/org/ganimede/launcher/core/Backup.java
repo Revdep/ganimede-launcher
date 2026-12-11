@@ -23,6 +23,8 @@ public final class Backup {
         RANGES.put(WidgetPages.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(EventList.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(MediaLayout.ALPHA_KEY, new int[]{0, 100});
+        RANGES.put(Inbox.ALPHA_KEY, new int[]{0, 100});
+        RANGES.put(Inbox.TEXT_KEY, new int[]{FolderLook.LABEL_MIN, FolderLook.LABEL_MAX});
         RANGES.put(FolderLook.COLUMNS_KEY, new int[]{1, 5});
         RANGES.put(FolderLook.ICON_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         RANGES.put(FolderLook.LABEL_KEY, new int[]{0, FolderLook.LABEL_MAX});
@@ -52,6 +54,7 @@ public final class Backup {
             WidgetPages.BACKGROUND_KEY, "i", WidgetPages.ALPHA_KEY, "i",
             EventList.BACKGROUND_KEY, "i", EventList.ALPHA_KEY, "i",
             MediaLayout.BACKGROUND_KEY, "i", MediaLayout.ALPHA_KEY, "i", MediaLayout.TEXT_KEY, "i", MediaLayout.OUTLINE_KEY, "i",
+            Inbox.BACKGROUND_KEY, "i", Inbox.ALPHA_KEY, "i", Inbox.TEXT_KEY, "i",
             Preferences.WIDGET_PANEL_KEY, "b",
             BadgeLook.SHAPE_KEY, "s", BadgeLook.BUBBLE_KEY, "i", BadgeLook.TEXT_KEY, "i", BadgeLook.BY_COUNT_KEY, "b", BadgeLook.BANDS_KEY, "s",
             "icon_size", "i", "icon_pack", "s", "icon_category", "b", "hide_labels", "b", "icon_glyph", "s", "icon_container", "s", "icon_fill", "s", "icon_color", "s",

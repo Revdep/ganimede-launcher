@@ -107,10 +107,11 @@ final class Fr {
                 "Notifications déconnectées : désactivez puis réactivez l'accès aux notifications pour Ganimede");
         fr("Allow notification access in settings first", "Autorisez d'abord l'accès aux notifications dans les paramètres");
         fr("Clear all", "Tout effacer");
+        fr("You", "Vous");
+        fr("Open in %s", "Ouvrir dans %s");
         fr("Dismiss", "Ignorer");
         fr("now", "à l'instant");
-        fr("%d min ago", "il y a %d min");
-        fr("%d h ago", "il y a %d h");
+        fr("%d h", "%d h");
 
         // Calendar and weather
         fr("Your agenda", "Votre agenda");
@@ -425,6 +426,8 @@ final class Fr {
         fr("No theme on the clipboard", "Aucun thème dans le presse-papiers");
         fr("Folders", "Dossiers");
         fr("Background colour", "Couleur d'arrière-plan");
+        fr("Notification panel", "Volet des notifications");
+        fr("Text size (%)", "Taille du texte (%)");
         fr("Automatic", "Automatique");
         fr("Background opacity (%)", "Opacité de l'arrière-plan (%)");
         fr("Columns", "Colonnes");
