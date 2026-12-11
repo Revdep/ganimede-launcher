@@ -107,10 +107,11 @@ final class Pt {
                 "Notificações desconectadas: desative e ative de novo o acesso às notificações do Ganimede");
         pt("Allow notification access in settings first", "Primeiro permita o acesso às notificações nas configurações");
         pt("Clear all", "Limpar tudo");
+        pt("You", "Você");
+        pt("Open in %s", "Abrir em %s");
         pt("Dismiss", "Dispensar");
         pt("now", "agora");
-        pt("%d min ago", "há %d min");
-        pt("%d h ago", "há %d h");
+        pt("%d h", "%d h");
 
         // Calendar and weather
         pt("Your agenda", "Seus compromissos");
@@ -423,6 +424,8 @@ final class Pt {
         pt("No theme on the clipboard", "Nenhum tema na área de transferência");
         pt("Folders", "Pastas");
         pt("Background colour", "Cor do fundo");
+        pt("Notification panel", "Painel de notificações");
+        pt("Text size (%)", "Tamanho do texto (%)");
         pt("Automatic", "Automático");
         pt("Background opacity (%)", "Opacidade do fundo (%)");
         pt("Columns", "Colunas");

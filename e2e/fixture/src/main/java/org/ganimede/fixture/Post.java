@@ -28,7 +28,9 @@ import java.io.IOException;
  * (x) one note whose provider takes 20 s to fail its open (Notes "block.wav");
  * (g) a reliable pipe held open until source death; (p) the same ordinary pipe; (t) typed-only audio.
  * (m) a group chat (conversation title, a different sender per message): a text, note A, a text (issue 083, Telegram groups);
- * (n) as (m), the app revoking the read grant of its earlier notes before each re-post. `--es mime audio/ogg` sets the notes' type.
+ * (n) as (m), the app revoking the read grant of its earlier notes before each re-post; (l) a group chat of 40 texts, longer
+ * than the opened message shows at once (issue 268); (u) a chat of two in texts, Anna's and, third of five, one of the
+ * user's own (a null sender, issue 268). `--es mime audio/ogg` sets the notes' type.
  * --ez refuseFirst true refuses arrival; --ez die true kills the source without cancelling its notifications.
  * --ei from k omits the first k messages, as a chat discarding older messages does.
  * `--ei id n` posts under another id (default 1); `--ez cancel true` cancels that id instead of posting.
@@ -71,6 +73,8 @@ public final class Post extends BroadcastReceiver {
             case "c" -> new String[]{"Ciao", "https://example.com/a", "30", "40"};
             case "d" -> new String[]{link, "30"};
             case "m", "n" -> new String[]{"Ciao", "30", "Dopo"};
+            case "l" -> java.util.stream.IntStream.rangeClosed(1, 40).mapToObj(k -> "Messaggio " + k).toArray(String[]::new);
+            case "u" -> new String[]{"Ci vediamo stasera?", "Porto io il vino", "Perfetto, io il dolce", "Alle otto?", "Ti aspetto"};
             case "h" -> new String[]{"hang"};
             case "s" -> new String[]{"slow", "30"};
             case "x" -> new String[]{"block"};
@@ -78,7 +82,7 @@ public final class Post extends BroadcastReceiver {
             case "t" -> new String[]{"typed"};
             default -> new String[]{"Ciao", link, "30", "40"};
         };
-        boolean group = "m".equals(shape) || "n".equals(shape);
+        boolean group = "m".equals(shape) || "n".equals(shape) || "l".equals(shape);
         if (group) style.setConversationTitle("Gruppo").setGroupConversation(true);
         String[] senders = {"Alfa", "Beta", "Gamma"};
         int upto = Math.min(chat.length, i.getIntExtra("upto", chat.length));
@@ -86,7 +90,7 @@ public final class Post extends BroadcastReceiver {
             boolean note = chat[k].matches("\\d+|hang|slow|block|gated|typed");
             Notification.MessagingStyle.Message m = new Notification.MessagingStyle.Message(
                     note ? "Nota " + chat[k] : chat[k], now + k,
-                    group ? new Person.Builder().setName(senders[k % senders.length]).build() : anna);
+                    group ? new Person.Builder().setName(senders[k % senders.length]).build() : "u".equals(shape) && k == 2 ? null : anna);
             if (note && !nouri) {
                 Uri uri = Uri.parse("content://org.ganimede.fixture.notes/"
                         + (chat[k].matches("\\d+") ? wav(c, Integer.parseInt(chat[k])).getName() : chat[k] + ".wav"));

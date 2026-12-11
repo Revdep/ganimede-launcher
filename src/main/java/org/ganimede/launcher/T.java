@@ -176,10 +176,11 @@ final class T {
         it("Notifications disconnected: turn notification access off and on again for Ganimede", "Notifiche scollegate: disattiva e riattiva l'accesso alle notifiche per Ganimede");
         it("Allow notification access in settings first", "Prima consenti l'accesso alle notifiche nelle impostazioni");
         it("Clear all", "Cancella tutte");
+        it("You", "Tu");
+        it("Open in %s", "Apri in %s");
         it("Dismiss", "Ignora");
         it("now", "ora");
-        it("%d min ago", "%d min fa");
-        it("%d h ago", "%d h fa");
+        it("%d h", "%d h");
         // Calendar and weather
         it("Your agenda", "La tua agenda");
         it("No events in the next two weeks.", "Nessun evento nelle prossime due settimane.");

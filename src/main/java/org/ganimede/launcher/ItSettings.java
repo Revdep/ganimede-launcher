@@ -77,6 +77,8 @@ final class ItSettings {
         it("No theme on the clipboard", "Negli appunti non c'è un tema");
         it("Folders", "Cartelle");
         it("Background colour", "Colore dello sfondo");
+        it("Notification panel", "Tendina delle notifiche");
+        it("Text size (%)", "Dimensione del testo (%)");
         it("Automatic", "Automatico");
         it("Background opacity (%)", "Opacità dello sfondo (%)");
         it("Columns", "Colonne");

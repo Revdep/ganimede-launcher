@@ -76,7 +76,7 @@ public final class SummaryFlow {
         onView(withId(R.id.notification_panel)).check(matches(isDisplayed())).check((view, missing) -> {
             if (missing != null) throw missing;
             assertTrue("Clock is missing from the pop-up", WidgetPanelKit.descendants(view, TextView.class).stream()
-                    .anyMatch(text -> text.getId() == R.id.notification_app_name && text.getText().toString().startsWith("CLOCK")));
+                    .anyMatch(text -> text.getId() == R.id.notification_app_name && text.getText().toString().startsWith("Clock")));
             assertFalse("the held post is shown", WidgetPanelKit.descendants(view, TextView.class).stream()
                     .anyMatch(text -> text.getText().toString().startsWith("TitoloRiep")));
         });

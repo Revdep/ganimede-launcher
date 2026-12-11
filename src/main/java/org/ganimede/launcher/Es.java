@@ -108,10 +108,11 @@ final class Es {
                 "Notificaciones desconectadas: desactiva y vuelve a activar el acceso a notificaciones de Ganimede");
         es("Allow notification access in settings first", "Primero permite el acceso a notificaciones en los ajustes");
         es("Clear all", "Borrar todo");
+        es("You", "Tú");
+        es("Open in %s", "Abrir en %s");
         es("Dismiss", "Descartar");
         es("now", "ahora");
-        es("%d min ago", "hace %d min");
-        es("%d h ago", "hace %d h");
+        es("%d h", "%d h");
 
         // Calendar and weather
         es("Your agenda", "Tu agenda");
@@ -425,6 +426,8 @@ final class Es {
         es("No theme on the clipboard", "No hay ningún tema en el portapapeles");
         es("Folders", "Carpetas");
         es("Background colour", "Color de fondo");
+        es("Notification panel", "Panel de notificaciones");
+        es("Text size (%)", "Tamaño del texto (%)");
         es("Automatic", "Automático");
         es("Background opacity (%)", "Opacidad del fondo (%)");
         es("Columns", "Columnas");

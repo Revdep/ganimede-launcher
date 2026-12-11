@@ -2,6 +2,8 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
+import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.Inbox;
 import org.ganimede.launcher.core.PermissionSummary;
 import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
@@ -481,6 +483,12 @@ final class SettingsPages {
         kit.toggle(c, kit.ui.tr("Real-time notifications"), null, "summary_skip_chats", true, null);
         kit.toggle(c, kit.ui.tr("Also group silent notifications"), null, "summary_silent", false, null);
         apps(c, "bell", kit.ui.tr("Apps in the summary"), "summary_apps", true).setId(R.id.settings_summary_apps);
+
+        c = kit.card("Notification panel"); // its look on the widget panel's controls (issue 268)
+        c.setId(R.id.settings_notification_panel);
+        FolderControls.keyed(kit, c, Inbox.BACKGROUND_KEY, Inbox.ALPHA_KEY, FolderLook.defaultAlpha(kit.ui.light()), kit::refresh);
+        kit.stepper(c, kit.ui.tr("Text size (%)"), Inbox.TEXT_KEY, FolderLook.LABEL_MIN, FolderLook.LABEL_MAX, FolderLook.DEFAULT_LABEL, FolderLook.LABEL_STEP);
+        c.getChildAt(c.getChildCount() - 1).setId(R.id.settings_notification_text);
 
         kit.toggle(kit.card(), kit.ui.tr("Notification preview under favourites"), kit.ui.tr("Or swipe right on an icon to see the app's notifications"), "notif_preview", false, perms.needNotif("notif_preview", null));
         kit.toggle(kit.card(), kit.ui.tr("Swipe down on the right for quick settings"), kit.ui.tr("For phones with a split shade"), "swipe_quick_settings", false, null);
