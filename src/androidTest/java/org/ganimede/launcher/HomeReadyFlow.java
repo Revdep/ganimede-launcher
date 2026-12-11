@@ -1,10 +1,13 @@
 package org.ganimede.launcher;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Handler;
 import android.os.Looper;
 import android.view.FrameMetrics;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -14,6 +17,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -48,6 +52,38 @@ public final class HomeReadyFlow {
                     + "go to Android's input sink instead of the Home", shown.get() > 0);
         } finally {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> window.removeOnFrameMetricsAvailableListener(count));
+        }
+    }
+
+    /** A frame of the Home: how many favourite rows its column holds, and the faintest of them (alpha). */
+    private record Column(int rows, float faintest) {}
+
+    /**
+     * Issue 265, approved spec 1: at a cold start (each test runs in a new process under Orchestrator: no app list read yet)
+     * Android fades the old Home's snapshot, favourites included, into the Home's first frame; that frame already holds every
+     * favourite, in place and opaque, so none vanishes and comes back. The rise (alpha 0 to 1) is MorphTest's rowsEnter: with
+     * the animators off here (tools/instrument.sh) Anim.enter leaves alpha alone, so this test sees the rows' count.
+     */
+    @Test
+    public void aColdStartShowsTheFavouritesInItsFirstFrame() throws Exception {
+        assertTrue(ganimede.seed().commit()); // three favourites
+        List<Drawn<Column>> made = Drawn.ofCreated(ganimede.mainClass(), home -> {
+            ViewGroup column = home.findViewById(R.id.home_favourites);
+            return () -> {
+                int rows = 0;
+                float faintest = 1;
+                for (int i = 0; i < column.getChildCount(); i++) {
+                    View row = column.getChildAt(i);
+                    if (row.getId() != R.id.favourite_row && row.getId() != R.id.folder_row) continue;
+                    rows++;
+                    faintest = Math.min(faintest, row.getAlpha());
+                }
+                return new Column(rows, faintest);
+            };
+        }, ganimede::launchHome);
+        try (Drawn<Column> drawn = made.get(0)) {
+            assertEquals("the Home's first frame at a cold start (what Android fades its snapshot into)", new Column(3, 1f),
+                    drawn.first("the Home", f -> true));
         }
     }
 }

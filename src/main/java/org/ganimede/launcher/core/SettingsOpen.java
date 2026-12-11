@@ -29,5 +29,20 @@ public final class SettingsOpen {
         return (float) Math.abs(Math.sin(3 * Math.PI * Math.max(0, Math.min(1, t))));
     }
 
+    /**
+     * How long Settings wait to come back once Ganimede was chosen as the Home (issue 263). 0: at once, before the new Home's
+     * first frame, the Home kept hidden, so Android shows one transition and never the Home (seen on API 35 and 36). Elsewhere
+     * as before 263: the Home drawn, Settings back once Android's own go-home transition ended, or they land under it.
+     * shortcut: API 34 has shell transitions too but was not seen; lower the gate once proven on an API 34 phone.
+     */
+    public static long afterRoleMs(int sdk) {
+        return sdk >= 35 ? 0 : 700;
+    }
+
+    /** Whether the Home stays hidden on resume: only when Settings come back at once ({@link #afterRoleMs} 0). */
+    public static boolean hidesHome(boolean backToSettings, int sdk) {
+        return backToSettings && afterRoleMs(sdk) == 0;
+    }
+
     private SettingsOpen() { }
 }

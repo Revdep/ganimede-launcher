@@ -94,6 +94,38 @@ public final class AlphabetJumpFlow {
         }
     }
 
+    /**
+     * Issue 259: a letter tapped on the Home's alphabet opens the list already at that letter: its first frame drawn shows the
+     * rows it settles on, never the top of the list (the jump waited for a post, after a frame drawn at row 0).
+     */
+    @Test
+    public void aLetterFromTheHomeDrawsTheListAtTheLetterFirst() {
+        ganimede.seed().commit();
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            WidgetPanelKit.awaitHomeFocus();
+            AlphabetView alphabet = (AlphabetView) WidgetPanelKit.capture(R.id.home_alphabet);
+            ViewConditionIdlingResource.await("the Home's alphabet shows its letters", alphabet, v -> v.isShown() && ((AlphabetView) v).count() > 2);
+            ListView list = (ListView) WidgetPanelKit.capture(R.id.app_list);
+            int k = middle(list, sections(list));
+            float[] at = letterPoint(alphabet, k + 1);
+            try (Drawn<Integer> drawn = new Drawn<>(list, () -> list.isShown() ? list.getFirstVisiblePosition() : -1)) {
+                onView(withId(R.id.home_alphabet)).perform(WidgetPanelKit.clickAt(at[0], at[1]));
+                int header = sections(list).get(k);
+                String letter = (String) list.getAdapter().getItem(header);
+                landed(list, header, letter);
+                int[] settled = new int[1];
+                onView(withId(R.id.app_list)).check((view, missing) -> {
+                    if (missing != null) throw missing;
+                    settled[0] = list.getFirstVisiblePosition();
+                });
+                assertTrue("fixture: the letter " + letter + " is far enough down to scroll the list", settled[0] > 0);
+                assertEquals("first frame of the list after the tap on " + letter + " on the Home: its first row, expected the"
+                        + " one it settles on at the letter, not the top of the list",
+                        settled[0], (int) drawn.first("the A-Z list shown", p -> p >= 0));
+            }
+        }
+    }
+
     /** The full A-Z list, opened as the existing flows do (the Home's accessibility action), laid out. */
     private static ListView openList() {
         FolderOutsideFavouritesFlow.openFullList();

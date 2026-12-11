@@ -7,26 +7,37 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.longClick;
 import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.ganimede.launcher.FolderReorderFlow.inPopup;
 import static org.hamcrest.Matchers.anything;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
+import android.os.Process;
 import android.view.View;
 import android.widget.Adapter;
 import android.widget.AdapterView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.platform.view.inspector.WindowInspectorCompat;
+import androidx.test.runner.lifecycle.Stage;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -249,6 +260,62 @@ public final class FolderPopupFlow {
         ganimede.pressHome();
         ViewConditionIdlingResource.await("Home closed the folder's menu", menu, v -> !v.isAttachedToWindow());
     }
+
+    /**
+     * Issue 257: a pop-up left open behind an app (the agenda after a tap on an event, the widget panel, a folder's widget: here a
+     * folder's pop-up, an app started over it) is gone when the Home comes back from that app, before the Home shows: closed
+     * with its animation it was still on the Home's window and Android's return showed it for 4-7 frames.
+     */
+    @Test
+    public void aPopUpLeftBehindAnAppIsGoneWhenTheHomeResumes() throws Exception {
+        View popup = start("folder:ord", ORD + "]}", "f:ord", CLOCK);
+        Intent clock = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setComponent(ComponentName.unflattenFromString(CLOCK)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ganimede.awaitStage(ganimede.mainClass(), Stage.STOPPED,
+                () -> InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(clock), a -> {});
+        assertTrue("fixture: the pop-up stays open behind the app", popup.isAttachedToWindow());
+
+        boolean[] open = new boolean[1];
+        ganimede.pressHome(home -> open[0] = popup.isAttachedToWindow());
+        assertFalse("back on the Home from an app: the pop-up left open behind it was still on screen when the Home resumed"
+                + " (closing with its animation, seen over the Home)", open[0]);
+    }
+
+    /**
+     * Issue 264: an open pop-up scrolled down and built again (here the system's day/night switch repaints it, as an app
+     * renamed or a new icon does) draws its first frame where it was, never the folder's start first: the scroll came back
+     * with a post, after a frame of the new ScrollView at 0.
+     */
+    @Test
+    public void aRebuiltPopUpKeepsItsScrollFromTheFirstFrame() throws Exception {
+        List<String> apps = new ArrayList<>(); // every app of the device: more rows than the pop-up shows
+        for (LauncherActivityInfo info : InstrumentationRegistry.getInstrumentation().getTargetContext().getSystemService(LauncherApps.class)
+                .getActivityList(null, Process.myUserHandle()))
+            if (!info.getComponentName().getPackageName().equals(GanimedeRule.PKG)) apps.add(info.getComponentName().flattenToString());
+        String all = new JSONObject().put("name", "Tutte").put("where", "fav").put("apps", new JSONArray(apps)).toString();
+        View popup = start("folder:all", all, "f:all", apps.get(0));
+        ScrollView before = popup.findViewById(R.id.folder_scroll);
+        assertTrue("fixture: the pop-up of " + apps.size() + " apps scrolls", before.canScrollVertically(1));
+        inPopup(apps.get(apps.size() - 1)).perform(scrollTo());
+        ViewConditionIdlingResource.await("the pop-up scrolled to its last app", before, v -> v.getScrollY() > 0 && !v.isLayoutRequested());
+        int scrolled = before.getScrollY();
+
+        boolean night = popup.getResources().getConfiguration().isNightModeActive();
+        try (Drawn<Scroll> drawn = new Drawn<>(popup, () -> {
+            View scroll = popup.findViewById(R.id.folder_scroll);
+            return new Scroll(scroll != before, scroll == null ? -1 : scroll.getScrollY());
+        })) {
+            ganimede.night(!night);
+            ViewConditionIdlingResource.await("the pop-up built again in the other theme", popup, p -> p.hasWindowFocus()
+                    && p.findViewById(R.id.folder_scroll) != before && !p.isLayoutRequested());
+            int first = drawn.first("the pop-up built again", Scroll::rebuilt).y();
+            assertEquals("first frame of the pop-up built again: its scroll, expected where it was (" + scrolled
+                    + " px), not the folder's start", scrolled, first);
+        }
+    }
+
+    /** A frame of the pop-up: whether its ScrollView is a new one, and how far it is scrolled. */
+    private record Scroll(boolean rebuilt, int y) {}
 
     /**
      * Types in the dialog's field as a person does, a tap first, then puts the keyboard away: shown by itself late, it moved

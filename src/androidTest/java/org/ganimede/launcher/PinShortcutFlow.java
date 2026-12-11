@@ -30,7 +30,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public final class PinShortcutFlow {
     // tools/instrument.sh makes another launcher HOME while tests run; a pin request goes to the HOME role holder
-    private static final String OTHER_HOME = "com.google.android.apps.nexuslauncher";
+    static final String OTHER_HOME = "com.google.android.apps.nexuslauncher";
 
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
@@ -39,7 +39,7 @@ public final class PinShortcutFlow {
         role("add-role-holder android.app.role.HOME " + OTHER_HOME);
     }
 
-    private static void role(String args) throws Exception {
+    static void role(String args) throws Exception {
         InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("cmd role " + args).close();
     }
 

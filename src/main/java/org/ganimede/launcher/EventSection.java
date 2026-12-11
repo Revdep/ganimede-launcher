@@ -43,6 +43,9 @@ final class EventSection extends LinearLayout {
     private float shadow;
     private String shown;
     private boolean reading, again;
+    /** The process's last calendar read and the hidden calendars it skipped, as Apps keeps its list: main thread only (issue 258). */
+    private static List<Agenda.Event> lastRead;
+    private static Set<String> lastHidden;
 
     EventSection(Context c, int id) {
         super(c);
@@ -100,7 +103,9 @@ final class EventSection extends LinearLayout {
 
     /**
      * Reads the next events off the main thread and shows them (nothing when the section is off or Calendar not allowed);
-     * a read asked for while one runs is repeated once it ends. {@code tap} opens the agenda; null where the section is only drawn.
+     * a read asked for while one runs is repeated once it ends. Meanwhile it shows the process's last read for the same hidden
+     * calendars, so it never starts empty when the Home already has them. {@code tap} opens the agenda; null where the section
+     * is only drawn.
      */
     void update(SharedPreferences p, Runnable tap) {
         if (!p.getBoolean("event_preview", true) || !Agenda.allowed(c)) {
@@ -108,13 +113,16 @@ final class EventSection extends LinearLayout {
             apply(List.of(), tap);
             return;
         }
+        Set<String> hidden = p.getStringSet("cal_hidden", Set.of());
+        if (hidden.equals(lastHidden)) show(lastRead, tap);
         if (reading) { again = true; return; }
         reading = true;
-        Set<String> hidden = p.getStringSet("cal_hidden", Set.of());
         Outlook.CALENDAR.execute(() -> {
             if (c instanceof Activity a && a.isDestroyed()) return;
             List<Agenda.Event> next = Agenda.upcoming(c, EventList.DAYS, hidden);
             handler.post(() -> {
+                lastRead = next;
+                lastHidden = hidden;
                 if (c instanceof Activity a && a.isDestroyed()) return;
                 reading = false;
                 if (again) { again = false; update(p, tap); }
@@ -124,11 +132,19 @@ final class EventSection extends LinearLayout {
         });
     }
 
-    /**
-     * Shows at most {@link EventList#rows} of the events; the tag (rows shown) and the new layout tell whoever waits that a
-     * read was applied. Rows with the same texts are kept: a time tick rebuilds nothing.
-     */
+    /** Whether something was shown yet (rows, or none to show). */
+    boolean read() {
+        return shown != null;
+    }
+
+    /** Shows a read; the tag (rows shown) and the new layout tell whoever waits that a read was applied. */
     private void apply(List<Agenda.Event> read, Runnable tap) {
+        setTag(show(read, tap));
+        requestLayout();
+    }
+
+    /** Shows at most {@link EventList#rows} of the events, and returns how many. Rows with the same texts are kept: a time tick rebuilds nothing. */
+    private int show(List<Agenda.Event> read, Runnable tap) {
         long now = System.currentTimeMillis();
         SimpleDateFormat day = new SimpleDateFormat("EEE d", T.locale(c));
         List<CharSequence> texts = new ArrayList<>();
@@ -162,8 +178,7 @@ final class EventSection extends LinearLayout {
         }
         setOnClickListener(tap == null ? null : v -> tap.run());
         setClickable(tap != null);
-        setTag(texts.size());
-        requestLayout();
+        return texts.size();
     }
 
     /** The words before a title: Now, Today, Tomorrow or the date, and the time unless it is all day or already on. */

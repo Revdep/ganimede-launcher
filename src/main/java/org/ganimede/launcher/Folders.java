@@ -299,7 +299,7 @@ final class Folders {
         release(root);
         root.addView(card(popupId, popupIcon, new Dialog[]{popup}, popupId.equals("button")), new FrameLayout.LayoutParams(-1, -2));
         ScrollView scroller = scroll(root);
-        scroller.post(() -> scroller.scrollTo(0, scrolled));
+        SettingsKit.afterLayout(scroller, () -> scroller.scrollTo(0, scrolled)); // before the first frame: laid out, its rows are there to scroll
         if (focused != null) popupDrag.focus(focused);
     }
 

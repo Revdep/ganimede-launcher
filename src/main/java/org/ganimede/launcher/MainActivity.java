@@ -10,9 +10,12 @@ import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
+import org.ganimede.launcher.core.SettingsOpen;
 import org.ganimede.launcher.core.Wave;
 
 import android.accessibilityservice.AccessibilityService;
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -29,11 +32,15 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.view.AttachedSurfaceControl;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.SurfaceControl;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
+import android.view.animation.AnimationUtils;
 import android.window.OnBackInvokedDispatcher;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
@@ -75,10 +82,10 @@ public class MainActivity extends Activity implements Actions.Home {
 
     private FrameLayout root;
     boolean listMode;
-    private Runnable jump; // the last letter's list jump, maybe still posted waiting for the layout
-    private boolean started, notificationsStale, isResumed;
+    private ViewTreeObserver.OnPreDrawListener jump; // the last letter's list jump, maybe still waiting for the list's layout
+    private boolean started, notificationsStale, isResumed, focusLost;
     private long lastEnter;
-    /** Why the Home shows, when known before onResume: a cold start (until Apps.load's first read is drawn), or a new intent between a pause and a resume. */
+    /** Why the Home shows, when known before onResume: a cold start, or a new intent between a pause and a resume. */
     private Morph.ReturnSource returning;
     /** How many of the column's rows are the favourites: the suggestions and the hint come after them (refreshList). */
     private int favRows;
@@ -150,7 +157,7 @@ public class MainActivity extends Activity implements Actions.Home {
         if (loadAllSoon || changedSoon.isEmpty()) { loadApps(); return; }
         Map<UserHandle, Set<String>> changed = new HashMap<>(changedSoon);
         changedSoon.clear();
-        apps.reload(changed, this::loadApps, this::appsDrawn);
+        apps.reload(changed, this::loadApps, this::refreshAll);
     };
     /** Notifications changed (NotifService already throttles): off screen the home only notes it must refresh. */
     private final Runnable notified = () -> {
@@ -178,16 +185,7 @@ public class MainActivity extends Activity implements Actions.Home {
         List<String> favs = layout.favourites();
         Map<String, List<String>> inFolders = new HashMap<>();
         for (String k : favs) if (Entry.kind(k) == Entry.Kind.FOLDER) inFolders.put(Entry.folderId(k), layout.folderApps(Entry.folderId(k)));
-        apps.load(Favourites.phaseOneKeys(favs, inFolders), entries::warm, this::appsDrawn, this::refreshList);
-    }
-
-    /** Apps.load has something new to draw (its first read, or a changed list): the whole Home; a cold start's rows rise once they are there. */
-    private void appsDrawn() {
-        refreshAll();
-        if (returning == Morph.ReturnSource.COLD_START && isResumed) {
-            returning = null;
-            enterAnim();
-        }
+        apps.load(Favourites.phaseOneKeys(favs, inFolders), entries::warm, this::refreshAll, this::refreshList);
     }
 
     // ---------------------------------------------------------------- Actions.Home
@@ -225,7 +223,7 @@ public class MainActivity extends Activity implements Actions.Home {
             }
         };
         landing = new Landing(this, layout, handler);
-        launcher = new Launcher(ui, apps, launcherApps, handler, () -> { if (listMode) showHome(); }, landing);
+        launcher = new Launcher(ui, apps, launcherApps, landing);
         notices = new Notices(ui, apps, root, launcher::launch);
         entries = new Entries(ui, apps, layout, launcher, notices, (id, from) -> folders.show(id, from), e -> menus.forEntry(e));
         widgets = new Widgets(this, ui, layout, handler, this::refreshAll);
@@ -245,6 +243,8 @@ public class MainActivity extends Activity implements Actions.Home {
         View content = screen.build();
         look = new HomeLook(this, prefs, ui, list, fab, screen, () -> listMode);
         setContentView(content);
+        if (returning == Morph.ReturnSource.COLD_START) holdFirstFrame(content);
+        veil(); // recreated while Settings are on screen ("Don't keep activities", a font or display size change)
         WindowBlur.follow(getWindow(), null); // the saved blur back on the Home when the system allows it again (issue 203)
         launcherApps.registerCallback(appsChanged, handler);
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
@@ -269,6 +269,28 @@ public class MainActivity extends Activity implements Actions.Home {
         // First run: the setup wizard (it marks itself done at its end, or when the defaults are chosen).
         if (!prefs.getBoolean("onboarded", false))
             startActivity(new Intent(this, SettingsActivity.class).putExtra("wizard", true));
+    }
+
+    /**
+     * A new process (issue 265): Android shows the old Home's snapshot until this window's first frame, then fades it into that
+     * frame. The frame waits for what is read off the main thread (the favourites, the whole list for the letters, suggestions
+     * and hint, the events), at most Morph.READ_HOLD_MS, as Launcher3 holds its drawing until its first bind: nothing the
+     * snapshot showed vanishes and comes back.
+     */
+    private void holdFirstFrame(View content) {
+        long since = SystemClock.uptimeMillis();
+        content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                boolean read = apps.listed() && screen.events.read();
+                if (!Morph.firstFrame(read, SystemClock.uptimeMillis() - since)) return false;
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                // what the person waits for from the tap that started the process; the time is the phone's to measure
+                android.util.Log.i("Ganimede", "first frame drawn in " + (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
+                        + " ms" + (read ? "" : ", reads still out at the cap"));
+                return true;
+            }
+        });
     }
 
     @Override
@@ -312,11 +334,92 @@ public class MainActivity extends Activity implements Actions.Home {
         widgets.start();
     }
 
+    /** Issue 256: the Home's content waits, invisible, for its window to be on screen (veil, reveal). */
+    private boolean veiled;
+    /** Veiled and brought back by the Home key or gesture (a HOME intent): Android's open crossfade, not Back's close one. */
+    private boolean veiledByHome;
+    private final Runnable reveal = this::reveal;
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        veil();
+    }
+
+    /**
+     * Issue 256: back from Ganimede's Settings (a task of their own, see-through over the wallpaper) Android can show this
+     * window whole under them before its crossfade starts. Coming back from them, the Home's content, veil included,
+     * stays invisible until the window is on screen, then fades in with that crossfade; from any other app it is as before.
+     */
+    private void veil() {
+        veiled = Morph.homeStartsHidden(SettingsActivity.onScreen, Anim.on());
+        veiledByHome = false;
+        root.animate().cancel();
+        root.setAlpha(veiled ? 0 : 1);
+        if (!veiled) return;
+        handler.postDelayed(reveal, Morph.REVEAL_LATEST_MS); // never left hidden, whatever Android does
+        if (Build.VERSION.SDK_INT >= 33) revealOnScreen(); // before: at onResume
+    }
+
+    /**
+     * The next frame carries an empty transaction, which Android commits as it shows this window (API 36: within a frame or
+     * two); then the content fades in. Put on in that frame's pre-draw: a stopped window has no renderer yet, and
+     * applyTransactionOnDraw would apply it at once.
+     */
+    @TargetApi(33) @SuppressLint("UseRequiresApi") // AttachedSurfaceControl is Android 13; RequiresApi is AndroidX, kept out
+    private void revealOnScreen() {
+        View decor = getWindow().getDecorView();
+        decor.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                decor.getViewTreeObserver().removeOnPreDrawListener(this);
+                AttachedSurfaceControl surface = getWindow().getRootSurfaceControl();
+                if (veiled && surface != null) {
+                    SurfaceControl.Transaction shown = new SurfaceControl.Transaction();
+                    shown.addTransactionCommittedListener(getMainExecutor(), MainActivity.this::reveal);
+                    surface.applyTransactionOnDraw(shown);
+                }
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public void onEnterAnimationComplete() {
+        super.onEnterAnimationComplete();
+        reveal();
+    }
+
+    /**
+     * The content fades in with the crossfade Android runs under it, its curve and length: Back closes Settings over the Home
+     * (wallpaper_intra_close_enter, accelerate_cubic), the Home key and gesture open the Home over them
+     * (wallpaper_intra_open_enter, decelerate_cubic); both 280 ms.
+     */
+    private void reveal() {
+        if (!veiled) return;
+        veiled = false;
+        handler.removeCallbacks(reveal);
+        int curve = veiledByHome ? android.R.interpolator.decelerate_cubic : android.R.interpolator.accelerate_cubic;
+        root.animate().alpha(1).setDuration(Morph.SETTINGS_RETURN_MS)
+                .setInterpolator(AnimationUtils.loadInterpolator(this, curve)).withLayer().start();
+    }
+
     @Override
     protected void onStop() {
         started = false;
+        // an app opened from the list covers the Home now: the Home again under it, never while it is still in sight (issue 261)
+        if (listMode && launcher.launched()) showHome();
+        root.setVisibility(View.VISIBLE); // hidden for Settings' return (onResume): whole again behind them
         widgets.stop();
         super.onStop();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // Hidden for Settings' return (onResume) but never covered by them (free-form windows, split screen: no onStop): whole
+        // again once the Home window is focused after Settings took the focus from it.
+        if (hasFocus && focusLost) root.setVisibility(View.VISIBLE);
+        focusLost = !hasFocus;
     }
 
     @Override
@@ -502,7 +605,7 @@ public class MainActivity extends Activity implements Actions.Home {
     // ---------------------------------------------------------------- home vs list
 
     void onLetter(String l) {
-        list.list.removeCallbacks(jump); // a jump still waiting for the layout is an older letter: the newest letter wins
+        dropJump(); // a jump still waiting for the layout is an older letter: the newest letter wins
         if (listMode && list.searching) return;
         if (AlphabetView.STAR.equals(l)) {
             showHome();
@@ -512,12 +615,24 @@ public class MainActivity extends Activity implements Actions.Home {
         int i = list.indexOf(l);
         if (i < 0) return;
         // i is the letter's header, an app row follows it: that row's top goes to 20% of the display, once the list is laid out.
-        jump = () -> {
+        Runnable go = () -> {
             int[] at = new int[2];
             list.list.getLocationOnScreen(at);
             list.list.setSelectionFromTop(i + 1, Wave.listOffset(displayHeight(), at[1] + list.list.getPaddingTop()));
         };
-        if (list.list.isLayoutRequested()) list.list.post(jump); else jump.run();
+        if (!list.list.isLayoutRequested()) { go.run(); return; }
+        // Laid out, not drawn yet: that frame is dropped and laid out again at the letter, so the list's first frame is there (issue 259).
+        jump = () -> {
+            dropJump();
+            go.run();
+            return false;
+        };
+        list.list.getViewTreeObserver().addOnPreDrawListener(jump);
+    }
+
+    private void dropJump() {
+        if (jump != null) list.list.getViewTreeObserver().removeOnPreDrawListener(jump);
+        jump = null;
     }
 
     @SuppressWarnings("deprecation") // getRealSize is the API 26-29 way to the display size
@@ -578,7 +693,7 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     private void resetHome(Morph.ReturnSource from) {
-        Motion.dismissAll(from != null, this);
+        Motion.dismissAll(from, from == null ? this : null); // the screen off: only this Home's
         showHome(from);
     }
 
@@ -603,6 +718,7 @@ public class MainActivity extends Activity implements Actions.Home {
         Morph.ReturnSource from = inHome ? Morph.ReturnSource.HOME_IN_HOME : Morph.ReturnSource.HOME_KEY_FROM_APP;
         if (i.hasCategory(Intent.CATEGORY_HOME)) resetHome(from);
         else showHome(from);
+        if (veiled && i.hasCategory(Intent.CATEGORY_HOME)) veiledByHome = true; // reveal: Android's open crossfade
         if (!isResumed) returning = from; // before Android 10 a resumed activity is paused for its new intent: onResume plays it
         landing.answer(i);
     }
@@ -659,11 +775,16 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override
     protected void onResume() {
         super.onResume();
-        // Becoming the home app sends Android "home": bring the setup screen straight back where it was.
-        if (prefs.getBoolean("return_to_settings", false)) {
+        if (Build.VERSION.SDK_INT < 33) reveal(); // back from Settings before Android 13 (veil)
+        // Becoming the home app makes the role window send Android "home" (issue 263): where SettingsOpen.afterRoleMs is 0,
+        // Settings are started again before this Home's first frame (posted: once this resume is done, still ahead of the first
+        // traversal), so Android shows the two starts as one change and never this Home; its content stays hidden until Settings
+        // cover it (onStop), it gets the focus back after losing it (onWindowFocusChanged), or the next resume.
+        boolean backToSettings = prefs.getBoolean("return_to_settings", false);
+        root.setVisibility(SettingsOpen.hidesHome(backToSettings, Build.VERSION.SDK_INT) ? View.INVISIBLE : View.VISIBLE);
+        if (backToSettings) {
             prefs.edit().remove("return_to_settings").apply();
-            // Wait for Android's own "go home" transition to end, or it lands on top of the setup again.
-            handler.postDelayed(ui::settings, 700);
+            handler.postDelayed(ui::settings, SettingsOpen.afterRoleMs(Build.VERSION.SDK_INT));
         }
         folders.moveWaiting(); // a widget waiting for the panel to be turned on in Settings (issue 237)
         BreakReceiver.cancel(this); // back home: no break reminder needed
@@ -687,8 +808,8 @@ public class MainActivity extends Activity implements Actions.Home {
         isResumed = true;
         boolean launched = launcher.takeLaunched();
         Morph.ReturnSource from = returning != null ? returning : launched ? Morph.ReturnSource.APP_FROM_GANIMEDE : Morph.ReturnSource.HOME_KEY_FROM_APP;
-        returning = from == Morph.ReturnSource.COLD_START && !apps.ready() ? from : null; // the cold start's rise waits for its rows (appsDrawn)
-        if (returning == null && Morph.rowsEnter(from)) enterAnim();
+        returning = null;
+        if (Morph.rowsEnter(from)) enterAnim();
     }
 
     /** Registers a receiver; returns the sticky intent its filter matches, if any. */

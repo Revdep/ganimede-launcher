@@ -224,7 +224,7 @@ final class SettingsBricks {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(kit.ui.dp(4), 0, kit.ui.dp(4), 0);
             strip.addView(chip, lp);
-            if (on) hs.post(() -> hs.scrollTo(Math.max(0, chip.getLeft() - kit.ui.dp(40)), 0)); // the picked one in view
+            if (on) SettingsKit.afterLayout(hs, () -> hs.scrollTo(Math.max(0, chip.getLeft() - kit.ui.dp(40)), 0)); // the picked one in view from the first frame
         }
         kit.pinned.addView(hs, new LinearLayout.LayoutParams(-1, -2));
     }

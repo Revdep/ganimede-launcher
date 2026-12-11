@@ -22,6 +22,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Issues 168 and 172: what Customize's preview draws is what the Home draws, same order, same places (as a fraction of
  * the screen's height), with the same settings. Ids: home_media_row (MediaRows.media), preview_media (the row in the
@@ -85,6 +88,41 @@ public final class PreviewParityFlow {
         assertEquals("media row top, as a fraction of the screen", m, shown[0], TOLERANCE);
         assertEquals("events top, as a fraction of the screen", e, shown[1], TOLERANCE);
         assertEquals("apps top, as a fraction of the screen", a, shown[2], TOLERANCE);
+    }
+
+    /**
+     * Issue 258: with the Home already showing two events, Settings' preview draws them from its first frame: never the faint
+     * "Next event" box first while its own calendar read runs (about 230 ms, seen at the opening of Settings).
+     */
+    @Test public void theEventsAreThereFromTheFirstFrame() throws Exception {
+        CalendarKit.grantRead();
+        calendar = new CalendarKit();
+        calendar.events(2);
+        ganimede.seed().putBoolean("event_preview", true).commit();
+        home = WidgetPanelKit.launchHome();
+        View events = WidgetPanelKit.capture(R.id.home_event_list);
+        CalendarKit.awaitRead(events);
+        int rows = WidgetPanelKit.descendantsWithId(events, R.id.home_event_row).size();
+        assertEquals("fixture: the Home shows both events", 2, rows);
+
+        List<Drawn<String>> opened = new ArrayList<>();
+        ganimede.openSettings(a -> {
+            View decor = a.getWindow().getDecorView();
+            opened.add(new Drawn<>(decor, () -> eventsIn(decor)));
+        });
+        try (Drawn<String> drawn = opened.get(0)) {
+            CalendarKit.awaitRead(WidgetPanelKit.capture(R.id.preview_event));
+            assertEquals("Settings' first frame with the preview: its events part, as on the Home", "shown, " + rows + " rows",
+                    drawn.first("the preview's events part", f -> !f.isEmpty()));
+        }
+    }
+
+    /** What a window draws for the preview's events part: "shown, n rows" or "hidden" (the placeholder instead), "" with no preview. */
+    private static String eventsIn(View window) {
+        View part = window.findViewById(R.id.preview_event);
+        if (part == null || !part.isAttachedToWindow()) return "";
+        return part.getVisibility() == View.VISIBLE
+                ? "shown, " + WidgetPanelKit.descendantsWithId(part, R.id.home_event_row).size() + " rows" : "hidden";
     }
 
     /**

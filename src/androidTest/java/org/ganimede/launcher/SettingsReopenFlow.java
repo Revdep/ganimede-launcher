@@ -13,9 +13,11 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -74,6 +76,24 @@ public final class SettingsReopenFlow {
         // no part picked: the sheet has no place to show and its arrows are off (issue 184)
         onView(withId(R.id.settings_position_value)).check(matches(withText("")));
         onView(withId(R.id.settings_position_right)).check(matches(not(isEnabled())));
+    }
+
+    /**
+     * Issue 257, correction round (platform P2, reviewer MINOR): Home pressed while Settings are in front with a sheet open. The
+     * sheet is Settings' own, not a pop-up of the Home left behind an app: it closes with its animation as before 257, still on
+     * its way out when the Home resumes, never removed at once while Settings go.
+     */
+    @Test public void aSettingsSheetClosesAnimatedOnTheHomeKey() throws Exception {
+        ganimede.seed().commit();
+        ganimede.pressHome(); // the Home running: the Home key then reaches its onNewIntent, as on a phone
+        scenario = SettingsPress.openCustomize();
+        SettingsPress.awaitReady(withId(R.id.personalize_more));
+        SettingsPress.openMore();
+        View sheet = WidgetPanelKit.capture(withId(R.id.menu_sheet));
+        boolean[] closing = new boolean[1];
+        ganimede.pressHome(home -> closing[0] = sheet.isAttachedToWindow());
+        assertTrue("Home pressed over Settings with a sheet open: the sheet was already gone when the Home resumed (removed at"
+                + " once, not closing with its animation as before 257)", closing[0]);
     }
 
     /** A guard, green today: the same Settings built again (rotation, process death) keeps its page and its pill. */

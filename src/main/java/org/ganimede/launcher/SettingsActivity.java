@@ -297,6 +297,21 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         stack.push(first);
     }
 
+    /** Whether Settings are on screen: the Home coming back while they are comes back from them (issue 256). */
+    static boolean onScreen;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        onScreen = true;
+    }
+
+    @Override
+    protected void onStop() {
+        onScreen = false;
+        super.onStop();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();

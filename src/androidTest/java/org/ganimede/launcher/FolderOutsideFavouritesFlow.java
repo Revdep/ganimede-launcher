@@ -170,7 +170,7 @@ public final class FolderOutsideFavouritesFlow {
         return onData(row).inAdapterView(withId(R.id.app_list));
     }
 
-    private static DataInteraction app(String key) {
+    static DataInteraction app(String key) {
         return inList(new TypeSafeMatcher<Object>() {
             @Override protected boolean matchesSafely(Object item) { return item instanceof Apps.Item && ((Apps.Item) item).key.equals(key); }
             @Override public void describeTo(Description d) { d.appendText("the app row " + key); }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Slow: no starting window before its first frame, as an app that keeps its splash off (issue 261). -->
+    <style name="Slow" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+</resources>
