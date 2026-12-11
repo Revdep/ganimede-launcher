@@ -14,8 +14,11 @@ import java.util.Set;
  * LivePrefs.split(Map all, Set alreadyLive) = those written into the small file (lot-perf4, defect 2).
  */
 public class LivePrefsTest {
-    /** Rule 25: the test configuration of the issue, without personal data; the settings file as an install of today holds it. */
-    private static final Map<String, Object> SETTINGS = new HashMap<>(), LIVE = new HashMap<>();
+    /**
+     * Rule 25: the test configuration of the issue, without personal data; the settings file as an install of today holds it.
+     * BackupTest checks it against a restore's limits (issue 269).
+     */
+    static final Map<String, Object> SETTINGS = new HashMap<>(), LIVE = new HashMap<>();
 
     static {
         SETTINGS.put("fav", "com.a/.Main\ncom.b/.Main\ncom.c/.Main\ncom.d/.Main\nf:1733300000000");

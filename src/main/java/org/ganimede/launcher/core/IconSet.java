@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
 
 /**
  * The built-in icon set (assets/icons.bin, packed from Arcticons by tools/icons/pack.py, which documents the format):
@@ -177,6 +178,14 @@ public final class IconSet {
     /** Whether a package is an icon pack the Home draws from: the one chosen or one an icon was picked from ("<pack>|<drawable>"). */
     public static boolean packInUse(Map<String, ?> prefs, String pkg) {
         return pkg.equals(prefs.get("icon_pack")) || pickedFrom(prefs, pkg);
+    }
+
+    /**
+     * Whether the Home may draw from a package (icon_pack, or a picked icon's "<pack>|<drawable>", maybe from someone else's
+     * file): only this set or an installed icon pack, never another app's pictures (issue 269).
+     */
+    public static boolean isPack(String pkg, Set<String> installedPacks) {
+        return PACK.equals(pkg) || installedPacks.contains(pkg);
     }
 
     /** Whether any entry's picked icon ("icon:<entry>" = "builtin:arcticons|name") comes from this set. */

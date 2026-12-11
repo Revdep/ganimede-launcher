@@ -438,6 +438,111 @@ public class BackupTest {
         eq(List.of(), Backup.folderWidgetIds(List.of()), "no folders: nothing to free");
     }
 
+    // ---- issue 269: a file over any quantity limit is refused whole, as a broken one (the configuration stays). The limits
+    // (issue's «Tetti»): 2048 keys per prefix rn:, icon:, folder:; a key of 512 characters; a set of 2048 entries; fav of
+    // 1024 rows. Expected API: Backup.withinLimits(Map<String, ?> restored), asked once on the values a restore would keep.
+
+    private static final String[] PREFIXES = {"rn:", "icon:", "folder:"};
+
+    /** A value of the kind a restore keeps under this prefix: a name, a "pack|drawable", a folder. */
+    private static Object valueOf(String prefix) {
+        return prefix.equals("icon:") ? "com.pack.icons|ic_phone" : prefix.equals("folder:") ? "{\"name\":\"work\"}" : "Posta";
+    }
+
+    /** n distinct keys of one prefix: apps "com.app<i>/.Main" for rn: and icon:, folder ids for folder:. */
+    private static Map<String, Object> many(String prefix, int n) {
+        Map<String, Object> out = new HashMap<>();
+        for (int i = 0; i < n; i++)
+            out.put(prefix + (prefix.equals("folder:") ? String.valueOf(1733300000000L + i) : "com.app" + i + "/.Main"), valueOf(prefix));
+        return out;
+    }
+
+    public static void testEachOfRnIconAndFolderKeepsUpTo2048Keys() {
+        Map<String, Object> full = new HashMap<>(Map.of("icon_size", 32, "icon_pack", "com.pack.icons", "icon_category", true,
+                "folder_cols", 4, "folder_alpha", 80));
+        for (String p : PREFIXES) full.putAll(many(p, 2048));
+        yes(Backup.withinLimits(full), "2048 renames, 2048 picked icons and 2048 folders, each prefix at its own limit, with icon_size"
+                + " and folder_cols beside them (not icon: or folder: keys): the file comes back");
+        for (String p : PREFIXES) {
+            Map<String, Object> over = new HashMap<>(full);
+            over.putAll(many(p, 2049));
+            yes(!Backup.withinLimits(over), "2049 keys starting with " + p + ": the whole file is refused");
+        }
+    }
+
+    public static void testAKeyIsAtMost512Characters() {
+        for (String p : PREFIXES) {
+            String at = p + "a".repeat(512 - p.length());
+            yes(Backup.withinLimits(Map.of(at, valueOf(p))), "a " + p + " key of 512 characters comes back");
+            yes(!Backup.withinLimits(Map.of(at + "a", valueOf(p))), "a " + p + " key of 513 characters: the whole file is refused");
+        }
+    }
+
+    /** n app entries, as the sets of apps hold them. */
+    private static Set<String> apps(int n) {
+        Set<String> out = new java.util.HashSet<>();
+        for (int i = 0; i < n; i++) out.add("com.app" + i + "/.Main");
+        return out;
+    }
+
+    public static void testASetHoldsAtMost2048Entries() {
+        for (String k : new String[]{"hidden", "summary_apps"}) {
+            yes(Backup.withinLimits(Map.of(k, apps(2048))), k + " with 2048 entries comes back");
+            yes(!Backup.withinLimits(Map.of(k, apps(2049))), k + " with 2049 entries: the whole file is refused");
+        }
+    }
+
+    /** n favourites, one per line as Layout stores them; pinned shortcuts ("s:pkg|id|label"), which the Home keeps without asking. */
+    private static String favourites(int n) {
+        List<String> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) rows.add("s:com.app|id" + i + "|Shortcut " + i);
+        return String.join("\n", rows);
+    }
+
+    public static void testFavouritesHoldAtMost1024Rows() {
+        yes(Backup.fits("fav", favourites(1025)), "1025 rows pass the check of one value (64 KB of text): only the row limit refuses them");
+        yes(Backup.withinLimits(Map.of("fav", favourites(1024))), "1024 favourites, one per line: the file comes back");
+        yes(!Backup.withinLimits(Map.of("fav", favourites(1025))), "1025 favourites: the whole file is refused");
+    }
+
+    /** Rule 25: the issue's test Home (5 favourites, a folder, a picked icon, a rename; no personal data) is far inside every limit. */
+    public static void testTheTestHomeIsInsideTheLimits() {
+        yes(Backup.withinLimits(LivePrefsTest.SETTINGS), "a real-sized backup comes back whole");
+    }
+
+    // ---- issue 269 round 2, defect 3 (with 270 point 2): an app's rename (rn:) and a folder's name come back from a file as
+    // Safe.printable shows them, at most 64 characters: cut, not refused (the person's own long rename, which the Rename
+    // dialog does not cap, comes back shortened); nothing printable left: no name (the app keeps its own, the folder its
+    // default). Expected API: Backup.name(String fromFile), asked by the restore for each rn: value (null: the key is left out)
+    // and by portableFolder for each folder's "name" (null: no name).
+
+    public static void testARestoredNameLosesDirectionMarksAndControls() {
+        eq("Posta", Backup.name("‮Posta‬"), "a right-to-left override around a rename: removed, the letters stay in their order");
+        eq("Mail", Backup.name("⁧Mail⁩‏"), "an isolate and a direction mark: removed");
+        eq("Banca finta", Backup.name("Banca\nfinta"), "a line break inside a name: a space, the row stays one line");
+    }
+
+    public static void testARestoredNameIsCutAt64Characters() {
+        String at = "a".repeat(64);
+        eq(at, Backup.name(at), "a name of 64 characters comes back whole");
+        eq(at, Backup.name(at + "b"), "65 characters: cut to the first 64, the name is kept");
+        yes(Backup.fits("rn:com.a/.Main", "a".repeat(64 * 1024)), "64 KB of name pass the check of one value");
+        eq(at, Backup.name("a".repeat(64 * 1024)), "so 64 KB comes back as 64 characters, not measured and sorted on every row");
+    }
+
+    public static void testANameWithNothingPrintableComesBackAsNoName() {
+        eq(null, Backup.name("‮‬‏"), "only direction marks: no name, the app keeps its own");
+        eq(null, Backup.name(" \n\t "), "only spaces and controls: no name");
+        eq(null, Backup.name(""), "an empty name: no name");
+    }
+
+    public static void testARealNameComesBackAsItIs() {
+        eq("Posta", Backup.name("Posta"), "the test Home's rename (LivePrefsTest.SETTINGS, rule 25)");
+        eq("work", Backup.name("work"), "the test Home's folder name");
+        eq("Città e più", Backup.name("Città e più"), "accents and inner spaces stay");
+        eq("بريد", Backup.name("بريد"), "a right-to-left name: its letters are not direction marks, it stays");
+    }
+
     public static void testAWaitingMoveNeitherTravelsNorOutlivesARestore() {
         String k = Preferences.PENDING_MOVE_KEY;
         yes(!Backup.travels(k), k + ": a move waiting for the panel is never written to a backup file");

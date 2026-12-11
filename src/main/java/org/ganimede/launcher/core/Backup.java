@@ -73,10 +73,37 @@ public final class Backup {
         for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
     }
 
+    /** The prefixes of per-app and per-folder keys (a rename, a picked icon, a folder): one key per entry. */
+    private static final String[] PER_ENTRY = {"rn:", "icon:", "folder:"};
+
     /** The type a setting must have; per-app and per-folder keys by their prefix; null for one we don't know. */
     public static String typeOf(String k) {
-        if (k.startsWith("rn:") || k.startsWith("icon:") || k.startsWith("folder:")) return "s";
+        for (String p : PER_ENTRY) if (k.startsWith(p)) return "s";
         return TYPES.get(k);
+    }
+
+    /**
+     * Whether a restore's values stay far inside any real Home (issue 269): past one of these limits the file is refused
+     * whole, as a broken one, or every start of the Home would be slow until its data is cleared.
+     */
+    public static boolean withinLimits(Map<String, ?> restored) {
+        int[] keys = new int[PER_ENTRY.length];
+        for (Map.Entry<String, ?> e : restored.entrySet()) {
+            String k = e.getKey();
+            if (k.length() > 512 || e.getValue() instanceof Set<?> s && s.size() > 2048) return false;
+            if (k.equals("fav") && e.getValue() instanceof String v && v.split("\n").length > 1024) return false; // rows as Layout reads them
+            for (int i = 0; i < PER_ENTRY.length; i++) if (k.startsWith(PER_ENTRY[i]) && ++keys[i] > 2048) return false;
+        }
+        return true;
+    }
+
+    /**
+     * An app's rename or a folder's name from a file, as the screen may show it: at most 64 characters, cut rather than
+     * refused (the Rename dialog has no cap); null when nothing printable is left (the app keeps its own, the folder its default).
+     */
+    public static String name(String fromFile) {
+        String n = Safe.printable(fromFile, 64);
+        return n.isEmpty() ? null : n;
     }
 
     /** Only Ganimede's own settings come back from a file. */
