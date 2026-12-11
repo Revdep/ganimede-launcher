@@ -79,9 +79,11 @@ final class SettingsBackup {
                 if (v == null) continue; // a link that may not come back
                 v = Backup.older(k, v);
                 if (!Backup.fits(k, v)) continue; // a wrong type or size would crash the home screen: left out
+                if (k.startsWith("rn:") && (v = Backup.name((String) v)) == null) continue; // nothing printable: the app keeps its own name
                 if (k.startsWith("folder:") && (v = portableFolder((String) v)) == null) continue; // an old file may still hold the other phone's ids
                 restored.put(k, v);
             }
+            if (!Backup.withinLimits(restored)) throw new Exception("too big"); // refused whole, before anything here changes
             java.util.Set<String> inFile = new java.util.HashSet<>();
             for (Iterator<String> it = vals.keys(); it.hasNext(); ) inFile.add(it.next());
             for (Map.Entry<String, Object> d : Preferences.oldDefaults(inFile).entrySet()) restored.putIfAbsent(d.getKey(), d.getValue()); // an old file's icons stay as they were
@@ -107,9 +109,18 @@ final class SettingsBackup {
         }
     }
 
-    /** A folder without its widget ids (they belong to one phone: elsewhere they point at nothing or the wrong widget), null if broken. */
+    /**
+     * A folder without its widget ids (they belong to one phone: elsewhere they point at nothing or the wrong widget) and with
+     * its name as {@link Backup#name} keeps it, null if broken.
+     */
     private static String portableFolder(String json) {
-        try { JSONObject f = new JSONObject(json); f.remove("widgets"); return f.toString(); } catch (Exception broken) { return null; }
+        try {
+            JSONObject f = new JSONObject(json);
+            f.remove("widgets");
+            String name = Backup.name(f.optString("name"));
+            if (name == null) f.remove("name"); else f.put("name", name);
+            return f.toString();
+        } catch (Exception broken) { return null; }
     }
 
     /** Returns restored text after rejecting links which must not travel between phones. */

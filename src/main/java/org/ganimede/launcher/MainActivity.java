@@ -123,8 +123,8 @@ public class MainActivity extends Activity implements Actions.Home {
         @Override public void onPackageRemoved(String p, UserHandle u) { IconPacks.forget(p); forgetApp(p, u); loadAppsSoon(p, u); }
         @Override public void onPackageAdded(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(p, u); }
         @Override public void onPackageChanged(String p, UserHandle u) { IconPacks.forget(p); loadAppsSoon(p, u); }
-        @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { loadAppsSoon(); }
-        @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { loadAppsSoon(); }
+        @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { for (String s : p) IconPacks.forget(s); loadAppsSoon(); }
+        @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { for (String s : p) IconPacks.forget(s); loadAppsSoon(); }
         @Override public void onPackagesSuspended(String[] p, UserHandle u) { loadAppsSoon(); }
         @Override public void onPackagesUnsuspended(String[] p, UserHandle u) { loadAppsSoon(); }
     };
@@ -247,6 +247,7 @@ public class MainActivity extends Activity implements Actions.Home {
         veil(); // recreated while Settings are on screen ("Don't keep activities", a font or display size change)
         WindowBlur.follow(getWindow(), null); // the saved blur back on the Home when the system allows it again (issue 203)
         launcherApps.registerCallback(appsChanged, handler);
+        IconPacks.forget(null); // apps came or went unheard while no Home listened: the icon packs are listed again
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE);
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED);

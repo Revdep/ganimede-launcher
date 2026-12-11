@@ -32,6 +32,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 
 /** Which icon an entry has: icon packs (the common appfilter.xml format, or the built-in set of core/IconSet), picked icons, categories. Drawing is Icons. */
@@ -60,13 +63,26 @@ final class IconPacks {
 
     /** Installed icon packs: package name → label. */
     static Map<String, String> packs(Context c) {
+        int changes = appsChanged.get(); // an app that comes or goes while they are listed makes the list old at once
         PackageManager pm = c.getPackageManager();
         Map<String, String> out = new LinkedHashMap<>();
         for (String a : PACK_ACTIONS) {
             List<ResolveInfo> l = pm.queryIntentActivities(new Intent(a), 0);
             for (ResolveInfo r : l) out.put(r.activityInfo.packageName, r.loadLabel(pm).toString());
         }
+        listed.set(new Listed(changes, Set.copyOf(out.keySet())));
         return out;
+    }
+
+    /** The packs {@link #packs} last listed, and how many apps had come, gone or changed then (see {@link #forget}). */
+    private record Listed(int changes, Set<String> packs) {}
+    private static final AtomicReference<Listed> listed = new AtomicReference<>(new Listed(-1, Set.of()));
+    private static final AtomicInteger appsChanged = new AtomicInteger();
+
+    /** The installed icon packs, listed again only after an app came, went or changed: {@link #named} asks for every picked icon. */
+    private static Set<String> installedPacks(Context c) {
+        Listed l = listed.get();
+        return l.changes() == appsChanged.get() ? l.packs() : packs(c).keySet();
     }
 
     /** Each icon pack's resources, opened once (a pack offers thousands of icons). */
@@ -120,6 +136,8 @@ final class IconPacks {
                 if (IconSet.PACK.equals(pack)) {
                     set = builtin(c);
                 } else if (pack != null && !pack.isEmpty()) {
+                    // not an icon pack here (a file may name any app): none, as a broken pack, tried again on the next load
+                    if (!IconSet.isPack(pack, installedPacks(c))) throw new PackageManager.NameNotFoundException(pack);
                     res = resources(c, pack);
                     readAppfilter(res, pack, (comp, draw) -> {
                         if (comp == null || draw == null || !comp.startsWith("ComponentInfo{")) return true;
@@ -240,9 +258,10 @@ final class IconPacks {
 
     /**
      * An app was installed or updated: if it's an icon pack, it's read again on the next load. A new revision either way
-     * (the pack in use, or one icons were picked from): the icons drawn from it are resolved again.
+     * (the pack in use, or one icons were picked from): the icons drawn from it are resolved again. Null: some app, unheard.
      */
     static void forget(String pkg) {
+        appsChanged.incrementAndGet(); // it may be an icon pack: the installed ones are listed again
         boolean picked;
         synchronized (PACK_RES) { picked = PACK_RES.remove(pkg) != null; }
         boolean inUse = pkg != null && pkg.equals(loadedPack);
@@ -333,10 +352,11 @@ final class IconPacks {
                 OptionalInt id = set == null ? OptionalInt.empty() : set.id(pp[1]);
                 return id.isPresent() ? glyph(set, id.getAsInt()) : null;
             }
+            if (!IconSet.isPack(pp[0], installedPacks(c))) return null; // a file may name any app's pictures
             Resources r = resources(c, pp[0]);
             int id = r.getIdentifier(pp[1], "drawable", pp[0]);
             return id == 0 ? null : r.getDrawable(id, null);
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) { // a file may name a huge picture of an installed pack: the usual icon
             return null;
         }
     }

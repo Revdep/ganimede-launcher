@@ -402,4 +402,32 @@ public class IconSetTest {
         yes(IconSet.packInUse(java.util.Map.of("icon_pack", "com.pack.icons"), "com.pack.icons"), "the pack in use, as today");
         yes(!IconSet.packInUse(java.util.Map.of(), "com.pack.icons"), "no pack chosen, nothing picked (a new install): reloaded alone");
     }
+
+    // ---- issue 269: Ganimede draws from a package (the chosen one in icon_pack, or a picked icon's "<pack>|<drawable>"; either
+    // may come from someone else's backup file or a pasted theme) only when it is the built-in set or an installed icon pack;
+    // any other package counts as none and the apps keep their own icons. Round 2 (defects 4 and 5): one predicate on the
+    // pack's name, asked by IconPacks.load for icon_pack and by IconPacks.named for the pack its one split of "<pack>|<drawable>"
+    // gives (the string is analysed once). It replaces fromAPack, whose built-in branch named never reached; load reaches it now.
+    // Expected API: IconSet.isPack(String pkg, Set<String> installedPacks), the installed packs as IconPacks.packs() lists them.
+
+    public static void testAnOrdinaryAppIsNotAPack() {
+        java.util.Set<String> packs = java.util.Set.of("com.pack.icons");
+        yes(!IconSet.isPack("com.example.gallery", packs), "an installed app that is not an icon pack, as icon_pack or for a picked"
+                + " icon: neither its appfilter nor its pictures are read");
+        yes(!IconSet.isPack("com.pack", packs), "a package whose name begins a pack's: whole names compared");
+    }
+
+    public static void testAPackNoLongerInstalledCountsAsNone() {
+        yes(!IconSet.isPack("com.pack.icons", java.util.Set.of()), "the pack icon_pack or a picked icon names is not on this phone: none");
+    }
+
+    public static void testTheBuiltInSetIsAlwaysAPack() {
+        yes(IconSet.isPack("builtin:arcticons", java.util.Set.of()), "icon_pack = the built-in set, or an icon picked from it: no"
+                + " installed pack needed");
+    }
+
+    public static void testAnInstalledPackIsAPack() {
+        yes(IconSet.isPack("com.pack.icons", java.util.Set.of("com.other.icons", "com.pack.icons")), "a pack IconPacks.packs() lists:"
+                + " chosen as icon_pack, or an icon picked from it");
+    }
 }
