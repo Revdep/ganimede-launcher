@@ -5,6 +5,18 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.19] - 2026-12-11
+
+### Added
+- Notification panel: background colour, opacity and text size in Settings → Notifications.
+
+### Changed
+- Notification panel: joined tiles under each app's real icon, the sender named once, and a long press opens the message as chat bubbles with "Open in <app>".
+- Transitions without flicker: coming back from Settings, returning to the Home, jumping to a letter, opening an app from the A–Z list and a cold start no longer show a stray frame.
+
+### Security
+- Backup: a crafted backup file can no longer slow down or crash the Home, and picked icons come only from installed icon packs.
+
 ## [0.0.18] - 2026-12-09
 
 ### Added
